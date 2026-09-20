@@ -262,16 +262,45 @@
             <v-col cols="8" class="py-1">
               <v-select
                 v-model="customSlots[idx]"
-                :items="playerTypeOptions"
+                :items="slotOptions"
                 item-title="label"
                 item-value="value"
                 density="compact"
                 variant="outlined"
                 hide-details
                 class="rounded-lg"
+                data-testid="slot-select"
               />
             </v-col>
           </v-row>
+
+          <div class="d-flex align-center mt-4 text-caption text-medium-emphasis">
+            <v-icon icon="mdi-robot" size="16" class="mr-1" />
+            <span v-if="onlineBots.length === 0" data-testid="no-online-bots">
+              {{ $t("bots.slot_none_online") }}
+            </span>
+            <span v-else>{{ $t("bots.slot_group") }}: {{ onlineBots.length }}</span>
+            <v-spacer />
+            <v-btn
+              variant="text"
+              size="x-small"
+              prepend-icon="mdi-cog"
+              @click="router.push('/bots')"
+            >
+              {{ $t("bots.manage_link") }}
+            </v-btn>
+          </div>
+
+          <v-alert
+            v-if="createError"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mt-4"
+            data-testid="create-error"
+          >
+            {{ createError }}
+          </v-alert>
         </v-card-text>
 
         <v-card-actions class="flex-column gap-2 mt-2">
@@ -305,6 +334,7 @@ import { generatePuzzle } from "@/utils/sudokuGenerator";
 import { useAuthStore } from "@/store/auth";
 import { useRoomStore } from "@/store/room";
 import { useUIStore } from "@/store/ui";
+import { botSlotValue, isBotSlot, useBotStore } from "@/store/bots";
 import { API_BASE_URL } from "@/config";
 
 // ゲーム起動前に呼ばれる汎用フック
@@ -323,6 +353,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 const roomStore = useRoomStore();
 const uiStore = useUIStore();
+const botStore = useBotStore();
 
 const gameType = ref(route.params.gameType as string);
 
@@ -343,6 +374,17 @@ const playerTypeOptions = [
   { label: "🧠 MCTS AI", value: "mcts" },
   { label: "☁️ gRPC External", value: "grpc_bot" },
 ];
+// 登録済みボット（このゲームに対応していてオンラインのもの）は playersConfig に "bot:<id>" として渡す。
+// 公開ボットは誰でも、非公開は自分のものだけが /bots?gameType= に載る
+const onlineBots = computed(() => botStore.available.filter((b) => b.online));
+const slotOptions = computed(() => [
+  ...playerTypeOptions,
+  ...onlineBots.value.map((b) => ({
+    label: `🛰️ ${b.name}${b.mine ? "" : ` (${b.ownerUserId})`}`,
+    value: botSlotValue(b.id),
+  })),
+]);
+const createError = ref("");
 
 const gameInfo = computed(() => getGameCatalogEntry(gameType.value));
 const gameEmoji = computed(() => gameInfo.value?.emoji || "🎮");
@@ -350,6 +392,7 @@ const customMinPlayers = computed(() => gameInfo.value?.minPlayers ?? 2);
 const customMaxPlayers = computed(() => gameInfo.value?.maxPlayers ?? 2);
 
 const slotTypeIcon = (slotType: string) => {
+  if (isBotSlot(slotType)) return "🛰️";
   const map: Record<string, string> = {
     human: "👤",
     random: "🎲",
@@ -364,7 +407,13 @@ const openCustomSetup = () => {
   // ゲームの最小プレイヤー数でスロットを初期化 (デフォルトは全て human)
   const min = customMinPlayers.value;
   customSlots.value = Array.from({ length: min }, () => "human");
+  createError.value = "";
   showCustomSetup.value = true;
+  // 選べる登録済みボット（オンラインのもの）を取り直す。失敗しても組み込み AI だけで作れる
+  botStore.fetchAvailable(gameType.value).catch((err) => {
+    console.warn("Failed to fetch bots:", err);
+    botStore.available = [];
+  });
 };
 
 const addSlot = () => {
@@ -440,6 +489,10 @@ const startCustomMatch = async () => {
     });
   } catch (err) {
     console.error("Failed to create custom match:", err);
+    // サーバーが拒否した理由（ボットがオフラインになった等）をダイアログに出す
+    createError.value = err instanceof Error ? err.message : String(err);
+    // ボットの状態が変わったかもしれないので取り直す
+    botStore.fetchAvailable(gameType.value).catch(() => {});
   } finally {
     creating.value = false;
   }
