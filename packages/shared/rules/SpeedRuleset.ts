@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -78,6 +79,16 @@ export const SpeedRuleset: GameRuleset<SpeedState, SpeedAction, SpeedOptions> = 
       isStuck: {},
     };
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("PLAY"),
+      card: z.string().min(1).max(8),
+      pileIndex: z.union([z.literal(0), z.literal(1)]),
+    }),
+    z.object({ type: z.literal("FLIP") }),
+    z.object({ type: z.literal("START") }),
+  ]),
 
   isValidAction: (state, action) => {
     const pId = action.playerId!;

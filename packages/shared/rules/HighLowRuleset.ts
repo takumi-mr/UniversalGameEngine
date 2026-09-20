@@ -1,4 +1,5 @@
 // packages/shared/rules/HighLowRuleset.ts
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import type { GameRuleset, BaseGameState } from "@engine/shared/GameRules";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
@@ -78,6 +79,11 @@ export const HighLowRuleset: GameRuleset<HighLowState, HighLowAction> = {
       players: { 1: null, 2: null },
     };
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("GUESS"), choice: z.enum(["HIGH", "LOW"]) }),
+    z.object({ type: z.literal("START") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") {

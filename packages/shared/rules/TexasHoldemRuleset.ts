@@ -5,6 +5,7 @@
 // - PRE_FLOP → FLOP(3枚) → TURN(1枚) → RIVER(1枚) → SHOWDOWN の 4 ベッティングラウンド
 // - ブラインド、ミニマムレイズ、オールイン（不足分コール / ショートオールインは再オープンしない）、サイドポットに対応
 // - ショーダウンでは手札 2 枚 + コミュニティ 5 枚から最強の 5 枚で役を比較する。残り 1 人になれば即終了
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -388,6 +389,15 @@ export const TexasHoldemRuleset: GameRuleset<TexasHoldemState, TexasHoldemAction
       result: null,
     };
   },
+
+  // JOIN はエンジンの組み込み（クライアントからは受け付けない）。amount の上限（チップ）は isValidAction
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("START") }),
+    z.object({ type: z.literal("FOLD") }),
+    z.object({ type: z.literal("CHECK") }),
+    z.object({ type: z.literal("CALL") }),
+    z.object({ type: z.literal("RAISE"), amount: z.number().int().positive() }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") {

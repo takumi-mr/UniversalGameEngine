@@ -1,4 +1,5 @@
 // packages/shared/rules/HanafudaRuleset.ts
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -197,6 +198,15 @@ export const HanafudaRuleset: GameRuleset<HanafudaState, HanafudaAction, Hanafud
       koikoiCount: {},
     };
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("PLAY_CARD"), card: z.string().min(1).max(8) }),
+    z.object({ type: z.literal("CHOOSE_MATCH"), card: z.string().min(1).max(8) }),
+    z.object({ type: z.literal("DRAW_DECK") }),
+    z.object({ type: z.literal("CALL_KOIKOI") }),
+    z.object({ type: z.literal("STOP") }),
+    z.object({ type: z.literal("START") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") {
