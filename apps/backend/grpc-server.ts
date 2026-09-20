@@ -51,12 +51,44 @@ const universal_game_engine = protoDescriptor.universal_game_engine;
 /** 例外からクライアントへ返すメッセージを取り出す */
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** 認証はメタデータだけを見る（Unary / ストリームのどちらの call でも可） */
+/**
+ * 認証はメタデータ（`authorization: Bearer <token>`）だけを見る（Unary / ストリームのどちらの call でも可）。
+ * トークンなしは RL_MODE のときだけ "anonymous" として通す（学習ループ・ローカルのボット配信はログインしない）。
+ * それ以外ではトークンなし・無効のどちらも null（UNAUTHENTICATED）。
+ */
 const authenticate = (call: { metadata: grpc.Metadata }): string | null => {
   const metadata = call.metadata.get("authorization");
-  if (metadata.length === 0) return "anonymous"; // モック環境や開発用
+  if (metadata.length === 0) return isRlMode() ? "anonymous" : null;
   const token = extractBearerToken(String(metadata[0]));
   return token ? verifyUserToken(token) : null;
+};
+
+const UNAUTHENTICATED_MESSAGE =
+  "Missing or invalid authorization token (log in via POST /auth/login and send `authorization: Bearer <token>` metadata)";
+/** Unary RPC 用: 認証に失敗していれば UNAUTHENTICATED を返して true */
+const unauthenticated = (
+  userId: string | null,
+  callback: (err: Partial<grpc.StatusObject> & { message?: string }) => void,
+): userId is null => {
+  if (userId) return false;
+  callback({ code: grpc.status.UNAUTHENTICATED, message: UNAUTHENTICATED_MESSAGE });
+  return true;
+};
+/**
+ * ストリーム RPC 用: 認証に失敗していればストリームを UNAUTHENTICATED で閉じて true。
+ * grpc-js のサーバーストリームは "error" イベントでステータスを送って終了する（`destroy(err)` だとステータスが
+ * 送られず、クライアントが待ち続ける）。
+ */
+const unauthenticatedStream = (
+  userId: string | null,
+  call: { emit: (event: "error", err: Error) => boolean },
+): userId is null => {
+  if (userId) return false;
+  call.emit(
+    "error",
+    Object.assign(new Error(UNAUTHENTICATED_MESSAGE), { code: grpc.status.UNAUTHENTICATED }),
+  );
+  return true;
 };
 
 // Simulate 用のエンジンをゲームタイプごとに使い回す。
@@ -159,11 +191,7 @@ const requireRlMode = (
 const gameServiceHandlers: GameServiceHandlers = {
   CreateGame: async (call, callback) => {
     const userId = authenticate(call);
-    if (!userId)
-      return callback({
-        code: grpc.status.UNAUTHENTICATED,
-        message: "Invalid token",
-      });
+    if (unauthenticated(userId, callback)) return;
 
     // gameType と game_type、どちらの形式でリクエストが来ても受け取れるようにする
     const req = call.request as CreateGameRequest__Output & {
@@ -224,11 +252,7 @@ const gameServiceHandlers: GameServiceHandlers = {
 
   DispatchAction: async (call, callback) => {
     const userId = authenticate(call);
-    if (!userId)
-      return callback({
-        code: grpc.status.UNAUTHENTICATED,
-        message: "Invalid token",
-      });
+    if (unauthenticated(userId, callback)) return;
 
     const { gameId, action } = call.request;
     const session = await ensureSession(gameId);
@@ -259,11 +283,7 @@ const gameServiceHandlers: GameServiceHandlers = {
 
   SendChat: async (call, callback) => {
     const userId = authenticate(call);
-    if (!userId)
-      return callback({
-        code: grpc.status.UNAUTHENTICATED,
-        message: "Invalid token",
-      });
+    if (unauthenticated(userId, callback)) return;
 
     const { gameId, message, channel, recipientId } = call.request;
     const session = await ensureSession(gameId);
@@ -294,12 +314,7 @@ const gameServiceHandlers: GameServiceHandlers = {
 
   StreamEvents: async (call) => {
     const userId = authenticate(call);
-    if (!userId) {
-      call.destroy(
-        Object.assign(new Error("Invalid token"), { code: grpc.status.UNAUTHENTICATED }),
-      );
-      return;
-    }
+    if (unauthenticatedStream(userId, call)) return;
 
     const { gameId } = call.request;
     streamManager.addStream(gameId, userId, call);
@@ -505,8 +520,10 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   WaitForTurn: async (call) => {
-    // TODO: 呼び出し元がそのボットのオーナー（部屋の作成者 / 認証済みユーザー）か確認する。
-    //       現状は誰でも任意のボットの席に対して待ち受けできる（流れる局面はボット視点でマスク済み）
+    // 認証必須（RL_MODE 以外）。
+    // TODO: 呼び出し元がそのボットのオーナー（部屋の作成者）か確認する。
+    //       現状はログイン済みなら誰でも任意のボットの席に対して待ち受けできる（流れる局面はボット視点でマスク済み）
+    if (unauthenticatedStream(authenticate(call), call)) return;
     const { gameId, playerId } = call.request;
     streamManager.addBotStream(gameId, playerId, call);
 
@@ -538,7 +555,8 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   SubmitTurn: async (call, callback) => {
-    // TODO: 呼び出し元がそのボットのオーナーか確認する（WaitForTurn と同じ）
+    // 認証必須（RL_MODE 以外）。TODO: 呼び出し元がそのボットのオーナーか確認する（WaitForTurn と同じ）
+    if (unauthenticated(authenticate(call), callback)) return;
     const { gameId, playerId, actionId } = call.request;
     const session = await ensureSession(gameId);
     if (!session)

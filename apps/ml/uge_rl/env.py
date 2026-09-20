@@ -19,6 +19,8 @@ import numpy as np
 
 from proto import game_pb2, game_pb2_grpc
 
+from .auth import TokenProvider, with_auth
+
 
 @dataclass
 class StepResult:
@@ -56,9 +58,12 @@ class GrpcGameEnv:
         draw_reward: float = 0.0,
         rpc_timeout: float = 10.0,
         max_retries: int = 3,
+        token: str | TokenProvider | None = None,
     ) -> None:
         self.address = address
         self.game_type = game_type
+        # 通常モード（RL_MODE なし）のバックエンドは gRPC にも認証が要る。文字列か、毎回トークンを返す callable
+        self.token_provider: TokenProvider | None = (lambda: token) if isinstance(token, str) else token
         self.options = options or {}
         self.player_ids = list(player_ids)
         self.draw_reward = draw_reward
@@ -77,7 +82,8 @@ class GrpcGameEnv:
     def connect(self, wait_ready_sec: float = 30.0) -> "GrpcGameEnv":
         self._channel = grpc.insecure_channel(self.address)
         grpc.channel_ready_future(self._channel).result(timeout=wait_ready_sec)
-        self._stub = game_pb2_grpc.GameServiceStub(self._channel)
+        channel = with_auth(self._channel, self.token_provider) if self.token_provider else self._channel
+        self._stub = game_pb2_grpc.GameServiceStub(channel)
         return self
 
     def close(self) -> None:

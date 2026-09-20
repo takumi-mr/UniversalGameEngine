@@ -12,12 +12,17 @@
 AlphaZero 風モデルの木探索は gRPC Simulate を使うため、バックエンドが RL_MODE=true のときだけ有効。
 通常モードのバックエンドに繋ぐと Simulate は PERMISSION_DENIED になるので、その場合は自動的に
 policy head の argmax（探索なし）へ切り替える。最初から探索なしにするなら --simulations 0。
+
+通常モードのバックエンドは gRPC にも認証が要る（RL_MODE=true のときだけトークンなしで通る）。
+--username / --password（または環境変数 UGE_USERNAME / UGE_PASSWORD）でボット用アカウントを渡すと
+`POST /auth/login` でログインし、全 RPC にトークンを付ける。期限切れ（UNAUTHENTICATED）になれば再ログインする。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import threading
 import time
@@ -29,6 +34,7 @@ import numpy as np
 
 from proto import game_pb2
 
+from .auth import AuthError, login
 from .az_agent import AZAgent
 from .checkpoint import Agent, load_checkpoint
 from .env import GrpcGameEnv
@@ -56,6 +62,7 @@ class ModelBotServer:
         simulations: int | None,
         poll_interval: float,
         game_id: str | None = None,
+        credentials: tuple[str, str] | None = None,
     ) -> None:
         self.agent = agent
         self.game_type = normalize_game_type(meta["game_type"])
@@ -63,6 +70,10 @@ class ModelBotServer:
         self.http_base = http_base.rstrip("/")
         self.poll_interval = poll_interval
         self.only_game_id = game_id
+        # (username, password)。None ならトークンなしで繋ぐ（バックエンドが RL_MODE=true のときだけ通る）
+        self.credentials = credentials
+        self._token: str | None = None
+        self._token_lock = threading.Lock()
         # 探索回数。None ならチェックポイントの eval_simulations。DQN では使わない
         if isinstance(agent, AZAgent):
             self.simulations = agent.cfg.eval_simulations if simulations is None else int(simulations)
@@ -73,6 +84,20 @@ class ModelBotServer:
         self._lock = threading.Lock()
         # (game_id, player_id) → WaitForTurn の call（部屋が消えたら cancel する）。接続中は None
         self._streams: dict[tuple[str, str], grpc.Call | None] = {}
+
+    # ------------------------------------------------------------------ 認証
+    def login(self) -> None:
+        """ボット用アカウントでログインしてトークンを取り直す（credentials がなければ何もしない）。"""
+        if self.credentials is None:
+            return
+        username, password = self.credentials
+        with self._token_lock:
+            self._token = login(self.http_base, username, password)
+        log(f"logged in as {username}")
+
+    def token(self) -> str | None:
+        with self._token_lock:
+            return self._token
 
     # ------------------------------------------------------------------ 指し手
     def choose(self, obs: np.ndarray, legal: np.ndarray, state_json: str, player_id: str, env: GrpcGameEnv) -> int:
@@ -115,7 +140,7 @@ class ModelBotServer:
     # ------------------------------------------------------------------ 1 席分のループ
     def serve_seat(self, game_id: str, player_id: str) -> None:
         # 探索（simulate_batch）は再接続を伴うことがあるので、席ごとに独立した接続を使う
-        env = GrpcGameEnv(self.grpc_address, game_type=self.game_type).connect()
+        env = GrpcGameEnv(self.grpc_address, game_type=self.game_type, token=self.token).connect()
         call = env.stub.WaitForTurn(game_pb2.WaitForTurnRequest(game_id=game_id, player_id=player_id))
         with self._lock:
             self._streams[(game_id, player_id)] = call
@@ -137,7 +162,11 @@ class ModelBotServer:
                     f"sims={self.simulations} {time.time() - t0:.1f}s -> {res.message}"
                 )
         except grpc.RpcError as err:
-            if err.code() != grpc.StatusCode.CANCELLED:
+            if err.code() == grpc.StatusCode.UNAUTHENTICATED:
+                # トークンの期限切れ（または未ログイン）。取り直して、次のポーリングで席を張り直す
+                log(f"{game_id}/{player_id}: {err.details()}")
+                self.relogin()
+            elif err.code() != grpc.StatusCode.CANCELLED:
                 log(f"{game_id}/{player_id}: stream ended ({err.code().name}: {err.details()})")
         except Exception as err:  # noqa: BLE001
             log(f"{game_id}/{player_id}: error: {err!r}")
@@ -147,12 +176,22 @@ class ModelBotServer:
             env.close()
             log(f"stopped serving {player_id} in room {game_id}")
 
+    def relogin(self) -> None:
+        if self.credentials is None:
+            log("backend requires authentication: pass --username/--password (or UGE_USERNAME/UGE_PASSWORD), or run it with RL_MODE=true")
+            return
+        try:
+            self.login()
+        except AuthError as err:
+            log(f"re-login failed: {err}")
+
     # ------------------------------------------------------------------ メインループ
     def run(self) -> None:
         log(
             f"game={self.game_type} agent={type(self.agent).__name__} sims={self.simulations} "
-            f"grpc={self.grpc_address} http={self.http_base}"
+            f"grpc={self.grpc_address} http={self.http_base} auth={'yes' if self.credentials else 'no (RL_MODE only)'}"
         )
+        self.login()
         log("waiting for rooms with a gRPC External seat...")
         while True:
             seats = set(self.discover())
@@ -179,8 +218,12 @@ def main() -> None:
     p.add_argument("--simulations", type=int, default=None, help="AlphaZero の探索回数（省略時はチェックポイントの設定、0 = 探索なし）")
     p.add_argument("--poll", type=float, default=2.0, help="部屋一覧を見に行く間隔（秒）")
     p.add_argument("--game-id", default=None, help="この部屋だけを担当する（省略時は同じゲーム種別の全部屋）")
+    p.add_argument("--username", default=os.environ.get("UGE_USERNAME"), help="ボット用アカウント（既定: 環境変数 UGE_USERNAME）。通常モードのバックエンドでは必須")
+    p.add_argument("--password", default=os.environ.get("UGE_PASSWORD"), help="ボット用アカウントのパスワード（既定: 環境変数 UGE_PASSWORD）")
     p.add_argument("--device", default=None)
     args = p.parse_args()
+    if bool(args.username) != bool(args.password):
+        p.error("--username and --password must be given together")
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -195,9 +238,13 @@ def main() -> None:
         simulations=args.simulations,
         poll_interval=args.poll,
         game_id=args.game_id,
+        credentials=(args.username, args.password) if args.username else None,
     )
     try:
         server.run()
+    except AuthError as err:
+        log(f"login failed: {err}")
+        sys.exit(1)
     except KeyboardInterrupt:
         log("bye")
 
