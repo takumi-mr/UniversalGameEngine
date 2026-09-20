@@ -541,13 +541,13 @@ export const CyberStrikeRuleset: GameRuleset<CyberStrikeState, CyberStrikeAction
     nextPowerUpId: 1,
   }),
 
-  // JOIN はエンジンの組み込み。timestamp はサーバーが付けるので、TICK の「時刻まで進める」もサーバー時刻が基準になる。
-  // tick は advanceTo が MAX_CATCHUP_TICKS で頭打ちにするので上限は設けない
+  // JOIN はエンジンの組み込み。timestamp はサーバーが付けるので、TICK の「時刻まで進める」はサーバー時刻が基準になる。
+  // `tick` 指定の TICK はクライアントの予測エンジンがローカルの reduce にだけ使うもので、クライアントからは
+  // 受け取らない（受け取ると任意に早送りできてしまう）。z.object が落とすので、送られても timestamp 駆動になる
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("INPUT"),
       seq: z.number().int().min(0).optional(),
-      tick: z.number().int().min(0).optional(),
       input: z.object({
         moveX: z.number().min(-1).max(1),
         moveY: z.number().min(-1).max(1),
@@ -556,11 +556,7 @@ export const CyberStrikeRuleset: GameRuleset<CyberStrikeState, CyberStrikeAction
         aimAngle: z.number().optional(),
       }),
     }),
-    z.object({
-      type: z.literal("TICK"),
-      seq: z.number().int().min(0).optional(),
-      tick: z.number().int().min(0).optional(),
-    }),
+    z.object({ type: z.literal("TICK") }),
     z.object({ type: z.literal("START") }),
     z.object({ type: z.literal("RESET") }),
   ]),
@@ -579,7 +575,8 @@ export const CyberStrikeRuleset: GameRuleset<CyberStrikeState, CyberStrikeAction
           !state.playersData[action.playerId]
         );
       case "RESET":
-        return state.status !== "WAITING" && !!action.playerId && seated.includes(action.playerId);
+        // 終局後だけ（進行中に仕切り直せると、負けそうなときに逃げられる）
+        return state.status === "FINISHED" && !!action.playerId && seated.includes(action.playerId);
       case "INPUT":
         return (
           state.status === "PLAYING" &&
