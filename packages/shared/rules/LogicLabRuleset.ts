@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import {
@@ -296,6 +297,11 @@ function nextBlockId(blocks: Record<string, unknown>, prefix: string): string {
   return `${prefix}_${n}`;
 }
 
+// アクションの部品: ブロック ID は短い文字列、座標は有限の数、ピン番号は小さな非負整数
+const blockId = z.string().min(1).max(64);
+const coord = z.number().min(-100_000).max(100_000);
+const pin = z.number().int().min(0).max(255);
+
 export const LogicLabRuleset: GameRuleset<LogicLabState, LogicLabAction> = {
   getInitialState: (options?: { levelId?: number }, _rng?: IGameRNG): LogicLabState => {
     const levelId = options?.levelId || 1;
@@ -326,6 +332,46 @@ export const LogicLabRuleset: GameRuleset<LogicLabState, LogicLabAction> = {
       customBlocks: {},
     };
   },
+
+  // isValidAction は何でも通すので、形の検査はこのスキーマだけが行う（gateType はカスタムブロック名も取り得る）
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("ADD_BLOCK"),
+      gateType: z.string().min(1).max(64),
+      x: coord.optional(),
+      y: coord.optional(),
+    }),
+    z.object({
+      type: z.literal("ADD_CUSTOM_BLOCK"),
+      levelId: z.number().int().min(0).max(10_000),
+      x: coord.optional(),
+      y: coord.optional(),
+    }),
+    z.object({ type: z.literal("REMOVE_BLOCK"), blockId }),
+    z.object({ type: z.literal("MOVE_BLOCK"), blockId, x: coord, y: coord }),
+    z.object({
+      type: z.literal("CONNECT"),
+      fromBlockId: blockId,
+      fromPinIndex: pin,
+      toBlockId: blockId,
+      toPinIndex: pin,
+    }),
+    z.object({
+      type: z.literal("DISCONNECT"),
+      fromBlockId: blockId,
+      toBlockId: blockId,
+      toPinIndex: pin,
+    }),
+    z.object({ type: z.literal("TOGGLE_SWITCH"), blockId }),
+    z.object({
+      type: z.literal("ROM_SET_DATA"),
+      blockId,
+      data: z.array(z.number().int().min(0).max(0xffff)).max(4096),
+    }),
+    z.object({ type: z.literal("CHECK_SOLUTION") }),
+    z.object({ type: z.literal("RESET") }),
+    z.object({ type: z.literal("NEXT_LEVEL") }),
+  ]),
 
   isValidAction: (_state, _action) => true,
 

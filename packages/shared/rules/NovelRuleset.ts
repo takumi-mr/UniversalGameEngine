@@ -1,4 +1,5 @@
 // packages/shared/rules/NovelRuleset.ts
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import {
@@ -55,6 +56,11 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
       message: "Novel Game Started",
     };
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("NEXT") }),
+    z.object({ type: z.literal("SELECT"), choiceIndex: z.number().int().min(0).max(99) }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;
