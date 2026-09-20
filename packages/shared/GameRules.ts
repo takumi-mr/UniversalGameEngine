@@ -31,6 +31,18 @@ export interface BaseGameAction {
 }
 
 /**
+ * クライアントから受け取ったアクションの形（型・必須項目・値の範囲）を検証するスキーマ。
+ * zod のスキーマ（`z.object({...})` / `z.discriminatedUnion(...)`）をそのまま置ける最小のインターフェース。
+ * `data` は TAction に代入可能でなければならないので、スキーマと Action 型のずれはコンパイル時に分かる。
+ * 合法手かどうか（手番・盤面）は従来どおり `isValidAction` が判定し、スキーマは「reduce が前提とする形」だけを保証する。
+ */
+export interface ActionSchema<TAction extends BaseGameAction> {
+  safeParse(
+    input: unknown,
+  ): { success: true; data: TAction } | { success: false; error: { message: string } };
+}
+
+/**
  * エンジンが全ゲーム共通で受け付ける組み込みアクション（UniversalEngine.dispatch 参照）。
  * ルールセットの TAction に含まれていなくても dispatch できる。
  * - JOIN   : state.players の空席（slot 指定があればその席）に着席する。
@@ -102,6 +114,14 @@ export interface GameRuleset<
 > {
   // ゲームの初期状態を生成する関数
   getInitialState: (options?: TOptions, rng?: IGameRNG) => TState;
+
+  /**
+   * クライアント由来のアクションの形を検証するスキーマ (オプショナル。新規ルールセットでは必ず書く)。
+   * サーバーはアクションを適用する前に `safeParse` し、通らなければ拒否する。通ったときは `data`
+   * （zod の `z.object` なら未知のキーを落とした値）をアクションとして使うので、履歴・リプレイにも
+   * 余計な項目は残らない。`playerId` / `timestamp` はサーバーが検証後に付けるのでスキーマに含めない。
+   */
+  actionSchema?: ActionSchema<TAction>;
 
   // そのアクションが現在の状態で「合法手」かどうかを判定する関数
   isValidAction: (state: TState, action: TAction) => boolean;

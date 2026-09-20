@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -507,6 +508,23 @@ export const ShogiRuleset: GameRuleset<ShogiState, ShogiAction> = {
     state.positionHistory = [positionEntry(state)];
     return state;
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("MOVE"),
+      from: z.number().int().min(0).max(80),
+      to: z.number().int().min(0).max(80),
+      promote: z.boolean().optional(),
+    }),
+    z.object({
+      type: z.literal("DROP"),
+      to: z.number().int().min(0).max(80),
+      // 持ち駒になり得るのは成っていない駒（玉を除く）。実際に持っているかは isValidAction
+      piece: z.number().int().min(PIECES.FU).max(PIECES.HI),
+    }),
+    z.object({ type: z.literal("RESIGN") }),
+    z.object({ type: z.literal("DECLARE_WIN") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

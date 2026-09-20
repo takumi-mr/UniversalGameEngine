@@ -4,10 +4,11 @@
   "main": "index.ts",
   "types": "index.ts",
   "dependencies": {
+    "@grpc/grpc-js": "^1.12.6",
+    "@grpc/proto-loader": "^0.7.13",
     "fast-json-patch": "^3.1.1",
     "riichi": "^1.2.0",
-    "@grpc/grpc-js": "^1.12.6",
-    "@grpc/proto-loader": "^0.7.13"
+    "zod": "^4.6.5"
   },
   "scripts": {
     "proto:gen": "proto-loader-gen-types --longs=String --enums=String --defaults --oneofs --grpcLib=@grpc/grpc-js --outDir=network/generated network/game.proto"

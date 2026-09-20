@@ -95,6 +95,7 @@ reduce: (state, action) => {
 ## 📝 モジュール化されたルール実装例
 
 ```ts
+import { z } from "zod";
 import { BaseGameState, BaseGameAction, GameRuleset, createSecret, Secret } from "../GameRules";
 
 // --- Types ---
@@ -120,6 +121,12 @@ export const MyModularRuleset: GameRuleset<MyState, MyAction> = {
       player2: createSecret([], ["player2"]),
     },
   }),
+
+  // クライアントから届く形の検証（サーバーが isValidAction の前に通す）。playerId / timestamp はサーバーが付ける
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("DRAW") }),
+    z.object({ type: z.literal("PLAY"), card: z.string().max(8) }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

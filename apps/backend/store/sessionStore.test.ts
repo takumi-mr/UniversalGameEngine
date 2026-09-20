@@ -214,6 +214,41 @@ describe("sessionStore", () => {
     expect(server.engine.getState().status).toBe("FINISHED");
   });
 
+  it("dispatchAction はクライアント由来のアクションを構造検査とルールセットの actionSchema で検証する", async () => {
+    const { server } = createSession("g-schema", newTicTacToe(), "tictactoe");
+    await server.commit();
+
+    // 型・範囲がスキーマに合わない（isValidAction では偶然通る値も含む）
+    expect(await server.dispatchAction("p1", { type: "PLACE", index: "0" })).toBe(false);
+    expect(await server.dispatchAction("p1", { type: "PLACE", index: 0.5 })).toBe(false);
+    expect(await server.dispatchAction("p1", { type: "PLACE", index: 9 })).toBe(false);
+    expect(await server.dispatchAction("p1", { type: "PLACE" })).toBe(false);
+    // プロトタイプ汚染キー・JSON にならない値
+    expect(
+      await server.dispatchAction("p1", JSON.parse('{"type":"PLACE","index":0,"__proto__":{}}')),
+    ).toBe(false);
+    expect(await server.dispatchAction("p1", { type: "PLACE", index: NaN })).toBe(false);
+    expect(asTTT(server.engine.getState()).board[0]).toBe(0);
+
+    // 通った手は未知のキーを落とし、playerId / timestamp はサーバーの値で記録される
+    expect(
+      await server.dispatchAction("p1", {
+        type: "PLACE",
+        index: 0,
+        extra: "x",
+        playerId: "p2",
+        timestamp: 1,
+      }),
+    ).toBe(true);
+    expect(asTTT(server.engine.getState()).board[0]).toBe(1);
+    const last = server.engine.history.at(-1)!;
+    expect(last.type).toBe("PLACE");
+    expect((last as TicTacToeAction).index).toBe(0);
+    expect(last.playerId).toBe("p1");
+    expect(last.timestamp).toBeGreaterThan(1);
+    expect("extra" in last).toBe(false);
+  });
+
   it("配信される状態にサーバーシード（prngSecret）が含まれない", async () => {
     const { server } = createSession("g-secret", newTicTacToe(), "tictactoe");
     const received: Record<string, unknown>[] = [];

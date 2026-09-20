@@ -1,4 +1,5 @@
 // packages/shared/rules/OthelloRuleset.ts
+import { z } from "zod";
 import type { GameRuleset, BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -144,6 +145,25 @@ export const OthelloRuleset: GameRuleset<OthelloState, OthelloAction, OthelloOpt
 
     return initialState;
   },
+
+  // 座標の上限は最大盤面。実際の盤面サイズとの照合は isValidAction
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("PLACE_PIECE"),
+      x: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_SIZE - 1),
+      y: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_SIZE - 1),
+      color: z.union([z.literal(1), z.literal(-1)]),
+    }),
+    z.object({ type: z.literal("RESIGN") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

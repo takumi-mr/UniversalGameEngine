@@ -1,4 +1,5 @@
 // packages/shared/rules/ChessRuleset.ts
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -377,6 +378,16 @@ export const ChessRuleset: GameRuleset<ChessState, ChessAction> = {
       }),
     ],
   }),
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("MOVE"),
+      from: z.number().int().min(0).max(63),
+      to: z.number().int().min(0).max(63),
+      promotion: z.literal(PROMOTION_PIECES).optional(),
+    }),
+    z.object({ type: z.literal("RESIGN") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;
