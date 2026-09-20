@@ -26,6 +26,8 @@ const app = express();
 app.use(express.json());
 app.use("/", roomsRoutes);
 
+const authed = () => `Bearer ${jwt.sign({ userId: "user1" }, JWT_SECRET)}`;
+
 describe("Rooms Routes", () => {
   beforeEach(async () => {
     setIoInstance(mockIo);
@@ -58,7 +60,7 @@ describe("Rooms Routes", () => {
   });
 
   test("GET / should return all rooms", async () => {
-    const response = await request(app).get("/");
+    const response = await request(app).get("/").set("Authorization", authed());
     expect(response.status).toBe(200);
     expect(response.body.rooms).toHaveLength(3);
     expect(response.body.rooms).toEqual(
@@ -82,8 +84,35 @@ describe("Rooms Routes", () => {
     expect(response.status).toBe(401);
   });
 
+  // RL_MODE は同じプロセスで走る他のテスト（grpc-rl.test.ts）が変えることがあるので、ここでは明示して復元する
+  const withRlMode = async (value: string, body: () => Promise<void>) => {
+    const saved = process.env.RL_MODE;
+    process.env.RL_MODE = value;
+    try {
+      await body();
+    } finally {
+      if (saved === undefined) delete process.env.RL_MODE;
+      else process.env.RL_MODE = saved;
+    }
+  };
+
+  test("GET / と GET /:gameType はトークンなし・無効なトークンでは 401（RL_MODE 以外）", () =>
+    withRlMode("false", async () => {
+      expect((await request(app).get("/")).status).toBe(401);
+      expect((await request(app).get("/othello")).status).toBe(401);
+      expect((await request(app).get("/").set("Authorization", "Bearer nope")).status).toBe(401);
+    }));
+
+  test("RL_MODE ではトークンなしでも部屋一覧を返す（ローカルのボット配信用）", () =>
+    withRlMode("true", async () => {
+      expect((await request(app).get("/")).status).toBe(200);
+      expect((await request(app).get("/othello")).status).toBe(200);
+      // 無効なトークンは RL_MODE でも通さない
+      expect((await request(app).get("/").set("Authorization", "Bearer nope")).status).toBe(401);
+    }));
+
   test("GET /:gameType should filter rooms by type and include seated bots", async () => {
-    const response = await request(app).get("/othello");
+    const response = await request(app).get("/othello").set("Authorization", authed());
     expect(response.status).toBe(200);
     expect(response.body.rooms).toHaveLength(2);
     expect(response.body.rooms).toEqual(

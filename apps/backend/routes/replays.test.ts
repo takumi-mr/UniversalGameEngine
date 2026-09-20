@@ -3,6 +3,8 @@
 import { expect, test, describe, beforeEach } from "bun:test";
 import request from "supertest";
 import express from "express";
+import jwt from "jsonwebtoken";
+import { JWT_SECRET } from "@engine/backend/config";
 import replaysRoutes from "@engine/backend/routes/replays";
 import {
   sessions,
@@ -23,6 +25,8 @@ const mockIo = {
 
 const app = express();
 app.use("/replays", replaysRoutes);
+
+const authed = () => `Bearer ${jwt.sign({ userId: "viewer" }, JWT_SECRET)}`;
 
 describe("Replay Routes", () => {
   beforeEach(async () => {
@@ -46,7 +50,9 @@ describe("Replay Routes", () => {
 
       // 記録はあるが、対局中は返さない
       expect(await repo.loadGameRecord("r1")).not.toBeNull();
-      expect((await request(app).get("/replays/r1")).status).toBe(404);
+      expect((await request(app).get("/replays/r1").set("Authorization", authed())).status).toBe(
+        404,
+      );
 
       // p1 が上段を揃えて終局
       for (const [player, index] of [
@@ -59,7 +65,7 @@ describe("Replay Routes", () => {
       }
       expect(server.engine.getState().status).toBe("FINISHED");
 
-      const response = await request(app).get("/replays/r1");
+      const response = await request(app).get("/replays/r1").set("Authorization", authed());
       expect(response.status).toBe(200);
       expect(response.body.gameId).toBe("r1");
       expect(response.body.finalServerSeed).toBeTruthy();
@@ -70,6 +76,15 @@ describe("Replay Routes", () => {
   });
 
   test("GET /replays/:gameId は存在しない記録に 404 を返す", async () => {
-    expect((await request(app).get("/replays/nope")).status).toBe(404);
+    expect((await request(app).get("/replays/nope").set("Authorization", authed())).status).toBe(
+      404,
+    );
+  });
+
+  test("GET /replays/:gameId はトークンなし・無効なトークンでは 401 を返す", async () => {
+    expect((await request(app).get("/replays/nope")).status).toBe(401);
+    expect(
+      (await request(app).get("/replays/nope").set("Authorization", "Bearer nope")).status,
+    ).toBe(401);
   });
 });

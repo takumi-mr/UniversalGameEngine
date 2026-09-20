@@ -1,8 +1,12 @@
 // apps/backend/routes/replays.ts
 import { Router } from "express";
+import { requireAuth } from "@engine/backend/auth/middleware";
 import { repo } from "@engine/backend/store/sessionStore";
 
 const router = Router();
+
+// /replays 配下はすべて認証が必要（終局後の記録も対局の全履歴なので、ログインユーザーにだけ返す）
+router.use(requireAuth);
 
 // 記録されたゲーム履歴（リプレイ）を取得する。
 // 記録は対局中にも REPLAY_FLUSH_SIZE 手ごとに追記されるが、初期状態（配札・サーバーシード）と

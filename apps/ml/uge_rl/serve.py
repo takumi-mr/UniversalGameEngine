@@ -6,7 +6,7 @@
 フロントエンドで「☁️ gRPC External」を選んで部屋を作ると、バックエンドは grpc_bot 種別のボットを着席させ、
 手番が来るたびに gRPC WaitForTurn ストリームへ観測・合法手・局面 (state_json) を流す。このスクリプトは
 
-  1. HTTP `GET /rooms/<game_type>` を定期的に見て、grpc_bot が着席している部屋を見つける
+  1. HTTP `GET /rooms/<game_type>` を定期的に見て、grpc_bot が着席している部屋を見つける（要ログイン。RL_MODE ではトークンなしも通る）
   2. 部屋（ボット）ごとにスレッドで WaitForTurn を張り、手番が来たらモデルで手を選んで SubmitTurn する
 
 AlphaZero 風モデルの木探索は gRPC Simulate を使うため、バックエンドが RL_MODE=true のときだけ有効。
@@ -15,7 +15,7 @@ policy head の argmax（探索なし）へ切り替える。最初から探索�
 
 通常モードのバックエンドは gRPC にも認証が要る（RL_MODE=true のときだけトークンなしで通る）。
 --username / --password（または環境変数 UGE_USERNAME / UGE_PASSWORD）でボット用アカウントを渡すと
-`POST /auth/login` でログインし、全 RPC にトークンを付ける。期限切れ（UNAUTHENTICATED）になれば再ログインする。
+`POST /auth/login` でログインし、部屋一覧の取得と全 RPC にトークンを付ける。期限切れ（UNAUTHENTICATED / 401）になれば再ログインする。
 
 登録済みボット（フロントの「ボット」画面 / POST /bots で登録し、ボットトークン `ugeb_...` を得たもの）として動かすなら
 --bot-token（または環境変数 UGE_BOT_TOKEN）を渡す。このモードでは部屋一覧のポーリングはせず、gRPC ServeBot
@@ -127,9 +127,21 @@ class ModelBotServer:
     def discover(self) -> list[tuple[str, str]]:
         """grpc_bot が着席している (game_id, player_id) の一覧を HTTP から取る。"""
         url = f"{self.http_base}/rooms/{self.game_type}"
+        headers = {}
+        token = self.token()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         try:
-            with urllib.request.urlopen(url, timeout=5) as res:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=5) as res:
                 rooms = json.load(res).get("rooms", [])
+        except urllib.error.HTTPError as err:
+            if err.code == 401:
+                # トークンの期限切れ（または未ログイン）。取り直して次のポーリングで再試行する
+                log(f"failed to list rooms ({url}): HTTP 401")
+                self.relogin()
+            else:
+                log(f"failed to list rooms ({url}): {err}")
+            return []
         except (urllib.error.URLError, TimeoutError, ValueError) as err:
             log(f"failed to list rooms ({url}): {err}")
             return []

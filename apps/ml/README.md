@@ -116,7 +116,7 @@ cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt   # =
 ```
 
 フロントエンドで将棋の「カスタムマッチ」→ 相手を **☁️ gRPC External** にして部屋を作ると、`serve` が
-`GET /rooms/<game_type>` で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
+`GET /rooms/<game_type>`（要ログイン。RL_MODE のバックエンドではトークンなしでも通る）で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
 同じゲーム種別の部屋なら何部屋でも同時に担当します（思考は 1 局ずつ直列）。
 
 | オプション                  | 既定値                                   | 説明                                                                                                  |
