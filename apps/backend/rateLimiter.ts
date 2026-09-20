@@ -4,6 +4,8 @@
 // インスタンスローカルなインメモリ計数なので、複数インスタンス構成では「インスタンス数 × limit」まで通りうる。
 // 厳密な上限ではなく、乱造・連打の抑止として使う。
 import {
+  AUTH_RATE_LIMIT,
+  AUTH_RATE_WINDOW_MS,
   CREATE_GAME_RATE_LIMIT,
   CREATE_GAME_RATE_WINDOW_MS,
   CREATE_GAME_OPTIONS_MAX_BYTES,
@@ -55,6 +57,9 @@ export const createGameLimiter = new SlidingWindowRateLimiter(
   CREATE_GAME_RATE_LIMIT,
   CREATE_GAME_RATE_WINDOW_MS,
 );
+
+/** ログイン / アカウント登録のレート制限（接続元 IP ごと） */
+export const authLimiter = new SlidingWindowRateLimiter(AUTH_RATE_LIMIT, AUTH_RATE_WINDOW_MS);
 
 /**
  * 部屋作成の options のサイズを確かめる。

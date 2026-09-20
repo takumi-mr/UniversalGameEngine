@@ -1,7 +1,7 @@
 import { Server } from "socket.io";
-import jwt from "jsonwebtoken";
 import { randomUUID } from "crypto";
-import { JWT_SECRET, isClusterMode } from "@engine/backend/config";
+import { isClusterMode } from "@engine/backend/config";
+import { verifyUserToken } from "@engine/backend/auth/token";
 import {
   sessions,
   createSession,
@@ -49,17 +49,14 @@ export const setupSocketIO = (io: Server) => {
       return next(new Error("Authentication error"));
     }
 
-    try {
-      const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-      socket.data.userId = decoded.userId;
-      console.log(
-        `[Socket Middleware] Authentication SUCCESS for ${socket.id}, User: ${decoded.userId}`,
-      );
-      next();
-    } catch (err) {
-      console.error(`[Socket Middleware] Invalid token for ${socket.id}: ${err}`);
-      next(new Error("Invalid token"));
+    const userId = typeof token === "string" ? verifyUserToken(token) : null;
+    if (!userId) {
+      console.error(`[Socket Middleware] Invalid token for ${socket.id}`);
+      return next(new Error("Invalid token"));
     }
+    socket.data.userId = userId;
+    console.log(`[Socket Middleware] Authentication SUCCESS for ${socket.id}, User: ${userId}`);
+    next();
   });
 
   io.on("connection", (socket) => {

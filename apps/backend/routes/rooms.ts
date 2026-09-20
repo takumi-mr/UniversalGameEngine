@@ -1,6 +1,5 @@
 import { Router } from "express";
-import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "@engine/backend/config";
+import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import { repo } from "@engine/backend/store/sessionStore";
 import { countRoomSockets } from "@engine/backend/network/io";
 import type { BotSpec } from "@engine/shared/stores/repository";
@@ -44,20 +43,8 @@ router.get("/", async (_req, res) => {
 });
 
 // ログインユーザーが参加しているルーム一覧
-router.get("/my", async (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ error: "No token" });
-
-  let userId: string;
-  try {
-    const token = authHeader.split(" ")[1];
-    if (!token) return res.status(401).json({ error: "No token" });
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    userId = decoded.userId;
-  } catch (err) {
-    console.error("[/rooms/my] Error:", err);
-    return res.status(401).json({ error: "Invalid token" });
-  }
+router.get("/my", requireAuth, async (_req, res) => {
+  const userId = authedUserId(res);
 
   try {
     const all = await repo.listSessions();

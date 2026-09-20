@@ -40,7 +40,7 @@ bun x prettier --check .            # フォーマット
 ```
 
 個別起動: `cd apps/backend && bun dev`（`bun --watch server.ts`, HTTP :3000 / gRPC :50051）、`cd apps/frontend && bun dev`（Vite）。
-環境変数: `REDIS_URL`, `MONGO_URL`, `JWT_SECRET`（**本番では必須**。未設定だと起動を拒否。開発では警告つきで開発用の値）, `PORT`, `GRPC_PORT`, `RL_MODE`（`.env` を Task が読み込む）。
+環境変数: `REDIS_URL`, `MONGO_URL`, `JWT_SECRET`（**本番では必須**。未設定だと起動を拒否。開発では警告つきで開発用の値）, `JWT_EXPIRES_IN`（既定 24h）, `AUTH_RATE_LIMIT`（ログイン / 登録の IP ごとの回数/分、既定 10）, `TRUST_PROXY`（プロキシの後ろで `req.ip` を正しく取る。Express の書式）, `PORT`, `GRPC_PORT`, `RL_MODE`（`.env` を Task が読み込む）。
 
 ## 3. アーキテクチャの要点（コードを触る前に知っておくこと）
 
@@ -76,6 +76,7 @@ applyWinResult?, getTimeoutAction?              // 任意
   - **リプレイ記録（`GET /replays/:gameId`）は終局するまで返さない**（`finalServerSeed` の有無で判定）。記録は対局中も追記されるが、初期状態と全アクションを生のまま持つため。観戦はリプレイではなく Socket.io の観戦（`join-game` の `asSpectator`）で行う。
   - チャットは `apps/backend/chat.ts` の `deliverChat` に集約してある（Socket.io `send-chat` / gRPC `SendChat` で同じ判定）。`private` はプレイヤーだけが送れ、宛先指定なら送信者と宛先だけ、未指定ならプレイヤー全員（`:players` ルーム / プレイヤーの gRPC ストリーム）に届く。
   - Socket.IO の在室判定は `io.in(room).fetchSockets()`（クラスタ全体）、自分のソケットだけなら `io.local`（`network/io.ts` の `countRoomSockets` / `fetchLocalSockets`）。`io.sockets.adapter.rooms` はローカルしか見えないので使わない。
+- **認証はアカウント（ID / パスワード）制**（`apps/backend/auth/`、[apps/backend/README.md](./apps/backend/README.md) の「認証」）。`POST /auth/register` / `POST /auth/login` が JWT を返し、HTTP（`requireAuth` → `authedUserId(res)`）・Socket.io（`handshake.auth.token`）・gRPC（`authorization` メタデータ）はすべて `auth/token.ts` の `verifyUserToken` で検証する（`jsonwebtoken` を直接呼ばない）。**JWT の `userId` はユーザー名**で、対局の席 ID・チャットの送信者にそのまま使われる（英数字と `_` 3〜20 文字、大文字小文字を無視して一意）。ユーザーは MongoDB `users`（テスト / RL_MODE では `InMemoryUserRepository`。テストでは `userRepo` を `InMemoryUserRepository` に絞って `clear()` する）。パスワードは `Bun.password`（argon2id）。OAuth を足すときはユーザーの `identities` とリポジトリの `findByIdentity` / `linkIdentity` を使い、`auth/service.ts` に `issueSession` を返す関数を足す。
 - リポジトリは `useInMemoryStore()`（`RL_MODE=true` または `NODE_ENV=test`）で `InMemoryDummyRepository`、それ以外は `HybridGameRepository`（Redis + MongoDB）+ Socket.IO Redis アダプタ。**インメモリ実装もロック・クリーンアップ予約・一覧を同じ契約で実装しているので、テストは repo をモックせずそのまま使う**（テストごとに `listSessions` → `deleteSession` で掃除する）。
 - 空室は 5 分で自動削除される（`scheduleRoomCleanup` → Redis ZSET に予約、各インスタンスの `startCleanupSweeper` が 15 秒ごとに回収）。長時間セッションを扱う処理は `clearRoomCleanup` / 再スケジュールを忘れない。
 

@@ -11,6 +11,7 @@ Vue 3 + Vite + TypeScript をベースとした、インタラクティブで高
 - `/src/network`: **gRPC-web** および Socket.io を統合したネットワーククライアント。
 - `/electron`: Electron メインプロセスおよび プリロードスクリプト。
 - `/src/i18n`: 多言語対応（日本語・英語など）。
+- `/src/store/auth.ts`: ログイン / アカウント登録（`POST /auth/login` / `POST /auth/register`）とトークンの保持（`localStorage` の `game_token` / `game_username`）。失敗は `AuthError { code }` で投げ、画面（`components/Login.vue`）が `auth.errors.<code>` で翻訳して表示する。ルーターの `beforeEach` はトークンの有無だけを見る（期限切れはサーバーへの接続時に 401 / `Invalid token` になるので、ログアウトして再ログイン）。
 
 ## 🛠️ 開発ガイド
 

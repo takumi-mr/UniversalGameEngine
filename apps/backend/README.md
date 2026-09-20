@@ -5,6 +5,7 @@ Bun を活用した、低レイテンシ・高並列なゲームサーバーで�
 ## 🏗️ ディレクトリ構造
 
 - `/routes`: HTTP API エンドポイント（認証、マッチメイキングなど）。
+- `/auth`: アカウント（ID / パスワード）とアクセストークン。`service.ts`（登録・ログイン）、`token.ts`（JWT）、`middleware.ts`（Express の `requireAuth`）、`MongoUserRepository` / `InMemoryUserRepository`。
 - `/socket`: Socket.io による双方向リアルタイム通信（`index.ts`: ハンドラ、`roomManager.ts`: 在室管理と空室クリーンアップ）。
 - **`grpc-server.ts`**: gRPC (Protocol Buffers) による高精度・低オーバーヘッド通信の実装。
 - `/store`: セッション管理（`sessionStore.ts`）。真実の状態はリポジトリにあり、メモリはインスタンスごとのキャッシュ。
@@ -39,10 +40,26 @@ bun x prettier --check .
 bun test                # bun:test（ルートからは `bun run test`）
 ```
 
+## 🔐 認証（アカウント登録 / ログイン）
+
+昔ながらの ID / パスワード認証。ユーザーは MongoDB の `game_platform.users` に保存され（`RL_MODE` / テストではインメモリ）、パスワードは Bun 組み込みの `Bun.password`（argon2id）でハッシュ化する。
+
+| エンドポイント                               | 内容                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/register { username, password }` | アカウントを作り、そのままログイン状態の `{ token, userId }` を返す（201）。ユーザー名の重複は 409 `USERNAME_TAKEN`        |
+| `POST /auth/login { username, password }`    | `{ token, userId }`（200）。ユーザー名の大文字小文字は問わない。失敗はユーザーの有無にかかわらず 401 `INVALID_CREDENTIALS` |
+| `GET /auth/me`（Bearer）                     | `{ userId, createdAt }`。アカウントが消えていれば 401 `ACCOUNT_NOT_FOUND`                                                  |
+
+- **エラーは `{ error, code }`**。`code`（`USERNAME_INVALID` / `USERNAME_RESERVED` / `USERNAME_TAKEN` / `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG` / `INVALID_CREDENTIALS` / `RATE_LIMITED`）はフロントの i18n（`auth.errors.<code>`）に対応する。
+- **ユーザー名 = プレイヤー ID**。JWT の `userId` はユーザー名で、対局の席（`state.players`）・チャットの送信者・`/rooms/my` の判定にそのまま使われる。ユーザー名は英数字とアンダースコア 3〜20 文字、大文字小文字を無視して一意（`usernameLower` の unique index）、変更不可。`spectator` / `anonymous` / `bot_*` はサーバー内部の ID と衝突するので登録できない（`auth/password.ts`）。パスワードは 8〜128 文字。
+- **トークンの検証は `auth/token.ts` の `verifyUserToken` に集約**。HTTP は `auth/middleware.ts` の `requireAuth`（`res.locals.userId` → `authedUserId(res)`）、Socket.io は接続時の `handshake.auth.token`、gRPC は `authorization` メタデータで同じ関数を通す。有効期限は `JWT_EXPIRES_IN`（既定 24h）。トークンはステートレスで、失効させるにはアカウントを消すか `JWT_SECRET` を変える。
+- **レート制限**: `/auth/login` と `/auth/register` は接続元 IP ごとに `AUTH_RATE_LIMIT`（既定 10 回/分、インスタンスローカル）。超えると 429 `RATE_LIMITED`。ロードバランサの後ろでは `TRUST_PROXY` を設定しないと接続元 IP が全員同じになる。
+- **OAuth を足すとき**: ユーザーには `identities: [{ provider, subject }]` があり、リポジトリに `findByIdentity` / `linkIdentity` がある。プロバイダの検証後に `findByIdentity` → なければ `createUser({ passwordHash: null, identities })`（ユーザー名はそのとき決めさせる）→ `issueSession(user)` で同じトークンを返す関数を `auth/service.ts` に足し、`AuthProvider` に provider 名を追加する。パスワードを持たないユーザーは `/auth/login` では弾かれる。
+
 ## 🔌 リアルタイム通信 (WebSockets)
 
 ゲームの更新は `UniversalEngine` を通じて処理され、`/socket` 配下のハンドラーによって全プレイヤーにブロードキャストされます。
-認証が必要なアクションについては、JWTによる保護が適用されます。
+Socket.io の接続には `auth.token` にログインで得た JWT が必要です。
 
 ## 🧩 ステートレス構成（複数インスタンス）
 
