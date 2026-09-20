@@ -174,3 +174,100 @@ describe("DaifugoRuleset ローカルルール（feature flag）", () => {
     });
   });
 });
+
+describe("DaifugoRuleset 手札の照合（マルチセット）", () => {
+  test("手札に 1 枚しかないカードを重複指定しても出せない（同ランクの水増しで革命を起こせない）", () => {
+    const state = stateWithHands({
+      p1: ["5H", "3S", "3D"],
+      p2: [],
+      p3: [],
+      p4: [],
+    });
+
+    // 手札は 5H を 1 枚しか持っていないのに、3 枚あるかのように指定
+    expect(
+      DaifugoRuleset.isValidAction(state, {
+        type: "PLAY",
+        playerId: "p1",
+        cards: ["5H", "5H", "5H"],
+      }),
+    ).toBe(false);
+  });
+
+  test("場のスリーカードに、手札 1 枚の水増しトリプルで勝てない", () => {
+    const state = stateWithHands(
+      {
+        p1: ["5H", "3S", "3D"],
+        p2: [],
+        p3: [],
+        p4: [],
+      },
+      { tableCards: ["4S", "4H", "4D"] },
+    );
+
+    expect(
+      DaifugoRuleset.isValidAction(state, {
+        type: "PLAY",
+        playerId: "p1",
+        cards: ["5H", "5H", "5H"],
+      }),
+    ).toBe(false);
+  });
+
+  test("kakumei 有効時、手札 1 枚の水増し 4 枚出しでは革命を起こせない", () => {
+    const state = stateWithHands(
+      {
+        p1: ["5H", "3S", "3D", "3C"],
+        p2: [],
+        p3: [],
+        p4: [],
+      },
+      { kakumei: true },
+    );
+
+    expect(
+      DaifugoRuleset.isValidAction(state, {
+        type: "PLAY",
+        playerId: "p1",
+        cards: ["5H", "5H", "5H", "5H"],
+      }),
+    ).toBe(false);
+  });
+
+  test("直接 reduce を呼んでも、水増し分は手札から余分に削られない（防御的なフォールバック）", () => {
+    const state = stateWithHands({
+      p1: ["5H", "3S", "3D"],
+      p2: [],
+      p3: [],
+      p4: [],
+    });
+
+    // isValidAction をバイパスして reduce を直接呼んでも、存在しない枚数ぶんの削除は起きない
+    const next = DaifugoRuleset.reduce(state, {
+      type: "PLAY",
+      playerId: "p1",
+      cards: ["5H", "5H", "5H"],
+    });
+    expect(next.hands.p1.value).toEqual(["5H", "3S", "3D"]);
+  });
+
+  test("ジョーカーは 2 枚とも持っていれば正当に 2 枚出しできる（マルチセット照合の健全性）", () => {
+    const state = stateWithHands({
+      p1: ["JR", "JR", "3S"],
+      p2: [],
+      p3: [],
+      p4: [],
+    });
+
+    expect(
+      DaifugoRuleset.isValidAction(state, { type: "PLAY", playerId: "p1", cards: ["JR", "JR"] }),
+    ).toBe(true);
+
+    const next = DaifugoRuleset.reduce(state, {
+      type: "PLAY",
+      playerId: "p1",
+      cards: ["JR", "JR"],
+    });
+    expect(next.hands.p1.value).toEqual(["3S"]);
+  });
+});

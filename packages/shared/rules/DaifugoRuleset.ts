@@ -96,6 +96,21 @@ function triggersKakumei(cards: Card[]): boolean {
   return cards.length >= 4 && evaluatePlay(cards) !== null;
 }
 
+/**
+ * 手札からカードを 1 枚ずつ（マルチセットとして）取り除く。手札に無い枚数を要求されたら undefined
+ * （`hand.includes` で 1 枚あるかだけを見ると、同じカードを重複指定して実際の所持枚数を超えて出せてしまう。
+ * mahjong の removeTiles と同じ方式）
+ */
+function removeCards(hand: Card[], cards: Card[]): Card[] | undefined {
+  const rest = [...hand];
+  for (const c of cards) {
+    const index = rest.indexOf(c);
+    if (index < 0) return undefined;
+    rest.splice(index, 1);
+  }
+  return rest;
+}
+
 // ジョーカー2枚を含む54枚のデッキ（未シャッフル）
 export function buildFullDeck(): Card[] {
   const suits = ["S", "H", "D", "C"];
@@ -192,11 +207,9 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
     if (action.type === "PLAY") {
       const playCards = action.cards || [];
 
-      // そもそも手札にそのカードを持っているか？
+      // そもそも手札にそのカードを（指定された枚数ぶん）持っているか？ 同じカードの重複指定は弾く
       const hand = state.hands[pId]?.value || [];
-      for (const c of playCards) {
-        if (!hand.includes(c)) return false;
-      }
+      if (removeCards(hand, playCards) === undefined) return false;
 
       const playEvaluation = evaluatePlay(playCards);
       if (!playEvaluation) return false;
@@ -226,8 +239,10 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
     if (action.type === "PLAY") {
       const playCards = action.cards!;
 
-      // 手札からカードを削除
-      const newHand = newState.hands[pId].value.filter((c) => !playCards.includes(c));
+      // 手札からカードを削除（枚数ぶんだけ。isValidAction で検証済みだが、直接 reduce を呼ぶ
+      // テスト等のために手札に無ければ何もしない = 保守的に全カードを残す）
+      const newHand =
+        removeCards(newState.hands[pId].value, playCards) ?? newState.hands[pId].value;
       newState.hands[pId] = createSecret(
         newHand,
         [pId],
