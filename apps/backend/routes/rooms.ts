@@ -1,10 +1,18 @@
 import { Router } from "express";
-import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
+import {
+  authedUserId,
+  requireAuth,
+  requireAuthOrRlAnonymous,
+} from "@engine/backend/auth/middleware";
 import { repo } from "@engine/backend/store/sessionStore";
 import { countRoomSockets } from "@engine/backend/network/io";
 import type { BotSpec } from "@engine/shared/stores/repository";
 
 const router = Router();
+
+// /rooms 配下はすべて認証が必要。部屋一覧（`/`, `/:gameType`）は RL_MODE のときだけトークンなしも通す
+// （ローカルのボット配信 serve.py がログインせずにポーリングするため。gRPC と同じ規則）。`/my` は常にログイン必須
+router.use(requireAuthOrRlAnonymous);
 
 interface RoomSummary {
   id: string;

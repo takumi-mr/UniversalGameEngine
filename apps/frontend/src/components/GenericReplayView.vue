@@ -61,6 +61,7 @@ import type { ReplayStepEvent } from "@/components/replayEvents";
 import { getReplayComponent } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
+import { useAuthStore } from "@/store/auth";
 import { gameRegistry } from "@engine/shared/GameRegistry";
 import type {
   GameRecord,
@@ -128,7 +129,9 @@ const fetchGameRecord = async (id: string) => {
   loading.value = true;
   errorMsg.value = "";
   try {
-    const response = await fetch(`${API_BASE_URL}/replays/${id}`);
+    const response = await fetch(`${API_BASE_URL}/replays/${id}`, {
+      headers: { Authorization: `Bearer ${useAuthStore().token ?? ""}` },
+    });
     if (!response.ok) {
       if (response.status === 404) {
         throw new Error("Game record not found on server.");
