@@ -65,8 +65,9 @@ describe("CyberStrikeRuleset: 開始とプレイヤー配置", () => {
     expect(s.tick).toBe(10);
   });
 
-  it("RESET は着席者が終局後（または進行中）に新しい試合を始める", () => {
+  it("RESET は着席者が終局後にだけ新しい試合を始める（進行中は不可）", () => {
     let state = started();
+    expect(CyberStrikeRuleset.isValidAction(state, { type: "RESET", playerId: "bob" })).toBe(false);
     state.playersData.alice.hp = 0;
     state.status = "FINISHED";
     expect(CyberStrikeRuleset.isValidAction(state, { type: "RESET", playerId: "zed" })).toBe(false);
@@ -222,6 +223,33 @@ describe("CyberStrikeRuleset: 時刻駆動", () => {
     expect(state.tick).toBe(17);
     state = CyberStrikeRuleset.reduce(state, { type: "TICK", tick: 5 });
     expect(state.tick).toBe(17);
+  });
+
+  it("クライアント由来のアクションは tick を受け取らず、input は -1..1 の有限数だけを通す", () => {
+    const engine = new UniversalEngine(CyberStrikeRuleset, {
+      clientSeed: "c",
+      serverSeed: "s",
+      players: { 1: "alice", 2: "bob" },
+    });
+    // tick は落とされる（timestamp 駆動になるので早送りできない）
+    const tick = engine.validateClientAction({ type: "TICK", tick: 90 });
+    expect(tick).toEqual({ ok: true, action: { type: "TICK" } });
+    const input = engine.validateClientAction({
+      type: "INPUT",
+      seq: 1,
+      tick: 90,
+      input: { moveX: 1, moveY: 0 },
+    });
+    expect(input.ok && "tick" in input.action).toBe(false);
+
+    const rejected = (value: unknown) =>
+      !engine.validateClientAction({ type: "INPUT", input: { moveX: value, moveY: 0 } }).ok;
+    expect(rejected({})).toBe(true);
+    expect(rejected("1")).toBe(true);
+    expect(rejected(NaN)).toBe(true);
+    expect(rejected(Infinity)).toBe(true);
+    expect(rejected(2)).toBe(true);
+    expect(rejected(0.5)).toBe(false);
   });
 
   it("長く放置されていたら上限まで追いつき、開始時刻をずらして以後は正常に進む", () => {
