@@ -11,6 +11,10 @@ import type {
   BatchSimulateResponse__Output as _universal_game_engine_BatchSimulateResponse__Output,
 } from "../universal_game_engine/BatchSimulateResponse";
 import type {
+  BotTurn as _universal_game_engine_BotTurn,
+  BotTurn__Output as _universal_game_engine_BotTurn__Output,
+} from "../universal_game_engine/BotTurn";
+import type {
   ChatMessage as _universal_game_engine_ChatMessage,
   ChatMessage__Output as _universal_game_engine_ChatMessage__Output,
 } from "../universal_game_engine/ChatMessage";
@@ -46,6 +50,10 @@ import type {
   ResetGameResponse as _universal_game_engine_ResetGameResponse,
   ResetGameResponse__Output as _universal_game_engine_ResetGameResponse__Output,
 } from "../universal_game_engine/ResetGameResponse";
+import type {
+  ServeBotRequest as _universal_game_engine_ServeBotRequest,
+  ServeBotRequest__Output as _universal_game_engine_ServeBotRequest__Output,
+} from "../universal_game_engine/ServeBotRequest";
 import type {
   SimulateRequest as _universal_game_engine_SimulateRequest,
   SimulateRequest__Output as _universal_game_engine_SimulateRequest__Output,
@@ -281,6 +289,25 @@ export interface GameServiceClient extends grpc.Client {
     callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
   ): grpc.ClientUnaryCall;
 
+  ServeBot(
+    argument: _universal_game_engine_ServeBotRequest,
+    metadata: grpc.Metadata,
+    options?: grpc.CallOptions,
+  ): grpc.ClientReadableStream<_universal_game_engine_BotTurn__Output>;
+  ServeBot(
+    argument: _universal_game_engine_ServeBotRequest,
+    options?: grpc.CallOptions,
+  ): grpc.ClientReadableStream<_universal_game_engine_BotTurn__Output>;
+  serveBot(
+    argument: _universal_game_engine_ServeBotRequest,
+    metadata: grpc.Metadata,
+    options?: grpc.CallOptions,
+  ): grpc.ClientReadableStream<_universal_game_engine_BotTurn__Output>;
+  serveBot(
+    argument: _universal_game_engine_ServeBotRequest,
+    options?: grpc.CallOptions,
+  ): grpc.ClientReadableStream<_universal_game_engine_BotTurn__Output>;
+
   Simulate(
     argument: _universal_game_engine_SimulateRequest,
     metadata: grpc.Metadata,
@@ -469,6 +496,11 @@ export interface GameServiceHandlers extends grpc.UntypedServiceImplementation {
     _universal_game_engine_CommonResponse
   >;
 
+  ServeBot: grpc.handleServerStreamingCall<
+    _universal_game_engine_ServeBotRequest__Output,
+    _universal_game_engine_BotTurn
+  >;
+
   Simulate: grpc.handleUnaryCall<
     _universal_game_engine_SimulateRequest__Output,
     _universal_game_engine_SimulateResponse
@@ -525,6 +557,12 @@ export interface GameServiceDefinition extends grpc.ServiceDefinition {
     _universal_game_engine_CommonResponse,
     _universal_game_engine_ChatMessage__Output,
     _universal_game_engine_CommonResponse__Output
+  >;
+  ServeBot: MethodDefinition<
+    _universal_game_engine_ServeBotRequest,
+    _universal_game_engine_BotTurn,
+    _universal_game_engine_ServeBotRequest__Output,
+    _universal_game_engine_BotTurn__Output
   >;
   Simulate: MethodDefinition<
     _universal_game_engine_SimulateRequest,

@@ -5,6 +5,7 @@ Bun を活用した、低レイテンシ・高並列なゲームサーバーで�
 ## 🏗️ ディレクトリ構造
 
 - `/routes`: HTTP API エンドポイント（認証、マッチメイキングなど）。
+- `/bots`: 登録済みボット（所有者・公開範囲・ボットトークン・オンライン状態・切断時の猶予つき離席）。`service.ts` / `presence.ts` / `HybridBotRepository`（Mongo + Redis）/ `InMemoryBotRepository`。
 - `/auth`: アカウント（ID / パスワード）とアクセストークン。`service.ts`（登録・ログイン）、`token.ts`（JWT）、`middleware.ts`（Express の `requireAuth`）、`MongoUserRepository` / `InMemoryUserRepository`。
 - `/socket`: Socket.io による双方向リアルタイム通信（`index.ts`: ハンドラ、`roomManager.ts`: 在室管理と空室クリーンアップ）。
 - **`grpc-server.ts`**: gRPC (Protocol Buffers) による高精度・低オーバーヘッド通信の実装。
@@ -55,6 +56,28 @@ bun test                # bun:test（ルートからは `bun run test`）
 - **トークンの検証は `auth/token.ts` の `verifyUserToken` に集約**。HTTP は `auth/middleware.ts` の `requireAuth`（`res.locals.userId` → `authedUserId(res)`）、Socket.io は接続時の `handshake.auth.token`、gRPC は `authorization: Bearer <token>` メタデータで同じ関数を通す。**gRPC はトークンなしを `RL_MODE=true` のときだけ `anonymous` として通す**（学習ループ・ローカルのボット配信用）。それ以外では `CreateGame` / `DispatchAction` / `SendChat` / `StreamEvents` / `WaitForTurn` / `SubmitTurn` のすべてが `UNAUTHENTICATED` になる（RL 専用 RPC は従来どおり `PERMISSION_DENIED`）。有効期限は `JWT_EXPIRES_IN`（既定 24h）。トークンはステートレスで、失効させるにはアカウントを消すか `JWT_SECRET` を変える。
 - **レート制限**: `/auth/login` と `/auth/register` は接続元 IP ごとに `AUTH_RATE_LIMIT`（既定 10 回/分、インスタンスローカル）。超えると 429 `RATE_LIMITED`。ロードバランサの後ろでは `TRUST_PROXY` を設定しないと接続元 IP が全員同じになる。
 - **OAuth を足すとき**: ユーザーには `identities: [{ provider, subject }]` があり、リポジトリに `findByIdentity` / `linkIdentity` がある。プロバイダの検証後に `findByIdentity` → なければ `createUser({ passwordHash: null, identities })`（ユーザー名はそのとき決めさせる）→ `issueSession(user)` で同じトークンを返す関数を `auth/service.ts` に足し、`AuthProvider` に provider 名を追加する。パスワードを持たないユーザーは `/auth/login` では弾かれる。
+
+## 🤖 登録済みボット（`bots/`）
+
+外部プロセスのボットを「ユーザーが所有する登録済みエンティティ」として扱う仕組み。従来の **gRPC External 席**（`playersConfig` の `"grpc_bot"`。認証済みなら誰でも `WaitForTurn` / `SubmitTurn` で操作できる）はそのまま残し、登録済みボットは別枠。
+
+| エンドポイント（要ログイン）                  | 内容                                                                                                                                    |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /bots { name, gameTypes, visibility? }` | 登録 → 201 `{ bot, token }`。**ボットトークン（`ugeb_...`）はこのとき 1 回だけ返す**（サーバーには SHA-256 だけ残る）。既定は `private` |
+| `GET /bots?gameType=`                         | 部屋作成時に選べるボット = 公開ボット + 自分のボット。`online` / `mine` 付き                                                            |
+| `GET /bots/mine`                              | 自分のボット                                                                                                                            |
+| `PATCH /bots/:id`                             | `name` / `gameTypes` / `visibility` の更新（所有者のみ）                                                                                |
+| `POST /bots/:id/token`                        | トークン再発行（古いものは即無効。所有者のみ）                                                                                          |
+| `DELETE /bots/:id`                            | 削除（所有者のみ）                                                                                                                      |
+
+- **gameTypes はテンソルアダプタのあるゲームだけ**（othello / shogi / chess / go 系）。gRPC ボットは観測テンソル / 行動 ID で指すので、アダプタのないゲームには手番が届かない。
+- **ボットトークンは gRPC のボット用 RPC 専用**（`ServeBot` / `WaitForTurn` / `SubmitTurn`）。`CreateGame` 等のユーザー用 RPC に使うと `PERMISSION_DENIED`。`authenticate` は `ugeb_` で始まるトークンをボットとして引き、それ以外を JWT として検証する（`Principal { userId, botId? }`）。
+- **`ServeBot`（サーバーストリーム）**: ボットトークンで開くと、そのボットが着席している**全部屋**の手番が `BotTurn { game_id, game_type, player_id, state_tensor, legal_action_ids, state_json }` で届く（部屋一覧のポーリング不要）。接続時点で既に手番の部屋があれば改めて送る。指すのは従来どおり `SubmitTurn`。
+- **オンライン状態**: `ServeBot` が生きている間、ストリームを持つインスタンスが Redis の `bot:online:{botId}`（TTL `BOT_PRESENCE_TTL_MS`、既定 30 秒）を `BOT_PRESENCE_REFRESH_MS` ごとに延長する（`bots/presence.ts`）。インスタンスごと落ちても TTL で消える。gRPC サーバーの keepalive（30 秒）で黙って消えたクライアントも `cancelled` になる。
+- **切断時は猶予つきで離席**: ストリームが閉じると印を消し、`bot:forfeit` ZSET に `BOT_OFFLINE_GRACE_MS`（既定 60 秒）後の離席を予約する。各インスタンスの `startBotForfeitSweeper` が期限の来た予約を回収し、まだオフラインならそのボットが着席している全部屋で組み込み `LEAVE`（対局中なら敗北、開始前なら席を空ける）。猶予内に再接続すれば予約は取り消される。**人間の Socket 切断は `LEAVE` しない**（再接続できる）ので、ボットだけがこの扱い。
+- **部屋作成での指定**: `playersConfig` に `"bot:<uuid>"` を入れる（`gameOptions.ts` の `registeredBotIdOf`）。`socket/index.ts` は着席前に `resolveBotForSeat` で存在・公開範囲（`private` は所有者のみ）・対応ゲーム・オンラインを確かめ、だめなら `error-message`（`BOT_NOT_FOUND` / `BOT_PRIVATE` / `BOT_UNSUPPORTED_GAME` / `BOT_OFFLINE`）を返して部屋を作らない。着席した席は `BotSpec { aiType: "grpc_bot", name: ボット名, botId }`。
+- **オーナー確認**: `BotSpec.botId` のある席は、そのボットのトークンでしか `WaitForTurn` / `SubmitTurn` できない（所有者本人の JWT でも不可）。`botId` のない gRPC External 席は認証済みなら誰でも。
+- 同時に受ける対局数の上限は設けない（ボットはステートレスに現在の局面から手を選ぶだけ）。1 ユーザーの登録数は `BOTS_PER_USER_LIMIT`（既定 20）。
 
 ## 🔌 リアルタイム通信 (WebSockets)
 

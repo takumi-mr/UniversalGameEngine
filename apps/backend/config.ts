@@ -79,6 +79,26 @@ export const AUTH_RATE_WINDOW_MS = 60 * 1000;
  */
 export const TRUST_PROXY: string | undefined = process.env.TRUST_PROXY || undefined;
 
+/**
+ * 登録済みボットのオンライン印（Redis）の TTL と、ServeBot ストリームを持つインスタンスがそれを延長する間隔。
+ * インスタンスごと落ちても TTL で自然に消える。
+ */
+export const BOT_PRESENCE_TTL_MS = Math.max(
+  1000,
+  Number(process.env.BOT_PRESENCE_TTL_MS) || 30_000,
+);
+export const BOT_PRESENCE_REFRESH_MS = Math.max(
+  500,
+  Number(process.env.BOT_PRESENCE_REFRESH_MS) || Math.floor(BOT_PRESENCE_TTL_MS / 3),
+);
+/**
+ * ボットの ServeBot ストリームが切れてから、着席中の部屋を離席（対局中なら敗北）させるまでの猶予。
+ * プロセスの再起動や瞬断で全対局を落とさないため。再接続すれば予約は取り消される。
+ */
+export const BOT_OFFLINE_GRACE_MS = Math.max(0, Number(process.env.BOT_OFFLINE_GRACE_MS) || 60_000);
+/** 1 ユーザーが登録できるボットの上限 */
+export const BOTS_PER_USER_LIMIT = Math.max(1, Number(process.env.BOTS_PER_USER_LIMIT) || 20);
+
 /** 部屋作成時にクライアントから受け取る options（JSON）のサイズ上限（バイト） */
 export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(
   1,

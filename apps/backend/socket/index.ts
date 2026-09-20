@@ -21,7 +21,9 @@ import {
 import { streamManager } from "@engine/backend/network/StreamManager";
 import { setIoInstance, onClusterEvent } from "@engine/backend/network/io";
 import { isBotType } from "@engine/backend/ai/botFactory";
-import { sanitizeCreateOptions } from "@engine/backend/gameOptions";
+import { registeredBotIdOf, sanitizeCreateOptions } from "@engine/backend/gameOptions";
+import { resolveBotForSeat } from "@engine/backend/bots/service";
+import type { BotRecord } from "@engine/backend/bots/types";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
 import { deliverChat } from "@engine/backend/chat";
 
@@ -29,9 +31,7 @@ import { deliverChat } from "@engine/backend/chat";
 const setupClusterHandlers = () => {
   onClusterEvent("uge:state-changed", ({ gameId, action }) => onRemoteStateChanged(gameId, action));
   onClusterEvent("uge:session-deleted", ({ gameId }) => dropLocalSession(gameId));
-  onClusterEvent("uge:bot-turn", ({ gameId, playerId, stateTensor, legalActionIds, stateJson }) =>
-    streamManager.notifyBotTurn(gameId, playerId, stateTensor, legalActionIds, stateJson),
-  );
+  onClusterEvent("uge:bot-turn", (turn) => streamManager.notifyBotTurn(turn));
 };
 
 export const setupSocketIO = (io: Server) => {
@@ -102,6 +102,22 @@ export const setupSocketIO = (io: Server) => {
         const normalizedType = normalizeGameType(type);
         // クライアントの options は許可リストを通す（serverSeed や initialScores 等は捨てる）
         const options = sanitizeCreateOptions(normalizedType, rawOptions);
+
+        // 登録済みボット（`bot:<id>`）は席に着かせる前に、存在・公開範囲・対応ゲーム・オンラインを確かめる
+        const registeredBots = new Map<number, BotRecord>();
+        const playersConfig = options.playersConfig as string[] | undefined;
+        for (const [i, slotType] of (playersConfig ?? []).entries()) {
+          const botId = registeredBotIdOf(slotType);
+          if (!botId) continue;
+          const resolved = await resolveBotForSeat(botId, userId, normalizedType);
+          if ("error" in resolved) {
+            console.warn(`[Socket] Bot ${botId} unavailable for ${userId}: ${resolved.error}`);
+            socket.emit("error-message", `Bot is unavailable (${resolved.error})`);
+            return;
+          }
+          registeredBots.set(i, resolved.bot);
+        }
+
         const engine = new UniversalEngine(def.ruleset, options);
         const { server } = createSession(gameId, engine, normalizedType);
 
@@ -109,15 +125,20 @@ export const setupSocketIO = (io: Server) => {
         const state = engine.getState();
         if (state.players) {
           const slotKeys = Object.keys(state.players);
-          // playersConfig: スロットごとの種別配列 (例: ['human', 'random', 'minimax'])
-          const playersConfig = options.playersConfig as string[] | undefined;
+          // playersConfig: スロットごとの種別配列 (例: ['human', 'random', 'minimax', 'bot:<uuid>'])
 
-          const seatBot = (slotKey: string, aiType: string, idx: number) => {
+          const seatBot = (slotKey: string, slotType: string, idx: number) => {
+            // 登録済みボットは gRPC ボットの席として着席させ、BotSpec.botId でオーナー確認できるようにする
+            const registered = registeredBots.get(idx);
+            const aiType = registered ? "grpc_bot" : slotType;
             if (!isBotType(aiType)) return;
             const botId = `bot_${idx}_` + Math.random().toString(36).substring(7);
             // 着席はエンジンの組み込み JOIN（history に記録される）
             engine.dispatch({ type: "JOIN", playerId: botId, slot: slotKey });
-            if (server.addBot({ playerId: botId, aiType, name: `${aiType} ${idx}` })) {
+            const spec = registered
+              ? { playerId: botId, aiType, name: registered.name, botId: registered.id }
+              : { playerId: botId, aiType, name: `${aiType} ${idx}` };
+            if (server.addBot(spec)) {
               console.log(`[AI] Spawned ${aiType} ${botId} in slot ${slotKey} for game ${gameId}`);
             }
           };

@@ -14,6 +14,7 @@ export interface ProtoGrpcType {
   universal_game_engine: {
     BatchSimulateRequest: MessageTypeDefinition;
     BatchSimulateResponse: MessageTypeDefinition;
+    BotTurn: MessageTypeDefinition;
     ChatMessage: MessageTypeDefinition;
     CommonResponse: MessageTypeDefinition;
     CreateGameRequest: MessageTypeDefinition;
@@ -31,6 +32,7 @@ export interface ProtoGrpcType {
     JoinSuccess: MessageTypeDefinition;
     ResetGameRequest: MessageTypeDefinition;
     ResetGameResponse: MessageTypeDefinition;
+    ServeBotRequest: MessageTypeDefinition;
     SimulateRequest: MessageTypeDefinition;
     SimulateResponse: MessageTypeDefinition;
     StepRequest: MessageTypeDefinition;

@@ -16,6 +16,11 @@ policy head の argmax（探索なし）へ切り替える。最初から探索�
 通常モードのバックエンドは gRPC にも認証が要る（RL_MODE=true のときだけトークンなしで通る）。
 --username / --password（または環境変数 UGE_USERNAME / UGE_PASSWORD）でボット用アカウントを渡すと
 `POST /auth/login` でログインし、全 RPC にトークンを付ける。期限切れ（UNAUTHENTICATED）になれば再ログインする。
+
+登録済みボット（フロントの「ボット」画面 / POST /bots で登録し、ボットトークン `ugeb_...` を得たもの）として動かすなら
+--bot-token（または環境変数 UGE_BOT_TOKEN）を渡す。このモードでは部屋一覧のポーリングはせず、gRPC ServeBot
+ストリーム 1 本でこのボットが着席した全部屋の手番を受け取る。ストリームが生きている間はオンライン扱いになり、
+部屋作成画面の選択肢に出る（切れると猶予の後に着席中の部屋から離席させられるので、落ちたら自動で再接続する）。
 """
 
 from __future__ import annotations
@@ -185,6 +190,65 @@ class ModelBotServer:
         except AuthError as err:
             log(f"re-login failed: {err}")
 
+    # ------------------------------------------------------------------ 登録済みボット（ServeBot）
+    def _play_turn(self, env: GrpcGameEnv, turn) -> None:
+        game_id, player_id = turn.game_id, turn.player_id
+        legal = np.asarray(turn.legal_action_ids, dtype=np.int64)
+        if legal.size == 0:
+            return
+        obs = np.asarray(turn.state_tensor, dtype=np.float32)
+        t0 = time.time()
+        try:
+            action = self.choose(obs, legal, turn.state_json, player_id, env)
+            res = env.stub.SubmitTurn(
+                game_pb2.SubmitTurnRequest(game_id=game_id, player_id=player_id, action_id=int(action)),
+                timeout=env.rpc_timeout,
+            )
+            log(
+                f"{game_id}/{player_id}: action={action} legal={legal.size} "
+                f"sims={self.simulations} {time.time() - t0:.1f}s -> {res.message}"
+            )
+        except grpc.RpcError as err:
+            log(f"{game_id}/{player_id}: SubmitTurn failed ({err.code().name}: {err.details()})")
+        except Exception as err:  # noqa: BLE001
+            log(f"{game_id}/{player_id}: error: {err!r}")
+
+    def run_registered(self, bot_token: str) -> None:
+        """登録済みボットとして ServeBot ストリームで手番を受け取る。切れたら再接続する（トークンが無効なら終了）。"""
+        log(
+            f"game={self.game_type} agent={type(self.agent).__name__} sims={self.simulations} "
+            f"grpc={self.grpc_address} mode=registered-bot"
+        )
+        backoff = 1.0
+        while True:
+            env = GrpcGameEnv(self.grpc_address, game_type=self.game_type, token=bot_token)
+            try:
+                env.connect()
+                call = env.stub.ServeBot(game_pb2.ServeBotRequest())
+                log("ServeBot connected — online; waiting for turns...")
+                backoff = 1.0
+                for turn in call:
+                    if normalize_game_type(turn.game_type) != self.game_type:
+                        log(
+                            f"{turn.game_id}/{turn.player_id}: skipping {turn.game_type} turn "
+                            f"(this process serves {self.game_type}; register the bot only for games it can play)"
+                        )
+                        continue
+                    # 部屋ごとに並行して受け、思考は _think_lock で 1 局ずつ
+                    threading.Thread(target=self._play_turn, args=(env, turn), daemon=True).start()
+                log("ServeBot stream ended")
+            except grpc.RpcError as err:
+                if err.code() in (grpc.StatusCode.UNAUTHENTICATED, grpc.StatusCode.PERMISSION_DENIED):
+                    log(f"ServeBot rejected ({err.code().name}: {err.details()}); check --bot-token")
+                    sys.exit(1)
+                log(f"ServeBot disconnected ({err.code().name}: {err.details()}); reconnecting in {backoff:.0f}s")
+            except Exception as err:  # noqa: BLE001
+                log(f"ServeBot error: {err!r}; reconnecting in {backoff:.0f}s")
+            finally:
+                env.close()
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 30.0)
+
     # ------------------------------------------------------------------ メインループ
     def run(self) -> None:
         log(
@@ -220,6 +284,7 @@ def main() -> None:
     p.add_argument("--game-id", default=None, help="この部屋だけを担当する（省略時は同じゲーム種別の全部屋）")
     p.add_argument("--username", default=os.environ.get("UGE_USERNAME"), help="ボット用アカウント（既定: 環境変数 UGE_USERNAME）。通常モードのバックエンドでは必須")
     p.add_argument("--password", default=os.environ.get("UGE_PASSWORD"), help="ボット用アカウントのパスワード（既定: 環境変数 UGE_PASSWORD）")
+    p.add_argument("--bot-token", default=os.environ.get("UGE_BOT_TOKEN"), help="登録済みボットのトークン ugeb_...（既定: 環境変数 UGE_BOT_TOKEN）。指定すると ServeBot モードで動く")
     p.add_argument("--device", default=None)
     args = p.parse_args()
     if bool(args.username) != bool(args.password):
@@ -241,7 +306,10 @@ def main() -> None:
         credentials=(args.username, args.password) if args.username else None,
     )
     try:
-        server.run()
+        if args.bot_token:
+            server.run_registered(args.bot_token)
+        else:
+            server.run()
     except AuthError as err:
         log(f"login failed: {err}")
         sys.exit(1)

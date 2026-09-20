@@ -11,9 +11,11 @@ import authRoutes from "@engine/backend/routes/auth";
 import roomsRoutes from "@engine/backend/routes/rooms";
 import gameRoutes from "@engine/backend/routes/game";
 import replaysRoutes from "@engine/backend/routes/replays";
+import botsRoutes from "@engine/backend/routes/bots";
 import { setupSocketIO } from "@engine/backend/socket";
 import { startCleanupSweeper } from "@engine/backend/socket/roomManager";
 import { startDeadlineSweeper } from "@engine/backend/store/deadlineSweeper";
+import { startBotForfeitSweeper } from "@engine/backend/bots/presence";
 import { startGrpcServer } from "@engine/backend/grpc-server";
 import { INSTANCE_ID } from "@engine/backend/network/io";
 
@@ -38,6 +40,7 @@ app.use("/auth", authRoutes);
 app.use("/rooms", roomsRoutes);
 app.use("/game", gameRoutes);
 app.use("/replays", replaysRoutes);
+app.use("/bots", botsRoutes);
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
@@ -66,6 +69,8 @@ setupSocketIO(io);
 const stopCleanupSweeper = startCleanupSweeper();
 // 手番の締切（予約はストアにあるので、どのインスタンスが拾ってもよい）
 const stopDeadlineSweeper = startDeadlineSweeper();
+// 切断した登録済みボットの猶予つき離席（予約はストアにあるので、どのインスタンスが拾ってもよい）
+const stopBotForfeitSweeper = startBotForfeitSweeper();
 
 const PORT = process.env.PORT || 3000;
 httpServer.listen(PORT, () => {
@@ -88,6 +93,7 @@ const shutdown = async (signal: string) => {
   console.log(`[Shutdown] ${signal} received — closing connections`);
   stopCleanupSweeper();
   stopDeadlineSweeper();
+  stopBotForfeitSweeper();
   try {
     (await grpcServer)?.server.forceShutdown();
     await io.close();

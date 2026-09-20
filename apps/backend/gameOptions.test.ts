@@ -2,7 +2,7 @@
 // 部屋作成時の options 検疫。エンジン予約キー・着席/点数を決めるキーを捨て、
 // ゲームごとに公開しているキーだけを型と範囲を確かめて通すことを検証する。
 import { describe, it, expect } from "bun:test";
-import { sanitizeCreateOptions } from "@engine/backend/gameOptions";
+import { registeredBotIdOf, sanitizeCreateOptions } from "@engine/backend/gameOptions";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { gameRegistry } from "@engine/shared/GameRegistry";
 
@@ -48,6 +48,19 @@ describe("sanitizeCreateOptions", () => {
     expect(sanitizeCreateOptions("othello", { playersConfig: ["human", "llm"] })).toEqual({});
     expect(sanitizeCreateOptions("othello", { addAi: "evil" })).toEqual({});
     expect(sanitizeCreateOptions("othello", { playersConfig: "human" })).toEqual({});
+  });
+
+  it("playersConfig は登録済みボット `bot:<uuid>` を書式だけ検査して通すこと", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(sanitizeCreateOptions("othello", { playersConfig: ["human", `bot:${id}`] })).toEqual({
+      playersConfig: ["human", `bot:${id}`],
+    });
+    expect(registeredBotIdOf(`bot:${id}`)).toBe(id);
+    expect(registeredBotIdOf("bot:not-a-uuid")).toBeNull();
+    expect(registeredBotIdOf("grpc_bot")).toBeNull();
+    expect(
+      sanitizeCreateOptions("othello", { playersConfig: ["human", "bot:not-a-uuid"] }),
+    ).toEqual({});
   });
 
   it("盤サイズなどの数値オプションは範囲外を捨てること（巨大な盤面でメモリを使い潰させない）", () => {
