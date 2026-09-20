@@ -36,8 +36,12 @@ describe("Ruleset actionSchema", () => {
     .map((d) => gameRegistry.getDefinition(d.type)!)
     .filter((d) => d.ruleset.actionSchema);
 
-  it("スキーマを持つルールセットがある", () => {
-    expect(withSchema.length).toBeGreaterThan(0);
+  it("登録済みの全ルールセットが actionSchema を持つ（新しいゲームを追加したら必ず書く）", () => {
+    const missing = gameRegistry
+      .getAllDefinitions()
+      .filter((d) => !gameRegistry.getDefinition(d.type)!.ruleset.actionSchema)
+      .map((d) => d.type);
+    expect(missing).toEqual([]);
   });
 
   for (const def of withSchema) {

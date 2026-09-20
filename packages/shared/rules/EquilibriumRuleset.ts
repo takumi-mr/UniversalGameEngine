@@ -18,6 +18,7 @@
  *   → 誰かが秘密の目標を達成 / 最後の一人 / MAX_TURNS 超過 で終了
  */
 
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
@@ -367,6 +368,31 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
       playerData,
     };
   },
+
+  // JOIN はエンジンの組み込み。fakeCard は実在するカード（CARD_CATALOG の name / type）かを isValidAction が確認する
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("START") }),
+    z.object({ type: z.literal("BID"), amount: z.number().int().min(1) }),
+    z.object({ type: z.literal("PASS_AUCTION") }),
+    z.object({
+      type: z.literal("PLAY_CARD"),
+      cardId: z.string().min(1).max(64),
+      targetId: z.string().min(1).max(64).optional(),
+    }),
+    z.object({ type: z.literal("ALTER_GOAL"), newGoalCardId: z.string().min(1).max(64) }),
+    z.object({
+      type: z.literal("BLUFF_REVEAL"),
+      fakeCard: z.object({
+        id: z.string().max(64),
+        type: z.enum(["ATTACK", "DEFENSE", "TRICK", "GOAL", "SYPHON"]),
+        name: z.string().min(1).max(64),
+        value: z.number(),
+        cost: z.number(),
+      }),
+    }),
+    z.object({ type: z.literal("SACRIFICE") }),
+    z.object({ type: z.literal("END_TURN") }),
+  ]),
 
   isValidAction(state: EquilibriumState, action: EquilibriumAction): boolean {
     if (action.type === "JOIN") {

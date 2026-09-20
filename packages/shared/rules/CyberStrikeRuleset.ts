@@ -12,6 +12,7 @@
 //
 // CPU ボットはシミュレーションの一部（毎ティック内で決定論的に判断）。
 // 1 人で開始すると cpu_bot がスロット外の相手として現れ、後から人間が着席すると入れ替わる。
+import { z } from "zod";
 import type { BaseGameState, GameRuleset, GameResult } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -539,6 +540,30 @@ export const CyberStrikeRuleset: GameRuleset<CyberStrikeState, CyberStrikeAction
     nextProjectileId: 1,
     nextPowerUpId: 1,
   }),
+
+  // JOIN はエンジンの組み込み。timestamp はサーバーが付けるので、TICK の「時刻まで進める」もサーバー時刻が基準になる。
+  // tick は advanceTo が MAX_CATCHUP_TICKS で頭打ちにするので上限は設けない
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("INPUT"),
+      seq: z.number().int().min(0).optional(),
+      tick: z.number().int().min(0).optional(),
+      input: z.object({
+        moveX: z.number().min(-1).max(1),
+        moveY: z.number().min(-1).max(1),
+        dash: z.boolean().optional(),
+        fire: z.boolean().optional(),
+        aimAngle: z.number().optional(),
+      }),
+    }),
+    z.object({
+      type: z.literal("TICK"),
+      seq: z.number().int().min(0).optional(),
+      tick: z.number().int().min(0).optional(),
+    }),
+    z.object({ type: z.literal("START") }),
+    z.object({ type: z.literal("RESET") }),
+  ]),
 
   isValidAction: (state, action) => {
     const seated = seatedPlayers(state);
