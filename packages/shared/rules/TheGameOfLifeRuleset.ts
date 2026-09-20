@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import type { GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
@@ -181,6 +182,11 @@ export const TheGameOfLifeRuleset: GameRuleset<LifeState, LifeAction, LifeOption
       lastSpin: null,
     };
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("SPIN") }),
+    z.object({ type: z.literal("CHOOSE_JOB"), job: z.string().min(1).max(64) }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

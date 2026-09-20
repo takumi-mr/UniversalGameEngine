@@ -15,6 +15,7 @@
 //   フリテン（捨て牌・同巡見逃し・立直後見逃し） / 喰い替え禁止 / 大明槓・暗槓・加槓・嶺上開花・搶槓 /
 //   海底摸月・河底撈魚・天和・地和 / ダブロン（供託は頭ハネ）・三家和は流局 /
 //   荒牌流局のノーテン罰符と連荘 / 途中流局（九種九牌・四風連打・四家立直・四開槓）
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -1182,6 +1183,24 @@ export const MahjongRuleset: GameRuleset<MahjongState, MahjongAction, MahjongOpt
       kuikaeForbidden: [],
     };
   },
+
+  // 牌は "1m" のような短い文字列。手牌にあるか・鳴けるかは各 ACTION_VALIDATORS
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("START") }),
+    z.object({ type: z.literal("DISCARD"), tile: z.string().min(1).max(4) }),
+    z.object({ type: z.literal("RIICHI"), tile: z.string().min(1).max(4) }),
+    z.object({ type: z.literal("TSUMO") }),
+    z.object({ type: z.literal("ANKAN"), tile: z.string().min(1).max(4) }),
+    z.object({ type: z.literal("KAKAN"), tile: z.string().min(1).max(4) }),
+    z.object({ type: z.literal("KYUUSHU_KYUUHAI") }),
+    z.object({
+      type: z.literal("CALL"),
+      meldType: z.enum(["CHI", "PON", "KAN"]),
+      consumed: z.array(z.string().min(1).max(4)).min(1).max(3).optional(),
+    }),
+    z.object({ type: z.literal("RON") }),
+    z.object({ type: z.literal("PASS") }),
+  ]),
 
   isValidAction: (state, action) => {
     const validator = ACTION_VALIDATORS[action.type];

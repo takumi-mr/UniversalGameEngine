@@ -1,4 +1,5 @@
 // packages/shared/rules/WerewolfRuleset.ts
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -316,6 +317,13 @@ export const WerewolfRuleset: GameRuleset<WerewolfState, WerewolfAction, Werewol
       lastGuardTarget: null,
     };
   },
+
+  // target はプレイヤー ID。生存者か・役職として選べる相手かは isValidAction
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("NIGHT_ACTION"), target: z.string().min(1).max(64) }),
+    z.object({ type: z.literal("VOTE"), target: z.string().min(1).max(64) }),
+    z.object({ type: z.literal("SKIP_DISCUSSION") }),
+  ]),
 
   isValidAction: (state: WerewolfState, action: WerewolfAction): boolean => {
     if (state.status !== "PLAYING") return false;

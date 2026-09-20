@@ -31,15 +31,26 @@ export interface BaseGameAction {
 }
 
 /**
+ * クライアントから届く形のアクション: `playerId` / `timestamp` はサーバーが検証後に付けるので含まない。
+ * ユニオン型にも分配される（`Omit` を直接使うと共通キーしか残らない）
+ */
+export type ClientActionShape<TAction extends BaseGameAction> = TAction extends unknown
+  ? Omit<TAction, "playerId" | "timestamp">
+  : never;
+
+/**
  * クライアントから受け取ったアクションの形（型・必須項目・値の範囲）を検証するスキーマ。
  * zod のスキーマ（`z.object({...})` / `z.discriminatedUnion(...)`）をそのまま置ける最小のインターフェース。
- * `data` は TAction に代入可能でなければならないので、スキーマと Action 型のずれはコンパイル時に分かる。
+ * `data` は TAction（から `playerId` / `timestamp` を除いた形）に代入可能でなければならないので、
+ * スキーマと Action 型のずれはコンパイル時に分かる。
  * 合法手かどうか（手番・盤面）は従来どおり `isValidAction` が判定し、スキーマは「reduce が前提とする形」だけを保証する。
  */
 export interface ActionSchema<TAction extends BaseGameAction> {
   safeParse(
     input: unknown,
-  ): { success: true; data: TAction } | { success: false; error: { message: string } };
+  ):
+    | { success: true; data: ClientActionShape<TAction> }
+    | { success: false; error: { message: string } };
 }
 
 /**

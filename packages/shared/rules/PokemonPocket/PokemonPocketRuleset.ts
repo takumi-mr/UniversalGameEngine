@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
@@ -133,6 +134,42 @@ export class PokemonPocketRuleset implements GameRuleset<PokemonPocketState, Pok
       playerData,
     };
   }
+
+  // playerId はサーバーが付ける。cardDefId / targetInstanceId の実在は isValidAction
+  actionSchema = z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("PLAY_BASIC"),
+      cardDefId: z.string().min(1).max(64),
+      targetZone: z.enum(["ACTIVE", "BENCH"]),
+    }),
+    z.object({
+      type: z.literal("ATTACH_ENERGY"),
+      energyType: z.enum([
+        "FIRE",
+        "LIGHTNING",
+        "GRASS",
+        "WATER",
+        "PSYCHIC",
+        "FIGHTING",
+        "DARK",
+        "METAL",
+        "COLORLESS",
+      ]),
+      targetInstanceId: z.string().min(1).max(64),
+    }),
+    z.object({
+      type: z.literal("PLAY_TRAINER"),
+      cardDefId: z.string().min(1).max(64),
+      targetInstanceId: z.string().min(1).max(64).optional(),
+    }),
+    z.object({
+      type: z.literal("EVOLVE"),
+      cardDefId: z.string().min(1).max(64),
+      targetInstanceId: z.string().min(1).max(64),
+    }),
+    z.object({ type: z.literal("ATTACK"), attackIndex: z.number().int().min(0).max(9) }),
+    z.object({ type: z.literal("END_TURN") }),
+  ]);
 
   public isValidAction(state: PokemonPocketState, action: PokemonPocketAction): boolean {
     if (!state.activePlayers?.includes(action.playerId)) return false;

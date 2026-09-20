@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import {
@@ -40,6 +41,11 @@ function nextBlockId(blocks: Record<string, unknown>, prefix: string): string {
   return `${prefix}_${n}`;
 }
 
+// アクションの部品: ブロック ID は短い文字列、座標は有限の数、ピン番号は小さな非負整数
+const blockId = z.string().min(1).max(64);
+const coord = z.number().min(-100_000).max(100_000);
+const pin = z.number().int().min(0).max(255);
+
 export const LogicCircuitRuleset: GameRuleset<LogicCircuitState, LogicCircuitAction> = {
   getInitialState: (_options?: unknown, _rng?: IGameRNG): LogicCircuitState => {
     return {
@@ -49,6 +55,34 @@ export const LogicCircuitRuleset: GameRuleset<LogicCircuitState, LogicCircuitAct
       activePlayers: [],
     };
   },
+
+  // isValidAction は何でも通すので、形の検査はこのスキーマだけが行う（gateType はカスタムブロック名も取り得る）
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("ADD_BLOCK"),
+      gateType: z.string().min(1).max(64),
+      x: coord.optional(),
+      y: coord.optional(),
+    }),
+    z.object({ type: z.literal("REMOVE_BLOCK"), blockId }),
+    z.object({ type: z.literal("MOVE_BLOCK"), blockId, x: coord, y: coord }),
+    z.object({
+      type: z.literal("CONNECT"),
+      fromBlockId: blockId,
+      fromPinIndex: pin,
+      toBlockId: blockId,
+      toPinIndex: pin,
+    }),
+    z.object({
+      type: z.literal("DISCONNECT"),
+      fromBlockId: blockId,
+      fromPinIndex: pin,
+      toBlockId: blockId,
+      toPinIndex: pin,
+    }),
+    z.object({ type: z.literal("TOGGLE_SWITCH"), blockId }),
+    z.object({ type: z.literal("RESET") }),
+  ]),
 
   isValidAction: (state, _action) => {
     if (state.status !== "PLAYING") return false;

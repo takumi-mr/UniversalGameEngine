@@ -39,6 +39,7 @@ describe("Ruleset actionSchema", () => {
       for (const pid of playerIds) engine.dispatch({ type: "JOIN", playerId: pid });
       engine.dispatch({ type: "START", playerId: playerIds[0] });
 
+      let seen = 0;
       let checked = 0;
       for (let step = 0; step < 40; step++) {
         const state = engine.getState();
@@ -48,6 +49,7 @@ describe("Ruleset actionSchema", () => {
         for (const pid of active) {
           const legal = engine.getLegalActions(pid);
           for (const action of legal) {
+            seen++;
             // 手を列挙できないゲーム（Wordle の GUESS）は手番検出のために不完全な手を返すので、
             // ルールセット自身が合法と認める手だけを検証する
             if (!def.ruleset.isValidAction(engine.getState(), action)) continue;
@@ -64,7 +66,8 @@ describe("Ruleset actionSchema", () => {
         if (!next) break;
         engine.dispatch(next);
       }
-      expect(checked).toBeGreaterThan(0);
+      // getLegalActions が何も返さないゲーム（サンドボックス等）は検証できないので、それ以外は 1 手以上を確認する
+      if (seen > 0) expect(checked).toBeGreaterThan(0);
     });
   }
 

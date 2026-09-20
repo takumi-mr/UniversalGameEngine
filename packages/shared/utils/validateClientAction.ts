@@ -127,5 +127,6 @@ export const validateClientAction = <
       message: `Action does not match schema: ${parsed.error.message}`,
     };
   }
-  return { ok: true, action: parsed.data };
+  // playerId / timestamp はこの後サーバー（dispatchAction）が付けるので、ここでは TAction として扱う
+  return { ok: true, action: parsed.data as TAction };
 };
