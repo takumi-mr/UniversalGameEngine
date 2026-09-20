@@ -38,10 +38,13 @@ export interface ClusterEvents {
   /** gRPC ボットの手番が来た。ボットのストリームを持つインスタンスが転送する */
   "uge:bot-turn": {
     gameId: string;
+    gameType: string;
     playerId: string;
+    /** 登録済みボットの席なら、その ServeBot ストリームへも届ける */
+    botId?: string;
     stateTensor: number[];
     legalActionIds: number[];
-    /** 完全な局面の JSON（ボットが Simulate で木探索するときの親局面） */
+    /** ボット視点でマスクした局面の JSON（ボットが Simulate で木探索するときの親局面） */
     stateJson: string;
   };
 }

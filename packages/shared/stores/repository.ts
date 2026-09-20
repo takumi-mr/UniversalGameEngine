@@ -6,6 +6,12 @@ export interface BotSpec {
   playerId: string;
   aiType: string;
   name?: string;
+  /**
+   * 登録済みボット（バックエンドの bots/）の ID。aiType が "grpc_bot" で、この席を
+   * 登録済みボットに割り当てたときだけ入る。ServeBot / WaitForTurn / SubmitTurn のオーナー確認に使う。
+   * 無ければ「gRPC External（認証済みなら誰でも操作可）」の席
+   */
+  botId?: string;
 }
 
 /**

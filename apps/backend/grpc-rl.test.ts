@@ -35,6 +35,7 @@ import type { GameEvent__Output } from "@engine/shared/network/generated/univers
 import type { ChatMessage } from "@engine/shared/network/generated/universal_game_engine/ChatMessage";
 import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
 import jwt from "jsonwebtoken";
+import type { BotTurn__Output } from "@engine/shared/network/generated/universal_game_engine/BotTurn";
 // Redis/MongoDB へ接続しないよう、モジュール読み込み前に RL_MODE を有効化する
 process.env.RL_MODE = "true";
 const { startGrpcServer } = await import("@engine/backend/grpc-server");
@@ -43,6 +44,8 @@ const { setIoInstance } = await import("@engine/backend/socket/roomManager");
 const { createGameLimiter } = await import("@engine/backend/rateLimiter");
 const { CREATE_GAME_RATE_LIMIT, CREATE_GAME_OPTIONS_MAX_BYTES, JWT_SECRET } =
   await import("@engine/backend/config");
+const { registerBot } = await import("@engine/backend/bots/service");
+const { botRepo } = await import("@engine/backend/bots/botStore");
 
 const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
 
@@ -623,6 +626,96 @@ describe("gRPC RL loop (Reset/Step)", () => {
 
     expect(turns.length).toBe(2);
     stream.cancel();
+  });
+
+  it("登録済みボット: ServeBot はボットトークンで手番を受け取り、その席は他のトークンでは操作できないこと", async () => {
+    const { bot, token: botToken } = await registerBot("alice", {
+      name: "Shogi-kun",
+      gameTypes: ["shogi"],
+    });
+    const botMd = new grpc.Metadata();
+    botMd.set("authorization", `Bearer ${botToken}`);
+    const streamError = (stream: grpc.ClientReadableStream<unknown>) =>
+      new Promise<number | undefined>((resolve) => {
+        stream.on("error", (err) => resolve((err as grpc.ServiceError).code));
+        stream.on("end", () => resolve(undefined));
+      });
+
+    // ボットトークンはユーザー用 RPC に使えない。ServeBot はボットトークンでしか開けない
+    expect(await grpcErrorCode(createGame({ gameType: "othello" }, botMd))).toBe(
+      grpc.status.PERMISSION_DENIED,
+    );
+    expect(await streamError(client.ServeBot({}, authFor("alice")))).toBe(
+      grpc.status.PERMISSION_DENIED,
+    );
+
+    // 人間（後手）+ 登録済みボット（先手）の部屋（request-create-game の bot:<id> と同じ形）
+    const gameId = "registered_bot_room";
+    const engine = new UniversalEngine(ShogiRuleset, {});
+    const { server: gameServer } = createSession(gameId, engine, "shogi");
+    engine.dispatch({ type: "JOIN", playerId: "bot_1", slot: "1" });
+    gameServer.addBot({ playerId: "bot_1", aiType: "grpc_bot", name: bot.name, botId: bot.id });
+    engine.dispatch({ type: "JOIN", playerId: "human", slot: "-1" });
+    engine.dispatch({ type: "START", playerId: "human", timestamp: Date.now() });
+    await gameServer.commit();
+
+    // 登録済みボットの席は、ユーザーのトークン（所有者本人でも）では待ち受け・着手できない
+    expect(
+      await streamError(client.WaitForTurn({ gameId, playerId: "bot_1" }, authFor("alice"))),
+    ).toBe(grpc.status.PERMISSION_DENIED);
+    expect(
+      await grpcErrorCode(submitTurn({ gameId, playerId: "bot_1", actionId: 0 }, authFor("alice"))),
+    ).toBe(grpc.status.PERMISSION_DENIED);
+    // 存在しない部屋の WaitForTurn は NOT_FOUND
+    expect(
+      await streamError(client.WaitForTurn({ gameId: "nope", playerId: "bot_1" }, botMd)),
+    ).toBe(grpc.status.NOT_FOUND);
+
+    // ServeBot: 接続するとオンラインになり、既に来ている手番が部屋 ID 付きで届く
+    expect((await botRepo.filterOnline([bot.id])).has(bot.id)).toBe(false);
+    const serve = client.ServeBot({}, botMd);
+    serve.on("error", () => {});
+    const turns: BotTurn__Output[] = [];
+    const nextTurn = () =>
+      new Promise<BotTurn__Output>((resolve) => {
+        serve.once("data", (t: BotTurn__Output) => {
+          turns.push(t);
+          resolve(t);
+        });
+      });
+    const turn1 = await nextTurn();
+    expect(turn1).toMatchObject({ gameId, gameType: "shogi", playerId: "bot_1" });
+    expect(turn1.legalActionIds.length).toBe(30);
+    expect("prngSecret" in JSON.parse(turn1.stateJson)).toBe(false);
+    expect((await botRepo.filterOnline([bot.id])).has(bot.id)).toBe(true);
+
+    // ボットトークンで指せる
+    const submitted = await submitTurn(
+      { gameId, playerId: "bot_1", actionId: turn1.legalActionIds[0] },
+      botMd,
+    );
+    expect(submitted.success).toBe(true);
+    for (let i = 0; i < 50 && engine.getState().turn !== -1; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(engine.getState().activePlayers).toEqual(["human"]);
+
+    // 人間が指すと ServeBot ストリームに次の手番が届く
+    const pending = nextTurn();
+    const humanMove = ShogiRuleset.getLegalActions(engine.getState() as ShogiState, "human")[0];
+    expect(await gameServer.dispatchAction("human", humanMove)).toBe(true);
+    const turn2 = await pending;
+    expect(turn2.gameId).toBe(gameId);
+    expect(turn2.legalActionIds.length).toBeGreaterThan(0);
+    expect(turns.length).toBe(2);
+
+    // ストリームを閉じるとオフラインになり、離席が予約される（猶予後に回収される。presence.test.ts 参照）
+    serve.cancel();
+    for (let i = 0; i < 50 && (await botRepo.filterOnline([bot.id])).has(bot.id); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect((await botRepo.filterOnline([bot.id])).has(bot.id)).toBe(false);
+    expect(await botRepo.claimDueOfflineForfeits(Date.now() + 10 * 60 * 1000)).toEqual([bot.id]);
   });
 
   it("RL_MODE でなければ Reset / Step / Simulate / BatchSimulate は PERMISSION_DENIED になること", async () => {

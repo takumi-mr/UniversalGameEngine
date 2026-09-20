@@ -119,19 +119,33 @@ cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt   # =
 `GET /rooms/<game_type>` で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
 同じゲーム種別の部屋なら何部屋でも同時に担当します（思考は 1 局ずつ直列）。
 
-| オプション                  | 既定値                                   | 説明                                                                   |
-| --------------------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `--checkpoint`              | –                                        | `.pt`（`game_type` はチェックポイントから読む）                        |
-| `--address`                 | `localhost:50051`                        | バックエンドの gRPC                                                    |
-| `--http`                    | `http://localhost:3000`                  | バックエンドの HTTP（部屋一覧の取得用）                                |
-| `--simulations`             | チェックポイントの設定                   | AlphaZero の探索回数。`0` で policy head の argmax（探索なし）         |
-| `--game-id`                 | –                                        | 指定した部屋だけを担当する                                             |
-| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。通常モード（`RL_MODE` なし）のバックエンドでは必須 |
+| オプション                  | 既定値                                   | 説明                                                                                                  |
+| --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `--checkpoint`              | –                                        | `.pt`（`game_type` はチェックポイントから読む）                                                       |
+| `--address`                 | `localhost:50051`                        | バックエンドの gRPC                                                                                   |
+| `--http`                    | `http://localhost:3000`                  | バックエンドの HTTP（部屋一覧の取得用）                                                               |
+| `--simulations`             | チェックポイントの設定                   | AlphaZero の探索回数。`0` で policy head の argmax（探索なし）                                        |
+| `--game-id`                 | –                                        | 指定した部屋だけを担当する                                                                            |
+| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。通常モード（`RL_MODE` なし）のバックエンドで gRPC External 席を担当するときに必須 |
+| `--bot-token`               | 環境変数 `UGE_BOT_TOKEN`                 | **登録済みボット**のトークン（`ugeb_...`）。指定すると ServeBot モード（下記）で動く                  |
 
 通常モード（`RL_MODE` なし）のバックエンドは gRPC にも認証を要求します（トークンなしが通るのは `RL_MODE=true` のときだけ）。
 `serve` はボット用アカウント（フロントの「アカウント登録」か `POST /auth/register` で作る）で `POST /auth/login` してトークンを得て、全 RPC に
 `authorization: Bearer <token>` を付けます（`uge_rl/auth.py`。期限切れで `UNAUTHENTICATED` になれば再ログイン）。
 自前のクライアントを書くときは `GrpcGameEnv(address, token=login(http_base, user, password))` のように渡してください。
+
+### 登録済みボットとして動かす（`--bot-token`）
+
+フロントの「ボット」画面（または `POST /bots`）でボットを登録するとボットトークンが 1 回だけ表示されます。それを渡すと `serve` は部屋一覧をポーリングせず、gRPC `ServeBot` ストリーム 1 本でこのボットが着席した**全部屋**の手番（`BotTurn`: `game_id` / `game_type` / `player_id` / 観測 / 合法手 / 局面）を受け取り、`SubmitTurn` で指します。
+
+```bash
+UGE_BOT_TOKEN=ugeb_... python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt
+```
+
+- ストリームが生きている間はオンライン扱いになり、部屋作成画面の選択肢に出ます（公開ボットなら誰でも、非公開なら所有者だけ）。
+- 切れると猶予（既定 60 秒）の後に着席中の部屋から離席（対局中なら敗北）させられるので、`serve` は自動で再接続します。トークンが無効（`UNAUTHENTICATED` / `PERMISSION_DENIED`）なら終了します。
+- 1 プロセスは 1 つのチェックポイント = 1 ゲーム種別を担当します。ボットを複数のゲームに登録した場合、別のゲームの手番はスキップされる（ログに出る）ので、担当できるゲームだけ登録してください。
+- 同時対局数に上限はありません（思考は 1 局ずつ直列）。
 
 通常モードのバックエンドに繋ぐと `Simulate` が `PERMISSION_DENIED` になるため、その場合は自動的に探索なしへ切り替えます。
 DQN のチェックポイントは常に探索なし（Q 値の argmax）です。

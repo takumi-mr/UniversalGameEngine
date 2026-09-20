@@ -153,6 +153,21 @@ message SubmitTurnRequest {
     int32 action_id = 3;
 }
 
+// 登録済みボット（POST /bots で登録し、ボットトークンで認証）の待ち受け。
+// 1 本のストリームで、そのボットが着席しているすべての部屋の手番を受け取る。
+// ストリームが生きている間はオンライン扱いになり、部屋作成時の選択肢に出る。
+message ServeBotRequest {}
+message BotTurn {
+    string game_id = 1;
+    string game_type = 2;
+    // このボットの席（SubmitTurn に渡す player_id）
+    string player_id = 3;
+    repeated float state_tensor = 4;
+    repeated int32 legal_action_ids = 5;
+    // ボット自身の視点でマスクした局面（WaitForTurnResponse.state_json と同じ）
+    string state_json = 6;
+}
+
 service GameService {
     // 単発のRPC
     rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
@@ -172,6 +187,8 @@ service GameService {
     // AIプレイ用のエンドポイント
     rpc WaitForTurn(WaitForTurnRequest) returns (stream WaitForTurnResponse);
     rpc SubmitTurn(SubmitTurnRequest) returns (CommonResponse);
+    // 登録済みボット用（ボットトークンで認証）。手番は BotTurn で届き、SubmitTurn で指す
+    rpc ServeBot(ServeBotRequest) returns (stream BotTurn);
 }
 
 message GameEvent {

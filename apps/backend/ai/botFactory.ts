@@ -64,7 +64,7 @@ export function createBotPlayer(
         const turn = encodeBotTurn(gameType, engine, botId);
         if (!turn) return;
         // ボットの gRPC ストリームは別インスタンスに繋がっている可能性があるのでクラスタ経由で通知する
-        notifyBotTurn(gameId, botId, turn.stateTensor, turn.legalActionIds, turn.stateJson);
+        notifyBotTurn({ gameId, gameType, playerId: botId, botId: spec.botId, ...turn });
       });
     case "random":
       return new RandomPlayer(botId, spec.name ?? `Random AI ${idx}`);

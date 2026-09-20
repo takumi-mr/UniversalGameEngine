@@ -63,11 +63,29 @@ const gameTypeList: OptionValidator = (v) => {
   return ok ? v : undefined;
 };
 
-/** スロットごとの種別（"human" かボット種別） */
+/** 登録済みボットを席に割り当てる playersConfig の書式 `bot:<uuid>` */
+export const REGISTERED_BOT_SLOT_PREFIX = "bot:";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `bot:<uuid>` なら uuid を返す */
+export const registeredBotIdOf = (slotType: string): string | null => {
+  if (!slotType.startsWith(REGISTERED_BOT_SLOT_PREFIX)) return null;
+  const id = slotType.slice(REGISTERED_BOT_SLOT_PREFIX.length);
+  return UUID_PATTERN.test(id) ? id : null;
+};
+
+/**
+ * スロットごとの種別（"human"、ボット種別、または登録済みボット `bot:<uuid>`）。
+ * 登録済みボットの存在・公開範囲・オンラインの確認は部屋作成時に service 側で行う（ここは書式だけ）
+ */
 const playersConfig: OptionValidator = (v) => {
   if (!Array.isArray(v) || v.length > 16) return undefined;
   const allowed: readonly string[] = ["human", ...BOT_TYPES];
-  return v.every((t) => typeof t === "string" && allowed.includes(t)) ? v : undefined;
+  return v.every(
+    (t) => typeof t === "string" && (allowed.includes(t) || registeredBotIdOf(t) !== null),
+  )
+    ? v
+    : undefined;
 };
 
 /**

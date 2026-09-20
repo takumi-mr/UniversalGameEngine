@@ -5,6 +5,8 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { isRlMode } from "@engine/backend/config";
 import { extractBearerToken, verifyUserToken } from "@engine/backend/auth/token";
+import { authenticateBotToken } from "@engine/backend/bots/service";
+import { findBotSeats, startBotPresence } from "@engine/backend/bots/presence";
 import {
   createSession,
   ensureSession,
@@ -52,25 +54,47 @@ const universal_game_engine = protoDescriptor.universal_game_engine;
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /**
+ * 認証済みの呼び出し元。
+ * - ユーザーの JWT: { userId }
+ * - 登録済みボットのトークン（`ugeb_...`）: { userId: 所有者, botId }。ボット用 RPC（ServeBot / WaitForTurn / SubmitTurn）にしか使えない
+ * - RL_MODE でトークンなし: { userId: "anonymous" }
+ */
+interface Principal {
+  userId: string;
+  botId?: string;
+}
+
+/**
  * 認証はメタデータ（`authorization: Bearer <token>`）だけを見る（Unary / ストリームのどちらの call でも可）。
  * トークンなしは RL_MODE のときだけ "anonymous" として通す（学習ループ・ローカルのボット配信はログインしない）。
  * それ以外ではトークンなし・無効のどちらも null（UNAUTHENTICATED）。
  */
-const authenticate = (call: { metadata: grpc.Metadata }): string | null => {
+const authenticate = async (call: { metadata: grpc.Metadata }): Promise<Principal | null> => {
   const metadata = call.metadata.get("authorization");
-  if (metadata.length === 0) return isRlMode() ? "anonymous" : null;
+  if (metadata.length === 0) return isRlMode() ? { userId: "anonymous" } : null;
   const token = extractBearerToken(String(metadata[0]));
-  return token ? verifyUserToken(token) : null;
+  if (!token) return null;
+  const bot = await authenticateBotToken(token);
+  if (bot) return { userId: bot.ownerUserId, botId: bot.id };
+  const userId = verifyUserToken(token);
+  return userId ? { userId } : null;
 };
+
+type StatusCallback = (err: Partial<grpc.StatusObject> & { message?: string }) => void;
+type ErrorEmitter = { emit: (event: "error", err: Error) => boolean };
 
 const UNAUTHENTICATED_MESSAGE =
   "Missing or invalid authorization token (log in via POST /auth/login and send `authorization: Bearer <token>` metadata)";
+const BOT_TOKEN_FORBIDDEN_MESSAGE =
+  "Bot tokens can only be used for ServeBot / WaitForTurn / SubmitTurn";
+
+/** ステータスを Error にする（ストリームは "error" イベントで返す） */
+const statusError = (code: grpc.status, message: string): Error =>
+  Object.assign(new Error(message), { code });
+
 /** Unary RPC 用: 認証に失敗していれば UNAUTHENTICATED を返して true */
-const unauthenticated = (
-  userId: string | null,
-  callback: (err: Partial<grpc.StatusObject> & { message?: string }) => void,
-): userId is null => {
-  if (userId) return false;
+const unauthenticated = (auth: Principal | null, callback: StatusCallback): auth is null => {
+  if (auth) return false;
   callback({ code: grpc.status.UNAUTHENTICATED, message: UNAUTHENTICATED_MESSAGE });
   return true;
 };
@@ -79,16 +103,37 @@ const unauthenticated = (
  * grpc-js のサーバーストリームは "error" イベントでステータスを送って終了する（`destroy(err)` だとステータスが
  * 送られず、クライアントが待ち続ける）。
  */
-const unauthenticatedStream = (
-  userId: string | null,
-  call: { emit: (event: "error", err: Error) => boolean },
-): userId is null => {
-  if (userId) return false;
-  call.emit(
-    "error",
-    Object.assign(new Error(UNAUTHENTICATED_MESSAGE), { code: grpc.status.UNAUTHENTICATED }),
-  );
+const unauthenticatedStream = (auth: Principal | null, call: ErrorEmitter): auth is null => {
+  if (auth) return false;
+  call.emit("error", statusError(grpc.status.UNAUTHENTICATED, UNAUTHENTICATED_MESSAGE));
   return true;
+};
+/** ユーザー用 RPC にボットトークンで来たら PERMISSION_DENIED を返して true */
+const botTokenForbidden = (auth: Principal, callback: StatusCallback): boolean => {
+  if (!auth.botId) return false;
+  callback({ code: grpc.status.PERMISSION_DENIED, message: BOT_TOKEN_FORBIDDEN_MESSAGE });
+  return true;
+};
+const botTokenForbiddenStream = (auth: Principal, call: ErrorEmitter): boolean => {
+  if (!auth.botId) return false;
+  call.emit("error", statusError(grpc.status.PERMISSION_DENIED, BOT_TOKEN_FORBIDDEN_MESSAGE));
+  return true;
+};
+
+/**
+ * WaitForTurn / SubmitTurn のオーナー確認。席が登録済みボットのものなら、そのボットのトークンでしか操作できない。
+ * 登録済みボットでない gRPC External の席は認証済みなら誰でも操作できる（部屋の作成者がそう選んだ席）
+ */
+const seatDeniedFor = (
+  session: { server: { bots: { playerId: string; botId?: string }[] } },
+  playerId: string,
+  auth: Principal,
+): string | null => {
+  const spec = session.server.bots.find((b) => b.playerId === playerId);
+  if (spec?.botId && spec.botId !== auth.botId) {
+    return "This seat belongs to a registered bot; use that bot's token";
+  }
+  return null;
 };
 
 // Simulate 用のエンジンをゲームタイプごとに使い回す。
@@ -190,8 +235,9 @@ const requireRlMode = (
 
 const gameServiceHandlers: GameServiceHandlers = {
   CreateGame: async (call, callback) => {
-    const userId = authenticate(call);
-    if (unauthenticated(userId, callback)) return;
+    const auth = await authenticate(call);
+    if (unauthenticated(auth, callback) || botTokenForbidden(auth, callback)) return;
+    const userId = auth.userId;
 
     // gameType と game_type、どちらの形式でリクエストが来ても受け取れるようにする
     const req = call.request as CreateGameRequest__Output & {
@@ -251,8 +297,9 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   DispatchAction: async (call, callback) => {
-    const userId = authenticate(call);
-    if (unauthenticated(userId, callback)) return;
+    const auth = await authenticate(call);
+    if (unauthenticated(auth, callback) || botTokenForbidden(auth, callback)) return;
+    const userId = auth.userId;
 
     const { gameId, action } = call.request;
     const session = await ensureSession(gameId);
@@ -282,8 +329,9 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   SendChat: async (call, callback) => {
-    const userId = authenticate(call);
-    if (unauthenticated(userId, callback)) return;
+    const auth = await authenticate(call);
+    if (unauthenticated(auth, callback) || botTokenForbidden(auth, callback)) return;
+    const userId = auth.userId;
 
     const { gameId, message, channel, recipientId } = call.request;
     const session = await ensureSession(gameId);
@@ -313,8 +361,9 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   StreamEvents: async (call) => {
-    const userId = authenticate(call);
-    if (unauthenticatedStream(userId, call)) return;
+    const auth = await authenticate(call);
+    if (unauthenticatedStream(auth, call) || botTokenForbiddenStream(auth, call)) return;
+    const userId = auth.userId;
 
     const { gameId } = call.request;
     streamManager.addStream(gameId, userId, call);
@@ -520,11 +569,21 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   WaitForTurn: async (call) => {
-    // 認証必須（RL_MODE 以外）。
-    // TODO: 呼び出し元がそのボットのオーナー（部屋の作成者）か確認する。
-    //       現状はログイン済みなら誰でも任意のボットの席に対して待ち受けできる（流れる局面はボット視点でマスク済み）
-    if (unauthenticatedStream(authenticate(call), call)) return;
+    // 認証必須（RL_MODE 以外）。登録済みボットの席はそのボットのトークンでしか待ち受けできない。
+    // 登録済みでない gRPC External の席は、認証済みなら誰でも待ち受けできる（流れる局面はボット視点でマスク済み）
+    const auth = await authenticate(call);
+    if (unauthenticatedStream(auth, call)) return;
     const { gameId, playerId } = call.request;
+    const session = await ensureSession(gameId);
+    if (!session) {
+      call.emit("error", statusError(grpc.status.NOT_FOUND, "Game session not found"));
+      return;
+    }
+    const denied = seatDeniedFor(session, playerId, auth);
+    if (denied) {
+      call.emit("error", statusError(grpc.status.PERMISSION_DENIED, denied));
+      return;
+    }
     streamManager.addBotStream(gameId, playerId, call);
 
     call.on("cancelled", () => {
@@ -534,20 +593,17 @@ const gameServiceHandlers: GameServiceHandlers = {
     // 既にボットの手番になっていれば（ボットが後から接続した / 再接続した）、その手番を改めて送る。
     // GrpcBotPlayer は手番が来た時点で 1 度しか通知しないので、これが無いと対局が止まったままになる
     try {
-      const session = await ensureSession(gameId);
-      if (!session) return;
       const state = session.server.engine.getState();
       if (state.status !== "PLAYING" || !state.activePlayers?.includes(playerId)) return;
       // 局面はボット視点でマスクされる（他のプレイヤーへの配信と同じ条件）
       const turn = encodeBotTurn(session.type, session.server.engine, playerId);
       if (turn && turn.legalActionIds.length > 0) {
-        streamManager.notifyBotTurn(
-          gameId,
-          playerId,
-          turn.stateTensor,
-          turn.legalActionIds,
-          turn.stateJson,
-        );
+        // この WaitForTurn ストリームにだけ送る（ServeBot 側には手番が来た時点で届いている）
+        call.write({
+          stateTensor: turn.stateTensor,
+          legalActionIds: turn.legalActionIds,
+          stateJson: turn.stateJson,
+        });
       }
     } catch (err) {
       console.error(`[gRPC] WaitForTurn: failed to resend the current turn for ${playerId}:`, err);
@@ -555,8 +611,9 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   SubmitTurn: async (call, callback) => {
-    // 認証必須（RL_MODE 以外）。TODO: 呼び出し元がそのボットのオーナーか確認する（WaitForTurn と同じ）
-    if (unauthenticated(authenticate(call), callback)) return;
+    // 認証必須（RL_MODE 以外）。登録済みボットの席はそのボットのトークンでしか指せない（WaitForTurn と同じ）
+    const auth = await authenticate(call);
+    if (unauthenticated(auth, callback)) return;
     const { gameId, playerId, actionId } = call.request;
     const session = await ensureSession(gameId);
     if (!session)
@@ -564,6 +621,8 @@ const gameServiceHandlers: GameServiceHandlers = {
         code: grpc.status.NOT_FOUND,
         message: "Game session not found",
       });
+    const denied = seatDeniedFor(session, playerId, auth);
+    if (denied) return callback({ code: grpc.status.PERMISSION_DENIED, message: denied });
 
     try {
       const def = gameRegistry.getDefinition(session.type);
@@ -598,12 +657,66 @@ const gameServiceHandlers: GameServiceHandlers = {
       callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
     }
   },
+
+  ServeBot: async (call) => {
+    // 登録済みボット専用（ボットトークンで認証）。1 本のストリームで、このボットが着席している全部屋の手番を受け取る。
+    // ストリームが生きている間はオンライン扱い（部屋作成時に選べる）。切れたら猶予の後に着席中の部屋から離席させる
+    const auth = await authenticate(call);
+    if (unauthenticatedStream(auth, call)) return;
+    if (!auth.botId) {
+      call.emit(
+        "error",
+        statusError(grpc.status.PERMISSION_DENIED, "ServeBot requires a bot token (POST /bots)"),
+      );
+      return;
+    }
+    const botId = auth.botId;
+    streamManager.addServeStream(botId, call);
+    const stopPresence = await startBotPresence(botId);
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      streamManager.removeServeStream(botId, call);
+      stopPresence().catch((err) =>
+        console.error(`[gRPC] ServeBot: failed to mark bot ${botId} offline:`, err),
+      );
+    };
+    call.on("cancelled", cleanup);
+    call.on("close", cleanup);
+    call.on("error", cleanup);
+    console.log(`[gRPC] ServeBot: bot ${botId} connected (${call.getPeer()})`);
+
+    // 既に手番が来ている部屋があれば（ボットが後から接続した / 再接続した）改めて送る（WaitForTurn と同じ理由）
+    try {
+      for (const [gameId, playerIds] of await findBotSeats(botId)) {
+        const session = await ensureSession(gameId);
+        if (!session) continue;
+        const state = session.server.engine.getState();
+        if (state.status !== "PLAYING") continue;
+        for (const playerId of playerIds) {
+          if (!state.activePlayers?.includes(playerId)) continue;
+          const turn = encodeBotTurn(session.type, session.server.engine, playerId);
+          if (turn && turn.legalActionIds.length > 0) {
+            call.write({ gameId, gameType: session.type, playerId, ...turn });
+          }
+        }
+      }
+    } catch (err) {
+      console.error(`[gRPC] ServeBot: failed to resend pending turns for bot ${botId}:`, err);
+    }
+  },
 };
 
 export const startGrpcServer = (
   port: number | string,
 ): Promise<{ server: grpc.Server; port: number }> => {
-  const server = new grpc.Server();
+  // keepalive: ServeBot のような長時間のストリームで、黙って消えたクライアントを検出して "cancelled" にする
+  // （検出できないとオンライン印を延長し続けてしまう）
+  const server = new grpc.Server({
+    "grpc.keepalive_time_ms": 30_000,
+    "grpc.keepalive_timeout_ms": 10_000,
+  });
   server.addService(universal_game_engine.GameService.service, gameServiceHandlers);
   return new Promise((resolve, reject) => {
     server.bindAsync(

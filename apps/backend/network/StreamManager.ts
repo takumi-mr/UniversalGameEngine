@@ -5,11 +5,26 @@ import type { GameEvent } from "@engine/shared/network/generated/universal_game_
 import type { JoinGameRequest__Output } from "@engine/shared/network/generated/universal_game_engine/JoinGameRequest";
 import type { WaitForTurnRequest__Output } from "@engine/shared/network/generated/universal_game_engine/WaitForTurnRequest";
 import type { WaitForTurnResponse } from "@engine/shared/network/generated/universal_game_engine/WaitForTurnResponse";
+import type { ServeBotRequest__Output } from "@engine/shared/network/generated/universal_game_engine/ServeBotRequest";
+import type { BotTurn } from "@engine/shared/network/generated/universal_game_engine/BotTurn";
 
 /** StreamEvents のサーバーストリーム（対局イベントの購読） */
 type GrpcStream = grpc.ServerWritableStream<JoinGameRequest__Output, GameEvent>;
 /** WaitForTurn のサーバーストリーム（gRPC ボットの手番待ち） */
 type BotStream = grpc.ServerWritableStream<WaitForTurnRequest__Output, WaitForTurnResponse>;
+/** ServeBot のサーバーストリーム（登録済みボットが全部屋の手番を受け取る） */
+type ServeStream = grpc.ServerWritableStream<ServeBotRequest__Output, BotTurn>;
+
+/** ボットへ送る手番データ */
+export interface BotTurnPayload {
+  gameId: string;
+  gameType: string;
+  playerId: string;
+  botId?: string;
+  stateTensor: number[];
+  legalActionIds: number[];
+  stateJson: string;
+}
 
 interface StreamInfo {
   userId: string;
@@ -21,6 +36,8 @@ class StreamManager {
 
   // AI用待機ストリーム (gameId -> playerId -> stream)
   private botStreams = new Map<string, Map<string, BotStream>>();
+  // 登録済みボットの ServeBot ストリーム (botId -> streams。同じボットが複数プロセスで待ち受けてもよい)
+  private serveStreams = new Map<string, Set<ServeStream>>();
 
   /**
    * ストリームを登録する
@@ -120,32 +137,45 @@ class StreamManager {
     }
   }
 
+  /** 登録済みボットの ServeBot ストリームを登録する */
+  public addServeStream(botId: string, stream: ServeStream) {
+    if (!this.serveStreams.has(botId)) this.serveStreams.set(botId, new Set());
+    this.serveStreams.get(botId)!.add(stream);
+  }
+
+  public removeServeStream(botId: string, stream: ServeStream) {
+    const streams = this.serveStreams.get(botId);
+    if (!streams) return;
+    streams.delete(stream);
+    if (streams.size === 0) this.serveStreams.delete(botId);
+  }
+
   /**
-   * 特別のAIプレイヤーにターンが回ってきたことを通知する
+   * gRPC ボットにターンが回ってきたことを通知する。
+   * その席の WaitForTurn ストリームと、登録済みボットなら ServeBot ストリーム（このインスタンスにあるもの）へ送る
    */
-  public notifyBotTurn(
-    gameId: string,
-    playerId: string,
-    stateTensor: number[],
-    legalActionIds: number[],
-    stateJson: string,
-  ) {
-    const gameStreams = this.botStreams.get(gameId);
-    if (gameStreams) {
-      const stream = gameStreams.get(playerId);
-      if (stream) {
-        try {
-          stream.write({
-            stateTensor,
-            legalActionIds,
-            stateJson,
-          });
-        } catch (err) {
-          console.error(
-            `[StreamManager] Failed to send turn data to bot ${playerId} in game ${gameId}:`,
-            err,
-          );
-        }
+  public notifyBotTurn(turn: BotTurnPayload) {
+    const { gameId, gameType, playerId, botId, stateTensor, legalActionIds, stateJson } = turn;
+    const stream = this.botStreams.get(gameId)?.get(playerId);
+    if (stream) {
+      try {
+        stream.write({ stateTensor, legalActionIds, stateJson });
+      } catch (err) {
+        console.error(
+          `[StreamManager] Failed to send turn data to bot ${playerId} in game ${gameId}:`,
+          err,
+        );
+      }
+    }
+    if (!botId) return;
+    for (const serve of this.serveStreams.get(botId) ?? []) {
+      try {
+        serve.write({ gameId, gameType, playerId, stateTensor, legalActionIds, stateJson });
+      } catch (err) {
+        console.error(
+          `[StreamManager] Failed to send turn data to registered bot ${botId} (${gameId}/${playerId}):`,
+          err,
+        );
       }
     }
   }
@@ -157,13 +187,7 @@ export const streamManager = new StreamManager();
  * gRPC ボットへ手番を通知する。ボットの待ち受けストリームは別のインスタンスに繋がっている
  * かもしれないので、ローカルに配った上でクラスタにも流す。
  */
-export function notifyBotTurn(
-  gameId: string,
-  playerId: string,
-  stateTensor: number[],
-  legalActionIds: number[],
-  stateJson: string,
-): void {
-  streamManager.notifyBotTurn(gameId, playerId, stateTensor, legalActionIds, stateJson);
-  publishClusterEvent("uge:bot-turn", { gameId, playerId, stateTensor, legalActionIds, stateJson });
+export function notifyBotTurn(turn: BotTurnPayload): void {
+  streamManager.notifyBotTurn(turn);
+  publishClusterEvent("uge:bot-turn", turn);
 }
