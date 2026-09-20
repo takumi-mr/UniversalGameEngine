@@ -1,4 +1,5 @@
 // packages/shared/rules/DaifugoRuleset.ts
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -172,6 +173,12 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
       eightGiri: opts.eightGiri === true,
     };
   },
+
+  // 1 度に出せるのは同位 4 枚 + ジョーカーまで。手札にあるか・役として成立するかは isValidAction
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("PLAY"), cards: z.array(z.string().min(1).max(8)).min(1).max(8) }),
+    z.object({ type: z.literal("PASS") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

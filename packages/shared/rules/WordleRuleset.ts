@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
@@ -129,6 +130,11 @@ export const WordleRuleset: GameRuleset<WordleState, WordleAction> = {
       activePlayers: [],
     };
   },
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("GUESS"), word: z.string().regex(/^[A-Za-z]{5}$/) }),
+    z.object({ type: z.literal("START") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") return true;

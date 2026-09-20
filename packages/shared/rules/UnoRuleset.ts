@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import { createSecret, type Secret } from "@engine/shared/GameRules";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
@@ -99,6 +100,18 @@ export const UnoRuleset: GameRuleset<UnoState, UnoAction, UnoOptions> = {
     // players を渡された（テスト・RL 用）ときは配札まで済ませる。通常は START で配る
     return players.length > 0 ? deal(waiting, players, rng) : waiting;
   },
+
+  // card は 色 * 100 + 値（色 0〜4、値 0〜14）。手札にあるかは isValidAction
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("PLAY"),
+      card: z.number().int().min(0).max(499),
+      color: z.number().int().min(0).max(3).optional(),
+    }),
+    z.object({ type: z.literal("DRAW") }),
+    z.object({ type: z.literal("PASS") }),
+    z.object({ type: z.literal("START") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") {
