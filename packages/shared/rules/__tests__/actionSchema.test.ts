@@ -1,0 +1,79 @@
+// packages/shared/rules/__tests__/actionSchema.test.ts
+//
+// actionSchema を持つ全ルールセットについて、getLegalActions が返す手がそのスキーマを通り、
+// かつスキーマが項目を落とさない（= reduce が使う項目をスキーマが知っている）ことを確認する。
+// AI の着手も dispatchAction でスキーマを通るので、ここが落ちると AI が指せなくなる。
+import { describe, it, expect } from "bun:test";
+import { gameRegistry } from "@engine/shared/GameRegistry";
+import { UniversalEngine } from "@engine/shared/UniversalEngine";
+import type { BaseGameAction } from "@engine/shared/GameRules";
+
+/** サーバーが付与する項目を落とす（クライアントから届く形にする） */
+const clientShape = (action: BaseGameAction): BaseGameAction => {
+  const copy = { ...action };
+  delete copy.playerId;
+  delete copy.timestamp;
+  return copy;
+};
+
+describe("Ruleset actionSchema", () => {
+  const withSchema = gameRegistry
+    .getAllDefinitions()
+    .map((d) => gameRegistry.getDefinition(d.type)!)
+    .filter((d) => d.ruleset.actionSchema);
+
+  it("スキーマを持つルールセットがある", () => {
+    expect(withSchema.length).toBeGreaterThan(0);
+  });
+
+  for (const def of withSchema) {
+    it(`${def.name} (${def.type}): getLegalActions の全手がスキーマを通り、項目が落ちない`, () => {
+      const playerCount = def.maxPlayers || def.minPlayers;
+      const playerIds = Array.from({ length: playerCount }, (_, i) => `player-${i + 1}`);
+      const engine = new UniversalEngine(def.ruleset, {
+        clientSeed: "c",
+        serverSeed: "s",
+        players: playerIds,
+        playerIds,
+      });
+      for (const pid of playerIds) engine.dispatch({ type: "JOIN", playerId: pid });
+      engine.dispatch({ type: "START", playerId: playerIds[0] });
+
+      let checked = 0;
+      for (let step = 0; step < 40; step++) {
+        const state = engine.getState();
+        if (state.status === "FINISHED") break;
+        const active = state.activePlayers?.length ? state.activePlayers : playerIds;
+        let next: BaseGameAction | null = null;
+        for (const pid of active) {
+          const legal = engine.getLegalActions(pid);
+          for (const action of legal) {
+            const input = clientShape(action);
+            const result = engine.validateClientAction(input);
+            if (!result.ok) {
+              throw new Error(`${def.type}: ${JSON.stringify(input)} rejected: ${result.message}`);
+            }
+            expect(result.action).toEqual(input);
+            checked++;
+          }
+          if (legal.length > 0 && !next) next = legal[step % legal.length]!;
+        }
+        if (!next) break;
+        engine.dispatch(next);
+      }
+      expect(checked).toBeGreaterThan(0);
+    });
+  }
+
+  it("スキーマは playerId / timestamp をクライアントから受け取らない（サーバーが付ける）", () => {
+    for (const def of withSchema) {
+      const r = def.ruleset.actionSchema!.safeParse({
+        type: "RESIGN",
+        playerId: "attacker",
+        timestamp: 1,
+      });
+      // RESIGN を持たないルールセットは失敗してよい。通った場合は playerId が落ちていること
+      if (r.success) expect(r.data).toEqual({ type: "RESIGN" });
+    }
+  });
+});

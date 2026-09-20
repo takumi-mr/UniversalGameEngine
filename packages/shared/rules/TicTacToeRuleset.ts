@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -36,6 +37,8 @@ export const TicTacToeRuleset: GameRuleset<TicTacToeState, TicTacToeAction> = {
     },
     activePlayers: [],
   }),
+
+  actionSchema: z.object({ type: z.literal("PLACE"), index: z.number().int().min(0).max(8) }),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

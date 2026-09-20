@@ -32,6 +32,12 @@ export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-
 export type SessionEngine = UniversalEngine<BaseGameState, BaseGameAction>;
 export type SessionAIPlayer = IAIPlayer<BaseGameState, BaseGameAction>;
 
+/** サーバー内部（internal）のアクション用の最小の検査。クライアント由来の値には validateClientAction を使う */
+const isBaseAction = (input: unknown): input is BaseGameAction =>
+  typeof input === "object" &&
+  input !== null &&
+  typeof (input as { type?: unknown }).type === "string";
+
 /** broadcastLocal で targetId（プレイヤー / SPECTATOR）ごとに 1 回だけ用意する配信用データ */
 interface PreparedState {
   targetId: string;
@@ -190,14 +196,31 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
    * ルールセットの isValidAction が受け付けるアクションだけが適用されるので、
    * クライアントが着席前の部屋を開始させたり、途中の空席に座ったりはできない。
    * サーバー内部の処理（deadlineSweeper の TIMEOUT）だけが `internal: true` で呼ぶ。
+   *
+   * クライアントの送信値は型が保証されないので、構造の検査（プレーンな JSON・サイズ・深さ）と
+   * ルールセットの `actionSchema` を通し、通った値（未知のキーを落としたもの）だけを適用する
+   * （`UniversalEngine.validateClientAction`）。AI の着手も同じ経路なので、ルールセットの
+   * getLegalActions がスキーマに合わない手を返せばここで落ちる。internal の TIMEOUT は組み込みなので対象外
    */
-  public async dispatchAction<TAction extends BaseGameAction>(
+  public async dispatchAction(
     playerId: string,
-    action: TAction,
+    input: unknown,
     options: { internal?: boolean } = {},
   ): Promise<boolean> {
-    // クライアントの送信値は型が保証されないので、最低限「type を持つオブジェクト」だけ通す
-    if (!action || typeof action !== "object" || typeof action.type !== "string") return false;
+    let action: BaseGameAction;
+    if (options.internal) {
+      if (!isBaseAction(input)) return false;
+      action = input;
+    } else {
+      const validated = this.engine.validateClientAction(input);
+      if (!validated.ok) {
+        console.warn(
+          `[dispatchAction] ${this.roomId}: rejected action (${validated.reason}): ${validated.message}`,
+        );
+        return false;
+      }
+      action = validated.action;
+    }
 
     return repo.withSessionLock(this.roomId, async () => {
       await this.refreshFromStore();

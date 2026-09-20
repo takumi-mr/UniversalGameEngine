@@ -12,6 +12,10 @@ import { sha256, generateRandomSeed } from "@engine/shared/utils/crypto";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import { calculateStateHash } from "@engine/shared/utils/hash";
 import { type CloneStrategy, StructuredCloneStrategy } from "@engine/shared/utils/CloneStrategy";
+import {
+  validateClientAction,
+  type ClientActionResult,
+} from "@engine/shared/utils/validateClientAction";
 
 /** エンジンが状態に追加する内部フィールド（サーバーシード）。テストで参照する場合はこの型にキャストする */
 export interface InternalGameState extends BaseGameState {
@@ -497,6 +501,14 @@ export class UniversalEngine<
    */
   public getLegalActions(playerId: string): TAction[] {
     return this.rules.getLegalActions(this.state, playerId);
+  }
+
+  /**
+   * クライアント由来のアクションの形を検証する（構造の検査 + ルールセットの `actionSchema`）。
+   * サーバーは `dispatch` の前にこれを通し、返ってきた `action` を使う（`utils/validateClientAction.ts`）
+   */
+  public validateClientAction(input: unknown): ClientActionResult<TAction> {
+    return validateClientAction(this.rules, input);
   }
 
   /**
