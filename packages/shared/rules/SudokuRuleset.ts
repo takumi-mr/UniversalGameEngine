@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -44,6 +45,13 @@ export class SudokuRuleset implements GameRuleset<SudokuState, SudokuAction> {
       activePlayers: [],
     };
   }
+
+  actionSchema = z.object({
+    type: z.literal("PLACE_NUMBER"),
+    row: z.number().int().min(0).max(8),
+    col: z.number().int().min(0).max(8),
+    value: z.number().int().min(0).max(9),
+  });
 
   // アクションが合法手かどうかを判定
   isValidAction(state: SudokuState, action: SudokuAction): boolean {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -28,6 +29,16 @@ export const TowerOfHanoiRuleset: GameRuleset<TowerOfHanoiState, TowerOfHanoiAct
       activePlayers: [], // Single player, no specific active player needed for engine core
     };
   },
+
+  // diskCount の上限は作成オプション（gameOptions.ts）と同じ
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("MOVE"),
+      from: z.number().int().min(0).max(2),
+      to: z.number().int().min(0).max(2),
+    }),
+    z.object({ type: z.literal("RESET"), diskCount: z.number().int().min(1).max(12).optional() }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "RESET") return true;

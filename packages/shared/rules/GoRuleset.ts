@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -174,6 +175,20 @@ export const GoRuleset: GameRuleset<GoState, GoAction, GoOptions> = {
       activePlayers: [],
     };
   },
+
+  // index の上限は作成オプション（gameOptions.ts）の最大サイズ 19x19。実際の盤面との照合は isValidAction
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("PLACE"),
+      index: z
+        .number()
+        .int()
+        .min(0)
+        .max(19 * 19 - 1),
+    }),
+    z.object({ type: z.literal("PASS") }),
+    z.object({ type: z.literal("RESIGN") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

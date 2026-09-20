@@ -1,4 +1,5 @@
 // packages/shared/rules/MancalaRuleset.ts
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -47,6 +48,12 @@ export const MancalaRuleset: GameRuleset<MancalaState, MancalaAction> = {
       message: "Game Started!",
     };
   },
+
+  // pitIndex は 0〜13 の盤上位置（各自の店 6 / 13 は isValidAction が弾く）
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("SOW"), pitIndex: z.number().int().min(0).max(13) }),
+    z.object({ type: z.literal("RESIGN") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

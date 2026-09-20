@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRng } from "@engine/shared/utils/requireRng";
 import type { BaseGameState, BaseGameAction, GameRuleset, Secret } from "@engine/shared/GameRules";
 import { createSecret } from "@engine/shared/GameRules";
@@ -65,6 +66,13 @@ export const MinesweeperRuleset: GameRuleset<MinesweeperState, MinesweeperAction
       isInitialized: false,
     };
   },
+
+  // 盤面の上限は作成オプション（gameOptions.ts）の最大値。実際の盤面サイズとの照合は isValidAction
+  actionSchema: z.object({
+    type: z.enum(["REVEAL", "FLAG"]),
+    row: z.number().int().min(0).max(49),
+    col: z.number().int().min(0).max(49),
+  }),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;
