@@ -1147,6 +1147,24 @@ const ACTION_HANDLERS: Record<
 
 // --- Ruleset Definition ---
 
+/** クライアント由来のアクションの形。牌は "1m" のような短い文字列で、手牌にあるか・鳴けるかは各 ACTION_VALIDATORS */
+export const MahjongActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("START") }),
+  z.object({ type: z.literal("DISCARD"), tile: z.string().min(1).max(4) }),
+  z.object({ type: z.literal("RIICHI"), tile: z.string().min(1).max(4) }),
+  z.object({ type: z.literal("TSUMO") }),
+  z.object({ type: z.literal("ANKAN"), tile: z.string().min(1).max(4) }),
+  z.object({ type: z.literal("KAKAN"), tile: z.string().min(1).max(4) }),
+  z.object({ type: z.literal("KYUUSHU_KYUUHAI") }),
+  z.object({
+    type: z.literal("CALL"),
+    meldType: z.enum(["CHI", "PON", "KAN"]),
+    consumed: z.array(z.string().min(1).max(4)).min(1).max(3).optional(),
+  }),
+  z.object({ type: z.literal("RON") }),
+  z.object({ type: z.literal("PASS") }),
+]);
+
 export const MahjongRuleset: GameRuleset<MahjongState, MahjongAction, MahjongOptions> = {
   getInitialState: (options = {}, _rng?: IGameRNG): MahjongState => {
     const playerIds = (options.playerIds ?? []).filter((id) => !!id);
@@ -1184,23 +1202,7 @@ export const MahjongRuleset: GameRuleset<MahjongState, MahjongAction, MahjongOpt
     };
   },
 
-  // 牌は "1m" のような短い文字列。手牌にあるか・鳴けるかは各 ACTION_VALIDATORS
-  actionSchema: z.discriminatedUnion("type", [
-    z.object({ type: z.literal("START") }),
-    z.object({ type: z.literal("DISCARD"), tile: z.string().min(1).max(4) }),
-    z.object({ type: z.literal("RIICHI"), tile: z.string().min(1).max(4) }),
-    z.object({ type: z.literal("TSUMO") }),
-    z.object({ type: z.literal("ANKAN"), tile: z.string().min(1).max(4) }),
-    z.object({ type: z.literal("KAKAN"), tile: z.string().min(1).max(4) }),
-    z.object({ type: z.literal("KYUUSHU_KYUUHAI") }),
-    z.object({
-      type: z.literal("CALL"),
-      meldType: z.enum(["CHI", "PON", "KAN"]),
-      consumed: z.array(z.string().min(1).max(4)).min(1).max(3).optional(),
-    }),
-    z.object({ type: z.literal("RON") }),
-    z.object({ type: z.literal("PASS") }),
-  ]),
+  actionSchema: MahjongActionSchema,
 
   isValidAction: (state, action) => {
     const validator = ACTION_VALIDATORS[action.type];

@@ -18,8 +18,9 @@
 interface GameRuleset<TState extends BaseGameState, TAction extends BaseGameAction, TOptions> {
   // 初期状態を生成する（乱数が必要な場合は rng を使う）
   getInitialState: (options?: TOptions, rng?: IGameRNG) => TState;
-  // クライアント由来のアクションの形（型・必須項目・範囲）を検証する zod スキーマ。サーバーが isValidAction の前に通す
-  actionSchema?: ActionSchema<TAction>;
+  // クライアント由来のアクションの形（型・必須項目・範囲）を検証する zod スキーマ。サーバーが isValidAction の前に通す。
+  // 状態に依存する（サブゲームへ委譲する）ときは (state) => schema の関数
+  actionSchema?: ActionSchema<TAction> | ((state: TState) => ActionSchema<TAction>);
   // そのアクションが現在の状態で合法かどうか
   isValidAction: (state: TState, action: TAction) => boolean;
   // 新しい状態を返す純粋関数（Reducer）。開発環境では state は deepFreeze される

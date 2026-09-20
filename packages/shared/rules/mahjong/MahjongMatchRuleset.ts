@@ -5,6 +5,7 @@
 //
 // 進行: 空席の WAITING で始まり、エンジンの組み込み JOIN で 4 人が着席したら START で東 1 局を配牌する。
 // options.playerIds（または players）を渡した場合は最初から着席・開始済み（テスト・RL 用）。
+import { z } from "zod";
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import {
@@ -15,6 +16,7 @@ import {
   type SubGameEntry,
 } from "@engine/shared/rules/MetaGameRuleset";
 import {
+  MahjongActionSchema,
   MahjongRuleset,
   WINDS,
   type MahjongHandResult,
@@ -181,6 +183,12 @@ export const MahjongMatchRuleset: GameRuleset<
     if (playerIds.length === 0) return waiting;
     return startMatch({ ...waiting, players: allPlayers(playerIds) }, options.akaDora, rng);
   },
+
+  // サブゲームは常に MahjongRuleset なので、subAction はそのスキーマで静的に検証する
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("START") }),
+    z.object({ type: z.literal("SUBGAME_ACTION"), subAction: MahjongActionSchema }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") {

@@ -131,8 +131,10 @@ export interface GameRuleset<
    * サーバーはアクションを適用する前に `safeParse` し、通らなければ拒否する。通ったときは `data`
    * （zod の `z.object` なら未知のキーを落とした値）をアクションとして使うので、履歴・リプレイにも
    * 余計な項目は残らない。`playerId` / `timestamp` はサーバーが検証後に付けるのでスキーマに含めない。
+   * スキーマが現在の状態に依存するとき（サブゲームの種類が状態で決まるメタ系ルールセット）は、
+   * state を受け取ってスキーマを返す関数にする（`rules/subGameSchema.ts` の `delegateSubAction`）。
    */
-  actionSchema?: ActionSchema<TAction>;
+  actionSchema?: ActionSchema<TAction> | ((state: TState) => ActionSchema<TAction>);
 
   // そのアクションが現在の状態で「合法手」かどうかを判定する関数
   isValidAction: (state: TState, action: TAction) => boolean;
