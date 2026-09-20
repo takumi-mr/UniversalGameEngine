@@ -7,13 +7,27 @@ import { describe, it, expect } from "bun:test";
 import { gameRegistry } from "@engine/shared/GameRegistry";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import type { BaseGameAction } from "@engine/shared/GameRules";
+import { resolveActionSchema } from "@engine/shared/utils/validateClientAction";
 
-/** サーバーが付与する項目を落とす（クライアントから届く形にする） */
+/** サーバーが付与する項目を落とす（クライアントから届く形にする）。メタ系の subAction も同様に落とす */
 const clientShape = (action: BaseGameAction): BaseGameAction => {
-  const copy = { ...action };
+  const copy: BaseGameAction & { subAction?: BaseGameAction } = { ...action };
   delete copy.playerId;
   delete copy.timestamp;
+  if (copy.subAction) copy.subAction = clientShape(copy.subAction);
   return copy;
+};
+
+const newEngine = (def: NonNullable<ReturnType<typeof gameRegistry.getDefinition>>) => {
+  const playerCount = def.maxPlayers || def.minPlayers;
+  const playerIds = Array.from({ length: playerCount }, (_, i) => `player-${i + 1}`);
+  const engine = new UniversalEngine(def.ruleset, {
+    clientSeed: "c",
+    serverSeed: "s",
+    players: playerIds,
+    playerIds,
+  });
+  return { engine, playerIds };
 };
 
 describe("Ruleset actionSchema", () => {
@@ -28,14 +42,7 @@ describe("Ruleset actionSchema", () => {
 
   for (const def of withSchema) {
     it(`${def.name} (${def.type}): getLegalActions の全手がスキーマを通り、項目が落ちない`, () => {
-      const playerCount = def.maxPlayers || def.minPlayers;
-      const playerIds = Array.from({ length: playerCount }, (_, i) => `player-${i + 1}`);
-      const engine = new UniversalEngine(def.ruleset, {
-        clientSeed: "c",
-        serverSeed: "s",
-        players: playerIds,
-        playerIds,
-      });
+      const { engine, playerIds } = newEngine(def);
       for (const pid of playerIds) engine.dispatch({ type: "JOIN", playerId: pid });
       engine.dispatch({ type: "START", playerId: playerIds[0] });
 
@@ -73,7 +80,8 @@ describe("Ruleset actionSchema", () => {
 
   it("スキーマは playerId / timestamp をクライアントから受け取らない（サーバーが付ける）", () => {
     for (const def of withSchema) {
-      const r = def.ruleset.actionSchema!.safeParse({
+      const schema = resolveActionSchema(def.ruleset, newEngine(def).engine.getState())!;
+      const r = schema.safeParse({
         type: "RESIGN",
         playerId: "attacker",
         timestamp: 1,

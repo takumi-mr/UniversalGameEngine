@@ -5,7 +5,12 @@
 //    サイズと深さの上限、`type` が文字列であること。`playerId` / `timestamp` はサーバーが付けるので落とす
 // 2. スキーマ: ルールセットが `actionSchema` を持てば、それで型・必須項目・値の範囲を検証する
 // 合法手かどうか（手番・盤面）はこの後にルールセットの `isValidAction` が判定する。
-import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/shared/GameRules";
+import type {
+  ActionSchema,
+  BaseGameAction,
+  BaseGameState,
+  GameRuleset,
+} from "@engine/shared/GameRules";
 
 /** アクション 1 件の JSON サイズ上限（バイト） */
 export const CLIENT_ACTION_MAX_BYTES = 16 * 1024;
@@ -104,9 +109,21 @@ export const sanitizeClientAction = (input: unknown): ClientActionResult<BaseGam
   return { ok: true, action };
 };
 
+/** ルールセットの `actionSchema`（静的 / state 依存の関数）を、現在の状態に対するスキーマに解決する */
+export const resolveActionSchema = <
+  TState extends BaseGameState,
+  TAction extends BaseGameAction,
+  TOptions,
+>(
+  rules: Pick<GameRuleset<TState, TAction, TOptions>, "actionSchema">,
+  state: TState,
+): ActionSchema<TAction> | undefined =>
+  typeof rules.actionSchema === "function" ? rules.actionSchema(state) : rules.actionSchema;
+
 /**
  * 構造の検査に加えて、ルールセットの `actionSchema` があればそれで検証し、通った値（スキーマの出力）を返す。
- * スキーマのないルールセットでは構造の検査だけになる（その場合の型・範囲の確認は `isValidAction` 頼み）
+ * スキーマのないルールセットでは構造の検査だけになる（その場合の型・範囲の確認は `isValidAction` 頼み）。
+ * state は state 依存のスキーマ（メタ系ルールセットのサブゲーム委譲）のために渡す
  */
 export const validateClientAction = <
   TState extends BaseGameState,
@@ -115,11 +132,13 @@ export const validateClientAction = <
 >(
   rules: Pick<GameRuleset<TState, TAction, TOptions>, "actionSchema">,
   input: unknown,
+  state: TState,
 ): ClientActionResult<TAction> => {
   const sanitized = sanitizeClientAction(input);
   if (!sanitized.ok) return sanitized;
-  if (!rules.actionSchema) return { ok: true, action: sanitized.action as TAction };
-  const parsed = rules.actionSchema.safeParse(sanitized.action);
+  const schema = resolveActionSchema(rules, state);
+  if (!schema) return { ok: true, action: sanitized.action as TAction };
+  const parsed = schema.safeParse(sanitized.action);
   if (!parsed.success) {
     return {
       ok: false,

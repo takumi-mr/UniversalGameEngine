@@ -26,6 +26,8 @@ import {
   type SubGameEntry,
 } from "@engine/shared/rules/MetaGameRuleset";
 import { resolveSubGame } from "@engine/shared/rules/subGameResolver";
+import { delegateSubAction } from "@engine/shared/rules/subGameSchema";
+import { z } from "zod";
 
 // --- 1. 型定義 ---
 
@@ -305,6 +307,21 @@ export const DecathlonRuleset: GameRuleset<DecathlonState, DecathlonAction> = {
       log: [],
     };
   },
+
+  // JOIN はエンジンの組み込み。SUBGAME_ACTION の subAction は盤（subGameId）のサブゲームのスキーマで検証する
+  actionSchema: (state) =>
+    z.union([
+      z.object({ type: z.literal("START") }),
+      z.object({ type: z.literal("PICK"), gameType: z.string().min(1).max(64) }),
+      z.object({ type: z.literal("DECLARE"), declaration: z.enum(["BOLD", "SAFE"]) }),
+      z
+        .object({
+          type: z.literal("SUBGAME_ACTION"),
+          subGameId: z.string().min(1).max(64),
+          subAction: z.unknown(),
+        })
+        .transform(delegateSubAction((a) => state.subGames[a.subGameId])),
+    ]),
 
   isValidAction: (state, action) => {
     if (action.type === "START") {

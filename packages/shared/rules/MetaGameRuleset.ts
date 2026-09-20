@@ -16,6 +16,8 @@ import type {
 } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import { resolveSubGame } from "@engine/shared/rules/subGameResolver";
+import { delegateSubAction } from "@engine/shared/rules/subGameSchema";
+import { z } from "zod";
 
 export interface SubGameEntry {
   type: string;
@@ -162,6 +164,16 @@ export const MetaGameRuleset: GameRuleset<MetaGameState, MetaGameAction, MetaGam
       message: "Meta-Game Started",
     };
   },
+
+  // subAction はサブゲーム（subGameId で引く）のスキーマで検証する
+  actionSchema: (state) =>
+    z
+      .object({
+        type: z.literal("SUBGAME_ACTION"),
+        subGameId: z.string().min(1).max(64),
+        subAction: z.unknown(),
+      })
+      .transform(delegateSubAction((a) => state.subGames[a.subGameId])),
 
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;

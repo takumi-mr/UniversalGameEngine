@@ -207,23 +207,24 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
     input: unknown,
     options: { internal?: boolean } = {},
   ): Promise<boolean> {
-    let action: BaseGameAction;
-    if (options.internal) {
-      if (!isBaseAction(input)) return false;
-      action = input;
-    } else {
-      const validated = this.engine.validateClientAction(input);
-      if (!validated.ok) {
-        console.warn(
-          `[dispatchAction] ${this.roomId}: rejected action (${validated.reason}): ${validated.message}`,
-        );
-        return false;
-      }
-      action = validated.action;
-    }
+    if (options.internal && !isBaseAction(input)) return false;
 
     return repo.withSessionLock(this.roomId, async () => {
       await this.refreshFromStore();
+      // スキーマは現在の状態に依存し得る（メタ系のサブゲーム委譲）ので、最新化した後に検証する
+      let action: BaseGameAction;
+      if (options.internal) {
+        action = input as BaseGameAction;
+      } else {
+        const validated = this.engine.validateClientAction(input);
+        if (!validated.ok) {
+          console.warn(
+            `[dispatchAction] ${this.roomId}: rejected action (${validated.reason}): ${validated.message}`,
+          );
+          return false;
+        }
+        action = validated.action;
+      }
       // セキュリティ: 送信元の playerId をアクションに強制付与（改ざん防止）
       action.playerId = playerId;
       action.timestamp = Date.now();

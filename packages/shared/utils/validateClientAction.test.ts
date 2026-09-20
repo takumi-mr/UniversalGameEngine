@@ -10,6 +10,8 @@ import {
 import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
 import type { BaseGameAction } from "@engine/shared/GameRules";
 
+const state = TicTacToeRuleset.getInitialState();
+
 const reason = (input: unknown) => {
   const r = sanitizeClientAction(input);
   return r.ok ? "OK" : r.reason;
@@ -65,11 +67,15 @@ describe("sanitizeClientAction", () => {
 
 describe("validateClientAction", () => {
   it("actionSchema のあるルールセットでは型・範囲を検証し、未知のキーを落とした値を返す", () => {
-    const ok = validateClientAction(TicTacToeRuleset, { type: "PLACE", index: 4, extra: "x" });
+    const ok = validateClientAction(
+      TicTacToeRuleset,
+      { type: "PLACE", index: 4, extra: "x" },
+      state,
+    );
     expect(ok).toEqual({ ok: true, action: { type: "PLACE", index: 4 } });
 
     const bad = (input: unknown) => {
-      const r = validateClientAction(TicTacToeRuleset, input);
+      const r = validateClientAction(TicTacToeRuleset, input, state);
       return r.ok ? "OK" : r.reason;
     };
     expect(bad({ type: "PLACE", index: "4" })).toBe("SCHEMA");
@@ -82,14 +88,14 @@ describe("validateClientAction", () => {
 
   it("actionSchema のないルールセットでは構造の検査だけを行う", () => {
     const rules = { actionSchema: undefined };
-    const r = validateClientAction(rules, { type: "ANY", index: "4" });
+    const r = validateClientAction(rules, { type: "ANY", index: "4" }, state);
     expect(r).toEqual({ ok: true, action: { type: "ANY", index: "4" } as BaseGameAction });
-    expect(validateClientAction(rules, { type: 4 }).ok).toBe(false);
+    expect(validateClientAction(rules, { type: 4 }, state).ok).toBe(false);
   });
 
   it("zod の safeParse 失敗はメッセージつきで SCHEMA になる", () => {
     const rules = { actionSchema: z.object({ type: z.literal("A"), n: z.number() }) };
-    const r = validateClientAction(rules, { type: "A", n: "1" });
+    const r = validateClientAction(rules, { type: "A", n: "1" }, state);
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.reason).toBe("SCHEMA");

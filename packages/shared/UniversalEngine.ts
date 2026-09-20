@@ -508,7 +508,7 @@ export class UniversalEngine<
    * サーバーは `dispatch` の前にこれを通し、返ってきた `action` を使う（`utils/validateClientAction.ts`）
    */
   public validateClientAction(input: unknown): ClientActionResult<TAction> {
-    return validateClientAction(this.rules, input);
+    return validateClientAction(this.rules, input, this.state);
   }
 
   /**
