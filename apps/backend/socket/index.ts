@@ -23,6 +23,7 @@ import { setIoInstance, onClusterEvent } from "@engine/backend/network/io";
 import { isBotType } from "@engine/backend/ai/botFactory";
 import { sanitizeCreateOptions } from "@engine/backend/gameOptions";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
+import { deliverChat } from "@engine/backend/chat";
 
 /** 他インスタンスからのクラスタイベントを購読する（Redis アダプタ使用時のみ届く） */
 const setupClusterHandlers = () => {
@@ -241,18 +242,14 @@ export const setupSocketIO = (io: Server) => {
     socket.on("leave-game", async (gameId: string) => {
       console.log(`User ${userId} requested to leave game ${gameId}`);
       await withSession(gameId, async (session) => {
-        const state = session.server.engine.getState();
-        if (!state.players) return;
-        // プレイヤーとして割り当てられていた場合、スロットをクリアする
-        let updated = false;
-        for (const [key, val] of Object.entries(state.players)) {
-          if (val === userId) {
-            state.players[key] = null;
-            updated = true;
-            console.log(`Cleared slot "${key}" for user ${userId} in game ${gameId}`);
-          }
+        // 離席はエンジンの組み込み LEAVE で行う（history に記録される）。
+        // 開始前なら席が空き、対局中なら離脱した側の敗北（RESIGN / 強制終了）として扱われる
+        if (
+          session.server.engine.dispatch({ type: "LEAVE", playerId: userId, timestamp: Date.now() })
+        ) {
+          console.log(`User ${userId} left game ${gameId}`);
+          await session.server.commit();
         }
-        if (updated) await session.server.commit();
       });
       socket.leave(gameId);
       socket.leave(`${gameId}:players`);
@@ -261,56 +258,11 @@ export const setupSocketIO = (io: Server) => {
 
     // チャットメッセージの送信
     socket.on("send-chat", async ({ gameId, message, channel, recipientId }) => {
-      if (!message || typeof message !== "string") return;
+      if (typeof gameId !== "string") return;
       const session = await ensureSession(gameId);
       if (!session) return;
-
-      const chatPayload = {
-        userId,
-        message,
-        channel: channel === "private" ? "private" : "public",
-        recipientId, // 指定された宛先
-        timestamp: new Date().toISOString(),
-      };
-
-      if (channel === "private") {
-        const state = session.server.engine.getState();
-        const players = state.players
-          ? (Object.values(state.players).filter(Boolean) as string[])
-          : [];
-        if (!players.includes(userId)) {
-          console.warn(
-            `[Chat] User ${userId} attempted to send private chat but is not a player in ${gameId}`,
-          );
-          return;
-        }
-
-        if (recipientId && recipientId !== "all") {
-          // 特定の個人への送信: 送信者と受信者にのみ送信する
-          // （fetchSockets はアダプタ越しに他インスタンスのソケットも返す）
-          const targetSockets = await io.in(gameId).fetchSockets();
-          for (const s of targetSockets) {
-            if (s.data.userId === recipientId || s.data.userId === userId) {
-              s.emit("chat-message", chatPayload);
-            }
-          }
-        } else {
-          // プレイヤー全員に送信
-          io.to(`${gameId}:players`).emit("chat-message", chatPayload);
-        }
-      } else {
-        // 全体に送信
-        io.to(gameId).emit("chat-message", chatPayload);
-      }
-
-      // 3. gRPCストリームへの通知
-      streamManager.broadcast(gameId, {
-        chatMessage: chatPayload,
-      });
-
-      console.log(
-        `[Chat] ${userId} sent ${channel || "public"} message to ${gameId} (recipient: ${recipientId || "all"})`,
-      );
+      // 判定・配信範囲は gRPC SendChat と共通（chat.ts）
+      await deliverChat(io, gameId, session, { userId, message, channel, recipientId });
     });
 
     // 着手アクションの受信

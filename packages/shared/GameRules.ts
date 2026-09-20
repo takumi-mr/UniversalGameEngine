@@ -33,14 +33,18 @@ export interface BaseGameAction {
 /**
  * エンジンが全ゲーム共通で受け付ける組み込みアクション（UniversalEngine.dispatch 参照）。
  * ルールセットの TAction に含まれていなくても dispatch できる。
- * - JOIN   : state.players の空席（slot 指定があればその席）に着席する
+ * - JOIN   : state.players の空席（slot 指定があればその席）に着席する。
+ *            対局中（PLAYING）の着席はルールセットが JOIN を受け付ける場合だけ（CyberStrike の CPU 交代等）
  * - START  : 対局を開始する（ルールセットが START を扱わなければ status を PLAYING にする）
  * - TIMEOUT: 制限時間切れ。getTimeoutAction → RESIGN → 強制終了 の順に解決される
+ * - LEAVE  : 離席。開始前・終局後は席を空けるだけ。対局中は敗北として扱い、
+ *            ルールセットの LEAVE → RESIGN → 強制終了 の順に解決される（席は空けない）
  */
 export type BuiltinAction =
   | { type: "JOIN"; playerId: string; slot?: string; timestamp?: number }
   | { type: "START"; playerId?: string; timestamp?: number }
-  | { type: "TIMEOUT"; playerId: string; timestamp: number };
+  | { type: "TIMEOUT"; playerId: string; timestamp: number }
+  | { type: "LEAVE"; playerId: string; timestamp?: number };
 
 /**
  * getMaskedState() が返す実際の形。Secret<T> はエンジンによって展開されるため、

@@ -22,6 +22,7 @@ import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { encodeBotTurn } from "@engine/backend/ai/botFactory";
 import { sanitizeCreateOptions } from "@engine/backend/gameOptions";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
+import { deliverChat } from "@engine/backend/chat";
 import type { ProtoGrpcType } from "@engine/shared/network/generated/game";
 import type { GameServiceHandlers } from "@engine/shared/network/generated/universal_game_engine/GameService";
 import type { CreateGameRequest__Output } from "@engine/shared/network/generated/universal_game_engine/CreateGameRequest";
@@ -262,7 +263,7 @@ const gameServiceHandlers: GameServiceHandlers = {
     }
   },
 
-  SendChat: (call, callback) => {
+  SendChat: async (call, callback) => {
     const userId = authenticate(call);
     if (!userId)
       return callback({
@@ -271,32 +272,30 @@ const gameServiceHandlers: GameServiceHandlers = {
       });
 
     const { gameId, message, channel, recipientId } = call.request;
-    const chatPayload = {
-      userId: userId,
-      message: message,
-      channel: channel,
-      recipientId: recipientId,
-      timestamp: new Date().toISOString(),
-    };
+    const session = await ensureSession(gameId);
+    if (!session)
+      return callback({
+        code: grpc.status.NOT_FOUND,
+        message: "Game session not found",
+      });
 
-    // 1. gRPCストリームへの通知
-    streamManager.broadcast(gameId, {
-      chatMessage: chatPayload,
-    });
-
-    // 2. Socket.IOへの通知
+    // 判定・配信範囲は Socket.io の send-chat と共通（chat.ts）。
+    // private はプレイヤーだけが送れ、宛先指定なら送信者と宛先にしか届かない
     try {
-      const io = getIoInstance();
-      if (channel === "private") {
-        io.to(`${gameId}:players`).emit("chat-message", chatPayload);
+      const delivered = await deliverChat(getIoInstance(), gameId, session, {
+        userId,
+        message,
+        channel,
+        recipientId,
+      });
+      if (delivered) {
+        callback(null, { success: true, message: "Chat sent" });
       } else {
-        io.to(gameId).emit("chat-message", chatPayload);
+        callback(null, { success: false, message: "Chat not delivered" });
       }
     } catch (err) {
-      console.error("[gRPC] Failed to notify Socket.io for chat:", err);
+      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
     }
-
-    callback(null, { success: true, message: "Chat sent" });
   },
 
   StreamEvents: async (call) => {

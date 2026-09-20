@@ -22,22 +22,14 @@ router.post("/:gameId/leave", async (req, res) => {
     return res.status(401).json({ error: "Invalid token" });
   }
 
-  // ロックの中でスロットを空け、保存してから通知する
+  // ロックの中でエンジンの組み込み LEAVE を適用し、保存してから通知する。
+  // 開始前なら席が空き、対局中なら離脱した側の敗北（RESIGN / 強制終了）として扱われる
   const result = await withSession(gameId, async (session) => {
-    const state = session.server.engine.getState();
-    if (!state.players) return false;
-    let found = false;
-    for (const key in state.players) {
-      if (state.players[key] === userId) {
-        state.players[key] = null;
-        found = true;
-        break;
-      }
+    if (
+      !session.server.engine.dispatch({ type: "LEAVE", playerId: userId, timestamp: Date.now() })
+    ) {
+      return false;
     }
-    if (!found) return false;
-
-    // 通知メッセージをセット
-    state.message = `${userId} has left the game`;
     await session.server.commit();
     return true;
   });

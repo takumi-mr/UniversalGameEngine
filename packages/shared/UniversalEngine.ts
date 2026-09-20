@@ -38,7 +38,7 @@ export const ENGINE_RESERVED_OPTION_KEYS = [
 
 export interface DispatchOptions {
   /**
-   * 組み込みアクション（JOIN の着席・START のフォールバック・TIMEOUT）を有効にするか。既定 true。
+   * 組み込みアクション（JOIN の着席・START のフォールバック・TIMEOUT・LEAVE）を有効にするか。既定 true。
    * クライアントから届いたアクションは false で dispatch し、ルールセットの isValidAction が
    * 受け付けるものだけを適用する（着席していない相手を勝手に開始させる・途中参加する等を防ぐ）。
    * サーバー内部の着席・自動開始・締切処理だけが true で呼ぶ。
@@ -312,7 +312,7 @@ export class UniversalEngine<
   }
 
   // クライアントからの通信を受け取る汎用エンドポイント
-  // 組み込みアクション（JOIN / START / TIMEOUT）はルールセットの TAction に含まれていなくても受け付ける
+  // 組み込みアクション（JOIN / START / TIMEOUT / LEAVE）はルールセットの TAction に含まれていなくても受け付ける
   // （options.builtin が true のとき。クライアント由来のアクションは false で呼ぶこと）
   public dispatch(input: TAction | BuiltinAction, options: DispatchOptions = {}): boolean {
     const builtin = options.builtin ?? true;
@@ -320,19 +320,44 @@ export class UniversalEngine<
     const action = input as TAction;
     const base = this.cloneStrategy.clone(this.state);
 
-    // 0. 組み込みアクション（着席・開始）
+    // 0. 組み込みアクション（着席・開始・離席）
     //    ルールセットに依存しない共通処理。ここを通すことで history / version / hash に記録され、
     //    リプレイで着席から完全に再現できる。
     //    - JOIN : state.players の空席（slot 指定があればその席）に着席させる。
-    //             その上でルールセットが JOIN を受け付ければルールセットの reduce も実行する
+    //             その上でルールセットが JOIN を受け付ければルールセットの reduce も実行する。
+    //             誰かが着席済みの対局中（PLAYING）への着席は、ルールセットが JOIN を受け付ける場合だけ許す
+    //             （途中参加で空席に第三者が座れないように。CyberStrike の CPU 交代のような設計は残す。
+    //             初期状態から PLAYING で誰も座っていないパズル等への最初の着席は通す）
     //    - START: ルールセットが START を受け付けなければ status を PLAYING にする
+    //    - LEAVE: 開始前・終局後は席を空けるだけ。対局中は敗北として扱う（下記）
     let builtinApplied = false;
     if (builtin && action.type === "JOIN" && action.playerId) {
+      const inProgress = base.status === "PLAYING" && this.hasSeatedPlayers(base);
       builtinApplied = this.seatPlayer(base, action.playerId, (action as { slot?: string }).slot);
+      if (builtinApplied && inProgress && !this.rules.isValidAction(base, action)) return false;
+    }
+
+    //    LEAVE: 離席。対局中の離脱は敗北として、ルールセットの LEAVE → RESIGN → 強制終了 の順に解決する
+    //    （負けそうになったら離脱してなかったことにする、を防ぐ）。離席はサーバーが行うものなので、
+    //    クライアント由来なら受け付けない。履歴には LEAVE 自体が残り、リプレイでも同じ解決になる
+    let leaveResolution: TAction | "FORFEIT" | null = null;
+    if (action.type === "LEAVE") {
+      if (!builtin || !action.playerId) return false;
+      if (base.status === "PLAYING") {
+        if (!this.isSeated(base, action.playerId)) return false;
+        if (!this.rules.isValidAction(base, action))
+          leaveResolution = this.resolveLeave(base, action);
+      } else {
+        if (!this.vacateSeat(base, action.playerId)) return false;
+        builtinApplied = true;
+      }
     }
 
     // 1. 合法手チェック
-    let valid = this.rules.isValidAction(base, action);
+    let valid =
+      leaveResolution !== null && leaveResolution !== "FORFEIT"
+        ? true
+        : this.rules.isValidAction(base, action);
 
     //    TIMEOUT: 制限時間切れ。ルールセットが自前で扱わなければ組み込みで解決する
     //    （getTimeoutAction → RESIGN → 強制終了）。履歴には TIMEOUT 自体が残り、リプレイでも同じ解決になる。
@@ -356,6 +381,11 @@ export class UniversalEngine<
         base.status = "FINISHED";
         base.message = `${action.playerId} timed out`;
         base.activePlayers = [];
+      } else if (leaveResolution === "FORFEIT") {
+        // 離脱を解決する手段が無い: 離脱した側の負けとして終了する
+        base.status = "FINISHED";
+        base.message = `${action.playerId} left the game`;
+        base.activePlayers = [];
       } else if (!builtinApplied) {
         return false;
       }
@@ -371,8 +401,8 @@ export class UniversalEngine<
       if (process.env.NODE_ENV !== "production") {
         deepFreeze(base);
       }
-      const applied =
-        timeoutResolution && timeoutResolution !== "FORFEIT" ? timeoutResolution : action;
+      const resolution = timeoutResolution ?? leaveResolution;
+      const applied = resolution && resolution !== "FORFEIT" ? resolution : action;
       this.state = this.rules.reduce(base, applied, rng);
     } else {
       this.state = base;
@@ -495,8 +525,40 @@ export class UniversalEngine<
   }
 
   /**
+   * LEAVE を実際のアクションに解決する: RESIGN → 強制終了。
+   * ルールセットが LEAVE 自体を受け付ける場合は呼ばれない（そのまま reduce される）
+   */
+  private resolveLeave(state: TState, action: TAction): TAction | "FORFEIT" {
+    const resign = {
+      type: "RESIGN",
+      playerId: action.playerId,
+      timestamp: action.timestamp,
+    } as TAction;
+    if (this.rules.isValidAction(state, resign)) return resign;
+    return "FORFEIT";
+  }
+
+  private isSeated(state: TState, playerId: string): boolean {
+    return !!state.players && Object.values(state.players).includes(playerId);
+  }
+
+  private hasSeatedPlayers(state: TState): boolean {
+    return !!state.players && Object.values(state.players).some((p) => p !== null);
+  }
+
+  /** 組み込み LEAVE（開始前・終局後）: 席を空ける。着席していなければ false */
+  private vacateSeat(state: TState, playerId: string): boolean {
+    if (!state.players) return false;
+    const key = Object.keys(state.players).find((k) => state.players![k] === playerId);
+    if (key === undefined) return false;
+    state.players[key] = null;
+    return true;
+  }
+
+  /**
    * 組み込み JOIN: 空席に着席させる。着席できた場合 true。
    * 既に着席済み・空席なし・指定席が埋まっている・players を持たないゲームでは false。
+   * 対局中の着席を許すかは呼び出し側（dispatch）がルールセットに確認する。
    */
   private seatPlayer(state: TState, playerId: string, slot?: string): boolean {
     if (!state.players || state.status === "FINISHED") return false;
