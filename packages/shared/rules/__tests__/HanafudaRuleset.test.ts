@@ -4,6 +4,7 @@ import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import type { Masked } from "@engine/shared/GameRules";
 import {
   HanafudaRuleset,
+  getMonth,
   type HanafudaState,
   type HanafudaAction,
 } from "@engine/shared/rules/HanafudaRuleset";
@@ -93,6 +94,21 @@ describe("HanafudaRuleset", () => {
     const engine = started();
     const card = S(engine).hands[B].value[0];
     expect(engine.dispatch({ type: "PLAY_CARD", playerId: B, card })).toBe(false);
+  });
+
+  it("getMonth はカス札(dN)の識別番号を月と誤結合しない", () => {
+    // 通常札（光・タネ・短）: 末尾の1文字を除去した数字がそのまま月
+    expect(getMonth("1a")).toBe(1);
+    expect(getMonth("11c")).toBe(11);
+    expect(getMonth("12a")).toBe(12);
+
+    // カス札は "{month}d{連番}" 形式。連番が月と文字列結合されて
+    // 例えば "10d2" -> 102月 のような不正表示/誤判定になっていないか検証
+    for (let month = 1; month <= 12; month++) {
+      expect(getMonth(`${month}d1`)).toBe(month);
+      expect(getMonth(`${month}d2`)).toBe(month);
+    }
+    expect(getMonth("12d3")).toBe(12);
   });
 
   it("options.playerIds で最初から着席済みにできる", () => {

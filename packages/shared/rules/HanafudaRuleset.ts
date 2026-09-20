@@ -42,7 +42,7 @@ export interface HanafudaAction extends BaseGameAction {
 
 // --- 2. 内部ヘルパー ---
 
-const getMonth = (card: Card): number => parseInt(card.replace(/[a-d]/g, ""), 10);
+export const getMonth = (card: Card): number => parseInt(card.match(/^\d+/)![0], 10);
 
 const createDeck = (rng?: IGameRNG): Card[] => {
   const deck: Card[] = [];

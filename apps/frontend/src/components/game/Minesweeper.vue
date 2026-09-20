@@ -12,31 +12,19 @@
               v-for="(cell, c) in row"
               :key="`cell-${r}-${c}`"
               class="cell"
-              :class="{
-                revealed: cell.isRevealed,
-                hidden: !cell.isRevealed,
-                flagged: !cell.isRevealed && cell.isFlagged,
-                mine: cell.isRevealed && cell.secret.value.isMine,
-                ['number-' + (cell.secret.value.neighborMines || 0)]:
-                  cell.isRevealed &&
-                  !cell.secret.value.isMine &&
-                  cell.secret.value.neighborMines !== undefined,
-                'game-over': state.status === 'FINISHED',
-              }"
+              :class="cellClasses(cell)"
               @click.left="handleLeftClick(r, c)"
               @contextmenu.prevent="handleRightClick(r, c)"
             >
               <Transition name="fade" mode="out-in">
                 <!-- Revealed content -->
                 <div v-if="cell.isRevealed" class="cell-content revealed-content">
-                  <span v-if="cell.secret.value.isMine" class="bomb-icon">💣</span>
+                  <span v-if="cellSecret(cell).isMine" class="bomb-icon">💣</span>
                   <span
-                    v-else-if="
-                      cell.secret.value.neighborMines && cell.secret.value.neighborMines > 0
-                    "
+                    v-else-if="cellSecret(cell).neighborMines && cellSecret(cell).neighborMines > 0"
                     class="number"
                   >
-                    {{ cell.secret.value.neighborMines }}
+                    {{ cellSecret(cell).neighborMines }}
                   </span>
                 </div>
                 <!-- Hidden content -->
@@ -103,6 +91,28 @@ const handleRightClick = (row: number, col: number) => {
   if (!cell.isRevealed) {
     send({ type: "FLAG", row, col });
   }
+};
+
+// サーバーから届く state は getMaskedState() 済みで、Secret<T> の中身はラッパーごと
+// 展開/置換されるため、実際には `cell.secret` が直接 { isMine, neighborMines } になる
+// （型定義上の `.value` は存在しない）。ここで一箇所にまとめてキャストする。
+type CellSecretValue = { isMine: boolean; neighborMines: number };
+const cellSecret = (cell: MinesweeperState["board"][number][number]): CellSecretValue =>
+  cell.secret as unknown as CellSecretValue;
+
+const cellClasses = (cell: MinesweeperState["board"][number][number]) => {
+  const classes: Record<string, boolean> = {
+    revealed: cell.isRevealed,
+    hidden: !cell.isRevealed,
+    flagged: !cell.isRevealed && cell.isFlagged,
+    "game-over": props.state.status === "FINISHED",
+  };
+  if (cell.isRevealed) {
+    const { isMine, neighborMines } = cellSecret(cell);
+    classes.mine = isMine;
+    if (!isMine) classes[`number-${neighborMines || 0}`] = true;
+  }
+  return classes;
 };
 
 const gridStyle = computed(() => {

@@ -10,6 +10,8 @@ export class OthelloUI extends BaseThreeUI {
   private hitBoxes: THREE.Mesh[][] = [];
 
   private currentState: OthelloState | null = null;
+  private size = 0; // initBoard() が呼ばれるまで未確定
+  private boardGroup: THREE.Group | null = null; // 盤面本体・木枠・グリッド・当たり判定をまとめて破棄できるように
 
   // アニメーション管理用
   private flipAnimations: {
@@ -47,12 +49,6 @@ export class OthelloUI extends BaseThreeUI {
     this.onAction = onActionCallback;
     this.controls!.maxPolarAngle = Math.PI / 2 - 0.1; // 真下からは見えないように制限
 
-    // 8x8の配列を初期化
-    for (let y = 0; y < 8; y++) {
-      this.pieces[y] = Array(8).fill(null);
-      this.hitBoxes[y] = [];
-    }
-
     // --- ライティング ---
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.4));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -60,28 +56,48 @@ export class OthelloUI extends BaseThreeUI {
     dirLight.castShadow = true;
     this.scene.add(dirLight);
 
-    this.initBoard();
-
+    // 盤面は最初の renderState() で state.size を見てから構築する
     this.addListener(window, "click", this.onClick.bind(this));
   }
 
-  private initBoard() {
+  private initBoard(size: number) {
+    if (this.boardGroup) {
+      // サイズが変わった場合に備えて古い盤面一式を破棄
+      this.scene.remove(this.boardGroup);
+      this.boardGroup.traverse((obj) => {
+        const geom = (obj as THREE.Mesh | THREE.LineSegments).geometry;
+        geom?.dispose();
+      });
+    }
+
+    this.size = size;
+    const group = new THREE.Group();
+    this.boardGroup = group;
+
+    // 配列をサイズ分初期化
+    this.pieces = [];
+    this.hitBoxes = [];
+    for (let y = 0; y < size; y++) {
+      this.pieces[y] = Array(size).fill(null);
+      this.hitBoxes[y] = [];
+    }
+
     // 1. 盤面のベース（緑の部分）
-    const boardGeom = new THREE.BoxGeometry(8, 0.3, 8);
+    const boardGeom = new THREE.BoxGeometry(size, 0.3, size);
     const boardMesh = new THREE.Mesh(boardGeom, this.matBoard);
     boardMesh.position.y = -0.145;
     boardMesh.receiveShadow = true;
-    this.scene.add(boardMesh);
+    group.add(boardMesh);
 
     // 2. 木枠
-    const borderGeom = new THREE.BoxGeometry(8.4, 0.4, 8.4);
+    const borderGeom = new THREE.BoxGeometry(size + 0.4, 0.4, size + 0.4);
     const borderMesh = new THREE.Mesh(borderGeom, this.matBorder);
     borderMesh.position.y = -0.2;
     borderMesh.receiveShadow = true;
-    this.scene.add(borderMesh);
+    group.add(borderMesh);
 
     // 3. グリッド線
-    const gridHelper = new THREE.GridHelper(8, 8, 0x000000, 0x000000);
+    const gridHelper = new THREE.GridHelper(size, size, 0x000000, 0x000000);
     gridHelper.position.y = 0.01;
 
     // 型を明示してあげることで ts-ignore 自体を消し去る
@@ -89,13 +105,14 @@ export class OthelloUI extends BaseThreeUI {
     material.transparent = true;
     material.opacity = 0.3;
 
-    this.scene.add(gridHelper);
+    group.add(gridHelper);
 
     // 4. 当たり判定（レイキャスト用）とハイライト用の見えないマス
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
-        const px = x - 3.5;
-        const pz = y - 3.5;
+    const offset = (size - 1) / 2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const px = x - offset;
+        const pz = y - offset;
 
         const hitGeom = new THREE.PlaneGeometry(0.9, 0.9);
         const hitMesh = new THREE.Mesh(hitGeom, this.matInvisible);
@@ -103,25 +120,32 @@ export class OthelloUI extends BaseThreeUI {
         hitMesh.position.set(px, 0.02, pz);
         hitMesh.userData = { x, y }; // 座標を記録
 
-        this.scene.add(hitMesh);
+        group.add(hitMesh);
         this.hitBoxes[y][x] = hitMesh;
       }
     }
+
+    this.scene.add(group);
   }
 
   public renderState(state: OthelloState, legalActions: OthelloAction[] = []) {
     this.currentState = state;
     const validMoves = legalActions.map((a) => ({ x: a.x, y: a.y }));
 
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
+    if (state.size !== this.size) {
+      this.initBoard(state.size);
+    }
+
+    const offset = (this.size - 1) / 2;
+    for (let y = 0; y < this.size; y++) {
+      for (let x = 0; x < this.size; x++) {
         const color = state.board[y][x];
         let piece = this.pieces[y][x];
 
         // --- 1. 石の新規配置 ---
         if (color !== 0 && !piece) {
           piece = new THREE.Mesh(this.pieceGeom, this.pieceMaterials);
-          piece.position.set(x - 3.5, 0.06, y - 3.5); // Z-fighting回避のため0.05から少し上げる
+          piece.position.set(x - offset, 0.06, y - offset); // Z-fighting回避のため0.05から少し上げる
           piece.castShadow = true;
           // 黒なら上面が上(0)、白ならひっくり返す(Math.PI)
           piece.rotation.x = color === 1 ? 0 : Math.PI;
@@ -208,8 +232,8 @@ export class OthelloUI extends BaseThreeUI {
     }
 
     // 新規配置時の落下アニメーション（簡易）
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
+    for (let y = 0; y < this.size; y++) {
+      for (let x = 0; x < this.size; x++) {
         const piece = this.pieces[y][x];
         if (
           piece &&

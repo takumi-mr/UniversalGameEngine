@@ -86,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineComponent } from "vue";
+import { ref, computed, defineComponent, h } from "vue";
 import { UnoRuleset } from "@engine/shared/rules/UnoRuleset";
 import type { UnoState, UnoAction } from "@engine/shared/rules/UnoRuleset";
 import { useGameSession } from "@/composables/useGameSession";
@@ -102,23 +102,32 @@ const emit = defineEmits<{ (e: "action", action: UnoAction): void }>();
 const { isPlayer, send } = useGameSession(props, emit, UnoRuleset);
 
 // --- カードの描画用インラインコンポーネント ---
+// vite/vue はランタイム専用ビルドを使うため、component の `template` 文字列オプションは
+// 実行時コンパイルできず描画されない（h() で直接レンダー関数を組む必要がある）
+const cardLabel = (value: number): string => {
+  if (value <= 9) return String(value);
+  if (value === 10) return "Ø";
+  if (value === 11) return "⇄";
+  if (value === 12) return "+2";
+  if (value === 13) return "W";
+  return "+4";
+};
+
 const CardFace = defineComponent({
   props: {
     cardValue: { type: Number, required: true },
     color: { type: Number, required: true },
   },
-  setup() {
-    return () => null; // テンプレート側で処理
+  setup(props) {
+    return () => {
+      const label = cardLabel(props.cardValue);
+      return h("div", { class: "card-inner" }, [
+        h("div", { class: "top-left" }, label),
+        h("div", { class: ["center-value", { "is-symbol": props.cardValue >= 10 }] }, label),
+        h("div", { class: "bottom-right" }, label),
+      ]);
+    };
   },
-  template: `
-    <div class="card-inner">
-      <div class="top-left">{{ cardValue <= 9 ? cardValue : cardValue === 10 ? 'Ø' : cardValue === 11 ? '⇄' : cardValue === 12 ? '+2' : cardValue === 13 ? 'W' : '+4' }}</div>
-      <div class="center-value" :class="{ 'is-symbol': cardValue >= 10 }">
-        {{ cardValue <= 9 ? cardValue : cardValue === 10 ? 'Ø' : cardValue === 11 ? '⇄' : cardValue === 12 ? '+2' : cardValue === 13 ? 'W' : '+4' }}
-      </div>
-      <div class="bottom-right">{{ cardValue <= 9 ? cardValue : cardValue === 10 ? 'Ø' : cardValue === 11 ? '⇄' : cardValue === 12 ? '+2' : cardValue === 13 ? 'W' : '+4' }}</div>
-    </div>
-  `,
 });
 
 // --- ヘルパー関数群 ---

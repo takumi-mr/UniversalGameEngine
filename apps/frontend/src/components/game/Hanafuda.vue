@@ -155,8 +155,8 @@ const turnPromptMessage = computed(() => {
 // --- ヘルパー関数 ---
 const renderCard = (card: Card) => {
   if (card === "?") return "";
-  // "12a" -> 月:12, 種別:a
-  const month = card.replace(/[a-d]/g, "");
+  // "12a" -> 月:12, 種別:a / "10d2" -> 月:10, 種別:d（末尾の数字はカスの識別用でしかない）
+  const month = card.match(/^\d+/)![0];
   const type = card.replace(/[0-9]/g, "").charAt(0);
   const typeNames: Record<string, string> = {
     a: "光",
