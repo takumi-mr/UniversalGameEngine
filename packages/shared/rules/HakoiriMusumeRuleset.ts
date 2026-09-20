@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -53,6 +54,15 @@ export const HakoiriMusumeRuleset: GameRuleset<HakoiriMusumeState, HakoiriMusume
     players: { "1": null },
     activePlayers: [],
   }),
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("MOVE"),
+      blockId: z.string().min(1).max(32),
+      direction: z.enum(["U", "D", "L", "R"]),
+    }),
+    z.object({ type: z.literal("RESET") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "RESET") return true;

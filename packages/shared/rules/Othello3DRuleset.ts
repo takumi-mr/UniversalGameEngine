@@ -1,4 +1,5 @@
 // packages/shared/rules/Othello3DRuleset.ts
+import { z } from "zod";
 import type { GameRuleset, BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -63,6 +64,15 @@ export const Othello3DRuleset: GameRuleset<GameState, MoveAction, Othello3DOptio
   },
 
   // 合法手チェック
+  // 座標の上限は作成オプション（gameOptions.ts）の最大サイズ。実際の盤面サイズとの照合は isValidAction
+  actionSchema: z.object({
+    type: z.literal("MOVE"),
+    x: z.number().int().min(0).max(7),
+    y: z.number().int().min(0).max(7),
+    z: z.number().int().min(0).max(7),
+    color: z.union([z.literal(1), z.literal(-1)]),
+  }),
+
   isValidAction: (state, action) => {
     if (state.status !== "PLAYING") return false;
     if (action.color !== state.currentTurn) return false;

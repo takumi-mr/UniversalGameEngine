@@ -1,4 +1,5 @@
 // packages/shared/rules/RubiksRuleset.ts
+import { z } from "zod";
 import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
@@ -143,6 +144,15 @@ export const RubiksRuleset: GameRuleset<RubiksState, RubiksAction, RubiksOptions
     players: { "1": null },
     activePlayers: [],
   }),
+
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("ROTATE"),
+      face: z.enum(["U", "D", "F", "B", "L", "R"]),
+      direction: z.union([z.literal(1), z.literal(-1)]),
+    }),
+    z.object({ type: z.literal("RESET") }),
+  ]),
 
   isValidAction: (state, action) => {
     if (action.type === "RESET") return true; // RESETはいつでも可能
