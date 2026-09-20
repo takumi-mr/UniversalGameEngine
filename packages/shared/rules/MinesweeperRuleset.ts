@@ -49,7 +49,10 @@ export const MinesweeperRuleset: GameRuleset<MinesweeperState, MinesweeperAction
         row.push({
           isRevealed: false,
           isFlagged: false,
-          secret: createSecret({ isMine: false, neighborMines: 0 }, []),
+          secret: createSecret({ isMine: false, neighborMines: 0 }, [], {
+            isMine: false,
+            neighborMines: 0,
+          }),
         });
       }
       board.push(row);

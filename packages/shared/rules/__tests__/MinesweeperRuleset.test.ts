@@ -1,6 +1,8 @@
 import { expect, test, describe } from "bun:test";
 import { MinesweeperRuleset as RealMinesweeperRuleset } from "@engine/shared/rules/MinesweeperRuleset";
+import type { MinesweeperState, MinesweeperAction } from "@engine/shared/rules/MinesweeperRuleset";
 import { withTestRng } from "@engine/shared/testing/withTestRng";
+import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 // ルールセットを直接呼ぶテストなので、固定シードの RNG を補う
 const MinesweeperRuleset = withTestRng(RealMinesweeperRuleset);
@@ -155,6 +157,31 @@ describe("MinesweeperRuleset", () => {
           expect(finishedState.board[r][c].isRevealed).toBe(true);
           expect(finishedState.board[r][c].secret.visibleTo).toEqual(["*"]);
         }
+      }
+    }
+  });
+
+  test("未公開セルをマスクしてもクライアントは secret.isMine/neighborMines を安全に読める（'?' に潰れない）", () => {
+    // UniversalEngine.getMaskedState() を通した「クライアントが実際に受け取る形」を検証する。
+    // autoMask() は Secret<T> を見つけると中身(T)そのものかマスク値に「置き換える」ため、
+    // マスク後の secret は `.value` を持たない（Masked<T> 型を参照）。
+    // createSecret に maskedValue を渡し忘れると、未公開セルの secret は文字列 "?" になり、
+    // フロント側の `cell.secret.isMine` アクセスが undefined 経由で不正な表示になる
+    // （初期盤面は全マス未公開なので即座に影響する）。
+    const engine = new UniversalEngine<MinesweeperState, MinesweeperAction>(
+      withTestRng(RealMinesweeperRuleset),
+      { playerIds: ["p1"] },
+    );
+    const masked = engine.getMaskedState("p1") as unknown as {
+      board: { isRevealed: boolean; secret: { isMine: boolean; neighborMines: number } }[][];
+    };
+
+    for (const row of masked.board) {
+      for (const cell of row) {
+        expect(cell.isRevealed).toBe(false);
+        expect(typeof cell.secret).toBe("object");
+        expect(cell.secret.isMine).toBe(false);
+        expect(cell.secret.neighborMines).toBe(0);
       }
     }
   });

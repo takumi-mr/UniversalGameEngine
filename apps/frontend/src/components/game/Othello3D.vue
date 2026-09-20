@@ -47,17 +47,14 @@ const emit = defineEmits<{ (e: "action", action: MoveAction): void }>();
 const { send } = useGameSession(props, emit, Othello3DRuleset);
 
 const canvasContainer = ref<HTMLElement | null>(null);
-const GAME_SIZE = 4;
 
 let threeUI: Othello3DUI;
 
 onMounted(() => {
-  if (canvasContainer.value) {
-    threeUI = new Othello3DUI(canvasContainer.value, GAME_SIZE, send);
-
-    if (props.state) {
-      threeUI.renderState(props.state);
-    }
+  if (canvasContainer.value && props.state) {
+    const gameSize = props.state.board.length;
+    threeUI = new Othello3DUI(canvasContainer.value, gameSize, send);
+    threeUI.renderState(props.state);
   }
 });
 
