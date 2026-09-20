@@ -21,6 +21,8 @@ import {
 } from "@engine/shared/rules/TicTacToeRuleset";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
 import { CaveDiveRuleset, type CaveDiveAction } from "@engine/shared/rules/CaveDiveRuleset";
+import { SpeedRuleset } from "@engine/shared/rules/SpeedRuleset";
+import { TowerOfHanoiRuleset } from "@engine/shared/rules/TowerOfHanoiRuleset";
 import type { BaseGameAction, BaseGameState, GameRecord } from "@engine/shared/GameRules";
 import type { Server } from "socket.io";
 
@@ -212,6 +214,31 @@ describe("sessionStore", () => {
     expect(server.engine.getState().status).toBe("PLAYING");
     expect(await server.dispatchAction("p1", { type: "TIMEOUT" }, { internal: true })).toBe(true);
     expect(server.engine.getState().status).toBe("FINISHED");
+  });
+
+  it("dispatchAction は着席していないユーザーの着手をルールセットに渡さない（席のないゲームは誰でも操作できる）", async () => {
+    // Speed の PLAY は未着席の playerId だと state.hands[pId] で TypeError になる
+    const speed = new UniversalEngine(SpeedRuleset, {
+      clientSeed: "c",
+      serverSeed: "s",
+    } as Record<string, unknown>);
+    speed.dispatch({ type: "JOIN", playerId: "p1" });
+    speed.dispatch({ type: "JOIN", playerId: "p2" });
+    speed.dispatch({ type: "START", playerId: "p1" });
+    const { server } = createSession("g-seat", speed, "speed");
+    await server.commit();
+    expect(
+      await server.dispatchAction("stranger", { type: "PLAY", card: "AS", pileIndex: 0 }),
+    ).toBe(false);
+    expect(await server.dispatchAction("stranger", { type: "FLIP" })).toBe(false);
+    expect(server.engine.history.some((a) => a.playerId === "stranger")).toBe(false);
+
+    // 席の概念がないゲーム（players 無し）は誰でも操作できる
+    const hanoi = new UniversalEngine(TowerOfHanoiRuleset, {});
+    hanoi.dispatch({ type: "START", playerId: "anyone" });
+    const { server: hanoiServer } = createSession("g-noseat", hanoi, "tower_of_hanoi");
+    await hanoiServer.commit();
+    expect(await hanoiServer.dispatchAction("anyone", { type: "MOVE", from: 0, to: 2 })).toBe(true);
   });
 
   it("dispatchAction はクライアント由来のアクションを構造検査とルールセットの actionSchema で検証する", async () => {

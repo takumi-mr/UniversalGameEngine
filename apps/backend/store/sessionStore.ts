@@ -32,6 +32,16 @@ export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-
 export type SessionEngine = UniversalEngine<BaseGameState, BaseGameAction>;
 export type SessionAIPlayer = IAIPlayer<BaseGameState, BaseGameAction>;
 
+/**
+ * 着席しているか。席の概念がないゲーム（`players` が無い / 空: Novel やサンドボックス）は誰でも操作できるので true。
+ * ルールセットは playerId が着席済みである前提で `state.hands[playerId]` 等を引くことがある（Speed の PLAY は
+ * 未着席だと TypeError）ので、観戦者の着手はルールセットに渡さない
+ */
+const canAct = (state: BaseGameState, playerId: string): boolean => {
+  const seats = state.players ? Object.values(state.players) : [];
+  return seats.length === 0 || seats.includes(playerId);
+};
+
 /** サーバー内部（internal）のアクション用の最小の検査。クライアント由来の値には validateClientAction を使う */
 const isBaseAction = (input: unknown): input is BaseGameAction =>
   typeof input === "object" &&
@@ -200,7 +210,8 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
    * クライアントの送信値は型が保証されないので、構造の検査（プレーンな JSON・サイズ・深さ）と
    * ルールセットの `actionSchema` を通し、通った値（未知のキーを落としたもの）だけを適用する
    * （`UniversalEngine.validateClientAction`）。AI の着手も同じ経路なので、ルールセットの
-   * getLegalActions がスキーマに合わない手を返せばここで落ちる。internal の TIMEOUT は組み込みなので対象外
+   * getLegalActions がスキーマに合わない手を返せばここで落ちる。着席していないユーザー（観戦者）の着手も
+   * ここで落とす（席のあるゲームのみ）。internal の TIMEOUT は組み込みなので対象外
    */
   public async dispatchAction(
     playerId: string,
@@ -216,6 +227,12 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       if (options.internal) {
         action = input as BaseGameAction;
       } else {
+        if (!canAct(this.engine.getState(), playerId)) {
+          console.warn(
+            `[dispatchAction] ${this.roomId}: rejected action from unseated ${playerId}`,
+          );
+          return false;
+        }
         const validated = this.engine.validateClientAction(input);
         if (!validated.ok) {
           console.warn(
