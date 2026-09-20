@@ -6,7 +6,7 @@ import { Server } from "socket.io";
 import Redis from "ioredis";
 import { createAdapter } from "@socket.io/redis-adapter";
 
-import { isClusterMode, REDIS_URL } from "@engine/backend/config";
+import { isClusterMode, REDIS_URL, TRUST_PROXY } from "@engine/backend/config";
 import authRoutes from "@engine/backend/routes/auth";
 import roomsRoutes from "@engine/backend/routes/rooms";
 import gameRoutes from "@engine/backend/routes/game";
@@ -25,11 +25,16 @@ process.on("unhandledRejection", (reason, _promise) => {
 });
 
 const app = express();
+// プロキシの後ろでは X-Forwarded-For から接続元 IP を取る（認証のレート制限に使う）
+if (TRUST_PROXY !== undefined) {
+  const numeric = Number(TRUST_PROXY);
+  app.set("trust proxy", Number.isInteger(numeric) ? numeric : TRUST_PROXY);
+}
 app.use(cors());
 app.use(express.json());
 
 // --- HTTP Endpoints ---
-app.use("/", authRoutes);
+app.use("/auth", authRoutes);
 app.use("/rooms", roomsRoutes);
 app.use("/game", gameRoutes);
 app.use("/replays", replaysRoutes);

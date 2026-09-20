@@ -1,26 +1,17 @@
 import { Router } from "express";
-import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "@engine/backend/config";
+import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import { ensureSession, withSession } from "@engine/backend/store/sessionStore";
 import { getIoInstance, updatePresence } from "@engine/backend/socket/roomManager";
 
 const router = Router();
 
+// /game 配下はすべて認証が必要（userId は authedUserId(res) で取り出す）
+router.use(requireAuth);
+
 // ルームから退出する
 router.post("/:gameId/leave", async (req, res) => {
   const gameId = req.params.gameId.toLowerCase();
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ error: "No token" });
-
-  let userId: string;
-  try {
-    const token = authHeader.split(" ")[1];
-    if (!token) return res.status(401).json({ error: "No token" });
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    userId = decoded.userId;
-  } catch {
-    return res.status(401).json({ error: "Invalid token" });
-  }
+  const userId = authedUserId(res);
 
   // ロックの中でエンジンの組み込み LEAVE を適用し、保存してから通知する。
   // 開始前なら席が空き、対局中なら離脱した側の敗北（RESIGN / 強制終了）として扱われる
@@ -46,18 +37,7 @@ router.post("/:gameId/leave", async (req, res) => {
 // --- HTTP Polling Endpoints ---
 router.get("/:gameId/state", async (req, res) => {
   const gameId = req.params.gameId;
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ error: "No token" });
-
-  let userId: string;
-  try {
-    const token = authHeader.split(" ")[1];
-    if (!token) return res.status(401).json({ error: "No token" });
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    userId = decoded.userId;
-  } catch {
-    return res.status(401).json({ error: "Invalid token" });
-  }
+  const userId = authedUserId(res);
 
   // メモリになければストアから復元する（どのインスタンスに当たっても同じ結果になる）
   const session = await ensureSession(gameId);
@@ -71,18 +51,7 @@ router.get("/:gameId/state", async (req, res) => {
 router.post("/:gameId/action", async (req, res) => {
   const gameId = req.params.gameId;
   const action = req.body;
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ error: "No token" });
-
-  let userId: string;
-  try {
-    const token = authHeader.split(" ")[1];
-    if (!token) return res.status(401).json({ error: "No token" });
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    userId = decoded.userId;
-  } catch {
-    return res.status(401).json({ error: "Invalid token" });
-  }
+  const userId = authedUserId(res);
 
   const session = await ensureSession(gameId);
   if (!session) return res.status(404).json({ error: "Game not found" });

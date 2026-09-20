@@ -12,7 +12,7 @@
     "select_game_desc": "Select a game to see available rooms or start a new match.",
     "username": "Username",
     "enter_arena": "Enter Arena",
-    "login_desc": "Enter your username to start playing.",
+    "login_desc": "Log in with your account, or create one to start playing.",
     "login_failed": "Login failed",
     "rooms": "Rooms",
     "create_new_room": "Create New Room",
@@ -40,6 +40,28 @@
       "master": "Master",
       "bgm": "BGM",
       "se": "SFX"
+    }
+  },
+  "auth": {
+    "login_tab": "Log in",
+    "register_tab": "Sign up",
+    "password": "Password",
+    "password_confirm": "Confirm password",
+    "username_hint": "3-20 letters, digits or underscores",
+    "password_hint": "At least 8 characters",
+    "login_button": "Log in",
+    "register_button": "Create account",
+    "errors": {
+      "USERNAME_INVALID": "Username must be 3-20 letters, digits or underscores.",
+      "USERNAME_RESERVED": "That username is reserved.",
+      "USERNAME_TAKEN": "That username is already taken.",
+      "PASSWORD_TOO_SHORT": "Password must be at least 8 characters.",
+      "PASSWORD_TOO_LONG": "Password is too long.",
+      "PASSWORD_MISMATCH": "Passwords do not match.",
+      "INVALID_CREDENTIALS": "Incorrect username or password.",
+      "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
+      "NETWORK": "Could not reach the server.",
+      "UNKNOWN": "Something went wrong. Please try again."
     }
   },
   "games": {

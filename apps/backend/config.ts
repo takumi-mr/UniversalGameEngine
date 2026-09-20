@@ -26,6 +26,9 @@ function resolveJwtSecret(): string {
 
 export const JWT_SECRET = resolveJwtSecret();
 
+/** アクセストークン（JWT）の有効期限（jsonwebtoken の書式。例: "24h", "7d"） */
+export const JWT_EXPIRES_IN: string = process.env.JWT_EXPIRES_IN || "24h";
+
 /**
  * 強化学習モード。true のときだけ gRPC の Reset / Step / Simulate / BatchSimulate を提供し、
  * リポジトリはインメモリ実装になる（Redis / MongoDB 不要）。
@@ -61,6 +64,20 @@ export const REPLAY_FLUSH_SIZE = Math.max(1, Number(process.env.REPLAY_FLUSH_SIZ
  */
 export const CREATE_GAME_RATE_LIMIT = Math.max(1, Number(process.env.CREATE_GAME_RATE_LIMIT) || 20);
 export const CREATE_GAME_RATE_WINDOW_MS = 60 * 1000;
+
+/**
+ * ログイン / アカウント登録（`POST /auth/login`, `POST /auth/register`）の接続元 IP ごとのレート制限。
+ * パスワードの総当たりとアカウントの乱造を抑止する。createGame と同じくインスタンスローカルな計数。
+ */
+export const AUTH_RATE_LIMIT = Math.max(1, Number(process.env.AUTH_RATE_LIMIT) || 10);
+export const AUTH_RATE_WINDOW_MS = 60 * 1000;
+
+/**
+ * Express の `trust proxy` 設定（未設定なら無効）。
+ * ロードバランサ / リバースプロキシの後ろで動かすときに設定しないと、`req.ip` が全員プロキシのアドレスになり、
+ * 認証のレート制限が全ユーザーで共有されてしまう。値は Express の書式（`1`、`loopback`、`10.0.0.0/8` など）。
+ */
+export const TRUST_PROXY: string | undefined = process.env.TRUST_PROXY || undefined;
 
 /** 部屋作成時にクライアントから受け取る options（JSON）のサイズ上限（バイト） */
 export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(

@@ -3,8 +3,8 @@ import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import path from "path";
 import { randomUUID } from "crypto";
-import jwt from "jsonwebtoken";
-import { JWT_SECRET, isRlMode } from "@engine/backend/config";
+import { isRlMode } from "@engine/backend/config";
+import { extractBearerToken, verifyUserToken } from "@engine/backend/auth/token";
 import {
   createSession,
   ensureSession,
@@ -55,14 +55,8 @@ const errorMessage = (err: unknown): string => (err instanceof Error ? err.messa
 const authenticate = (call: { metadata: grpc.Metadata }): string | null => {
   const metadata = call.metadata.get("authorization");
   if (metadata.length === 0) return "anonymous"; // モック環境や開発用
-  const authHeader = metadata[0] as string;
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    return decoded.userId;
-  } catch {
-    return null;
-  }
+  const token = extractBearerToken(String(metadata[0]));
+  return token ? verifyUserToken(token) : null;
 };
 
 // Simulate 用のエンジンをゲームタイプごとに使い回す。
