@@ -36,18 +36,50 @@ describe("Game Routes", () => {
     await sessions.get("game1")!.server.commit();
   });
 
-  test("POST /:gameId/leave should remove player from game", async () => {
+  test("POST /:gameId/leave は対局中の離脱を敗北（強制終了）として扱い、席は空けない", async () => {
     const token = jwt.sign({ userId: "user1" }, JWT_SECRET);
     const response = await request(app)
       .post("/game1/leave")
       .set("Authorization", `Bearer ${token}`);
 
     expect(response.status).toBe(200);
-    const state = sessions.get("game1")!.server.engine.getState();
-    expect(state.players![1]).toBeNull();
-    // ストアにも反映されている
-    const saved = await repo.loadSession("game1");
+    const engine = sessions.get("game1")!.server.engine;
+    const state = engine.getState();
+    expect(state.status).toBe("FINISHED");
+    expect(state.message).toContain("user1 left the game");
+    expect(state.players![1]).toBe("user1");
+    expect(engine.history.at(-1)?.type).toBe("LEAVE");
+    // 終局したのでセッション記録は消え、リプレイ記録に LEAVE まで残る
+    expect(await repo.loadSession("game1")).toBeNull();
+    const record = await repo.loadGameRecord("game1");
+    expect(record?.actions.at(-1)?.type).toBe("LEAVE");
+    // 空いた席がないので第三者は座れない
+    expect(engine.dispatch({ type: "JOIN", playerId: "stranger" })).toBe(false);
+  });
+
+  test("POST /:gameId/leave は開始前なら席を空ける", async () => {
+    const engine = new UniversalEngine(TicTacToeRuleset, {});
+    engine.dispatch({ type: "JOIN", playerId: "user1" });
+    createSession("game2", engine, "tictactoe");
+    await sessions.get("game2")!.server.commit();
+
+    const token = jwt.sign({ userId: "user1" }, JWT_SECRET);
+    const response = await request(app)
+      .post("/game2/leave")
+      .set("Authorization", `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    expect(engine.getState().players![1]).toBeNull();
+    expect(engine.getState().status).toBe("WAITING");
+    const saved = await repo.loadSession("game2");
     expect(saved?.state.players![1]).toBeNull();
+  });
+
+  test("POST /:gameId/leave は着席していないユーザーには 400 を返す", async () => {
+    const token = jwt.sign({ userId: "stranger" }, JWT_SECRET);
+    const response = await request(app)
+      .post("/game1/leave")
+      .set("Authorization", `Bearer ${token}`);
+    expect(response.status).toBe(400);
   });
 
   test("POST /:gameId/leave should return 404 for unknown game", async () => {

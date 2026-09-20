@@ -78,11 +78,13 @@ class StreamManager {
 
   /**
    * 特定のイベント（チャットなど、全員共通のもの）を全gRPCストリームに通知する
+   * @param filter 指定すると、閲覧者（ストリームのユーザー ID）がこれを満たすストリームにだけ送る（private チャット用）
    */
-  public broadcast(gameId: string, event: GameEvent) {
+  public broadcast(gameId: string, event: GameEvent, filter?: (userId: string) => boolean) {
     const streams = this.activeStreams.get(gameId);
     if (streams) {
       for (const info of streams) {
+        if (filter && !filter(info.userId)) continue;
         try {
           info.stream.write(event);
         } catch (err) {

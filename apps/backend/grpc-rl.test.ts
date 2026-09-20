@@ -31,13 +31,17 @@ import { CHESS_OBS_DIM } from "@engine/shared/ai/TensorAdapter/ChessTensorAdapte
 import type { GoState } from "@engine/shared/rules/GoRuleset";
 import { DEFAULT_KOMI } from "@engine/shared/rules/GoRuleset";
 import { goObsDim, goPassAction } from "@engine/shared/ai/TensorAdapter/GoTensorAdapter";
+import type { GameEvent__Output } from "@engine/shared/network/generated/universal_game_engine/GameEvent";
+import type { ChatMessage } from "@engine/shared/network/generated/universal_game_engine/ChatMessage";
+import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+import jwt from "jsonwebtoken";
 // Redis/MongoDB へ接続しないよう、モジュール読み込み前に RL_MODE を有効化する
 process.env.RL_MODE = "true";
 const { startGrpcServer } = await import("@engine/backend/grpc-server");
 const { sessions, createSession } = await import("@engine/backend/store/sessionStore");
 const { setIoInstance } = await import("@engine/backend/socket/roomManager");
 const { createGameLimiter } = await import("@engine/backend/rateLimiter");
-const { CREATE_GAME_RATE_LIMIT, CREATE_GAME_OPTIONS_MAX_BYTES } =
+const { CREATE_GAME_RATE_LIMIT, CREATE_GAME_OPTIONS_MAX_BYTES, JWT_SECRET } =
   await import("@engine/backend/config");
 
 const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
@@ -630,6 +634,59 @@ describe("gRPC RL loop (Reset/Step)", () => {
     } finally {
       process.env.RL_MODE = "true";
     }
+  });
+
+  it("SendChat の private はプレイヤーだけが送れ、プレイヤーのストリームにしか届かないこと", async () => {
+    const gameId = "chat_room";
+    const engine = new UniversalEngine(TicTacToeRuleset, {});
+    engine.dispatch({ type: "JOIN", playerId: "p1" });
+    engine.dispatch({ type: "JOIN", playerId: "p2" });
+    engine.dispatch({ type: "START", playerId: "p1" });
+    createSession(gameId, engine, "tictactoe");
+
+    const authFor = (userId: string) => {
+      const md = new grpc.Metadata();
+      md.set("authorization", `Bearer ${jwt.sign({ userId }, JWT_SECRET)}`);
+      return md;
+    };
+    const sendChat = (userId: string, req: ChatMessage) =>
+      new Promise<CommonResponse__Output>((resolve, reject) => {
+        client.SendChat(req, authFor(userId), (err, res) => (err ? reject(err) : resolve(res!)));
+      });
+    const subscribe = (userId: string) => {
+      const stream = client.StreamEvents({ gameId }, authFor(userId));
+      stream.on("error", () => {});
+      const chats: string[] = [];
+      stream.on("data", (ev: GameEvent__Output) => {
+        if (ev.chatMessage) chats.push(`${ev.chatMessage.userId}:${ev.chatMessage.message}`);
+      });
+      return { stream, chats };
+    };
+    const p1 = subscribe("p1");
+    const spectator = subscribe("spec");
+    // 購読が登録され、初回の状態が届くまで待つ
+    await new Promise((r) => setTimeout(r, 100));
+
+    // 観戦者の private は拒否される
+    const denied = await sendChat("spec", { gameId, message: "psst", channel: "private" });
+    expect(denied.success).toBe(false);
+    // プレイヤーの private はプレイヤーにだけ届く
+    const ok = await sendChat("p1", { gameId, message: "secret", channel: "private" });
+    expect(ok.success).toBe(true);
+    // public は全員に届く
+    expect((await sendChat("spec", { gameId, message: "hi", channel: "public" })).success).toBe(
+      true,
+    );
+    // 不明な部屋は NOT_FOUND
+    expect(
+      await grpcErrorCode(sendChat("p1", { gameId: "nope", message: "x", channel: "public" })),
+    ).toBe(grpc.status.NOT_FOUND);
+
+    await new Promise((r) => setTimeout(r, 100));
+    expect(p1.chats).toEqual(["p1:secret", "spec:hi"]);
+    expect(spectator.chats).toEqual(["spec:hi"]);
+    p1.stream.cancel();
+    spectator.stream.cancel();
   });
 
   it("CreateGame は推測できない UUID の game_id を返すこと", async () => {
