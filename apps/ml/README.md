@@ -119,15 +119,21 @@ cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt   # =
 `GET /rooms/<game_type>` で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
 同じゲーム種別の部屋なら何部屋でも同時に担当します（思考は 1 局ずつ直列）。
 
-| オプション      | 既定値                  | 説明                                                           |
-| --------------- | ----------------------- | -------------------------------------------------------------- |
-| `--checkpoint`  | –                       | `.pt`（`game_type` はチェックポイントから読む）                |
-| `--address`     | `localhost:50051`       | バックエンドの gRPC                                            |
-| `--http`        | `http://localhost:3000` | バックエンドの HTTP（部屋一覧の取得用）                        |
-| `--simulations` | チェックポイントの設定  | AlphaZero の探索回数。`0` で policy head の argmax（探索なし） |
-| `--game-id`     | –                       | 指定した部屋だけを担当する                                     |
+| オプション                  | 既定値                                   | 説明                                                                   |
+| --------------------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
+| `--checkpoint`              | –                                        | `.pt`（`game_type` はチェックポイントから読む）                        |
+| `--address`                 | `localhost:50051`                        | バックエンドの gRPC                                                    |
+| `--http`                    | `http://localhost:3000`                  | バックエンドの HTTP（部屋一覧の取得用）                                |
+| `--simulations`             | チェックポイントの設定                   | AlphaZero の探索回数。`0` で policy head の argmax（探索なし）         |
+| `--game-id`                 | –                                        | 指定した部屋だけを担当する                                             |
+| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。通常モード（`RL_MODE` なし）のバックエンドでは必須 |
 
-通常モード（`RL_MODE` なし）のバックエンドに繋ぐと `Simulate` が `PERMISSION_DENIED` になるため、その場合は自動的に探索なしへ切り替えます。
+通常モード（`RL_MODE` なし）のバックエンドは gRPC にも認証を要求します（トークンなしが通るのは `RL_MODE=true` のときだけ）。
+`serve` はボット用アカウント（フロントの「アカウント登録」か `POST /auth/register` で作る）で `POST /auth/login` してトークンを得て、全 RPC に
+`authorization: Bearer <token>` を付けます（`uge_rl/auth.py`。期限切れで `UNAUTHENTICATED` になれば再ログイン）。
+自前のクライアントを書くときは `GrpcGameEnv(address, token=login(http_base, user, password))` のように渡してください。
+
+通常モードのバックエンドに繋ぐと `Simulate` が `PERMISSION_DENIED` になるため、その場合は自動的に探索なしへ切り替えます。
 DQN のチェックポイントは常に探索なし（Q 値の argmax）です。
 
 ## モデルの保存形式

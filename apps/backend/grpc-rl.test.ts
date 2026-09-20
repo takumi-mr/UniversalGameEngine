@@ -63,25 +63,42 @@ async function grpcErrorCode(p: Promise<unknown>): Promise<number | undefined> {
   }
 }
 
-/** コールバック形式の Unary RPC を Promise にする */
+/** コールバック形式の Unary RPC を Promise にする（metadata を渡せば authorization 付きで呼ぶ） */
 function promisify<TReq, TRes>(
-  rpc: (req: TReq, callback: grpc.requestCallback<TRes>) => grpc.ClientUnaryCall,
+  rpc: (
+    req: TReq,
+    metadata: grpc.Metadata,
+    callback: grpc.requestCallback<TRes>,
+  ) => grpc.ClientUnaryCall,
 ) {
-  return (req: TReq) =>
+  return (req: TReq, metadata: grpc.Metadata = new grpc.Metadata()) =>
     new Promise<TRes>((resolve, reject) => {
-      rpc(req, (err, res) => (err ? reject(err) : resolve(res!)));
+      rpc(req, metadata, (err, res) => (err ? reject(err) : resolve(res!)));
     });
 }
+
+/** ログイン済みユーザーとして呼ぶための metadata */
+const authFor = (userId: string) => {
+  const md = new grpc.Metadata();
+  md.set("authorization", `Bearer ${jwt.sign({ userId }, JWT_SECRET)}`);
+  return md;
+};
 
 describe("gRPC RL loop (Reset/Step)", () => {
   let server: grpc.Server;
   let client: GameServiceClient;
-  let createGame: (req: CreateGameRequest) => Promise<CreateGameResponse__Output>;
+  let createGame: (
+    req: CreateGameRequest,
+    metadata?: grpc.Metadata,
+  ) => Promise<CreateGameResponse__Output>;
   let reset: (req: ResetGameRequest) => Promise<ResetGameResponse__Output>;
   let step: (req: StepRequest) => Promise<StepResponse__Output>;
   let simulate: (req: SimulateRequest) => Promise<SimulateResponse__Output>;
   let batchSimulate: (req: BatchSimulateRequest) => Promise<BatchSimulateResponse__Output>;
-  let submitTurn: (req: SubmitTurnRequest) => Promise<CommonResponse__Output>;
+  let submitTurn: (
+    req: SubmitTurnRequest,
+    metadata?: grpc.Metadata,
+  ) => Promise<CommonResponse__Output>;
 
   beforeAll(async () => {
     setIoInstance(mockIo);
@@ -628,12 +645,55 @@ describe("gRPC RL loop (Reset/Step)", () => {
         ),
       ).toBe(grpc.status.PERMISSION_DENIED);
       expect(await grpcErrorCode(batchSimulate({ items: [] }))).toBe(grpc.status.PERMISSION_DENIED);
-      // 通常の RPC は影響を受けない
-      const created = await createGame({ gameType: "othello" });
+      // 通常の RPC はログイン済みなら影響を受けない
+      const created = await createGame({ gameType: "othello" }, authFor("alice"));
       expect(created.gameId).toBeTruthy();
     } finally {
       process.env.RL_MODE = "true";
     }
+  });
+
+  it("RL_MODE でなければ gRPC はトークンなし・無効なトークンを UNAUTHENTICATED で拒否すること", async () => {
+    const { gameId } = await createGame({ gameType: "shogi" });
+    process.env.RL_MODE = "false";
+    try {
+      const bad = new grpc.Metadata();
+      bad.set("authorization", "Bearer not-a-token");
+      const expired = new grpc.Metadata();
+      expired.set(
+        "authorization",
+        `Bearer ${jwt.sign({ userId: "alice" }, JWT_SECRET, { expiresIn: -1 })}`,
+      );
+      for (const md of [new grpc.Metadata(), bad, expired]) {
+        expect(await grpcErrorCode(createGame({ gameType: "othello" }, md))).toBe(
+          grpc.status.UNAUTHENTICATED,
+        );
+        expect(
+          await grpcErrorCode(submitTurn({ gameId, playerId: "bot_1", actionId: 0 }, md)),
+        ).toBe(grpc.status.UNAUTHENTICATED);
+        const streamError = (stream: grpc.ClientReadableStream<unknown>) =>
+          new Promise<number | undefined>((resolve) => {
+            stream.on("error", (err) => resolve((err as grpc.ServiceError).code));
+            stream.on("end", () => resolve(undefined));
+          });
+        expect(await streamError(client.WaitForTurn({ gameId, playerId: "bot_1" }, md))).toBe(
+          grpc.status.UNAUTHENTICATED,
+        );
+        expect(await streamError(client.StreamEvents({ gameId }, md))).toBe(
+          grpc.status.UNAUTHENTICATED,
+        );
+      }
+      // 有効なトークンなら認証は通る（席にボットがいないので INVALID_ARGUMENT。UNAUTHENTICATED ではない）
+      expect(
+        await grpcErrorCode(
+          submitTurn({ gameId, playerId: "nobody", actionId: 0 }, authFor("alice")),
+        ),
+      ).toBe(grpc.status.INVALID_ARGUMENT);
+    } finally {
+      process.env.RL_MODE = "true";
+    }
+    // RL_MODE ではトークンなしでも通る（学習ループ用）
+    expect((await createGame({ gameType: "othello" })).gameId).toBeTruthy();
   });
 
   it("SendChat の private はプレイヤーだけが送れ、プレイヤーのストリームにしか届かないこと", async () => {
@@ -644,11 +704,6 @@ describe("gRPC RL loop (Reset/Step)", () => {
     engine.dispatch({ type: "START", playerId: "p1" });
     createSession(gameId, engine, "tictactoe");
 
-    const authFor = (userId: string) => {
-      const md = new grpc.Metadata();
-      md.set("authorization", `Bearer ${jwt.sign({ userId }, JWT_SECRET)}`);
-      return md;
-    };
     const sendChat = (userId: string, req: ChatMessage) =>
       new Promise<CommonResponse__Output>((resolve, reject) => {
         client.SendChat(req, authFor(userId), (err, res) => (err ? reject(err) : resolve(res!)));
@@ -706,9 +761,9 @@ describe("gRPC RL loop (Reset/Step)", () => {
     createGameLimiter.clear();
     try {
       for (let i = 0; i < CREATE_GAME_RATE_LIMIT; i++) {
-        expect((await createGame({ gameType: "othello" })).gameId).toBeTruthy();
+        expect((await createGame({ gameType: "othello" }, authFor("alice"))).gameId).toBeTruthy();
       }
-      expect(await grpcErrorCode(createGame({ gameType: "othello" }))).toBe(
+      expect(await grpcErrorCode(createGame({ gameType: "othello" }, authFor("alice")))).toBe(
         grpc.status.RESOURCE_EXHAUSTED,
       );
     } finally {
