@@ -39,6 +39,13 @@ describe("Bots Routes", () => {
     expect(JSON.stringify(mine.body)).not.toContain("tokenHash");
   });
 
+  test("GET /bots/game-types はテンソルアダプタのあるゲームだけ返す", async () => {
+    const res = await request(app).get("/bots/game-types").set(as("alice"));
+    expect(res.status).toBe(200);
+    expect(res.body.gameTypes).toEqual(expect.arrayContaining(["othello", "shogi", "chess", "go"]));
+    expect(res.body.gameTypes).not.toContain("tictactoe");
+  });
+
   test("検証エラーは 400 と code", async () => {
     const res = await request(app)
       .post("/bots")

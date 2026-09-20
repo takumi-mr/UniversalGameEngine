@@ -17,6 +17,11 @@ class AITensorAdapterRegistry {
     );
   }
 
+  /** アダプタが登録されているゲームタイプ（小文字）。gRPC ボットが指せるゲームの一覧に使う */
+  public getRegisteredTypes(): string[] {
+    return [...this.adapters.keys()];
+  }
+
   public getAdapter<TState extends BaseGameState, TAction extends BaseGameAction>(
     gameType: string,
   ): IAITensorAdapter<TState, TAction> | undefined {

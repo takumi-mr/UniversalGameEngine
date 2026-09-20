@@ -128,12 +128,19 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
         options: gameOptions,
       });
 
-      // 1回だけ返信を待つ
-      this.socket.once("game-created", (gameId: string) => {
+      // 1回だけ返信を待つ。サーバーが作成を拒否したとき（ボットが選べない等）は error-message が返る
+      const onCreated = (gameId: string) => {
+        this.socket.off("error-message", onRejected);
         // 作成されたら自動的にその部屋に入る
         this.connect(gameId);
         resolve(gameId);
-      });
+      };
+      const onRejected = (msg: string) => {
+        this.socket.off("game-created", onCreated);
+        reject(new Error(msg));
+      };
+      this.socket.once("game-created", onCreated);
+      this.socket.once("error-message", onRejected);
 
       // タイムアウト処理（3秒待っても反応がなければ失敗）
       setTimeout(() => reject(new Error("Create game timeout")), 3000);

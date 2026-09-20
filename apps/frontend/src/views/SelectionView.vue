@@ -24,6 +24,16 @@
 
       <template #append>
         <div class="pa-4">
+          <v-btn
+            block
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-robot"
+            class="mb-2"
+            @click="router.push('/bots')"
+          >
+            {{ $t("bots.nav") }}
+          </v-btn>
           <v-btn block color="error" variant="tonal" prepend-icon="mdi-logout" @click="logout">
             {{ $t("common.logout") }}
           </v-btn>

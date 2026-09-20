@@ -3,6 +3,7 @@
 // 登録済みボットの管理 API（すべて要ログイン）。判定は bots/service.ts。
 //   GET    /bots?gameType=      閲覧者が部屋作成時に選べるボット（公開 + 自分のもの。online 付き）
 //   GET    /bots/mine           自分のボット
+//   GET    /bots/game-types     ボットが指せる（テンソルアダプタのある）ゲームタイプ
 //   POST   /bots                登録 → 201 { bot, token }（token はこのとき 1 回だけ返す）
 //   PATCH  /bots/:id            name / gameTypes / visibility の更新
 //   POST   /bots/:id/token      トークン再発行 → { token }
@@ -12,6 +13,7 @@ import { Router, type Request, type Response } from "express";
 import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import {
   BotError,
+  botPlayableGameTypes,
   deleteBot,
   listBotsFor,
   listMyBots,
@@ -44,6 +46,10 @@ const handle = async (res: Response, run: () => Promise<unknown>, successStatus 
 router.get("/", async (req, res) => {
   const gameType = typeof req.query.gameType === "string" ? req.query.gameType : undefined;
   await handle(res, async () => ({ bots: await listBotsFor(authedUserId(res), gameType) }));
+});
+
+router.get("/game-types", (_req, res) => {
+  res.json({ gameTypes: botPlayableGameTypes() });
 });
 
 router.get("/mine", async (_req, res) => {

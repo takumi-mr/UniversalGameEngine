@@ -34,6 +34,10 @@ export const BOT_NAME_MAX_LENGTH = 32;
 const BOT_GAME_TYPES_MAX = 50;
 const VISIBILITIES: readonly BotVisibility[] = ["public", "private"];
 
+/** gRPC ボットが指せる（テンソルアダプタのある）ゲームタイプ。登録画面の選択肢に使う */
+export const botPlayableGameTypes = (): string[] =>
+  aiTensorRegistry.getRegisteredTypes().filter((t) => gameRegistry.getDefinition(t) !== undefined);
+
 /** クライアントに返す形（tokenHash は含めない） */
 export interface BotView {
   id: string;
