@@ -18,6 +18,11 @@ export interface BaseGameState {
     serverSeedHash: string;
     clientSeed: string;
     nonce: number;
+    // 各プレイヤーが JOIN 時に提出した seed の生値（playerId -> seed）。
+    // combineClientSeedOnStart が有効なときだけ書き込まれ、START で clientSeed に合成される
+    contributions?: Record<string, string>;
+    // clientSeed の合成が完了済みか（合成は一度きり。二重実行防止のガード）
+    finalized?: boolean;
   };
   // 過去のアクションによって生成された状態のハッシュ履歴 (リプレイ検証用)
   stateHashes?: string[];
@@ -64,7 +69,7 @@ export interface ActionSchema<TAction extends BaseGameAction> {
  *            ルールセットの LEAVE → RESIGN → 強制終了 の順に解決される（席は空けない）
  */
 export type BuiltinAction =
-  | { type: "JOIN"; playerId: string; slot?: string; timestamp?: number }
+  | { type: "JOIN"; playerId: string; slot?: string; timestamp?: number; clientSeed?: string }
   | { type: "START"; playerId?: string; timestamp?: number }
   | { type: "TIMEOUT"; playerId: string; timestamp: number }
   | { type: "LEAVE"; playerId: string; timestamp?: number };
@@ -188,6 +193,8 @@ export interface GameRecord<TState extends BaseGameState, TAction extends BaseGa
   // RNG検証用
   serverSeedHash: string;
   clientSeed: string;
+  // 各プレイヤーが提出した seed の生値（合成前の内訳）。透明性・検証用
+  clientSeedContributions?: Record<string, string>;
   finalServerSeed?: string; // ゲーム終了後に開示可能
 
   // スナップショット（履歴を切り捨てて復旧する場合に使用）

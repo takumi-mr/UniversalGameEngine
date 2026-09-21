@@ -98,6 +98,16 @@ const COMMON_SCHEMA: OptionSchema = {
   addAi: oneOf(BOT_TYPES),
 };
 
+/**
+ * join-game で各プレイヤーが提出する clientSeed の検証（部屋作成オプションとは別の入口）。
+ * Provably Fair: 部屋作成者だけでなく着席した全員の seed を合成するため、JOIN のたびに受け取る。
+ * 不正な形式（文字列でない・長すぎる）なら undefined を返し、貢献なし（無視）として扱う
+ */
+export function sanitizeJoinSeed(raw: unknown): string | undefined {
+  const v = stringOf(128)(raw);
+  return typeof v === "string" ? v : undefined;
+}
+
 /** ゲームごとに公開している作成時オプション */
 const GAME_OPTION_SCHEMAS: Record<string, OptionSchema> = {
   othello: { size: integer(OTHELLO_MIN_SIZE, OTHELLO_MAX_SIZE) },
