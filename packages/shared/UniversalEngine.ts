@@ -9,6 +9,7 @@ import type {
 } from "@engine/shared/GameRules";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { sha256, generateRandomSeed } from "@engine/shared/utils/crypto";
+import { combineClientSeed } from "@engine/shared/utils/combineClientSeed";
 import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import { calculateStateHash } from "@engine/shared/utils/hash";
 import { type CloneStrategy, StructuredCloneStrategy } from "@engine/shared/utils/CloneStrategy";
@@ -26,6 +27,12 @@ export interface UniversalEngineOptions {
   autoHash?: boolean;
   hashInterval?: number;
   maxHistorySize?: number;
+  /**
+   * true にすると、JOIN 時に各プレイヤーが提出した clientSeed を蓄積し、
+   * WAITING → PLAYING に遷移する瞬間（START）に全員分を決定的に合成してから確定する。
+   * 未指定（既定 false）なら、コンストラクタ時点の clientSeed をそのまま使う従来動作のまま。
+   */
+  combineClientSeedOnStart?: boolean;
 }
 
 /**
@@ -143,16 +150,33 @@ export class UniversalEngine<
     this.state.prngSecret = sSeed;
   }
 
-  private createRNGInstance(): IGameRNG | undefined {
-    const secret = this.state.prngSecret;
-    if (this.state.prngConfig && secret) {
-      return new ProvablyFairRNG(
-        secret,
-        this.state.prngConfig.clientSeed,
-        this.state.prngConfig.nonce,
-      );
+  /**
+   * source（通常は dispatch 中に組み立てているドラフト state）の prngConfig / prngSecret から
+   * RNG インスタンスを作る。dispatch 内でこの直前に clientSeed を合成し終えている場合、
+   * その結果を確実に拾えるよう、確定済みの this.state ではなく明示的に source を受け取る
+   */
+  private createRNGInstance(source: TState & InternalGameState): IGameRNG | undefined {
+    const secret = source.prngSecret;
+    if (source.prngConfig && secret) {
+      return new ProvablyFairRNG(secret, source.prngConfig.clientSeed, source.prngConfig.nonce);
     }
     return undefined;
+  }
+
+  /**
+   * WAITING → PLAYING に遷移する瞬間に、JOIN 時に蓄積された各プレイヤーの clientSeed 貢献を
+   * 決定的に合成して確定する（combineClientSeedOnStart が有効なときだけ）。一度きり
+   */
+  private finalizeClientSeed(state: TState & InternalGameState): void {
+    if (!this.engineOptions.combineClientSeedOnStart) return;
+    if (!state.prngConfig || state.prngConfig.finalized) return;
+    const contributions = state.prngConfig.contributions ?? {};
+    state.prngConfig = {
+      ...state.prngConfig,
+      clientSeed: combineClientSeed(state.prngConfig.clientSeed, contributions),
+      contributions,
+      finalized: true,
+    };
   }
 
   private updateStateNonce(rng: IGameRNG): void {
@@ -339,6 +363,23 @@ export class UniversalEngine<
       const inProgress = base.status === "PLAYING" && this.hasSeatedPlayers(base);
       builtinApplied = this.seatPlayer(base, action.playerId, (action as { slot?: string }).slot);
       if (builtinApplied && inProgress && !this.rules.isValidAction(base, action)) return false;
+
+      // Provably Fair: 着席できたプレイヤーが clientSeed を提出していれば蓄積する
+      // （combineClientSeedOnStart が有効なときだけ。START で全員分を合成する）
+      const seed = (action as { clientSeed?: string }).clientSeed;
+      if (
+        builtinApplied &&
+        this.engineOptions.combineClientSeedOnStart &&
+        typeof seed === "string" &&
+        seed.length > 0 &&
+        base.prngConfig &&
+        !base.prngConfig.finalized
+      ) {
+        base.prngConfig = {
+          ...base.prngConfig,
+          contributions: { ...base.prngConfig.contributions, [action.playerId]: seed },
+        };
+      }
     }
 
     //    LEAVE: 離席。対局中の離脱は敗北として、ルールセットの LEAVE → RESIGN → 強制終了 の順に解決する
@@ -395,8 +436,15 @@ export class UniversalEngine<
       }
     }
 
-    // RNGインスタンスの作成
-    const rng = this.createRNGInstance();
+    // Provably Fair: このdispatchでWAITING→PLAYINGに遷移するなら、ここで全員分のclientSeedを確定する。
+    // ルールセットがSTARTを受け付けてreduceが呼ばれるケースでも、上の組み込みフォールバックで
+    // base.statusを直接PLAYINGにするケースでも、this.state.statusはまだ更新前のWAITINGのまま
+    if (action.type === "START" && this.state.status === "WAITING") {
+      this.finalizeClientSeed(base);
+    }
+
+    // RNGインスタンスの作成（合成後の値を確実に拾うため、確定済みthis.stateではなくbaseから作る）
+    const rng = this.createRNGInstance(base);
 
     // 2. 状態の更新 (Reducerパターン: 副作用を持たせず新しい状態を生成)
     const prev = this.state;
@@ -489,6 +537,7 @@ export class UniversalEngine<
       actions: [...this.history],
       serverSeedHash: this.state.prngConfig?.serverSeedHash || "",
       clientSeed: this.state.prngConfig?.clientSeed || "",
+      clientSeedContributions: this.state.prngConfig?.contributions,
       finalServerSeed: this.state.status === "FINISHED" ? this.state.prngSecret : undefined,
       stateHashes: [...this.stateHashes],
       snapshotState: this.snapshotState,

@@ -87,7 +87,7 @@ export interface WerewolfState extends BaseGameState {
 
 /** アクション */
 export interface WerewolfAction extends BaseGameAction {
-  type: "NIGHT_ACTION" | "VOTE" | "SKIP_DISCUSSION";
+  type: "NIGHT_ACTION" | "VOTE" | "SKIP_DISCUSSION" | "START";
   target?: string;
 }
 
@@ -261,30 +261,76 @@ export interface WerewolfOptions {
   playerIds?: (string | null | undefined)[];
 }
 
+/**
+ * 役職配分・夜フェーズ初期化など、playerIds が揃って初めて決められるフィールド一式を組み立てる。
+ * getInitialState（直接 playerIds を渡す構築・テスト・gRPC RL 用）と、
+ * reduce の START 処理（本番のソケットフロー: 全員着席後に配役する）の両方から呼ばれる
+ */
+function buildRoleAssignment(
+  playerIds: string[],
+  rng?: IGameRNG,
+): Pick<
+  WerewolfState,
+  | "playerIds"
+  | "roles"
+  | "activePlayers"
+  | "phase"
+  | "day"
+  | "alivePlayers"
+  | "deadPlayers"
+  | "nightActions"
+  | "votes"
+  | "lastNightResult"
+  | "seerResults"
+  | "mediumResults"
+  | "lastExecutedPlayerId"
+  | "lastGuardTarget"
+> {
+  // 役職配分
+  const rawRoles = playerIds.length > 0 ? assignRoles(playerIds, rng) : {};
+
+  // 人狼同士は互いの役職を見られる
+  const werewolfIds = playerIds.filter((id) => rawRoles[id] === "werewolf");
+
+  // Secret化: 各プレイヤーは自分の役職のみ見える。人狼同士は見えるようにする。
+  const roles: Record<string, Secret<WerewolfRole>> = {};
+  for (const pId of playerIds) {
+    const visibleTo = [pId]; // 自分は必ず見える
+    if (rawRoles[pId] === "werewolf") {
+      // 他の人狼も見える
+      for (const wId of werewolfIds) {
+        if (wId !== pId && !visibleTo.includes(wId)) {
+          visibleTo.push(wId);
+        }
+      }
+    }
+    roles[pId] = createSecret(rawRoles[pId], visibleTo, "unknown");
+  }
+
+  // 夜のアクションを収集する対象
+  const nightActionPlayers = playerIds.filter((pId) => needsNightAction(rawRoles[pId], true));
+
+  return {
+    activePlayers: nightActionPlayers,
+    playerIds,
+    roles,
+    phase: "NIGHT_ACTION",
+    day: 1,
+    alivePlayers: [...playerIds],
+    deadPlayers: [],
+    nightActions: createSecret({}, [], {}),
+    votes: {},
+    lastNightResult: null,
+    seerResults: {},
+    mediumResults: {},
+    lastExecutedPlayerId: null,
+    lastGuardTarget: null,
+  };
+}
+
 export const WerewolfRuleset: GameRuleset<WerewolfState, WerewolfAction, WerewolfOptions> = {
   getInitialState: (options?: WerewolfOptions, rng?: IGameRNG): WerewolfState => {
     const playerIds = (options?.playerIds ?? []).filter((id): id is string => !!id);
-
-    // 役職配分
-    const rawRoles = playerIds.length > 0 ? assignRoles(playerIds, rng) : {};
-
-    // 人狼同士は互いの役職を見られる
-    const werewolfIds = playerIds.filter((id) => rawRoles[id] === "werewolf");
-
-    // Secret化: 各プレイヤーは自分の役職のみ見える。人狼同士は見えるようにする。
-    const roles: Record<string, Secret<WerewolfRole>> = {};
-    for (const pId of playerIds) {
-      const visibleTo = [pId]; // 自分は必ず見える
-      if (rawRoles[pId] === "werewolf") {
-        // 他の人狼も見える
-        for (const wId of werewolfIds) {
-          if (wId !== pId && !visibleTo.includes(wId)) {
-            visibleTo.push(wId);
-          }
-        }
-      }
-      roles[pId] = createSecret(rawRoles[pId], visibleTo, "unknown");
-    }
 
     // プレイヤースロットの設定
     const players: Record<string, string | null> =
@@ -295,26 +341,10 @@ export const WerewolfRuleset: GameRuleset<WerewolfState, WerewolfAction, Werewol
           )
         : Object.fromEntries(Array.from({ length: 8 }, (_, i) => [String(i + 1), null]));
 
-    // 夜のアクションを収集する対象
-    const nightActionPlayers = playerIds.filter((pId) => needsNightAction(rawRoles[pId], true));
-
     return {
       status: "WAITING",
       players,
-      activePlayers: nightActionPlayers,
-      playerIds,
-      roles,
-      phase: "NIGHT_ACTION",
-      day: 1,
-      alivePlayers: [...playerIds],
-      deadPlayers: [],
-      nightActions: createSecret({}, [], {}),
-      votes: {},
-      lastNightResult: null,
-      seerResults: {},
-      mediumResults: {},
-      lastExecutedPlayerId: null,
-      lastGuardTarget: null,
+      ...buildRoleAssignment(playerIds, rng),
     };
   },
 
@@ -323,9 +353,18 @@ export const WerewolfRuleset: GameRuleset<WerewolfState, WerewolfAction, Werewol
     z.object({ type: z.literal("NIGHT_ACTION"), target: z.string().min(1).max(64) }),
     z.object({ type: z.literal("VOTE"), target: z.string().min(1).max(64) }),
     z.object({ type: z.literal("SKIP_DISCUSSION") }),
+    z.object({ type: z.literal("START") }),
   ]),
 
   isValidAction: (state: WerewolfState, action: WerewolfAction): boolean => {
+    if (action.type === "START") {
+      // 本番のソケットフローでは playerIds が空のまま構築され、JOIN で着席が進む。
+      // 全員着席してから（GameRegistry の minPlayers 分）START できる
+      return (
+        state.status === "WAITING" && Object.values(state.players || {}).filter(Boolean).length >= 5
+      );
+    }
+
     if (state.status !== "PLAYING") return false;
 
     const pId = action.playerId;
@@ -393,9 +432,21 @@ export const WerewolfRuleset: GameRuleset<WerewolfState, WerewolfAction, Werewol
     }
   },
 
-  reduce: (state: WerewolfState, action: WerewolfAction, _rng?: IGameRNG): WerewolfState => {
+  reduce: (state: WerewolfState, action: WerewolfAction, rng?: IGameRNG): WerewolfState => {
     const newState = structuredClone(state);
     const pId = action.playerId!;
+
+    if (action.type === "START") {
+      // 本番のソケットフロー用: 全員着席してから（state.players）実際に役職を配る
+      const playerIds = Object.values(newState.players || {}).filter(
+        (p): p is string => typeof p === "string",
+      );
+      return {
+        ...newState,
+        ...buildRoleAssignment(playerIds, rng),
+        status: "PLAYING",
+      };
+    }
 
     switch (action.type) {
       case "NIGHT_ACTION": {

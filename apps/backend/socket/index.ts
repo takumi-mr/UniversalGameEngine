@@ -21,11 +21,21 @@ import {
 import { streamManager } from "@engine/backend/network/StreamManager";
 import { setIoInstance, onClusterEvent } from "@engine/backend/network/io";
 import { isBotType } from "@engine/backend/ai/botFactory";
-import { registeredBotIdOf, sanitizeCreateOptions } from "@engine/backend/gameOptions";
+import {
+  registeredBotIdOf,
+  sanitizeCreateOptions,
+  sanitizeJoinSeed,
+} from "@engine/backend/gameOptions";
 import { resolveBotForSeat } from "@engine/backend/bots/service";
 import type { BotRecord } from "@engine/backend/bots/types";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
 import { deliverChat } from "@engine/backend/chat";
+
+/** join-game のペイロード。clientSeed は不正な形式でも無視するだけなので unknown で受ける */
+interface JoinGameOptions {
+  asSpectator?: boolean;
+  clientSeed?: unknown;
+}
 
 /** 他インスタンスからのクラスタイベントを購読する（Redis アダプタ使用時のみ届く） */
 const setupClusterHandlers = () => {
@@ -118,7 +128,15 @@ export const setupSocketIO = (io: Server) => {
           registeredBots.set(i, resolved.bot);
         }
 
-        const engine = new UniversalEngine(def.ruleset, options);
+        // Provably Fair: 部屋作成者の seed だけでなく、着席した全員の seed を合成する
+        // （join-game で各プレイヤーが提出した clientSeed を START 時に合成する）
+        // Record<string, unknown> に型注釈することで、combineClientSeedOnStart が
+        // オブジェクトリテラルの推論により必須プロパティ化されるのを避ける
+        const engineOptions: Record<string, unknown> = {
+          ...options,
+          combineClientSeedOnStart: true,
+        };
+        const engine = new UniversalEngine(def.ruleset, engineOptions);
         const { server } = createSession(gameId, engine, normalizedType);
 
         // プレイヤー構成に基づいてスロットを割り当てる
@@ -186,8 +204,10 @@ export const setupSocketIO = (io: Server) => {
     });
 
     // ルーム（ゲーム）への参加
-    socket.on("join-game", async (gameId: string, options?: { asSpectator?: boolean }) => {
+    socket.on("join-game", async (gameId: string, options?: JoinGameOptions) => {
       const asSpectator = options?.asSpectator ?? false;
+      // Provably Fair: 着席する本人が提出した seed（不正な形式なら無視して貢献なし扱い）
+      const clientSeed = sanitizeJoinSeed(options?.clientSeed);
       await clearRoomCleanup(gameId);
       socket.join(gameId);
 
@@ -200,7 +220,8 @@ export const setupSocketIO = (io: Server) => {
         // 着席・開始はエンジンの組み込み JOIN / START で行い、history に記録する（リプレイで再現可能にするため）
         if (state.players && !asSpectator) {
           const isAlreadyAssigned = Object.values(state.players).includes(userId);
-          const joined = !isAlreadyAssigned && engine.dispatch({ type: "JOIN", playerId: userId });
+          const joined =
+            !isAlreadyAssigned && engine.dispatch({ type: "JOIN", playerId: userId, clientSeed });
 
           if (joined) {
             console.log(`User ${userId} joined game ${gameId}`);

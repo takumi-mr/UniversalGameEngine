@@ -30,7 +30,7 @@ export interface DaifugoState extends BaseGameState {
 }
 
 export interface DaifugoAction extends BaseGameAction {
-  type: "PLAY" | "PASS";
+  type: "PLAY" | "PASS" | "START";
   cards?: Card[]; // PLAYの場合に出すカードの配列
 }
 
@@ -134,6 +134,37 @@ function createDeck(rng?: IGameRNG): Card[] {
   return deck;
 }
 
+/**
+ * 既にシャッフル済みのデッキを playerIds に均等に配り、強さ順にソートして Secret 化する。
+ * getInitialState（直接 playerIds を渡す構築・テスト・gRPC RL 用）と、
+ * reduce の START 処理（本番のソケットフロー: 全員着席後に配る）の両方から呼ばれる
+ */
+function dealHands(playerIds: string[], deck: Card[]): Record<string, Secret<Card[]>> {
+  const rawHands: Record<string, Card[]> = {};
+  playerIds.forEach((pId) => (rawHands[pId] = []));
+
+  const remaining = [...deck];
+  let i = 0;
+  while (remaining.length > 0) {
+    const targetPlayerId = playerIds[i % playerIds.length];
+    if (rawHands[targetPlayerId]) {
+      rawHands[targetPlayerId].push(remaining.pop()!);
+    }
+    i++;
+  }
+
+  const hands: Record<string, Secret<Card[]>> = {};
+  Object.keys(rawHands).forEach((pId) => {
+    rawHands[pId].sort((a, b) => getCardStrength(a) - getCardStrength(b));
+    hands[pId] = createSecret(
+      rawHands[pId],
+      [pId],
+      rawHands[pId].map(() => "?"),
+    );
+  });
+  return hands;
+}
+
 // --- ルールセット本体 ---
 
 export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOptions> = {
@@ -141,32 +172,7 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
     const opts = options || {};
     const playerIds = (opts.playerIds || []).filter((id): id is string => !!id);
     const deck = createDeck(rng);
-    const hands: Record<string, Secret<Card[]>> = {};
-
-    // 手札を均等に配る
-    if (playerIds.length > 0) {
-      const rawHands: Record<string, Card[]> = {};
-      playerIds.forEach((pId: string) => (rawHands[pId] = []));
-
-      let i = 0;
-      while (deck.length > 0) {
-        const targetPlayerId = playerIds[i % playerIds.length];
-        if (rawHands[targetPlayerId]) {
-          rawHands[targetPlayerId].push(deck.pop()!);
-        }
-        i++;
-      }
-
-      // 手札を強さ順にソート（UX向上）
-      Object.keys(rawHands).forEach((pId) => {
-        rawHands[pId].sort((a, b) => getCardStrength(a) - getCardStrength(b));
-        hands[pId] = createSecret(
-          rawHands[pId],
-          [pId],
-          rawHands[pId].map(() => "?"),
-        );
-      });
-    }
+    const hands = playerIds.length > 0 ? dealHands(playerIds, deck) : {};
 
     return {
       status: "WAITING",
@@ -193,9 +199,18 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
   actionSchema: z.discriminatedUnion("type", [
     z.object({ type: z.literal("PLAY"), cards: z.array(z.string().min(1).max(8)).min(1).max(8) }),
     z.object({ type: z.literal("PASS") }),
+    z.object({ type: z.literal("START") }),
   ]),
 
   isValidAction: (state, action) => {
+    if (action.type === "START") {
+      // 本番のソケットフローでは playerIds が空のまま構築され、JOIN で着席が進む。
+      // 全員着席してから（GameRegistry の minPlayers 分）START できる
+      return (
+        state.status === "WAITING" && Object.values(state.players || {}).filter(Boolean).length >= 2
+      );
+    }
+
     if (state.status !== "PLAYING") return false;
     const pId = action.playerId!;
 
@@ -232,9 +247,21 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
     return false;
   },
 
-  reduce: (state, action, _rng?: IGameRNG) => {
+  reduce: (state, action, rng?: IGameRNG) => {
     const newState = structuredClone(state); // イミュータブルな更新
     const pId = action.playerId!;
+
+    if (action.type === "START") {
+      // 本番のソケットフロー用: 全員着席してから（state.players）実際に配札する
+      const playerIds = Object.values(newState.players || {}).filter(
+        (p): p is string => typeof p === "string",
+      );
+      newState.playerIds = playerIds;
+      newState.hands = dealHands(playerIds, createDeck(rng));
+      newState.activePlayers = [playerIds[0]];
+      newState.status = "PLAYING";
+      return newState;
+    }
 
     if (action.type === "PLAY") {
       const playCards = action.cards!;
