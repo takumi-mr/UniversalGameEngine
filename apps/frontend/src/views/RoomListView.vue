@@ -190,6 +190,16 @@
         </v-card-title>
         <v-card-text class="text-center text-medium-emphasis">
           {{ $t("common.choose_join_mode") }}
+          <v-text-field
+            v-model="joinSeed"
+            :label="$t('common.provably_fair.seed_input_label')"
+            :hint="$t('common.provably_fair.seed_input_hint')"
+            persistent-hint
+            density="compact"
+            variant="outlined"
+            class="rounded-lg mt-4 text-left"
+            data-testid="join-seed-input"
+          />
         </v-card-text>
         <v-card-actions class="flex-column gap-2 mt-4">
           <v-btn
@@ -291,6 +301,17 @@
             </v-btn>
           </div>
 
+          <v-text-field
+            v-model="customSeed"
+            :label="$t('common.provably_fair.seed_input_label')"
+            :hint="$t('common.provably_fair.seed_input_hint')"
+            persistent-hint
+            density="compact"
+            variant="outlined"
+            class="rounded-lg mt-4"
+            data-testid="custom-seed-input"
+          />
+
           <v-alert
             v-if="createError"
             type="error"
@@ -363,10 +384,14 @@ const creating = ref(false);
 const showHelp = ref(false);
 const showJoinDialog = ref(false);
 const selectedRoomId = ref<string | null>(null);
+// Provably Fair: 参加時に自分が提出する seed（任意。全員分を合成してから使われる）
+const joinSeed = ref("");
 
 // カスタムマッチ用の状態
 const showCustomSetup = ref(false);
 const customSlots = ref<string[]>([]);
+// Provably Fair: 部屋作成時に指定する seed（任意。他の参加者の seed と合成される）
+const customSeed = ref("");
 const playerTypeOptions = [
   { label: "👤 Human", value: "human" },
   { label: "🎲 Random AI", value: "random" },
@@ -408,6 +433,7 @@ const openCustomSetup = () => {
   const min = customMinPlayers.value;
   customSlots.value = Array.from({ length: min }, () => "human");
   createError.value = "";
+  customSeed.value = "";
   showCustomSetup.value = true;
   // 選べる登録済みボット（オンラインのもの）を取り直す。失敗しても組み込み AI だけで作れる
   botStore.fetchAvailable(gameType.value).catch((err) => {
@@ -471,6 +497,7 @@ const startCustomMatch = async () => {
     const hookFn = gameHooks[gameType.value];
     const gameOptions: Record<string, unknown> = (hookFn ? await hookFn() : undefined) ?? {};
     gameOptions.playersConfig = customSlots.value;
+    if (customSeed.value) gameOptions.clientSeed = customSeed.value;
 
     const token = authStore.token || "";
     const client = new SocketIoClient(API_BASE_URL, token);
@@ -500,14 +527,18 @@ const startCustomMatch = async () => {
 
 const joinRoom = (roomId: string) => {
   selectedRoomId.value = roomId;
+  joinSeed.value = "";
   showJoinDialog.value = true;
 };
 
 const confirmJoin = (asSpectator: boolean) => {
   if (!selectedRoomId.value) return;
+  const query: Record<string, string> = {};
+  if (asSpectator) query.spectate = "true";
+  if (joinSeed.value) query.seed = joinSeed.value;
   router.push({
     path: `/game/${gameType.value}/${selectedRoomId.value}`,
-    query: asSpectator ? { spectate: "true" } : {},
+    query,
   });
   showJoinDialog.value = false;
 };

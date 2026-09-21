@@ -147,7 +147,10 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
     });
   }
 
-  public async connect(gameId: string, options?: { asSpectator?: boolean }): Promise<void> {
+  public async connect(
+    gameId: string,
+    options?: { asSpectator?: boolean; clientSeed?: string },
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
       if (this.socket.connected) {
         if (gameId) {

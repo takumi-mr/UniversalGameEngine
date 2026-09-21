@@ -40,6 +40,20 @@
       "master": "Master",
       "bgm": "BGM",
       "se": "SFX"
+    },
+    "provably_fair": {
+      "title": "Provably Fair",
+      "seed_input_label": "Your seed (optional)",
+      "seed_input_hint": "Combined with every other player's seed so no single participant controls the outcome.",
+      "server_hash": "Server seed hash",
+      "client_seed": "Combined client seed",
+      "not_finalized": "Not finalized yet (waiting for match start)",
+      "contributions": "Player seed contributions",
+      "no_contributions": "No player submitted a seed",
+      "final_seed": "Revealed server seed",
+      "verifying": "Verifying...",
+      "verified": "✅ Verified: server seed matches the committed hash",
+      "mismatch": "❌ Mismatch: server seed does not match the committed hash"
     }
   },
   "auth": {

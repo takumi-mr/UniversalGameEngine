@@ -100,6 +100,14 @@
         </div>
       </div>
 
+      <!-- Provably Fair 検証パネル -->
+      <ProvablyFairPanel
+        v-if="gameState"
+        :state="gameState"
+        :room-id="roomId"
+        :auth-token="props.authToken"
+      />
+
       <!-- デバッグ情報 -->
       <div class="sidebar-panel debug-panel">
         <div class="sidebar-title">Debug</div>
@@ -136,6 +144,7 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import ChatPanel from "@/components/ChatPanel.vue";
+import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
 import { getGameCatalogEntry, getGameComponent } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
@@ -153,6 +162,8 @@ const props = defineProps<{
   authToken: string;
   roomId: string;
   spectate?: boolean;
+  // Provably Fair: 参加時に自分が提出する seed（任意）
+  joinSeed?: string;
 }>();
 
 const emit = defineEmits<{ (e: "back"): void }>();
@@ -264,7 +275,10 @@ onMounted(() => {
     chatMessages.value.push(chat);
   };
 
-  client.connect(props.roomId, { asSpectator: !!props.spectate });
+  client.connect(props.roomId, {
+    asSpectator: !!props.spectate,
+    clientSeed: props.joinSeed || undefined,
+  });
   clockTimer = setInterval(() => {
     now.value = Date.now();
   }, 250);

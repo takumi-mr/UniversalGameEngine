@@ -40,6 +40,20 @@
       "master": "全体",
       "bgm": "BGM",
       "se": "効果音"
+    },
+    "provably_fair": {
+      "title": "Provably Fair",
+      "seed_input_label": "自分のseed（任意）",
+      "seed_input_hint": "他の参加者全員のseedと合成されるので、この値だけで結果を左右することはできません。",
+      "server_hash": "サーバーシードのハッシュ",
+      "client_seed": "合成後のclientSeed",
+      "not_finalized": "未確定（対局開始待ち）",
+      "contributions": "各プレイヤーの提出seed",
+      "no_contributions": "seedを提出したプレイヤーはいません",
+      "final_seed": "開示されたサーバーシード",
+      "verifying": "検証中...",
+      "verified": "✅ 検証成功: サーバーシードがコミット済みハッシュと一致しました",
+      "mismatch": "❌ 不一致: サーバーシードがコミット済みハッシュと一致しません"
     }
   },
   "auth": {
