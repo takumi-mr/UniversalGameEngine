@@ -38,7 +38,8 @@ export interface INetworkClient<TState extends BaseGameState, TAction> {
   onChatMessage?: (chat: ChatMessage) => void;
 
   // 接続・切断
-  connect(gameId: string, options?: { asSpectator?: boolean }): Promise<void>;
+  // clientSeed: Provably Fair のシード合成に使う自分の提出値（任意）
+  connect(gameId: string, options?: { asSpectator?: boolean; clientSeed?: string }): Promise<void>;
   disconnect(): void;
 
   // ゲーム作成、そのIDを返す

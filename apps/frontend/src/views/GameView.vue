@@ -47,6 +47,7 @@
         :auth-token="authToken"
         :room-id="roomId"
         :spectate="spectate"
+        :join-seed="joinSeed"
         @back="back"
       />
     </v-main>
@@ -90,6 +91,8 @@ const uiStore = useUIStore();
 const gameType = ref(route.params.gameType as string);
 const roomId = ref(route.params.roomId as string);
 const spectate = ref(route.query.spectate === "true");
+// Provably Fair: 参加時に自分が提出する seed（任意。RoomListView の Join ダイアログで入力）
+const joinSeed = ref(typeof route.query.seed === "string" ? route.query.seed : undefined);
 const authToken = computed(() => authStore.token || "");
 const username = computed(() => authStore.username || "Unknown");
 
