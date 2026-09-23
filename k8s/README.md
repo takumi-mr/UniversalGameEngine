@@ -179,25 +179,36 @@ task k8s:status
 
 ---
 
-## 4. フロントエンド（Cloudflare Pages）の設定
+## 4. フロントエンド（Cloudflare Pages + Wrangler）の設定
 
-Universal Game Engine のフロントエンド（Vue 3 / Vite）を Cloudflare Pages でホストします。
+Universal Game Engine のフロントエンド（Vue 3 / Vite）は、**GitHub Actions と Wrangler** を利用して Cloudflare Pages にデプロイします。
+モノレポの依存関係や Bun 環境による高速ビルドを GitHub Actions 上で行い、生成された `apps/frontend/dist` を Wrangler で直接 Cloudflare Pages にアップロードします。
 
 ### 設定手順:
 
-1. [Cloudflare ダッシュボード](https://dash.cloudflare.com/) > **Workers & Pages** > **Create application** > **Pages** を選択します。
-2. **Connect to Git** でリポジトリを連携（または Direct Upload）します。
-3. **ビルド設定 (Build settings)** を以下のように入力します:
-   - **Framework preset**: `Vite` (または `None`)
-   - **Build command**: `bun run --cwd apps/frontend build` (または `npm run --prefix apps/frontend build`)
-   - **Build output directory**: `apps/frontend/dist`
-   - **Root directory**: `/`
-4. **環境変数 (Environment variables)** に以下を追加します:
-   - **Variable name**: `VITE_API_BASE_URL`
-   - **Value**: `https://api.example.com` _(ステップ 1 で設定したバックエンドの公開 URL)_
-5. **Save and Deploy** をクリックします。
+1. **Cloudflare API トークンとアカウント ID の取得**:
+   - [Cloudflare ダッシュボード](https://dash.cloudflare.com/) の右上のプロフィールアイコン > **My Profile** > **API Tokens** で **Create Token** をクリックします。
+   - **Edit Cloudflare Workers** テンプレートを選択（または Pages 編集権限を付与）してトークンを作成・コピーします。
+   - Workers & Pages 画面の右サイドバーに表示される **Account ID** をコピーします。
+   - Pages で Direct Upload 形式のプロジェクト（例: `universal-game-engine`）を作成しておきます（Wrangler による初回デプロイ時にも自動作成されます）。
 
-デプロイ完了後、Cloudflare Pages の URL（例: `https://universal-game-engine.pages.dev`）にアクセスすれば、Kubernetes 上のバックエンドと連携して対戦ゲームをプレイできます。
+2. **GitHub Secrets / Variables の設定**:
+   GitHub リポジトリの **Settings** > **Secrets and variables** > **Actions** に以下を登録します:
+   - **Repository secrets**:
+     - `CLOUDFLARE_API_TOKEN`: ステップ 1 で取得した API トークン
+     - `CLOUDFLARE_ACCOUNT_ID`: ステップ 1 で取得したアカウント ID
+   - **Repository variables** (または Secrets):
+     - `VITE_API_BASE_URL`: バックエンド公開 URL（例: `https://api.example.com`）
+     - `CLOUDFLARE_PAGES_PROJECT_NAME` (任意): Pages のプロジェクト名（デフォルト: `universal-game-engine`）
+
+3. **フロントエンドのデプロイ方法**:
+   - **GitHub Actions から手動デプロイ**:
+     GitHub の **Actions** タブ > **Deploy Frontend (Cloudflare Pages)** を選択し、**Run workflow** をクリックして実行します（必要に応じてバックエンド URL を一時的に上書きすることも可能です）。
+   - **ローカルから Wrangler で手動デプロイ**:
+     ```bash
+     task frontend:deploy
+     ```
+     _(※ `main` マージ時の自動デプロイは行われず、上記の手動トリガー時のみデプロイされます)_
 
 ---
 
@@ -207,6 +218,8 @@ Universal Game Engine のフロントエンド（Vue 3 / Vite）を Cloudflare P
 
 | コマンド                | 説明                                                                  |
 | :---------------------- | :-------------------------------------------------------------------- |
+| `task frontend:build`   | フロントエンドの本番用ビルド (Proto 生成 + Vite build)                |
+| `task frontend:deploy`  | フロントエンドをビルドし、Wrangler で Cloudflare Pages にデプロイ     |
 | `task k8s:build`        | バックエンドの Docker イメージをビルド (環境変数 REGISTRY でタグ付与) |
 | `task k8s:push`         | バックエンドの Docker イメージをレジストリにプッシュ (REGISTRY 必須)  |
 | `task k8s:publish`      | バックエンドの Docker イメージをビルド＆レジストリに一括プッシュ      |

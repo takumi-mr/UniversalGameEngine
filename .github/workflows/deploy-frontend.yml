@@ -1,0 +1,43 @@
+name: Deploy Frontend (Cloudflare Pages)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend API Base URL (optional override)"
+        required: false
+        default: ""
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Compile Protobuf
+        run: bun run --cwd packages/shared proto:gen
+
+      - name: Build Frontend
+        env:
+          VITE_API_BASE_URL: ${{ inputs.api_base_url || vars.VITE_API_BASE_URL || secrets.VITE_API_BASE_URL }}
+        run: bun run --cwd apps/frontend build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/frontend/dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME || 'universal-game-engine' }} --commit-dirty=true
