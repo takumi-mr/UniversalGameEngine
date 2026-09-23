@@ -10,6 +10,8 @@ vars:
   REGISTRY: '{{.REGISTRY | default "ghcr.io/takumi-mr"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "latest"}}'
   K8S_NAMESPACE: '{{.K8S_NAMESPACE | default "uge"}}'
+  # Cloudflare Pages settings
+  CLOUDFLARE_PAGES_PROJECT_NAME: '{{.CLOUDFLARE_PAGES_PROJECT_NAME | default "universal-game-engine"}}'
 
 tasks:
   default:
@@ -130,6 +132,18 @@ tasks:
     dir: packages/shared
     cmds:
       - bun run proto:gen
+
+  frontend:build:
+    desc: Build the frontend for production
+    deps: [proto]
+    cmds:
+      - bun run --cwd apps/frontend build
+
+  frontend:deploy:
+    desc: Build and deploy frontend to Cloudflare Pages via Wrangler
+    deps: [frontend:build]
+    cmds:
+      - bun x wrangler pages deploy apps/frontend/dist --project-name={{.CLOUDFLARE_PAGES_PROJECT_NAME}}
 
   k8s:build:
     desc: Build the backend Docker image (tags with REGISTRY if set in environment)
