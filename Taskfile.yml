@@ -6,6 +6,10 @@ vars:
   # Overridable defaults if not in .env
   REDIS_URL: '{{.REDIS_URL | default "redis://localhost:6379"}}'
   MONGO_URL: '{{.MONGO_URL | default "mongodb://localhost:27017/game_engine"}}'
+  # Kubernetes / Container Registry settings (reads from environment / .env)
+  REGISTRY: "{{.REGISTRY | default .FORGEJO_REGISTRY}}"
+  IMAGE_TAG: '{{.IMAGE_TAG | default "latest"}}'
+  K8S_NAMESPACE: '{{.K8S_NAMESPACE | default "uge"}}'
 
 tasks:
   default:
@@ -126,3 +130,50 @@ tasks:
     dir: packages/shared
     cmds:
       - bun run proto:gen
+
+  k8s:build:
+    desc: Build the backend Docker image (tags with REGISTRY if set in environment)
+    vars:
+      TAG_ARGS: "{{if .REGISTRY}}-t {{.REGISTRY}}/universal-game-engine-backend:{{.IMAGE_TAG}}{{end}}"
+    cmds:
+      - docker build -t universal-game-engine-backend:latest {{.TAG_ARGS}} -f apps/backend/Dockerfile .
+
+  k8s:push:
+    desc: Push the backend Docker image to registry (reads REGISTRY from environment)
+    cmds:
+      - '{{if .REGISTRY}}docker push {{.REGISTRY}}/universal-game-engine-backend:{{.IMAGE_TAG}}{{else}}echo "Error: REGISTRY is not set. Please set REGISTRY in .env or pass REGISTRY=..." && exit 1{{end}}'
+
+  k8s:publish:
+    desc: Build and push the backend Docker image in one step
+    cmds:
+      - task: k8s:build
+      - task: k8s:push
+
+  k8s:apply:
+    desc: Apply Kubernetes manifests to cluster
+    cmds:
+      - kubectl apply -k k8s
+      - |
+        {{if .REGISTRY}}
+        kubectl set image deployment/backend -n {{.K8S_NAMESPACE}} backend={{.REGISTRY}}/universal-game-engine-backend:{{.IMAGE_TAG}}
+        {{end}}
+
+  k8s:delete:
+    desc: Delete Kubernetes resources
+    cmds:
+      - kubectl delete -k k8s
+
+  k8s:status:
+    desc: Check status of Kubernetes resources
+    cmds:
+      - kubectl get all -n {{.K8S_NAMESPACE}}
+
+  k8s:logs:backend:
+    desc: Follow backend pod logs in Kubernetes
+    cmds:
+      - kubectl logs -l app=backend -n {{.K8S_NAMESPACE}} -f
+
+  k8s:logs:tunnel:
+    desc: Follow Cloudflare Tunnel pod logs in Kubernetes
+    cmds:
+      - kubectl logs -l app=cloudflared -n {{.K8S_NAMESPACE}} -f

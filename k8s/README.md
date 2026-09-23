@@ -1,0 +1,239 @@
+# Universal Game Engine — Kubernetes & Cloudflare デプロイガイド
+
+このディレクトリは、Universal Game Engine のバックエンド、ミドルウェア（Redis, MongoDB）、および Cloudflare Tunnel（`cloudflared`）を Kubernetes クラスタ上で稼働させるためのマニフェストと設定手順を管理します。
+
+フロントエンドは **Cloudflare Pages** でホストされ、Cloudflare Tunnel 経由で Kubernetes 上のバックエンド（REST / Socket.io / gRPC）と安全に通信します。
+
+---
+
+## 1. 全体アーキテクチャ
+
+```
+[ ブラウザ / クライアント ]
+   │                    │
+   │ (HTTPS)            │ (HTTPS / WSS)
+   ▼                    ▼
+[ Cloudflare Pages ]   [ Cloudflare Tunnel (Edge) ]
+  (Vue 3 SPA)                   │
+                                │ (暗号化トンネル)
+                                ▼
+               ┌─────────────────────────────────────────┐
+               │         Kubernetes Cluster (uge)        │
+               │                                         │
+               │  [ cloudflared Deployment (x2) ]        │
+               │                    │                    │
+               │                    ▼                    │
+               │     [ backend Service (ClusterIP) ]     │
+               │         Port 3000: HTTP/Socket.io       │
+               │         Port 50051: gRPC                │
+               │                    │                    │
+               │                    ▼                    │
+               │     [ backend Deployment (x2) ]         │
+               │            │               │            │
+               │            ▼               ▼            │
+               │    [ Redis (StatefulSet) ] [ MongoDB ]  │
+               │    (セッション/Socket.IO)  (永続データ) │
+               └─────────────────────────────────────────┘
+```
+
+- **インバウンドポート開放不要**: Cloudflare Tunnel（アウトバウンド接続）を利用するため、Kubernetes クラスタにパブリック IP や LoadBalancer、ポート開放は不要です。
+- **水平スケーリング対応**: バックエンドは複数レプリカ（デフォルト 2）で起動し、Redis アダプタ経由で Socket.io ルームやセッション状態を同期します。
+- **データ永続化**: Redis および MongoDB は StatefulSet + PVC でストレージを確保し、再起動後もデータを保持します。
+
+---
+
+## 2. 前提条件
+
+- **Kubernetes クラスタ** (k3s, k3d, minikube, kind, EKS, GKE など)
+- **kubectl** コマンドラインツール
+- **Docker** (バックエンドイメージのビルド用)
+- **Cloudflare アカウント** (ドメイン管理 + Zero Trust)
+- **Task** (または bun / npm)
+
+---
+
+## 3. セットアップ手順
+
+### ステップ 1: Cloudflare Tunnel の作成
+
+1. [Cloudflare Zero Trust ダッシュボード](https://one.dash.cloudflare.com/) にログインします。
+2. 左メニューの **Networks** > **Tunnels** を選択し、**Create a tunnel** をクリックします。
+3. トンネルタイプとして **Cloudflare** (Connector) を選択し、トンネル名（例: `uge-backend-tunnel`）を入力します。
+4. トンネル作成画面で **Install and run a connector** が表示されたら、環境として **Docker** または **Kubernetes** を選択し、表示されるコマンド内にある `--token <長い文字列>` のトークン部分をコピーします。
+5. **Public Hostname** タブに移動し、バックエンド公開用のルーティングを設定します:
+   - **Subdomain**: 例: `api`
+   - **Domain**: お手持ちのドメイン (例: `example.com` → `api.example.com` で公開)
+   - **Path**: 空欄 (ルート)
+   - **Type**: `HTTP`
+   - **URL**: `backend.uge.svc.cluster.local:3000` (または `backend:3000`)
+   - _Additional application settings_ > _HTTP Settings_:
+     - **HTTP2 connection**: 有効（推奨）
+     - **No TLS Verify**: 有効（内部通信が HTTP の場合）
+6. **Save hostname** をクリックして保存します。
+   _(※Cloudflare は WebSocket 通信を標準でプロキシするため、Socket.io もそのまま疎通します)_
+
+---
+
+### ステップ 2: Secret の作成
+
+テンプレート `k8s/env/secret.example.yaml` をコピーして `k8s/env/secret.yaml` を作成します（`.gitignore` で除外されています）:
+
+```bash
+cp k8s/env/secret.example.yaml k8s/env/secret.yaml
+```
+
+エディタで `k8s/env/secret.yaml` を開き、以下の値を設定します:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-secret
+  namespace: uge
+type: Opaque
+stringData:
+  JWT_SECRET: "32文字以上のセキュアなランダム文字列 (openssl rand -hex 32 など)"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudflared-secret
+  namespace: uge
+type: Opaque
+stringData:
+  TUNNEL_TOKEN: "ステップ1で取得したCloudflare Tunnelトークン"
+```
+
+Secret をクラスタに適用します:
+
+```bash
+kubectl apply -f k8s/env/secret.yaml
+```
+
+#### (任意) Forgejo プライベートレジストリ用 Secret の作成
+
+バックエンドイメージをプライベートな Forgejo リポジトリ/パッケージから pull する場合、レジストリ認証 Secret を作成します:
+
+```bash
+kubectl create secret docker-registry forgejo-registry-secret \
+  --docker-server=forgejo.example.com \
+  --docker-username=<forgejo-username> \
+  --docker-password=<forgejo-personal-access-token> \
+  --namespace=uge
+```
+
+_(※トークンには `read:package` 権限が必要です)_
+
+---
+
+### ステップ 3: バックエンドコンテナのビルドとプッシュ
+
+レジストリ宛先やタグはすべて環境変数で管理されます。Taskfile 内に固定値は記述されていません。
+
+1. **環境変数の設定 (`.env`)**:
+   プロジェクトルートの `.env` に、ご自身のレジストリ（Forgejo, GHCR, ECR など）を設定します:
+
+   ```bash
+   REGISTRY=your-registry.example.com/<owner>
+   IMAGE_TAG=latest
+   K8S_NAMESPACE=uge
+   ```
+
+2. **レジストリへのログイン**:
+
+   ```bash
+   docker login your-registry.example.com
+   ```
+
+3. **ビルド & プッシュ**:
+   ワンステップでビルドとプッシュを一括実行できます:
+   ```bash
+   task k8s:publish
+   # 個別に実行する場合:
+   # task k8s:build
+   # task k8s:push
+   ```
+
+---
+
+### ステップ 4: クラスタへのデプロイ
+
+マニフェストを一括適用します:
+
+```bash
+task k8s:apply
+# または:
+# kubectl apply -k k8s/
+```
+
+※ `task k8s:apply` はマニフェスト適用後、環境変数 `REGISTRY` が設定されていれば自動で Deployment のイメージ宛先を `${REGISTRY}/universal-game-engine-backend:${IMAGE_TAG}` に更新します。手動適用の場合は `k8s/kustomization.yaml` 内の `images:` を設定してください。
+
+クラスタの起動状況を確認します:
+
+```bash
+task k8s:status
+# または:
+# kubectl get all -n uge
+```
+
+全 Pod が `Running` になり、`cloudflared` が接続されれば、バックエンドの Kubernetes デプロイは完了です！
+ブラウザまたは curl で `https://api.example.com/health` にアクセスし、`{"status":"ok"}` が返ることを確認してください。
+
+---
+
+## 4. フロントエンド（Cloudflare Pages）の設定
+
+Universal Game Engine のフロントエンド（Vue 3 / Vite）を Cloudflare Pages でホストします。
+
+### 設定手順:
+
+1. [Cloudflare ダッシュボード](https://dash.cloudflare.com/) > **Workers & Pages** > **Create application** > **Pages** を選択します。
+2. **Connect to Git** でリポジトリを連携（または Direct Upload）します。
+3. **ビルド設定 (Build settings)** を以下のように入力します:
+   - **Framework preset**: `Vite` (または `None`)
+   - **Build command**: `bun run --cwd apps/frontend build` (または `npm run --prefix apps/frontend build`)
+   - **Build output directory**: `apps/frontend/dist`
+   - **Root directory**: `/`
+4. **環境変数 (Environment variables)** に以下を追加します:
+   - **Variable name**: `VITE_API_BASE_URL`
+   - **Value**: `https://api.example.com` _(ステップ 1 で設定したバックエンドの公開 URL)_
+5. **Save and Deploy** をクリックします。
+
+デプロイ完了後、Cloudflare Pages の URL（例: `https://universal-game-engine.pages.dev`）にアクセスすれば、Kubernetes 上のバックエンドと連携して対戦ゲームをプレイできます。
+
+---
+
+## 5. 日常の運用タスク (Taskfile コマンド)
+
+プロジェクトルートの `Taskfile.yml` に定義された便利なコマンドを利用できます:
+
+| コマンド                | 説明                                                                  |
+| :---------------------- | :-------------------------------------------------------------------- |
+| `task k8s:build`        | バックエンドの Docker イメージをビルド (環境変数 REGISTRY でタグ付与) |
+| `task k8s:push`         | バックエンドの Docker イメージをレジストリにプッシュ (REGISTRY 必須)  |
+| `task k8s:publish`      | バックエンドの Docker イメージをビルド＆レジストリに一括プッシュ      |
+| `task k8s:apply`        | Kubernetes マニフェスト群を適用 (REGISTRY 設定時はイメージも自動更新) |
+| `task k8s:delete`       | Kubernetes マニフェスト群を削除 (`kubectl delete -k k8s`)             |
+| `task k8s:status`       | Kubernetes リソース状態を一覧表示 (環境変数 K8S_NAMESPACE 参照)       |
+| `task k8s:logs:backend` | バックエンド Pod のログをリアルタイム表示 (`-f`)                      |
+| `task k8s:logs:tunnel`  | Cloudflare Tunnel Pod のログをリアルタイム表示 (`-f`)                 |
+
+---
+
+## 6. トラブルシューティング
+
+### Q1. Cloudflare Tunnel の Pod で認証エラーが発生する
+
+- `k8s/env/secret.yaml` の `TUNNEL_TOKEN` が正しいか確認してください。
+- `kubectl logs -l app=cloudflared -n uge` でエラー詳細を確認できます。
+
+### Q2. バックエンド Pod が CrashLoopBackOff になる
+
+- `kubectl logs -l app=backend -n uge` でログを確認します。
+- `JWT_SECRET` が未設定または空の場合、サーバーは安全のため起動を停止します。`secret.yaml` を再確認してください。
+- Redis や MongoDB の Pod が起動完了しているか (`task k8s:status`) を確認してください。
+
+### Q3. Socket.io の接続がタイムアウトする / 再接続を繰り返す
+
+- Cloudflare Tunnel の設定で WebSocket が許可されているか確認してください（通常はデフォルトで有効）。
+- バックエンドの `TRUST_PROXY` が `1` に設定されていることを確認してください（`k8s/env/configmap.yaml`）。

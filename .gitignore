@@ -8,3 +8,6 @@ dist-electron
 
 # trained model weights (metadata .json is kept)
 models/*.pt
+
+# kubernetes secrets
+k8s/**/secret.yaml
