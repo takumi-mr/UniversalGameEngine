@@ -201,15 +201,14 @@ Universal Game Engine のフロントエンド（Vue 3 / Vite）は、**GitHub A
      - `VITE_API_BASE_URL`: バックエンド公開 URL（例: `https://api.example.com`）
      - `CLOUDFLARE_PAGES_PROJECT_NAME` (任意): Pages のプロジェクト名（デフォルト: `universal-game-engine`）
 
-3. **自動デプロイ**:
-   - `main` ブランチに push すると、GitHub Actions ワークフロー (`.github/workflows/deploy-frontend.yml`) が自動的に起動し、フロントエンドのビルド＆デプロイが完了します。
-   - Actions タブから手動実行 (`workflow_dispatch`) することも可能です。
-
-4. **ローカルからの手動デプロイ (任意)**:
-   ローカルから直接 Wrangler でデプロイすることもできます:
-   ```bash
-   task frontend:deploy
-   ```
+3. **フロントエンドのデプロイ方法**:
+   - **GitHub Actions から手動デプロイ**:
+     GitHub の **Actions** タブ > **Deploy Frontend (Cloudflare Pages)** を選択し、**Run workflow** をクリックして実行します（必要に応じてバックエンド URL を一時的に上書きすることも可能です）。
+   - **ローカルから Wrangler で手動デプロイ**:
+     ```bash
+     task frontend:deploy
+     ```
+     _(※ `main` マージ時の自動デプロイは行われず、上記の手動トリガー時のみデプロイされます)_
 
 ---
 
