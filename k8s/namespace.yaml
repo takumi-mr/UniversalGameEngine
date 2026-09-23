@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: uge
+  labels:
+    app.kubernetes.io/name: universal-game-engine
+    app.kubernetes.io/part-of: universal-game-engine
