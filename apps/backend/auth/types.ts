@@ -34,6 +34,28 @@ export interface UserRecord {
   passwordHash: string | null;
   identities: UserIdentity[];
   createdAt: string;
+  /** ゲーム種別ごとのレーティング情報（キーは正規化された gameType） */
+  ratings?: Record<string, UserGameRating>;
+}
+
+/** ゲーム毎のユーザーレーティング */
+export interface UserGameRating {
+  rating: number;
+  gamesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  lastUpdated: string;
+}
+
+/** リーダーボードのエントリ */
+export interface LeaderboardEntry {
+  username: string;
+  rating: number;
+  gamesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
 }
 
 /** 登録時に受け取る値（id / createdAt などはリポジトリが採番する） */
@@ -55,4 +77,14 @@ export interface IUserRepository {
   findByIdentity(provider: AuthProvider, subject: string): Promise<UserRecord | null>;
   /** OAuth 用: 既存ユーザーに認証手段を追加する。ユーザーがいなければ false */
   linkIdentity(userId: string, identity: UserIdentity): Promise<boolean>;
+  /** ユーザーの各ゲームレーティングを取得。存在しない場合は空オブジェクト */
+  getRatings(username: string): Promise<Record<string, UserGameRating>>;
+  /** ユーザーの特定ゲームのレーティングと勝敗数を更新。ユーザーが存在しなければ null */
+  updateRating(
+    username: string,
+    gameType: string,
+    change: { newRating: number; outcome: "win" | "loss" | "draw" },
+  ): Promise<UserGameRating | null>;
+  /** ゲームごとのレーティングランキングを取得 */
+  getLeaderboard(gameType: string, limit?: number): Promise<LeaderboardEntry[]>;
 }

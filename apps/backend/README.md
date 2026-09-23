@@ -5,6 +5,7 @@ Bun を活用した、低レイテンシ・高並列なゲームサーバーで�
 ## 🏗️ ディレクトリ構造
 
 - `/routes`: HTTP API エンドポイント（認証、マッチメイキングなど）。
+- `/rating`: ゲーム毎のレーティング計算と永続化（Strategy パターンによる Elo 等の実装、Anonymous 除外判定）。
 - `/bots`: 登録済みボット（所有者・公開範囲・ボットトークン・オンライン状態・切断時の猶予つき離席）。`service.ts` / `presence.ts` / `HybridBotRepository`（Mongo + Redis）/ `InMemoryBotRepository`。
 - `/auth`: アカウント（ID / パスワード）とアクセストークン。`service.ts`（登録・ログイン）、`token.ts`（JWT）、`middleware.ts`（Express の `requireAuth`）、`MongoUserRepository` / `InMemoryUserRepository`。
 - `/socket`: Socket.io による双方向リアルタイム通信（`index.ts`: ハンドラ、`roomManager.ts`: 在室管理と空室クリーンアップ）。
@@ -122,3 +123,22 @@ WebSocket による柔軟なイベント駆動通信と、gRPC による型安�
 ### 3. 動的隠匿情報マスク (Secret Masking)
 
 `packages/shared` の `Secret<T>` 型と連携し、プレイヤーの権限（観戦者、対戦者）に応じて機密情報を自動的にマスクして配信します。
+
+## 🏆 レーティング（Rating）
+
+対局終局時に勝敗結果（`GameResult`）に応じて、参加した登録ユーザーのレーティング（Elo レーティング）をゲーム種別ごとに自動計算・永続化します。
+
+- **Strategy パターン (`IRatingStrategy`)**:
+  - `EloRatingStrategy`（既定: 1v1 Elo および多人数 Pairwise Elo。初期レート 1500、K=32、下限レート 100）。
+  - `ratingStrategyRegistry` により、ゲーム種別ごとに別の計算アルゴリズム（Glicko や固定ポイント制など）を差し替え可能。
+- **Anonymous / ゲストの除外**:
+  - `anonymous` やゲスト、未登録ユーザーはレート変動しません。
+  - レート操作防止のため、参加者に Anonymous / 未登録ユーザーが混ざった対局はアンレート対局（全参加者のレート変動なし）となります。
+- **終局時の自動処理 & 二重適用防止**:
+  - `SocketGameServer.commit()` 内で `state.status === "FINISHED"` を検知し、未処理の場合に 1 度だけ `processSessionRatings` を実行します。
+  - `isRatingProcessed` フラグがセッション記録（`SessionRecord`）にも永続化されるため、分散環境や再接続・リプレイ時にも多重適用されません。
+  - レート変動結果は `game-rating-updated` イベントとして Socket.IO ルームへ配信されます。
+- **HTTP エンドポイント**:
+  - `GET /ratings/:gameType/leaderboard?limit=20`: ゲーム毎のレート上位ランキングを取得。
+  - `GET /ratings/user/:username`: 指定ユーザーの全ゲームレーティング情報を取得。
+  - `GET /auth/me`: ログインユーザーのプロフィール情報に `ratings` を含めて返却。

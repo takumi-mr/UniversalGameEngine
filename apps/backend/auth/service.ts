@@ -13,7 +13,7 @@ import {
   type UsernameError,
 } from "@engine/backend/auth/password";
 import { signUserToken } from "@engine/backend/auth/token";
-import type { UserRecord } from "@engine/backend/auth/types";
+import type { UserGameRating, UserRecord } from "@engine/backend/auth/types";
 
 export type AuthErrorCode =
   | UsernameError
@@ -93,10 +93,17 @@ export async function loginWithPassword(
 export interface UserProfile {
   userId: string;
   createdAt: string;
+  ratings?: Record<string, UserGameRating>;
 }
 
 /** トークンの userId（ユーザー名）から公開してよいプロフィールを返す */
 export async function getProfile(userId: string): Promise<UserProfile | null> {
   const user = await userRepo.findByUsername(userId);
-  return user ? { userId: user.username, createdAt: user.createdAt } : null;
+  return user
+    ? {
+        userId: user.username,
+        createdAt: user.createdAt,
+        ratings: user.ratings ? structuredClone(user.ratings) : {},
+      }
+    : null;
 }

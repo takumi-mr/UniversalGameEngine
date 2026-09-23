@@ -20,7 +20,8 @@ import { gameRegistry } from "@engine/shared/GameRegistry";
 import type { IGameRepository, BotSpec, SessionRecord } from "@engine/shared/stores/repository";
 import { useInMemoryStore, REDIS_URL, MONGO_URL, REPLAY_FLUSH_SIZE } from "@engine/backend/config";
 import { createBotPlayer } from "@engine/backend/ai/botFactory";
-import { fetchLocalSockets, publishClusterEvent } from "@engine/backend/network/io";
+import { fetchLocalSockets, publishClusterEvent, getIoInstance } from "@engine/backend/network/io";
+import { processSessionRatings } from "@engine/backend/rating/ratingService";
 
 export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-/g, "_");
 
@@ -77,6 +78,8 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
 
   // 終局時のリプレイ記録の追記が済んだか（重複追記を避けるためのフラグ）
   private isRecordSaved: boolean = false;
+  // 終局時のレーティング更新が済んだか（重複適用を避けるためのフラグ）
+  public isRatingProcessed: boolean = false;
 
   /** 何手溜まったらリプレイ記録へ追記して履歴を切り詰めるか（テストで差し替え可能） */
   public static replayFlushSize = REPLAY_FLUSH_SIZE;
@@ -108,6 +111,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       state: this.engine.getState(),
       bots: this.bots,
       replay: this.engine.getReplayData(),
+      isRatingProcessed: this.isRatingProcessed,
     };
   }
 
@@ -126,6 +130,9 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
     const savedBots = JSON.stringify(saved.bots ?? []);
     if (savedBots !== JSON.stringify(this.bots)) {
       this.restoreBots(saved.bots ?? []);
+    }
+    if (saved.isRatingProcessed !== undefined) {
+      this.isRatingProcessed = saved.isRatingProcessed;
     }
   }
 
@@ -150,6 +157,29 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
 
     // 2. 溜まった履歴をリプレイ記録へ追記し、メモリから切り詰める（セッション記録が手数に比例して肥大しないように）
     await this.persistReplay(finished);
+
+    // 2.5 終局時のレーティング更新（未処理の場合に一度だけ実行）
+    if (finished && !this.isRatingProcessed) {
+      this.isRatingProcessed = true;
+      try {
+        const result = this.engine.checkWinCondition();
+        if (result.isFinished) {
+          const ratingChanges = await processSessionRatings(this.gameType, state, result);
+          if (ratingChanges.length > 0) {
+            try {
+              getIoInstance().to(this.roomId).emit("game-rating-updated", {
+                gameType: this.gameType,
+                changes: ratingChanges,
+              });
+            } catch {
+              // Socket.IO 未初期化時（単体テスト等）は無視
+            }
+          }
+        }
+      } catch (err) {
+        console.error(`[Rating] Failed to process ratings for ${this.roomId}:`, err);
+      }
+    }
 
     // 3. 保存と締切予約（期限が来たら deadlineSweeper が TIMEOUT を dispatch する）
     await Promise.all([

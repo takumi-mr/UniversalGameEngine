@@ -6,6 +6,7 @@ import type {
   BuiltinAction,
   GameRuleset,
   GameRecord,
+  GameResult,
 } from "@engine/shared/GameRules";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { sha256, generateRandomSeed } from "@engine/shared/utils/crypto";
@@ -646,5 +647,16 @@ export class UniversalEngine<
     const active = seated.filter((pid) => this.rules.getLegalActions(this.state, pid).length > 0);
     // reduce が返した状態は凍結されている可能性があるので、新しいオブジェクトにする
     if (active.length > 0) this.state = { ...this.state, activePlayers: active };
+  }
+
+  /**
+   * 現在の状態の勝敗判定結果を返す。
+   * status === "WAITING" の間は { isFinished: false } を返す。
+   */
+  public checkWinCondition(): GameResult {
+    if (this.state.status === "WAITING") {
+      return { isFinished: false };
+    }
+    return this.rules.checkWinCondition(this.state);
   }
 }

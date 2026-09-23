@@ -12,6 +12,7 @@ import roomsRoutes from "@engine/backend/routes/rooms";
 import gameRoutes from "@engine/backend/routes/game";
 import replaysRoutes from "@engine/backend/routes/replays";
 import botsRoutes from "@engine/backend/routes/bots";
+import ratingsRoutes from "@engine/backend/routes/ratings";
 import { setupSocketIO } from "@engine/backend/socket";
 import { startCleanupSweeper } from "@engine/backend/socket/roomManager";
 import { startDeadlineSweeper } from "@engine/backend/store/deadlineSweeper";
@@ -41,6 +42,7 @@ app.use("/rooms", roomsRoutes);
 app.use("/game", gameRoutes);
 app.use("/replays", replaysRoutes);
 app.use("/bots", botsRoutes);
+app.use("/ratings", ratingsRoutes);
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
