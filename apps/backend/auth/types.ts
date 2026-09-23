@@ -46,6 +46,8 @@ export interface UserGameRating {
   losses: number;
   draws: number;
   lastUpdated: string;
+  /** レーティング偏差（Glicko 用） */
+  ratingDeviation?: number;
 }
 
 /** リーダーボードのエントリ */
@@ -56,6 +58,8 @@ export interface LeaderboardEntry {
   wins: number;
   losses: number;
   draws: number;
+  /** レーティング偏差（Glicko 用） */
+  ratingDeviation?: number;
 }
 
 /** 登録時に受け取る値（id / createdAt などはリポジトリが採番する） */
@@ -83,7 +87,7 @@ export interface IUserRepository {
   updateRating(
     username: string,
     gameType: string,
-    change: { newRating: number; outcome: "win" | "loss" | "draw" },
+    change: { newRating: number; outcome: "win" | "loss" | "draw"; newRatingDeviation?: number },
   ): Promise<UserGameRating | null>;
   /** ゲームごとのレーティングランキングを取得 */
   getLeaderboard(gameType: string, limit?: number): Promise<LeaderboardEntry[]>;
