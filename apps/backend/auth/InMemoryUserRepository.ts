@@ -72,7 +72,7 @@ export class InMemoryUserRepository implements IUserRepository {
   async updateRating(
     username: string,
     gameType: string,
-    change: { newRating: number; outcome: "win" | "loss" | "draw" },
+    change: { newRating: number; outcome: "win" | "loss" | "draw"; newRatingDeviation?: number },
   ): Promise<UserGameRating | null> {
     const record = this.byUsername.get(username.toLowerCase());
     if (!record) return null;
@@ -90,6 +90,8 @@ export class InMemoryUserRepository implements IUserRepository {
       lastUpdated: new Date().toISOString(),
     };
 
+    const rd = change.newRatingDeviation ?? current.ratingDeviation;
+
     const updated: UserGameRating = {
       rating: change.newRating,
       gamesPlayed: current.gamesPlayed + 1,
@@ -97,6 +99,7 @@ export class InMemoryUserRepository implements IUserRepository {
       losses: current.losses + (change.outcome === "loss" ? 1 : 0),
       draws: current.draws + (change.outcome === "draw" ? 1 : 0),
       lastUpdated: new Date().toISOString(),
+      ...(rd !== undefined ? { ratingDeviation: rd } : {}),
     };
 
     record.ratings[gameType] = updated;
@@ -115,6 +118,7 @@ export class InMemoryUserRepository implements IUserRepository {
           wins: r.wins,
           losses: r.losses,
           draws: r.draws,
+          ratingDeviation: r.ratingDeviation,
         });
       }
     }

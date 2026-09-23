@@ -10,6 +10,8 @@ export interface PlayerRatingInput {
   playerId: string;
   currentRating: number;
   outcome: MatchOutcome;
+  /** レーティング偏差（Glicko 用） */
+  ratingDeviation?: number;
   /** 必要に応じて追加コンテキスト（対局数、スコア、順位等） */
   gamesPlayed?: number;
   score?: number;
@@ -23,6 +25,8 @@ export interface RatingChange {
   newRating: number;
   delta: number;
   outcome: MatchOutcome;
+  oldRatingDeviation?: number;
+  newRatingDeviation?: number;
 }
 
 /**

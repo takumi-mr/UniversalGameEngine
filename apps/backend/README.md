@@ -130,7 +130,8 @@ WebSocket による柔軟なイベント駆動通信と、gRPC による型安�
 
 - **Strategy パターン (`IRatingStrategy`)**:
   - `EloRatingStrategy`（既定: 1v1 Elo および多人数 Pairwise Elo。初期レート 1500、K=32、下限レート 100）。
-  - `ratingStrategyRegistry` により、ゲーム種別ごとに別の計算アルゴリズム（Glicko や固定ポイント制など）を差し替え可能。
+  - `GlickoRatingStrategy`（Glicko-1: レーティング偏差 RD を考慮した更新。初期 RD 350、下限 RD 30）。
+  - `ratingStrategyRegistry` により、ゲーム種別ごとに別の計算アルゴリズム（Elo / Glicko や固定ポイント制など）を差し替え可能。
 - **Anonymous / ゲストの除外**:
   - `anonymous` やゲスト、未登録ユーザーはレート変動しません。
   - レート操作防止のため、参加者に Anonymous / 未登録ユーザーが混ざった対局はアンレート対局（全参加者のレート変動なし）となります。

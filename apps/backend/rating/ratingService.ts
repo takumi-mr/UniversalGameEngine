@@ -81,6 +81,7 @@ export async function processSessionRatings(
     const user = userMap.get(pid);
     const currentRating = user?.ratings?.[gameType]?.rating ?? 1500;
     const gamesPlayed = user?.ratings?.[gameType]?.gamesPlayed ?? 0;
+    const ratingDeviation = user?.ratings?.[gameType]?.ratingDeviation;
 
     let outcome: MatchOutcome;
     if (isDraw) {
@@ -95,6 +96,7 @@ export async function processSessionRatings(
       playerId: pid,
       currentRating,
       gamesPlayed,
+      ratingDeviation,
       outcome,
     };
   });
@@ -110,6 +112,7 @@ export async function processSessionRatings(
       await userRepo.updateRating(change.playerId, gameType, {
         newRating: change.newRating,
         outcome: change.outcome,
+        newRatingDeviation: change.newRatingDeviation,
       });
       appliedChanges.push(change);
     }

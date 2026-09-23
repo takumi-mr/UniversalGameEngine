@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { userRepo } from "@engine/backend/auth/userStore";
 import { InMemoryUserRepository } from "@engine/backend/auth/InMemoryUserRepository";
 import { processSessionRatings } from "./ratingService";
+import { ratingStrategyRegistry } from "./strategies/registry";
+import { GlickoRatingStrategy } from "./strategies/GlickoRatingStrategy";
 import type { BaseGameState, GameResult } from "@engine/shared/GameRules";
 
 describe("ratingService", () => {
@@ -142,5 +144,29 @@ describe("ratingService", () => {
       const changes = await processSessionRatings("othello", state, result);
       expect(changes).toEqual([]);
     })();
+  });
+
+  it("GlickoStrategy が登録されたゲームではレートと RD が更新されること", async () => {
+    ratingStrategyRegistry.register("chess", new GlickoRatingStrategy());
+
+    const state: BaseGameState = {
+      status: "FINISHED",
+      players: { "1": "alice", "-1": "bob" },
+    };
+    const result: GameResult = {
+      isFinished: true,
+      winnerIds: ["alice"],
+    };
+
+    const changes = await processSessionRatings("chess", state, result);
+    expect(changes.length).toBe(2);
+
+    const aliceChange = changes.find((c) => c.playerId === "alice")!;
+    expect(aliceChange.newRating).toBeGreaterThan(1500);
+    expect(aliceChange.newRatingDeviation!).toBeLessThan(350);
+
+    const aliceRatings = await userRepo.getRatings("alice");
+    expect(aliceRatings["chess"]!.rating).toBe(aliceChange.newRating);
+    expect(aliceRatings["chess"]!.ratingDeviation).toBe(aliceChange.newRatingDeviation);
   });
 });
