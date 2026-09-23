@@ -110,31 +110,29 @@ Secret をクラスタに適用します:
 kubectl apply -f k8s/env/secret.yaml
 ```
 
-#### (任意) Forgejo プライベートレジストリ用 Secret の作成
+#### (任意) GitHub Container Registry (GHCR) プライベート用 Secret の作成
 
-バックエンドイメージをプライベートな Forgejo リポジトリ/パッケージから pull する場合、レジストリ認証 Secret を作成します:
+バックエンドイメージがプライベートな GitHub Packages (GHCR) の場合、レジストリ認証 Secret を作成します（公開パッケージとして設定した場合は不要です）:
 
 ```bash
-kubectl create secret docker-registry forgejo-registry-secret \
-  --docker-server=forgejo.example.com \
-  --docker-username=<forgejo-username> \
-  --docker-password=<forgejo-personal-access-token> \
+kubectl create secret docker-registry ghcr-secret \
+  --docker-server=ghcr.io \
+  --docker-username=takumi-mr \
+  --docker-password=<github-personal-access-token> \
   --namespace=uge
 ```
 
-_(※トークンには `read:package` 権限が必要です)_
+_(※Personal Access Token には `read:packages` 権限が必要です)_
 
 ---
 
 ### ステップ 3: バックエンドコンテナのビルドとプッシュ
 
-レジストリ宛先やタグはすべて環境変数で管理されます。Taskfile 内に固定値は記述されていません。
-
 1. **環境変数の設定 (`.env`)**:
-   プロジェクトルートの `.env` に、ご自身のレジストリ（Forgejo, GHCR, ECR など）を設定します:
+   プロジェクトルートの `.env` で設定します（デフォルトで `ghcr.io/takumi-mr` が設定されています）:
 
    ```bash
-   REGISTRY=your-registry.example.com/<owner>
+   REGISTRY=ghcr.io/takumi-mr
    IMAGE_TAG=latest
    K8S_NAMESPACE=uge
    ```
@@ -142,7 +140,7 @@ _(※トークンには `read:package` 権限が必要です)_
 2. **レジストリへのログイン**:
 
    ```bash
-   docker login your-registry.example.com
+   echo <YOUR_GITHUB_PAT> | docker login ghcr.io -u takumi-mr --password-stdin
    ```
 
 3. **ビルド & プッシュ**:
@@ -166,7 +164,7 @@ task k8s:apply
 # kubectl apply -k k8s/
 ```
 
-※ `task k8s:apply` はマニフェスト適用後、環境変数 `REGISTRY` が設定されていれば自動で Deployment のイメージ宛先を `${REGISTRY}/universal-game-engine-backend:${IMAGE_TAG}` に更新します。手動適用の場合は `k8s/kustomization.yaml` 内の `images:` を設定してください。
+※ `k8s/kustomization.yaml` 内の `images:` で `ghcr.io/takumi-mr/universal-game-engine-backend:latest` が指定されているため、`kubectl apply -k k8s` だけで GHCR のイメージが参照されます。また `task k8s:apply` を使用した場合は、環境変数 `IMAGE_TAG` に応じたイメージタグへの更新も自動で行われます。
 
 クラスタの起動状況を確認します:
 

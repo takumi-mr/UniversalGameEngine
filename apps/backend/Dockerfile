@@ -1,6 +1,8 @@
 # apps/backend/Dockerfile
 FROM oven/bun:latest
 
+LABEL org.opencontainers.image.source="https://github.com/takumi-mr/UniversalGameEngine"
+
 WORKDIR /app
 
 # Copy root files for dependency resolution

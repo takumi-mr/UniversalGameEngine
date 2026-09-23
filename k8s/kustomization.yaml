@@ -21,17 +21,8 @@ resources:
   # kubectl apply -f k8s/env/secret.yaml で個別に適用してください。
   # - env/secret.yaml
 
-# バックエンドコンテナイメージの指定
-# ※ Taskfile (task k8s:apply) を使用する場合、環境変数 REGISTRY から自動的に Deployment の image が設定されます。
-# 手動で Kustomize を適用する場合は、以下を有効化してご自身のレジストリを指定してください:
-# images:
-#   - name: universal-game-engine-backend
-#     newName: your-registry.example.com/your-username/universal-game-engine-backend
-#     newTag: latest
-#     # --- AWS ECR を使用する場合の例 ---
-#     # newName: 123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/universal-game-engine-backend
-#     # newTag: latest
-#     #
-#     # --- GitHub Container Registry (GHCR) を使用する場合の例 ---
-#     # newName: ghcr.io/<owner>/universal-game-engine-backend
-#     # newTag: latest
+# バックエンドコンテナイメージの指定 (GitHub Container Registry)
+images:
+  - name: universal-game-engine-backend
+    newName: ghcr.io/takumi-mr/universal-game-engine-backend
+    newTag: latest
