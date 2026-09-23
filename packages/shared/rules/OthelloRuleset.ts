@@ -250,7 +250,8 @@ export const OthelloRuleset: GameRuleset<OthelloState, OthelloAction, OthelloOpt
       };
     }
     if (state.status === "FINISHED") {
-      const { 1: b, [-1]: w } = state.scores;
+      const b = state.scores[1] ?? 0;
+      const w = state.scores[-1] ?? 0;
       const msg = b > w ? "黒の勝ち！" : w > b ? "白の勝ち！" : "引き分け！";
       const winnerKey = b > w ? 1 : w > b ? -1 : null;
       const winnerIds =
