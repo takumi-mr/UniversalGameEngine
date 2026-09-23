@@ -20,9 +20,9 @@ spec:
         app.kubernetes.io/part-of: universal-game-engine
     spec:
       terminationGracePeriodSeconds: 30
-      # Self-hosted Forgejo などのプライベートレジストリ用 Secret
+      # GitHub Container Registry (GHCR) 用 Secret（公開パッケージの場合は未設定でも pull 可能）
       imagePullSecrets:
-        - name: forgejo-registry-secret
+        - name: ghcr-secret
       containers:
         - name: backend
           image: universal-game-engine-backend:latest

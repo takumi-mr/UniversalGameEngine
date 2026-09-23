@@ -7,7 +7,7 @@ vars:
   REDIS_URL: '{{.REDIS_URL | default "redis://localhost:6379"}}'
   MONGO_URL: '{{.MONGO_URL | default "mongodb://localhost:27017/game_engine"}}'
   # Kubernetes / Container Registry settings (reads from environment / .env)
-  REGISTRY: "{{.REGISTRY | default .FORGEJO_REGISTRY}}"
+  REGISTRY: '{{.REGISTRY | default "ghcr.io/takumi-mr"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "latest"}}'
   K8S_NAMESPACE: '{{.K8S_NAMESPACE | default "uge"}}'
 
