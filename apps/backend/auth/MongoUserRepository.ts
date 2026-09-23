@@ -4,7 +4,9 @@ import { randomUUID } from "crypto";
 import type {
   AuthProvider,
   IUserRepository,
+  LeaderboardEntry,
   NewUser,
+  UserGameRating,
   UserIdentity,
   UserRecord,
 } from "@engine/backend/auth/types";
@@ -24,6 +26,7 @@ type UserDocument = {
   passwordHash: string | null;
   identities: UserIdentity[];
   createdAt: Date;
+  ratings?: Record<string, UserGameRating>;
 };
 
 const toRecord = (doc: UserDocument): UserRecord => ({
@@ -33,6 +36,7 @@ const toRecord = (doc: UserDocument): UserRecord => ({
   passwordHash: doc.passwordHash ?? null,
   identities: doc.identities ?? [],
   createdAt: doc.createdAt.toISOString(),
+  ratings: doc.ratings ? structuredClone(doc.ratings) : undefined,
 });
 
 /**
@@ -116,5 +120,72 @@ export class MongoUserRepository implements IUserRepository {
       { $push: { identities: { ...identity } } },
     );
     return result.matchedCount > 0;
+  }
+
+  async getRatings(username: string): Promise<Record<string, UserGameRating>> {
+    await this.ensureIndexes();
+    const doc = await this.collection.findOne(
+      { usernameLower: username.toLowerCase() },
+      { projection: { ratings: 1 } },
+    );
+    return doc?.ratings ?? {};
+  }
+
+  async updateRating(
+    username: string,
+    gameType: string,
+    change: { newRating: number; outcome: "win" | "loss" | "draw" },
+  ): Promise<UserGameRating | null> {
+    await this.ensureIndexes();
+    const now = new Date().toISOString();
+    const doc = await this.collection.findOne({ usernameLower: username.toLowerCase() });
+    if (!doc) return null;
+
+    const current: UserGameRating = doc.ratings?.[gameType] ?? {
+      rating: 1500,
+      gamesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      lastUpdated: now,
+    };
+
+    const updated: UserGameRating = {
+      rating: change.newRating,
+      gamesPlayed: current.gamesPlayed + 1,
+      wins: current.wins + (change.outcome === "win" ? 1 : 0),
+      losses: current.losses + (change.outcome === "loss" ? 1 : 0),
+      draws: current.draws + (change.outcome === "draw" ? 1 : 0),
+      lastUpdated: now,
+    };
+
+    await this.collection.updateOne(
+      { usernameLower: username.toLowerCase() },
+      { $set: { [`ratings.${gameType}`]: updated } },
+    );
+
+    return updated;
+  }
+
+  async getLeaderboard(gameType: string, limit = 20): Promise<LeaderboardEntry[]> {
+    await this.ensureIndexes();
+    const ratingField = `ratings.${gameType}.rating`;
+    const cursor = this.collection
+      .find({ [ratingField]: { $exists: true } })
+      .sort({ [ratingField]: -1 })
+      .limit(limit);
+
+    const docs = await cursor.toArray();
+    return docs.map((doc) => {
+      const r = doc.ratings![gameType]!;
+      return {
+        username: doc.username,
+        rating: r.rating,
+        gamesPlayed: r.gamesPlayed,
+        wins: r.wins,
+        losses: r.losses,
+        draws: r.draws,
+      };
+    });
   }
 }

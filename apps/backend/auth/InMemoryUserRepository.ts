@@ -3,7 +3,9 @@ import { randomUUID } from "crypto";
 import type {
   AuthProvider,
   IUserRepository,
+  LeaderboardEntry,
   NewUser,
+  UserGameRating,
   UserIdentity,
   UserRecord,
 } from "@engine/backend/auth/types";
@@ -60,6 +62,64 @@ export class InMemoryUserRepository implements IUserRepository {
       }
     }
     return false;
+  }
+
+  async getRatings(username: string): Promise<Record<string, UserGameRating>> {
+    const record = this.byUsername.get(username.toLowerCase());
+    return record?.ratings ? structuredClone(record.ratings) : {};
+  }
+
+  async updateRating(
+    username: string,
+    gameType: string,
+    change: { newRating: number; outcome: "win" | "loss" | "draw" },
+  ): Promise<UserGameRating | null> {
+    const record = this.byUsername.get(username.toLowerCase());
+    if (!record) return null;
+
+    if (!record.ratings) {
+      record.ratings = {};
+    }
+
+    const current = record.ratings[gameType] ?? {
+      rating: 1500,
+      gamesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    const updated: UserGameRating = {
+      rating: change.newRating,
+      gamesPlayed: current.gamesPlayed + 1,
+      wins: current.wins + (change.outcome === "win" ? 1 : 0),
+      losses: current.losses + (change.outcome === "loss" ? 1 : 0),
+      draws: current.draws + (change.outcome === "draw" ? 1 : 0),
+      lastUpdated: new Date().toISOString(),
+    };
+
+    record.ratings[gameType] = updated;
+    return structuredClone(updated);
+  }
+
+  async getLeaderboard(gameType: string, limit = 20): Promise<LeaderboardEntry[]> {
+    const entries: LeaderboardEntry[] = [];
+    for (const record of this.byUsername.values()) {
+      const r = record.ratings?.[gameType];
+      if (r) {
+        entries.push({
+          username: record.username,
+          rating: r.rating,
+          gamesPlayed: r.gamesPlayed,
+          wins: r.wins,
+          losses: r.losses,
+          draws: r.draws,
+        });
+      }
+    }
+    entries.sort((a, b) => b.rating - a.rating);
+    return entries.slice(0, limit);
   }
 
   /** テスト用: 全ユーザーを消す */

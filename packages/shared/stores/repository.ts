@@ -27,6 +27,8 @@ export interface SessionRecord<TState extends BaseGameState> {
    * これが無いと、別インスタンスで復元した対局の GameRecord は途中からの履歴しか持てない。
    */
   replay?: EngineReplayData<TState, BaseGameAction>;
+  /** 終局時のレーティング更新が完了済みか */
+  isRatingProcessed?: boolean;
 }
 
 /**
