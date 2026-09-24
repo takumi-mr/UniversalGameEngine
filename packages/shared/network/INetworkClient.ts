@@ -18,6 +18,11 @@ export interface GameMetadata {
 export interface GameCreateOptions {
   type?: string;
   gameOptions?: Record<string, unknown>;
+  /**
+   * 作成直後に作成者が着席するときに提出する Provably Fair の seed（任意）。
+   * 着席済みの人の再 join では seed は受け付けられないので、作成時に渡す必要がある
+   */
+  joinClientSeed?: string;
   [key: string]: unknown;
 }
 

@@ -34,6 +34,7 @@
     "join_as_player": "Join as Player",
     "join_as_spectator": "Join as Spectator",
     "cancel": "Cancel",
+    "create": "Create",
     "sound": {
       "title": "Sound",
       "enabled": "On",
@@ -651,6 +652,7 @@
         }
       },
       "log": {
+        "ROUND_START": "── Turn {turn} begins ──",
         "AUCTION_WON": "{player} won {cards} cards for 👻 {amount}",
         "AUCTION_TIED": "No unique highest bid; the pool carries over",
         "AUCTION_EMPTY": "Nobody bid; everyone loses 1 HP",
