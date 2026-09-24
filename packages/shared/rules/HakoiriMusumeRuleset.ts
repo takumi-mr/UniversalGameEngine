@@ -55,6 +55,7 @@ export const HakoiriMusumeRuleset: GameRuleset<HakoiriMusumeState, HakoiriMusume
     activePlayers: [],
   }),
 
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("MOVE"),

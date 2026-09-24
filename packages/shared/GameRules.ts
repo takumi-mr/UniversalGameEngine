@@ -141,6 +141,13 @@ export interface GameRuleset<
    */
   actionSchema?: ActionSchema<TAction> | ((state: TState) => ActionSchema<TAction>);
 
+  /**
+   * rng を一切使わない（展開がシードに依存しない）ルールセットは false にする (オプショナル。既定は使う扱い)。
+   * フロントはこれを見てクライアントシードの入力欄を出さない。宣言したのに rng を呼ぶと
+   * `rules/__tests__/determinism.test.ts` が落ちる。サブゲームを持つメタ系は種目次第なので付けない。
+   */
+  usesRng?: boolean;
+
   // そのアクションが現在の状態で「合法手」かどうかを判定する関数
   isValidAction: (state: TState, action: TAction) => boolean;
 

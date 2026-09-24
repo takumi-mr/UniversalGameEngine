@@ -31,6 +31,7 @@ export const TowerOfHanoiRuleset: GameRuleset<TowerOfHanoiState, TowerOfHanoiAct
   },
 
   // diskCount の上限は作成オプション（gameOptions.ts）と同じ
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("MOVE"),

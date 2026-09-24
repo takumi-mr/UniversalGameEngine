@@ -32,6 +32,14 @@ describe("gameCatalog", () => {
       expect(g.minPlayers).toBeLessThanOrEqual(g.maxPlayers);
     }
   });
+
+  it("usesRng はルールセットの宣言から決まり、未宣言なら乱数を使う扱い", () => {
+    const find = (type: string) => gameCatalog.find((g) => g.type === type)!;
+    expect(find("othello").usesRng).toBe(false);
+    expect(find("uno").usesRng).toBe(true);
+    // Decathlon はメタ系（種目次第）なので宣言せず、シード入力欄を出す
+    expect(find("decathlon").usesRng).toBe(true);
+  });
 });
 
 describe("getGameComponent / getReplayComponent", () => {

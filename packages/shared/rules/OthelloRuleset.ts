@@ -147,6 +147,7 @@ export const OthelloRuleset: GameRuleset<OthelloState, OthelloAction, OthelloOpt
   },
 
   // 座標の上限は最大盤面。実際の盤面サイズとの照合は isValidAction
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("PLACE_PIECE"),

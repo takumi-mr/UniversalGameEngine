@@ -509,6 +509,7 @@ export const ShogiRuleset: GameRuleset<ShogiState, ShogiAction> = {
     return state;
   },
 
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("MOVE"),

@@ -46,6 +46,7 @@ export class SudokuRuleset implements GameRuleset<SudokuState, SudokuAction> {
     };
   }
 
+  usesRng = false;
   actionSchema = z.object({
     type: z.literal("PLACE_NUMBER"),
     row: z.number().int().min(0).max(8),
