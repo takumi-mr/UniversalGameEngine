@@ -72,8 +72,9 @@ export abstract class BaseThreeUI {
 
     this.addListener(window, "resize", () => this.onResize());
 
-    // requestAnimationFrame は非同期なので、最初のフレームはサブクラスの初期化完了後に走る
-    this.animate();
+    // 最初のフレームも requestAnimationFrame で予約する。ここで animate() を直接呼ぶと
+    // super() の途中で onFrame() が走り、サブクラスのフィールド初期化子（まだ undefined）を踏んで落ちる
+    this.animationId = requestAnimationFrame(this.animate);
   }
 
   /** イベントリスナーを登録する。dispose() 時にまとめて解除される */
