@@ -65,7 +65,7 @@ export const MAX_PLAYERS = 8;
 export const TOTAL_ROUNDS = 5;
 export const DEFAULT_DECISION_TIME_MS = 30_000;
 export const TRAP_TYPES: TrapType[] = ["SNAKE", "SPIDER", "ROCKFALL", "FLOOD", "FIRE"];
-const TRAP_COPIES = 3;
+export const TRAP_COPIES = 3;
 export const TREASURE_VALUES = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 7, 7, 9, 11, 14];
 
 // --- 3. ヘルパー ---
@@ -84,6 +84,15 @@ function buildRoundDeck(rng?: IGameRNG): CaveCard[] {
 }
 
 const hiddenDeck = (cards: CaveCard[]) => createSecret(cards, [], { remaining: cards.length });
+
+/**
+ * 山札の残り枚数。サーバーでは Secret のまま、クライアント（getMaskedState 済み）では
+ * maskedValue の { remaining } に展開されて届くので両方を読む（UI が getLegalActions を呼ぶため）
+ */
+const deckCount = (deck: Secret<CaveCard[]>): number => {
+  const d = deck as unknown as { value?: CaveCard[]; remaining?: number };
+  return d.value?.length ?? d.remaining ?? 0;
+};
 
 const seatedPlayers = (state: BaseGameState): string[] =>
   Object.values(state.players ?? {}).filter((p): p is string => typeof p === "string");
@@ -299,7 +308,7 @@ export const CaveDiveRuleset: GameRuleset<CaveDiveState, CaveDiveAction> = {
     if (state.choices[pId]) return false; // この分岐点では選択済み
 
     if (action.type === "TORCH") {
-      return !state.torchUsed[pId] && !state.peek[pId] && state.deck.value.length > 0;
+      return !state.torchUsed[pId] && !state.peek[pId] && deckCount(state.deck) > 0;
     }
     if (action.type === "CHOOSE") {
       return action.choice === "STAY" || action.choice === "LEAVE";
@@ -400,7 +409,7 @@ export const CaveDiveRuleset: GameRuleset<CaveDiveState, CaveDiveAction> = {
       { type: "CHOOSE", playerId, choice: "STAY" },
       { type: "CHOOSE", playerId, choice: "LEAVE" },
     ];
-    if (!state.torchUsed[playerId] && !state.peek[playerId] && state.deck.value.length > 0) {
+    if (!state.torchUsed[playerId] && !state.peek[playerId] && deckCount(state.deck) > 0) {
       actions.push({ type: "TORCH", playerId });
     }
     return actions;
