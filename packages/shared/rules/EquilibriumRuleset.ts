@@ -64,6 +64,7 @@ export interface EquilibriumState extends BaseGameState {
 export interface EquilibriumLogEntry {
   turn: number;
   kind:
+    | "ROUND_START" // 新しいターン（オークション）が始まった
     | "AUCTION_WON" // playerId が amount で落札し、cards 枚を手札に加えた
     | "AUCTION_TIED" // 単独最高額がなく、プールは持ち越し
     | "AUCTION_EMPTY" // 誰も入札せず全員 HP -1、プールは持ち越し
@@ -309,6 +310,7 @@ function startRound(state: EquilibriumState, turnCount: number, rng?: IGameRNG):
   const alive = alivePlayerIds(state);
   state.turnCount = turnCount;
   state.phase = "AUCTION";
+  pushLog(state, { kind: "ROUND_START" });
   state.passedPlayers = [];
   state.currentBids = {};
   state.auctionPool = [

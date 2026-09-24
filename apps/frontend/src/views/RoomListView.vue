@@ -53,13 +53,13 @@
                     </v-btn>
                   </template>
                   <v-list>
-                    <v-list-item @click="createNewRoom()">
+                    <v-list-item data-testid="create-human" @click="requestCreate()">
                       <template #prepend>
                         <v-icon icon="mdi-account-multiple" class="mr-2" />
                       </template>
                       <v-list-item-title>Play with Human</v-list-item-title>
                     </v-list-item>
-                    <v-list-item @click="createNewRoom('random')">
+                    <v-list-item data-testid="create-ai" @click="requestCreate('random')">
                       <template #prepend>
                         <v-icon icon="mdi-robot-outline" class="mr-2" />
                       </template>
@@ -152,7 +152,7 @@
               <p class="text-body-1 text-medium-emphasis mb-6">
                 {{ $t("common.be_the_first") }}
               </p>
-              <v-btn color="primary" variant="flat" @click="createNewRoom">
+              <v-btn color="primary" variant="flat" @click="requestCreate()">
                 {{ $t("common.create_first_room") }}
               </v-btn>
             </v-sheet>
@@ -214,6 +214,45 @@
             {{ $t("common.join_as_spectator") }}
           </v-btn>
           <v-btn block variant="text" class="mt-2" @click="showJoinDialog = false">
+            {{ $t("common.cancel") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Quick Create Dialog（乱数を使うゲームだけ。作成者も seed を提出できるようにする） -->
+    <v-dialog v-model="showCreateDialog" max-width="400">
+      <v-card class="rounded-xl pa-4">
+        <v-card-title class="text-h5 font-weight-bold text-center">
+          {{ $t("common.create_new_room") }}
+        </v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model="createSeed"
+            :label="$t('common.provably_fair.seed_input_label')"
+            :hint="$t('common.provably_fair.seed_input_hint')"
+            persistent-hint
+            density="compact"
+            variant="outlined"
+            class="rounded-lg mt-2"
+            data-testid="create-seed-input"
+          />
+        </v-card-text>
+        <v-card-actions class="flex-column gap-2 mt-2">
+          <v-btn
+            block
+            color="primary"
+            variant="flat"
+            size="large"
+            class="rounded-lg font-weight-bold"
+            prepend-icon="mdi-plus"
+            :loading="creating"
+            data-testid="create-confirm"
+            @click="confirmCreate"
+          >
+            {{ $t("common.create") }}
+          </v-btn>
+          <v-btn block variant="text" @click="showCreateDialog = false">
             {{ $t("common.cancel") }}
           </v-btn>
         </v-card-actions>
@@ -378,6 +417,12 @@ const selectedRoomId = ref<string | null>(null);
 // Provably Fair: 参加時に自分が提出する seed（任意。全員分を合成してから使われる）
 const joinSeed = ref("");
 
+// クイック作成（Play with Human / Quick AI Match）用の状態。乱数を使うゲームでは作成前に seed を聞く
+const showCreateDialog = ref(false);
+const pendingCreateAi = ref<string | undefined>(undefined);
+// Provably Fair: 部屋作成時に指定する seed（任意。他の参加者の seed と合成される）
+const createSeed = ref("");
+
 // カスタムマッチ用の状態
 const showCustomSetup = ref(false);
 const customSlots = ref<string[]>([]);
@@ -457,8 +502,25 @@ const fetchRooms = () => roomStore.fetchRooms(gameType.value);
 
 onMounted(fetchRooms);
 
+// 作成メニューから: 乱数を使うゲームは seed 入力のダイアログを挟み、使わないゲームはすぐ作る
+const requestCreate = (aiType?: string) => {
+  if (!usesRng.value) {
+    createNewRoom(aiType);
+    return;
+  }
+  pendingCreateAi.value = aiType;
+  createSeed.value = "";
+  showCreateDialog.value = true;
+};
+
+const confirmCreate = async () => {
+  await createNewRoom(pendingCreateAi.value, createSeed.value);
+  showCreateDialog.value = false;
+};
+
 // ゲームルーム作成（レガシー互換: addAi で全スロットを同じAIで埋める）
-const createNewRoom = async (aiType?: string) => {
+// seed は作成直後の着席（createGame の自動 join）で提出する。参加者と同じく提出 seed として記録・表示される
+const createNewRoom = async (aiType?: string, seed?: string) => {
   creating.value = true;
   try {
     const hookFn = gameHooks[gameType.value];
@@ -473,6 +535,7 @@ const createNewRoom = async (aiType?: string) => {
     const id = await client.createGame({
       type: gameType.value.toUpperCase().replace(/-/g, "_"),
       gameOptions,
+      ...(seed ? { joinClientSeed: seed } : {}),
     });
     client.disconnect();
     router.push(`/game/${gameType.value}/${id}`);

@@ -565,6 +565,9 @@ const logLines = computed(() =>
     const player = e.playerId ? displayName(e.playerId) : "";
     let text: string;
     switch (e.kind) {
+      case "ROUND_START":
+        text = t("log.ROUND_START", { turn: e.turn });
+        break;
       case "AUCTION_WON":
         text = t("log.AUCTION_WON", { player, amount: e.amount, cards: e.cards });
         break;

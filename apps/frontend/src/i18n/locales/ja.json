@@ -34,6 +34,7 @@
     "join_as_player": "プレイヤーとして参加",
     "join_as_spectator": "観戦者として参加",
     "cancel": "キャンセル",
+    "create": "作成する",
     "sound": {
       "title": "サウンド",
       "enabled": "有効",
@@ -651,6 +652,7 @@
         }
       },
       "log": {
+        "ROUND_START": "── ターン {turn} 開始 ──",
         "AUCTION_WON": "{player} が 👻 {amount} で {cards} 枚を落札",
         "AUCTION_TIED": "単独最高額がなく、プールは持ち越し",
         "AUCTION_EMPTY": "誰も入札せず、全員 HP -1",

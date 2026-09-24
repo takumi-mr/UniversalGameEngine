@@ -146,8 +146,11 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
       // 1回だけ返信を待つ。サーバーが作成を拒否したとき（ボットが選べない等）は error-message が返る
       const onCreated = (gameId: string) => {
         this.socket.off("error-message", onRejected);
-        // 作成されたら自動的にその部屋に入る
-        this.connect(gameId);
+        // 作成されたら自動的にその部屋に入る（ここで着席するので、作成者の seed もここで提出する）
+        this.connect(
+          gameId,
+          options?.joinClientSeed ? { clientSeed: options.joinClientSeed } : undefined,
+        );
         resolve(gameId);
       };
       const onRejected = (msg: string) => {
