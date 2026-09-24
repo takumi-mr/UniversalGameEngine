@@ -264,6 +264,9 @@ describe("EquilibriumRuleset", () => {
     expect(s.playerData.alice.kills).toBe(1);
     expect(s.status).toBe("FINISHED");
     expect(s.message).toContain("Sudden Death");
+    // UI が結果を表示できるよう勝者を状態に残し、手番を空にする
+    expect(s.winnerIds).toEqual(["alice"]);
+    expect(s.activePlayers).toEqual([]);
   });
 
   it("倒れたプレイヤーは手番・オークションから除外され、残り一人で決着する", () => {
@@ -330,6 +333,46 @@ describe("EquilibriumRuleset", () => {
     expect(seen[0]).toEqual({ id: "bluff", type: "ATTACK", name: "Hellfire", value: 8, cost: 3 }); // 値はカタログ準拠
     expect(seen[1].id).toBe("hidden");
     expect(state(engine).playerData.alice.soulPoints).toBe(9);
+  });
+
+  it("クライアントに届くマスク済み状態（手札が配列に展開済み）からも合法手を求められる", () => {
+    const engine = startedEngine();
+    runAuction(engine, { alice: 1 });
+    const forAlice = masked(engine, "alice") as unknown as EquilibriumState;
+    const types = EquilibriumRuleset.getLegalActions(forAlice, "alice").map((a) => a.type);
+    expect(types).toContain("PLAY_CARD");
+    expect(types).toContain("END_TURN");
+  });
+
+  it("公開ログ: 落札・カード使用・目標変更・ブラフ・生贄・全員パスを記録し、秘密は載せない", () => {
+    const engine = startedEngine();
+    runAuction(engine, { alice: 2, bob: 1 });
+    const strike: Card = { id: "s", type: "ATTACK", name: "Strike", value: 2, cost: 1 };
+    const goal: Card = { id: "g", type: "GOAL", name: "Collector", value: 8, cost: 0 };
+    giveCards(engine, "alice", [strike, goal]);
+    engine.dispatch({ type: "PLAY_CARD", playerId: "alice", cardId: "s", targetId: "bob" });
+    engine.dispatch({ type: "ALTER_GOAL", playerId: "alice", newGoalCardId: "g" });
+    const fake: Card = { id: "f", type: "ATTACK", name: "Hellfire", value: 8, cost: 3 };
+    engine.dispatch({ type: "BLUFF_REVEAL", playerId: "alice", fakeCard: fake });
+    engine.dispatch({ type: "SACRIFICE", playerId: "alice" });
+    for (const id of P) engine.dispatch({ type: "END_TURN", playerId: id });
+    runAuction(engine, {});
+
+    const log = masked(engine, "carol").log ?? [];
+    expect(log.map((e) => e.kind)).toEqual([
+      "AUCTION_WON",
+      "PLAY",
+      "ALTER_GOAL",
+      "BLUFF",
+      "SACRIFICE",
+      "AUCTION_EMPTY",
+    ]);
+    expect(log[0]).toMatchObject({ turn: 1, playerId: "alice", amount: 2 });
+    expect(log[1]).toMatchObject({ playerId: "alice", card: "Strike", targetId: "bob" });
+    expect(log[5].turn).toBe(2);
+    // 新しい目標・騙ったカードは載らない
+    expect(JSON.stringify(log)).not.toContain("Collector");
+    expect(JSON.stringify(log)).not.toContain("Hellfire");
   });
 
   it("Peep は相手の秘密の目標を自分にだけ見せ、Mind_Control は相手の手札を 1 枚奪う", () => {

@@ -526,6 +526,142 @@
           "title": "5つの タイプを つかいこなそう！",
           "content": "💥【攻撃】 相手のHPをへらすよ！\n🛡️【防御】 自分のHPをかいふくするよ！\n🔮【トリック】 相手の手札をすてさせたり、いろんな不思議な効果があるよ！\n🎯【ゴール】 自分の「勝ちかた」を変更できるよ！\n⚖️【吸収】 相手のたましいポイントをうばって自分のものにするよ！"
         }
+      },
+      "ui": {
+        "turn": "ターン {turn} / {max}",
+        "phase_AUCTION": "魂のオークション",
+        "phase_MAIN": "メインフェーズ",
+        "acting": "手番: {names}",
+        "you": "あなた",
+        "spectating": "観戦中",
+        "hp": "HP",
+        "sp": "SP",
+        "hand_count": "手札 {n}",
+        "board": "場",
+        "board_empty": "場にカードはありません",
+        "exposed": "公開中のカード",
+        "peeked_goal": "覗いた目標",
+        "status_bid": "入札済み",
+        "status_passed": "パス",
+        "status_thinking": "考え中",
+        "status_acting": "手番",
+        "status_done": "ターン終了",
+        "status_waiting": "待機",
+        "status_dead": "脱落",
+        "auction_title": "オークション（{n} 枚まとめて落札）",
+        "auction_empty": "今回のプールは空です",
+        "auction_hint": "封印入札。単独最高額の人だけが落札し、同額はすべて無効（プールは持ち越し）。誰も入札しなければ全員 HP -1。",
+        "bid_place": "👻 {n} で入札",
+        "bid_pass": "パス",
+        "bid_done": "入札しました: 👻 {n}（封印中）",
+        "bid_waiting": "他のプレイヤーの入札を待っています",
+        "bid_passed": "パスしました。他のプレイヤーを待っています",
+        "last_played": "直前に使われたカード",
+        "main_waiting": "{name} の手番です",
+        "my_goal": "あなたの秘密の目標",
+        "goal_none": "目標なし",
+        "goal_progress_Annihilator": "残りの相手 {n} 人",
+        "goal_progress_Collector": "場 {n} / {max} 枚",
+        "goal_progress_Pacifist": "ターン {n} / {max}（脱落者が出ると達成不可）",
+        "goal_progress_Soul_Hoarder": "SP {n} / {max}",
+        "goal_progress_Sudden_Death": "撃破 {n} / {max}",
+        "my_hand": "あなたの手札",
+        "hand_empty": "手札はありません",
+        "play": "使う",
+        "set_goal": "目標にする",
+        "cost": "コスト {n}",
+        "needs_target": "対象を選ぶ",
+        "choose_target": "「{card}」の対象を選んでください",
+        "target_this": "🎯 対象にする",
+        "cancel": "キャンセル",
+        "sacrifice": "🩸 生贄（HP -2 / SP +1）",
+        "bluff": "🎭 ブラフ（SP 1）",
+        "end_turn": "ターン終了",
+        "bluff_title": "他のプレイヤーに見せる嘘のカードを選ぶ",
+        "bluff_hint": "あなたの手札の 1 枚目が、他のプレイヤーからはこのカードに見えます。",
+        "my_bluff": "公開中のブラフ: {card}",
+        "log_title": "できごと",
+        "log_empty": "まだ何も起きていません",
+        "winner": "🏆 {names} の勝利",
+        "draw": "引き分け（全員脱落）"
+      },
+      "types": {
+        "ATTACK": "攻撃",
+        "DEFENSE": "防御",
+        "TRICK": "策略",
+        "GOAL": "目標",
+        "SYPHON": "吸収"
+      },
+      "cards": {
+        "Strike": {
+          "name": "ストライク",
+          "desc": "対象に {value} ダメージ"
+        },
+        "Guard": {
+          "name": "ガード",
+          "desc": "自分の HP +{value}"
+        },
+        "Peep": {
+          "name": "ピープ",
+          "desc": "対象の秘密の目標を覗く（相手が目標を変えるまで）"
+        },
+        "Hellfire": {
+          "name": "ヘルファイア",
+          "desc": "対象に {value} ダメージ"
+        },
+        "Aegis_Shield": {
+          "name": "イージスの盾",
+          "desc": "自分の HP +{value}"
+        },
+        "Mind_Control": {
+          "name": "マインドコントロール",
+          "desc": "対象の手札をランダムに 1 枚奪う"
+        },
+        "Soul_Drain": {
+          "name": "ソウルドレイン",
+          "desc": "対象の SP を最大 {value} 吸い取る"
+        },
+        "Echo_Whisper": {
+          "name": "エコーの囁き",
+          "desc": "直前に使われたカードの効果を複製する"
+        },
+        "Corruption": {
+          "name": "腐敗",
+          "desc": "対象の手札をランダムに半分捨てさせる"
+        },
+        "Annihilator": {
+          "name": "殲滅者",
+          "desc": "最後の 1 人になる"
+        },
+        "Collector": {
+          "name": "収集家",
+          "desc": "自分の場にカードを {value} 枚並べる"
+        },
+        "Pacifist": {
+          "name": "平和主義者",
+          "desc": "誰も脱落せずに {value} ターン目を迎える"
+        },
+        "Soul_Hoarder": {
+          "name": "魂の蓄財家",
+          "desc": "SP を {value} 以上ためる"
+        },
+        "Sudden_Death": {
+          "name": "サドンデス",
+          "desc": "自分の攻撃で相手を倒す"
+        }
+      },
+      "log": {
+        "AUCTION_WON": "{player} が 👻 {amount} で {cards} 枚を落札",
+        "AUCTION_TIED": "単独最高額がなく、プールは持ち越し",
+        "AUCTION_EMPTY": "誰も入札せず、全員 HP -1",
+        "PLAY": "{player} が {card} を使用",
+        "PLAY_TARGET": "{player} が {target} に {card} を使用",
+        "ECHO": "（{card} を複製）",
+        "ALTER_GOAL": "{player} が秘密の目標を差し替えた",
+        "BLUFF": "{player} がカードを 1 枚公開した",
+        "SACRIFICE": "{player} が生贄を捧げた（HP -2 / SP +1）",
+        "DEFEATED": "{player} が脱落",
+        "DEFEATED_BY": "{player} が {by} に倒された"
       }
     },
     "uno": {
