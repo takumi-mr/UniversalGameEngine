@@ -360,16 +360,20 @@ describe("EquilibriumRuleset", () => {
 
     const log = masked(engine, "carol").log ?? [];
     expect(log.map((e) => e.kind)).toEqual([
+      "ROUND_START",
       "AUCTION_WON",
       "PLAY",
       "ALTER_GOAL",
       "BLUFF",
       "SACRIFICE",
+      "ROUND_START",
       "AUCTION_EMPTY",
     ]);
-    expect(log[0]).toMatchObject({ turn: 1, playerId: "alice", amount: 2 });
-    expect(log[1]).toMatchObject({ playerId: "alice", card: "Strike", targetId: "bob" });
-    expect(log[5].turn).toBe(2);
+    expect(log[0]).toMatchObject({ turn: 1 });
+    expect(log[1]).toMatchObject({ turn: 1, playerId: "alice", amount: 2 });
+    expect(log[2]).toMatchObject({ playerId: "alice", card: "Strike", targetId: "bob" });
+    expect(log[6]).toMatchObject({ kind: "ROUND_START", turn: 2 });
+    expect(log[7].turn).toBe(2);
     // 新しい目標・騙ったカードは載らない
     expect(JSON.stringify(log)).not.toContain("Collector");
     expect(JSON.stringify(log)).not.toContain("Hellfire");
