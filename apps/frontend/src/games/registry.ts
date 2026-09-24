@@ -20,6 +20,8 @@ export interface GameCatalogEntry {
   maxPlayers: number;
   rules?: string;
   category: GameCategory;
+  /** 乱数を使うか（false ならクライアントシードの入力欄を出さない）。ルールセットの usesRng から */
+  usesRng: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export const gameCatalog: readonly GameCatalogEntry[] = Object.values(gameUiRegi
         maxPlayers: def.maxPlayers,
         rules: def.rules,
         category: ui.category,
+        usesRng: def.ruleset.usesRng !== false,
       },
     ];
   },

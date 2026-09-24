@@ -57,6 +57,7 @@ export const LogicCircuitRuleset: GameRuleset<LogicCircuitState, LogicCircuitAct
   },
 
   // isValidAction は何でも通すので、形の検査はこのスキーマだけが行う（gateType はカスタムブロック名も取り得る）
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("ADD_BLOCK"),

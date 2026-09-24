@@ -179,6 +179,7 @@
         <v-card-text class="text-center text-medium-emphasis">
           {{ $t("common.choose_join_mode") }}
           <v-text-field
+            v-if="usesRng"
             v-model="joinSeed"
             :label="$t('common.provably_fair.seed_input_label')"
             :hint="$t('common.provably_fair.seed_input_hint')"
@@ -290,6 +291,7 @@
           </div>
 
           <v-text-field
+            v-if="usesRng"
             v-model="customSeed"
             :label="$t('common.provably_fair.seed_input_label')"
             :hint="$t('common.provably_fair.seed_input_hint')"
@@ -401,6 +403,8 @@ const slotOptions = computed(() => [
 const createError = ref("");
 
 const gameInfo = computed(() => getGameCatalogEntry(gameType.value));
+// 乱数を使わないゲーム（オセロ等）はシードで展開が変わらないので入力欄を出さない
+const usesRng = computed(() => gameInfo.value?.usesRng ?? true);
 const gameEmoji = computed(() => gameInfo.value?.emoji || "🎮");
 const customMinPlayers = computed(() => gameInfo.value?.minPlayers ?? 2);
 const customMaxPlayers = computed(() => gameInfo.value?.maxPlayers ?? 2);

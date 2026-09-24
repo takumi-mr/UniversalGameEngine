@@ -50,6 +50,7 @@ export const MancalaRuleset: GameRuleset<MancalaState, MancalaAction> = {
   },
 
   // pitIndex は 0〜13 の盤上位置（各自の店 6 / 13 は isValidAction が弾く）
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({ type: z.literal("SOW"), pitIndex: z.number().int().min(0).max(13) }),
     z.object({ type: z.literal("RESIGN") }),

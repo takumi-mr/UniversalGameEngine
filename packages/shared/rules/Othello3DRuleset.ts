@@ -65,6 +65,7 @@ export const Othello3DRuleset: GameRuleset<GameState, MoveAction, Othello3DOptio
 
   // 合法手チェック
   // 座標の上限は作成オプション（gameOptions.ts）の最大サイズ。実際の盤面サイズとの照合は isValidAction
+  usesRng: false,
   actionSchema: z.object({
     type: z.literal("MOVE"),
     x: z.number().int().min(0).max(7),

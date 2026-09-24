@@ -4,6 +4,38 @@ import { describe, it, expect, spyOn } from "bun:test";
 import { gameRegistry } from "@engine/shared/GameRegistry";
 import { UniversalEngine, type InternalGameState } from "@engine/shared/UniversalEngine";
 import { assertDeterministic } from "@engine/shared/testing/assertDeterministic";
+import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
+
+type FullDef = NonNullable<ReturnType<typeof gameRegistry.getDefinition>>;
+
+/** 着席 → 開始 → 合法手を最大 40 手進める（途中で詰まったら止める） */
+const playout = (fullDef: FullDef) => {
+  const playerCount = fullDef.maxPlayers || fullDef.minPlayers;
+  const playerIds = Array.from({ length: playerCount }, (_, i) => `player-${i + 1}`);
+  const engine = new UniversalEngine(fullDef.ruleset, {
+    clientSeed: "c",
+    serverSeed: "s",
+    players: playerIds,
+    playerIds,
+  });
+  for (const pid of playerIds) engine.dispatch({ type: "JOIN", playerId: pid });
+  engine.dispatch({ type: "START", playerId: playerIds[0] });
+  for (let step = 0; step < 40; step++) {
+    const state = engine.getState();
+    if (state.status === "FINISHED") break;
+    const active = state.activePlayers?.length ? state.activePlayers : playerIds;
+    let acted = false;
+    for (const pid of active) {
+      const legal = engine.getLegalActions(pid);
+      if (legal.length > 0) {
+        engine.dispatch(legal[step % legal.length]!);
+        acted = true;
+        break;
+      }
+    }
+    if (!acted) break;
+  }
+};
 
 const SEEDS = [
   { clientSeed: "seed-A", serverSeed: "server-A" },
@@ -46,37 +78,13 @@ describe("Ruleset Determinism (no Math.random, seed auto-recording)", () => {
   for (const gameDef of games) {
     it(`never calls Math.random: ${gameDef.name} (${gameDef.type})`, () => {
       const fullDef = gameRegistry.getDefinition(gameDef.type)!;
-      const playerCount = fullDef.maxPlayers || fullDef.minPlayers;
-      const playerIds = Array.from({ length: playerCount }, (_, i) => `player-${i + 1}`);
 
       // ルールセットが Math.random に落ちていたらここで例外になる
       const spy = spyOn(Math, "random").mockImplementation(() => {
         throw new Error(`${gameDef.type} called Math.random()`);
       });
       try {
-        const engine = new UniversalEngine(fullDef.ruleset, {
-          clientSeed: "c",
-          serverSeed: "s",
-          players: playerIds,
-          playerIds,
-        });
-        for (const pid of playerIds) engine.dispatch({ type: "JOIN", playerId: pid });
-        engine.dispatch({ type: "START", playerId: playerIds[0] });
-        for (let step = 0; step < 40; step++) {
-          const state = engine.getState();
-          if (state.status === "FINISHED") break;
-          const active = state.activePlayers?.length ? state.activePlayers : playerIds;
-          let acted = false;
-          for (const pid of active) {
-            const legal = engine.getLegalActions(pid);
-            if (legal.length > 0) {
-              engine.dispatch(legal[step % legal.length]!);
-              acted = true;
-              break;
-            }
-          }
-          if (!acted) break;
-        }
+        playout(fullDef);
       } finally {
         spy.mockRestore();
       }
@@ -104,5 +112,36 @@ describe("Ruleset Determinism (no Math.random, seed auto-recording)", () => {
     // 別のエンジンは別のシードになる（自動生成が固定値でないこと）
     const e3 = new UniversalEngine(def.ruleset, { players: playerIds, playerIds });
     expect(e3.getState().prngConfig!.clientSeed).not.toBe(s1.prngConfig!.clientSeed);
+  });
+});
+
+describe("usesRng: false の宣言", () => {
+  /** playout 中に呼ばれた RNG メソッドの回数を数える */
+  const countRngCalls = (fullDef: FullDef) => {
+    const float = spyOn(ProvablyFairRNG.prototype, "nextFloat");
+    const int = spyOn(ProvablyFairRNG.prototype, "nextInt");
+    try {
+      playout(fullDef);
+      return float.mock.calls.length + int.mock.calls.length;
+    } finally {
+      float.mockRestore();
+      int.mockRestore();
+    }
+  };
+
+  const rngless = gameRegistry
+    .getAllDefinitions()
+    .map((d) => gameRegistry.getDefinition(d.type)!)
+    .filter((d) => d.ruleset.usesRng === false);
+
+  // フロントはこの宣言を見てシード入力欄を隠すので、宣言が嘘だと本来効くシードを入力できなくなる
+  for (const def of rngless) {
+    it(`rng を呼ばない: ${def.name} (${def.type})`, () => {
+      expect(countRngCalls(def)).toBe(0);
+    });
+  }
+
+  it("検出の前提: 乱数を使うゲームでは呼び出しが数えられる", () => {
+    expect(countRngCalls(gameRegistry.getDefinition("uno")!)).toBeGreaterThan(0);
   });
 });

@@ -379,6 +379,7 @@ export const ChessRuleset: GameRuleset<ChessState, ChessAction> = {
     ],
   }),
 
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("MOVE"),

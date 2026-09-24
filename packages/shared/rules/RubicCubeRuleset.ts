@@ -145,6 +145,7 @@ export const RubiksRuleset: GameRuleset<RubiksState, RubiksAction, RubiksOptions
     activePlayers: [],
   }),
 
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("ROTATE"),

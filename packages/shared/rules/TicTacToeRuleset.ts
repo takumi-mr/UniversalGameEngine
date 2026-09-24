@@ -38,6 +38,7 @@ export const TicTacToeRuleset: GameRuleset<TicTacToeState, TicTacToeAction> = {
     activePlayers: [],
   }),
 
+  usesRng: false,
   actionSchema: z.object({ type: z.literal("PLACE"), index: z.number().int().min(0).max(8) }),
 
   isValidAction: (state, action) => {

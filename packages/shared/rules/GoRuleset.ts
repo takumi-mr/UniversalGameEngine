@@ -177,6 +177,7 @@ export const GoRuleset: GameRuleset<GoState, GoAction, GoOptions> = {
   },
 
   // index の上限は作成オプション（gameOptions.ts）の最大サイズ 19x19。実際の盤面との照合は isValidAction
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("PLACE"),

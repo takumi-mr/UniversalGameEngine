@@ -57,6 +57,7 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
     };
   },
 
+  usesRng: false,
   actionSchema: z.discriminatedUnion("type", [
     z.object({ type: z.literal("NEXT") }),
     z.object({ type: z.literal("SELECT"), choiceIndex: z.number().int().min(0).max(99) }),
