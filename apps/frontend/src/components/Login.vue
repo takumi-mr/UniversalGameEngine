@@ -4,7 +4,7 @@
       <v-container>
         <v-row justify="center">
           <v-col cols="12" sm="8" md="6" lg="4">
-            <v-card class="rounded-xl pa-8 elevation-24 bg-surface" border="none">
+            <v-card class="rounded-xl pa-5 pa-sm-8 elevation-24 bg-surface" border="none">
               <div class="d-flex justify-end mb-4">
                 <v-menu>
                   <template #activator="{ props }">

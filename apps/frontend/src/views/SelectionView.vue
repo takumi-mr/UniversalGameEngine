@@ -1,13 +1,17 @@
 <template>
   <v-app>
     <!-- Sidebar for Game Categories -->
-    <v-navigation-drawer v-model="drawer" permanent border="none">
+    <!-- Permanent on desktop; below md it becomes a temporary drawer opened from the app bar -->
+    <v-navigation-drawer v-model="drawer" mobile-breakpoint="md" border="none">
+      <div v-if="mobile" class="px-4 pt-4 pb-2 text-body-2 text-medium-emphasis">
+        {{ $t("common.logged_in_as", { username: authStore.username }) }}
+      </div>
       <v-list density="compact" nav>
         <v-list-item
           prepend-icon="mdi-view-dashboard"
           :title="$t('categories.All')"
           :active="selectedCategory === 'All'"
-          @click="selectedCategory = 'All'"
+          @click="selectCategory('All')"
         />
 
         <v-divider class="my-2" />
@@ -18,7 +22,7 @@
           :title="$t('categories.' + cat)"
           prepend-icon="mdi-folder-outline"
           :active="selectedCategory === cat"
-          @click="selectedCategory = cat"
+          @click="selectCategory(cat)"
         />
       </v-list>
 
@@ -43,40 +47,25 @@
 
     <!-- Top App Bar -->
     <v-app-bar flat border="none" color="surface">
-      <v-app-bar-title class="text-h5 font-weight-bold">
+      <template v-if="mobile" #prepend>
+        <v-app-bar-nav-icon @click="drawer = !drawer" />
+      </template>
+      <v-app-bar-title :class="mobile ? 'text-subtitle-1' : 'text-h5'" class="font-weight-bold">
         <span class="text-primary">Universal</span>
         {{ $t("common.title").split(" ").slice(1).join(" ") || "Game Engine" }}
       </v-app-bar-title>
-      <v-spacer />
 
-      <!-- Theme Switcher -->
-      <ThemeSwitcher class="mr-2" />
+      <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
+      <LanguageSwitcher />
 
-      <!-- Language Switcher -->
-      <v-menu>
-        <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" prepend-icon="mdi-translate">
-            {{ $i18n.locale === "ja" ? "日本語" : "English" }}
-          </v-btn>
-        </template>
-        <v-list>
-          <v-list-item @click="setLocale('en')">
-            <v-list-item-title>English</v-list-item-title>
-          </v-list-item>
-          <v-list-item @click="setLocale('ja')">
-            <v-list-item-title>日本語</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-
-      <div class="px-4 text-body-2 text-medium-emphasis">
+      <div v-if="!mobile" class="px-4 text-body-2 text-medium-emphasis">
         {{ $t("common.logged_in_as", { username: authStore.username }) }}
       </div>
     </v-app-bar>
 
     <!-- Main Content -->
-    <v-main style="height: 100vh; overflow-y: auto">
-      <v-container class="pa-6" fluid>
+    <v-main class="menu-main">
+      <v-container class="pa-3 pa-sm-6" fluid>
         <!-- Active Games Section -->
         <div v-if="joinedRooms.length > 0" class="mb-10">
           <div class="d-flex align-center mb-4">
@@ -135,7 +124,7 @@
         </div>
 
         <div class="mb-6">
-          <h2 class="text-h4 font-weight-bold mb-2">
+          <h2 class="text-h5 text-sm-h4 font-weight-bold mb-2">
             {{ $t("categories." + selectedCategory) }}
           </h2>
           <p class="text-body-1 text-medium-emphasis">
@@ -144,23 +133,25 @@
         </div>
 
         <v-row>
-          <v-col v-for="game in filteredGames" :key="game.type" cols="12" sm="6" md="4" lg="3">
+          <v-col v-for="game in filteredGames" :key="game.type" cols="6" md="4" lg="3">
             <v-hover v-slot="{ isHovering, props }">
               <v-card
                 v-bind="props"
                 :elevation="isHovering ? 12 : 2"
                 :class="{ 'on-hover': isHovering }"
-                class="rounded-xl overflow-hidden game-card"
+                class="rounded-xl overflow-hidden game-card h-100"
                 @click="onGameSelected(game.type)"
               >
-                <div class="pa-6 d-flex flex-column align-center text-center fill-height">
-                  <div class="text-h1 mb-4">
+                <div class="pa-3 pa-sm-6 d-flex flex-column align-center text-center fill-height">
+                  <div class="text-h3 text-sm-h1 mb-2 mb-sm-4">
                     {{ game.emoji }}
                   </div>
-                  <v-card-title class="text-h5 font-weight-bold pa-0 mb-2">
+                  <v-card-title
+                    class="text-subtitle-1 text-sm-h5 font-weight-bold pa-0 mb-1 mb-sm-2 game-title"
+                  >
                     {{ $t("games." + game.type + ".name") }}
                   </v-card-title>
-                  <v-card-text class="text-body-2 text-medium-emphasis pa-0">
+                  <v-card-text class="text-body-2 text-medium-emphasis pa-0 game-desc">
                     {{ $t("games." + game.type + ".description") }}
                   </v-card-text>
                 </div>
@@ -177,19 +168,26 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { gameCatalog, getGameCatalogEntry } from "@/games/registry";
+import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
+import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 
 import { useAuthStore } from "@/store/auth";
-import { useUIStore } from "@/store/ui";
 import { API_BASE_URL } from "@/config";
 import type { RoomSummary } from "@/store/room";
 
 const router = useRouter();
 const authStore = useAuthStore();
-const uiStore = useUIStore();
+const { smAndDown: mobile } = useDisplay();
 
-const drawer = ref(true);
+// null lets v-navigation-drawer decide: open on desktop, closed below the breakpoint
+const drawer = ref<boolean | null>(null);
 const selectedCategory = ref("All");
+
+const selectCategory = (cat: string) => {
+  selectedCategory.value = cat;
+  if (mobile.value) drawer.value = false;
+};
 const joinedRooms = ref<RoomSummary[]>([]);
 const leavingId = ref<string | null>(null);
 
@@ -254,17 +252,17 @@ const logout = () => {
   authStore.logout();
   router.push("/login");
 };
-
-import { useI18n } from "vue-i18n";
-const { locale } = useI18n();
-
-const setLocale = (lang: string) => {
-  uiStore.setLocale(lang);
-  locale.value = lang;
-};
 </script>
 
 <style scoped>
+/* body is overflow:hidden globally, so the menu scrolls inside v-main.
+   dvh keeps the bottom reachable under mobile browser toolbars. */
+.menu-main {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+}
+
 .game-card {
   transition:
     transform 0.3s ease,
@@ -278,6 +276,22 @@ const setLocale = (lang: string) => {
   transform: translateY(-8px);
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(var(--v-theme-primary), 0.5);
+}
+
+.game-title {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
+}
+
+@media (max-width: 599.98px) {
+  .game-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.75rem !important;
+  }
 }
 
 .text-primary {

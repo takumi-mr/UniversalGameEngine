@@ -4,44 +4,32 @@
     <v-app-bar flat border="none" color="surface">
       <v-btn icon="mdi-arrow-left" variant="text" @click="back" />
       <v-app-bar-title class="font-weight-bold">
-        {{ gameEmoji }} {{ translatedGameName }} {{ $t("common.rooms") }}
+        {{ gameEmoji }} {{ translatedGameName }}
+        <template v-if="!mobile">{{ $t("common.rooms") }}</template>
       </v-app-bar-title>
-      <v-spacer />
 
-      <!-- Theme Switcher -->
-      <ThemeSwitcher class="mr-2" />
+      <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
+      <LanguageSwitcher />
 
-      <!-- Language Switcher -->
-      <v-menu>
-        <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" prepend-icon="mdi-translate">
-            {{ $i18n.locale === "ja" ? "日本語" : "English" }}
-          </v-btn>
-        </template>
-        <v-list>
-          <v-list-item @click="setLocale('en')">
-            <v-list-item-title>English</v-list-item-title>
-          </v-list-item>
-          <v-list-item @click="setLocale('ja')">
-            <v-list-item-title>日本語</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+      <v-btn
+        icon="mdi-help-circle-outline"
+        variant="text"
+        :class="{ 'mr-2': !mobile }"
+        @click="showHelp = true"
+      />
 
-      <v-btn icon="mdi-help-circle-outline" variant="text" class="mr-2" @click="showHelp = true" />
-
-      <div class="px-4 text-body-2 text-medium-emphasis">
+      <div v-if="!mobile" class="px-4 text-body-2 text-medium-emphasis">
         {{ $t("common.logged_in_as", { username: authStore.username }) }}
       </div>
     </v-app-bar>
 
-    <v-main>
-      <v-container class="pa-6" fluid>
+    <v-main class="menu-main">
+      <v-container class="pa-3 pa-sm-6" fluid>
         <v-row justify="center">
           <v-col cols="12" md="10" lg="8">
-            <div class="d-flex align-center mb-8">
-              <div>
-                <h1 class="text-h3 font-weight-bold mb-2">
+            <div class="d-flex flex-wrap align-center gap-4 mb-6 mb-sm-8">
+              <div class="room-heading">
+                <h1 class="text-h4 text-sm-h3 font-weight-bold mb-2">
                   {{ translatedGameName }}
                 </h1>
                 <p class="text-body-1 text-medium-emphasis">
@@ -49,7 +37,7 @@
                 </p>
               </div>
               <v-spacer />
-              <div class="d-flex gap-2">
+              <div class="d-flex gap-2 flex-shrink-0">
                 <v-menu>
                   <template #activator="{ props }">
                     <v-btn
@@ -96,7 +84,7 @@
               </div>
             </div>
 
-            <v-divider class="mb-8" />
+            <v-divider class="mb-6 mb-sm-8" />
 
             <div v-if="loading" class="text-center pa-12">
               <v-progress-circular indeterminate color="primary" size="64" />
@@ -115,7 +103,7 @@
                     <v-card-title class="text-h6 font-weight-bold mb-1">
                       {{ $t("common.room_no", { id: room.id.slice(0, 4) }) }}
                     </v-card-title>
-                    <v-card-subtitle>ID: {{ room.id }}</v-card-subtitle>
+                    <v-card-subtitle class="text-truncate">ID: {{ room.id }}</v-card-subtitle>
                   </v-card-item>
 
                   <v-card-text class="py-4">
@@ -153,7 +141,7 @@
 
             <v-sheet
               v-else
-              class="text-center pa-12 rounded-xl empty-sheet"
+              class="text-center pa-6 pa-sm-12 rounded-xl empty-sheet"
               border="none"
               color="transparent"
             >
@@ -350,11 +338,12 @@ import { useRoute, useRouter } from "vue-router";
 import { getGameCatalogEntry } from "@/games/registry";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import GameHelpDialog from "@/components/game/GameHelpDialog.vue";
+import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
+import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import { generatePuzzle } from "@/utils/sudokuGenerator";
 import { useAuthStore } from "@/store/auth";
 import { useRoomStore } from "@/store/room";
-import { useUIStore } from "@/store/ui";
 import { botSlotValue, isBotSlot, useBotStore } from "@/store/bots";
 import { API_BASE_URL } from "@/config";
 
@@ -373,7 +362,7 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const roomStore = useRoomStore();
-const uiStore = useUIStore();
+const { smAndDown: mobile } = useDisplay();
 const botStore = useBotStore();
 
 const gameType = ref(route.params.gameType as string);
@@ -546,17 +535,27 @@ const confirmJoin = (asSpectator: boolean) => {
 const back = () => {
   router.push("/selection");
 };
-
-const { locale } = useI18n();
-const setLocale = (lang: string) => {
-  uiStore.setLocale(lang);
-  locale.value = lang;
-};
 </script>
 
 <style scoped>
 .gap-2 {
   gap: 8px;
+}
+.gap-4 {
+  gap: 16px;
+}
+
+/* body is overflow:hidden globally, so the page scrolls inside v-main */
+.menu-main {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+}
+
+/* Take the full row when the create button can't fit beside it */
+.room-heading {
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .room-card {

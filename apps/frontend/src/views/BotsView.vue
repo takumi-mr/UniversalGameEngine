@@ -2,18 +2,17 @@
   <v-app>
     <v-app-bar flat border="none" color="surface">
       <v-btn icon="mdi-arrow-left" variant="text" data-testid="back" @click="back" />
-      <v-app-bar-title class="text-h5 font-weight-bold">
+      <v-app-bar-title :class="mobile ? 'text-h6' : 'text-h5'" class="font-weight-bold">
         <v-icon icon="mdi-robot" color="primary" class="mr-2" />
         {{ $t("bots.title") }}
       </v-app-bar-title>
-      <v-spacer />
-      <div class="px-4 text-body-2 text-medium-emphasis">
+      <div v-if="!mobile" class="px-4 text-body-2 text-medium-emphasis">
         {{ $t("common.logged_in_as", { username: authStore.username }) }}
       </div>
     </v-app-bar>
 
-    <v-main style="height: 100vh; overflow-y: auto">
-      <v-container class="pa-6" style="max-width: 960px">
+    <v-main style="height: 100vh; height: 100dvh; overflow-y: auto">
+      <v-container class="pa-3 pa-sm-6" style="max-width: 960px">
         <p class="text-body-1 text-medium-emphasis mb-6">{{ $t("bots.description") }}</p>
 
         <div class="d-flex align-center mb-4">
@@ -44,7 +43,7 @@
 
         <v-sheet
           v-if="!botStore.loading && botStore.mine.length === 0"
-          class="text-center pa-12 rounded-xl"
+          class="text-center pa-6 pa-sm-12 rounded-xl"
           color="transparent"
           data-testid="empty"
         >
@@ -226,6 +225,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { useDisplay } from "vuetify";
 import { useAuthStore } from "@/store/auth";
 import { BotApiError, useBotStore, type BotInput, type BotView } from "@/store/bots";
 
@@ -233,6 +233,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 const botStore = useBotStore();
 const { t, te } = useI18n();
+const { smAndDown: mobile } = useDisplay();
 
 const error = ref("");
 const saving = ref(false);
