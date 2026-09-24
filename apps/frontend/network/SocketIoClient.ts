@@ -17,6 +17,8 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
 > {
   private socket: Socket;
   public gameId: string | null = null;
+  /** join-game に付けたオプション（再接続時に同じ条件で入り直すために保持する） */
+  private joinOptions: { asSpectator?: boolean; clientSeed?: string } | undefined;
   private localState: TState | null = null;
 
   /** meta.action はその更新を生んだアクション（サーバーが同梱したときだけ。演出・効果音用） */
@@ -30,7 +32,20 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
   constructor(url: string, authToken?: string) {
     this.socket = io(url, {
       autoConnect: false,
+      // HTTP long-polling を使わず最初から WebSocket で繋ぐ。
+      // polling は 1 接続が複数の HTTP リクエストに分かれ、バックエンドが複数レプリカだと
+      // 別のインスタンスに振り分けられて "Session ID unknown" で切断される（スティッキーセッションが要る）。
+      // WebSocket は 1 本の TCP 接続なので、接続した 1 インスタンスに留まる
+      transports: ["websocket"],
       auth: { token: authToken }, // JWTトークンをセット
+    });
+
+    // 接続・再接続のたびに部屋へ入り直す。
+    // サーバー側のルーム所属はソケット単位なので、自動再接続で新しいソケットになると
+    // join-game を送り直さない限り state-update / state-patch が届かなくなる。
+    // 入り直すとサーバーがフル状態を送ってくるので、途中で取りこぼした更新もそれで追いつく
+    this.socket.on("connect", () => {
+      if (this.gameId) this.socket.emit("join-game", this.gameId, this.joinOptions);
     });
 
     // サーバー時刻（締切のカウントダウン補正用）
@@ -151,24 +166,26 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
     gameId: string,
     options?: { asSpectator?: boolean; clientSeed?: string },
   ): Promise<void> {
+    if (gameId) {
+      this.gameId = gameId;
+      this.joinOptions = options;
+    }
     return new Promise((resolve, reject) => {
       if (this.socket.connected) {
-        if (gameId) {
-          this.gameId = gameId;
-          this.socket.emit("join-game", gameId, options);
-        }
+        if (gameId) this.socket.emit("join-game", gameId, options);
         resolve();
       } else {
-        this.socket.once("connect", () => {
-          if (gameId) {
-            this.gameId = gameId;
-            this.socket.emit("join-game", gameId, options);
-          }
+        // join-game の送信はコンストラクタの "connect" ハンドラが行う（再接続時と共通）
+        const onConnect = () => {
+          this.socket.off("connect_error", onError);
           resolve();
-        });
-        this.socket.once("connect_error", (err: Error) => {
+        };
+        const onError = (err: Error) => {
+          this.socket.off("connect", onConnect);
           reject(err);
-        });
+        };
+        this.socket.once("connect", onConnect);
+        this.socket.once("connect_error", onError);
         this.socket.connect();
       }
     });
@@ -180,6 +197,11 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
 
   public leaveGame(gameId: string): void {
     this.socket.emit("leave-game", gameId);
+    // 退出した部屋に再接続時に入り直さないようにする
+    if (this.gameId === gameId) {
+      this.gameId = null;
+      this.joinOptions = undefined;
+    }
   }
 
   public sendAction(action: TAction): void {
