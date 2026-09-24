@@ -52,6 +52,32 @@ export interface EquilibriumState extends BaseGameState {
 
   playerData: Record<string, PlayerState>;
   lastPlayedCard?: Card; // Echo_Whisper が複製する直前のカード（Echo 自身は除く）
+  // 直近の出来事（公開情報のみ。新しいものが末尾、LOG_LIMIT 件まで）。古いセッションには無い
+  log?: EquilibriumLogEntry[];
+  winnerIds?: string[]; // 終局時に applyWinResult が入れる（空なら引き分け）
+}
+
+/**
+ * 公開ログの 1 件。秘密の情報（各自の入札額・奪われたカード・新しい目標・騙ったカード）は載せない。
+ * 落札額は落札者の SP の減りから誰でも分かるので載せる
+ */
+export interface EquilibriumLogEntry {
+  turn: number;
+  kind:
+    | "AUCTION_WON" // playerId が amount で落札し、cards 枚を手札に加えた
+    | "AUCTION_TIED" // 単独最高額がなく、プールは持ち越し
+    | "AUCTION_EMPTY" // 誰も入札せず全員 HP -1、プールは持ち越し
+    | "PLAY" // playerId が card を使った（targetId があれば対象。echoOf は Echo が複製したカード）
+    | "ALTER_GOAL"
+    | "BLUFF"
+    | "SACRIFICE"
+    | "DEFEATED"; // playerId が倒れた（targetId に倒した人がいれば）
+  playerId?: string;
+  targetId?: string;
+  card?: string;
+  echoOf?: string;
+  amount?: number;
+  cards?: number;
 }
 
 export interface PlayerState {
@@ -101,8 +127,9 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 6;
 /** これを超えるターンに入ったら HP（同点なら SP）の多い順で決着させる。終わらないゲームを防ぐ */
 export const MAX_TURNS = 30;
-const INITIAL_HP = 20;
-const INITIAL_SP = 10;
+export const INITIAL_HP = 20;
+export const INITIAL_SP = 10;
+export const LOG_LIMIT = 12;
 
 const BASIC_CARDS: CardTemplate[] = [
   { type: "ATTACK", name: "Strike", value: 2, cost: 1 },
@@ -127,7 +154,8 @@ const AUCTION_CARDS: CardTemplate[] = [
   { type: "GOAL", name: "Sudden_Death", value: 1, cost: 0 }, // 自分の攻撃で誰かを倒す
 ];
 
-const CARD_CATALOG: CardTemplate[] = [...BASIC_CARDS, ...GOAL_CARDS, ...AUCTION_CARDS];
+/** 実在する全カード（ブラフで騙れるカード。UI の説明表示にも使う） */
+export const CARD_CATALOG: CardTemplate[] = [...BASIC_CARDS, ...GOAL_CARDS, ...AUCTION_CARDS];
 
 /** 対象を取るカードか（Echo は複製元に従う） */
 export function cardNeedsTarget(card: Card | CardTemplate, lastPlayedCard?: Card): boolean {
@@ -182,6 +210,20 @@ function createPlayer(id: string, rng?: IGameRNG): PlayerState {
   return player;
 }
 
+/**
+ * 手札の中身。サーバーでは Secret のまま、クライアント（getMaskedState 済み）では中身の配列に
+ * 展開されて届くので両方を読む（UI が getLegalActions を呼ぶため）
+ */
+function handCards(player: PlayerState): Card[] {
+  const hand = player.hand as unknown;
+  if (Array.isArray(hand)) return hand as Card[];
+  return (hand as { value?: Card[] } | undefined)?.value ?? [];
+}
+
+function pushLog(state: EquilibriumState, entry: Omit<EquilibriumLogEntry, "turn">): void {
+  state.log = [...(state.log ?? []), { turn: state.turnCount, ...entry }].slice(-LOG_LIMIT);
+}
+
 function alivePlayerIds(state: EquilibriumState): string[] {
   return Object.keys(state.playerData).filter((id) => state.playerData[id].hp > 0);
 }
@@ -224,7 +266,11 @@ function resolveAuction(state: EquilibriumState): void {
   let winnerId: string | null = null;
 
   if (bids.length === 0) {
-    for (const id of alive) state.playerData[id].hp -= 1;
+    pushLog(state, { kind: "AUCTION_EMPTY" });
+    for (const id of alive) {
+      state.playerData[id].hp -= 1;
+      if (state.playerData[id].hp <= 0) pushLog(state, { kind: "DEFEATED", playerId: id });
+    }
   } else {
     const counts = new Map<number, number>();
     for (const [, amount] of bids) counts.set(amount, (counts.get(amount) ?? 0) + 1);
@@ -239,7 +285,15 @@ function resolveAuction(state: EquilibriumState): void {
       const winner = state.playerData[winnerId];
       winner.soulPoints -= best;
       setHand(winner, [...winner.hand.value, ...state.auctionPool]);
+      pushLog(state, {
+        kind: "AUCTION_WON",
+        playerId: winnerId,
+        amount: best,
+        cards: state.auctionPool.length,
+      });
       state.auctionPool = [];
+    } else {
+      pushLog(state, { kind: "AUCTION_TIED" });
     }
   }
 
@@ -282,7 +336,10 @@ function executeCardEffect(
     if (!target) return;
     const wasAlive = target.hp > 0;
     target.hp -= card.value;
-    if (wasAlive && target.hp <= 0) actor.kills += 1;
+    if (wasAlive && target.hp <= 0) {
+      actor.kills += 1;
+      pushLog(state, { kind: "DEFEATED", playerId: target.id, targetId: actor.id });
+    }
     return;
   }
   if (card.type === "DEFENSE") {
@@ -337,6 +394,7 @@ function cloneState(state: EquilibriumState): EquilibriumState {
     ...state,
     playerData,
     auctionPool: [...state.auctionPool],
+    log: [...(state.log ?? [])],
     currentBids: { ...state.currentBids },
     passedPlayers: [...state.passedPlayers],
     activePlayers: state.activePlayers ? [...state.activePlayers] : [],
@@ -366,6 +424,7 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
       currentBids: {},
       passedPlayers: [],
       playerData,
+      log: [],
     };
   },
 
@@ -502,6 +561,14 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
         player.soulPoints -= card.cost;
         setHand(player, hand);
 
+        const echoOf = card.name === "Echo_Whisper" ? next.lastPlayedCard?.name : undefined;
+        pushLog(next, {
+          kind: "PLAY",
+          playerId: action.playerId,
+          card: card.name,
+          ...(action.targetId ? { targetId: action.targetId } : {}),
+          ...(echoOf ? { echoOf } : {}),
+        });
         if (card.name === "Echo_Whisper") {
           if (next.lastPlayedCard) {
             executeCardEffect(next, player, next.lastPlayedCard, action.targetId, rng);
@@ -521,6 +588,7 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
         const [goal] = hand.splice(goalIndex, 1);
         player.hiddenGoal = createSecret(goal, [player.id], null);
         setHand(player, hand);
+        pushLog(next, { kind: "ALTER_GOAL", playerId: action.playerId });
         break;
       }
 
@@ -530,12 +598,14 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
         player.soulPoints -= 1;
         player.fakeReveal = { ...template, id: "bluff" };
         setHand(player, player.hand.value);
+        pushLog(next, { kind: "BLUFF", playerId: action.playerId });
         break;
       }
 
       case "SACRIFICE":
         player.hp -= 2;
         player.soulPoints += 1;
+        pushLog(next, { kind: "SACRIFICE", playerId: action.playerId });
         break;
 
       case "END_TURN": {
@@ -639,6 +709,17 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
     return { isFinished: false };
   },
 
+  // 勝者を状態に残す（UI が結果を表示するため。秘密の目標はマスクされるので UI 側では判定できない）
+  applyWinResult(state: EquilibriumState, result): EquilibriumState {
+    return {
+      ...state,
+      status: "FINISHED",
+      message: result.message,
+      winnerIds: result.winnerIds ?? [],
+      activePlayers: [],
+    };
+  },
+
   getLegalActions(state: EquilibriumState, playerId: string): EquilibriumAction[] {
     const player = state.playerData[playerId];
     if (!player) return [];
@@ -661,7 +742,7 @@ export const EquilibriumRuleset: GameRuleset<EquilibriumState, EquilibriumAction
     }
 
     const targets = alivePlayerIds(state).filter((id) => id !== playerId);
-    for (const card of player.hand.value) {
+    for (const card of handCards(player)) {
       if (card.type === "GOAL") {
         actions.push({ type: "ALTER_GOAL", playerId, newGoalCardId: card.id });
         continue;
