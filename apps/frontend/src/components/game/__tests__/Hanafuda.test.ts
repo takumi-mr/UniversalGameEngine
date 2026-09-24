@@ -2,6 +2,8 @@
 // 画面の配線を検証する: サーバー（マスク済み）状態の表示と、手札クリック → PLAY_CARD の送信。
 import { describe, it, expect } from "vitest";
 import { mount } from "@vue/test-utils";
+import { createI18n } from "vue-i18n";
+import ja from "@/i18n/locales/ja.json";
 import Hanafuda from "@/components/game/Hanafuda.vue";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import {
@@ -24,7 +26,10 @@ function startedEngine() {
 }
 
 const mountAs = (engine: ReturnType<typeof startedEngine>, me: string) =>
-  mount(Hanafuda, { props: { state: engine.getMaskedState(me), myPlayerId: me } });
+  mount(Hanafuda, {
+    props: { state: engine.getMaskedState(me), myPlayerId: me },
+    global: { plugins: [createI18n({ legacy: false, locale: "ja", messages: { ja } })] },
+  });
 
 describe("Hanafuda.vue", () => {
   it("自分の手札 8 枚は表向き、相手の手札 8 枚は伏せて表示される", () => {

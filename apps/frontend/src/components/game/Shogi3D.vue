@@ -6,15 +6,15 @@
       </div>
 
       <div v-if="state.status === 'PLAYING'" class="turn-indicator">
-        Turn:
+        {{ $t("games.shogi_3d.ui.turn") }}
         <span :class="state.turn === 1 ? 'color-sente' : 'color-gote'">
-          {{ state.turn === 1 ? "Sente (先手)" : "Gote (後手)" }}
+          {{ state.turn === 1 ? $t("games.shogi_3d.ui.sente") : $t("games.shogi_3d.ui.gote") }}
         </span>
       </div>
 
       <div class="hands-board">
         <div class="hand-section gote">
-          <div class="hand-label">Gote (後手)</div>
+          <div class="hand-label">{{ $t("games.shogi_3d.ui.gote") }}</div>
           <div class="hand-pieces">
             <template v-for="(count, piece) in state.hands['-1']" :key="piece">
               <div
@@ -34,7 +34,7 @@
         </div>
 
         <div class="hand-section sente">
-          <div class="hand-label">Sente (先手)</div>
+          <div class="hand-label">{{ $t("games.shogi_3d.ui.sente") }}</div>
           <div class="hand-pieces">
             <template v-for="(count, piece) in state.hands['1']" :key="piece">
               <div
@@ -55,10 +55,10 @@
       </div>
 
       <div v-if="showPromoteDialog" class="promote-dialog">
-        <p>成りますか？</p>
+        <p>{{ $t("games.shogi_3d.ui.promote_question") }}</p>
         <div class="dialog-buttons">
-          <button @click="confirmMove(true)">成る</button>
-          <button @click="confirmMove(false)">成らない</button>
+          <button @click="confirmMove(true)">{{ $t("games.shogi_3d.ui.promote") }}</button>
+          <button @click="confirmMove(false)">{{ $t("games.shogi_3d.ui.no_promote") }}</button>
         </div>
       </div>
     </div>

@@ -6,6 +6,8 @@ import {
   getGameComponent,
   getReplayComponent,
 } from "@/games/registry";
+import en from "@/i18n/locales/en.json";
+import ja from "@/i18n/locales/ja.json";
 
 // src/games/<type>/index.ts の定義と shared の GameRegistry がずれていないことを保証する。
 // （一覧にあるのに登録されていないゲームは、ルーム作成時にサーバーで失敗する）
@@ -14,6 +16,17 @@ describe("gameUiRegistry", () => {
 
   it("定義が 1 つ以上ある", () => {
     expect(types.length).toBeGreaterThan(0);
+  });
+
+  // メニュー（ゲーム選択・ルーム一覧）は games.<type>.name / description を表示する
+  it.each(types.map((t) => [t] as const))("%s は ja / en の名前と説明を持つ", (type) => {
+    for (const messages of [ja, en]) {
+      const entry = (messages.games as Record<string, { name?: string; description?: string }>)[
+        type
+      ];
+      expect(entry?.name).toBeTruthy();
+      expect(entry?.description).toBeTruthy();
+    }
   });
 
   it.each(types.map((t) => [t] as const))("%s は GameRegistry に登録されている", (type) => {
@@ -49,7 +62,7 @@ describe("getGameComponent / getReplayComponent", () => {
   });
 
   it("component 未定義のゲームは null（Raw State 表示にフォールバック）", () => {
-    expect(getGameComponent("cave_dive")).toBeNull();
+    expect(getGameComponent("decathlon")).toBeNull();
     expect(getGameComponent("unknown_game")).toBeNull();
   });
 

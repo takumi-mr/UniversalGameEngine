@@ -2,13 +2,17 @@
   <div class="hanafuda-container">
     <div v-if="isMyTurn && state.phase === 'KOIKOI_OR_STOP'" class="overlay">
       <div class="modal">
-        <div class="modal-title">役ができました！</div>
+        <div class="modal-title">{{ $t("games.hanafuda.ui.yaku_made") }}</div>
         <div class="modal-score">
-          現在の文数: <span>{{ state.yakuScores[myId] }}</span>
+          {{ $t("games.hanafuda.ui.current_score") }} <span>{{ state.yakuScores[myId] }}</span>
         </div>
         <div class="modal-actions">
-          <button class="btn-shobu" @click="callKoiKoi(false)">勝負（あがり）</button>
-          <button class="btn-koikoi" @click="callKoiKoi(true)">こいこい（継続）</button>
+          <button class="btn-shobu" @click="callKoiKoi(false)">
+            {{ $t("games.hanafuda.ui.stop") }}
+          </button>
+          <button class="btn-koikoi" @click="callKoiKoi(true)">
+            {{ $t("games.hanafuda.ui.koikoi") }}
+          </button>
         </div>
       </div>
     </div>
@@ -20,8 +24,8 @@
       class="overlay"
     >
       <div class="modal">
-        <div class="modal-title">取る札を選んでください</div>
-        <div class="modal-subtitle">場に同じ月の札が2枚あります</div>
+        <div class="modal-title">{{ $t("games.hanafuda.ui.choose_title") }}</div>
+        <div class="modal-subtitle">{{ $t("games.hanafuda.ui.choose_subtitle") }}</div>
         <div class="choose-options">
           <div
             v-for="card in state.matchingOptions"
@@ -40,8 +44,12 @@
     <div class="game-wrapper">
       <div class="player-area opponent-area">
         <div class="area-label">
-          相手の獲得札 ({{ oppCaptured.length }}枚) / スコア:
-          {{ state.yakuScores[oppId] || 0 }}
+          {{
+            $t("games.hanafuda.ui.opponent_captured", {
+              count: oppCaptured.length,
+              score: state.yakuScores[oppId] || 0,
+            })
+          }}
         </div>
         <div class="captured-area">
           <div v-for="card in oppCaptured" :key="`opp-cap-${card}`" class="card captured">
@@ -70,7 +78,9 @@
             :class="{ 'is-active': isMyTurn && state.phase === 'DRAW_DECK' }"
             @click="drawDeck"
           >
-            <div class="deck-text">山札<br />({{ revealed(state.deck)?.length }})</div>
+            <div class="deck-text">
+              {{ $t("games.hanafuda.ui.deck") }}<br />({{ revealed(state.deck)?.length }})
+            </div>
           </div>
           <div v-if="isMyTurn" class="action-prompt">
             {{ turnPromptMessage }}
@@ -100,8 +110,12 @@
           </div>
         </div>
         <div class="area-label">
-          自分の獲得札 ({{ myCaptured.length }}枚) / スコア:
-          {{ state.yakuScores[myId] || 0 }}
+          {{
+            $t("games.hanafuda.ui.my_captured", {
+              count: myCaptured.length,
+              score: state.yakuScores[myId] || 0,
+            })
+          }}
         </div>
       </div>
     </div>
@@ -110,6 +124,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { HanafudaRuleset } from "@engine/shared/rules/HanafudaRuleset";
 import type { HanafudaState, HanafudaAction, Card } from "@engine/shared/rules/HanafudaRuleset";
 import { useGameSession } from "@/composables/useGameSession";
@@ -121,6 +136,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ (e: "action", action: HanafudaAction): void }>();
 
+const { t } = useI18n();
 const { isMyTurn, send } = useGameSession(props, emit, HanafudaRuleset);
 
 // --- プレイヤー推論ロジック ---
@@ -141,12 +157,12 @@ const oppCaptured = computed(() => props.state.captured[oppId.value] || []);
 
 // ターンの状態に応じたプロンプトメッセージ
 const turnPromptMessage = computed(() => {
-  if (!isMyTurn.value) return "相手の番です";
+  if (!isMyTurn.value) return t("games.hanafuda.ui.opponent_turn");
   switch (props.state.phase) {
     case "PLAY_HAND":
-      return "手札から札を出してください";
+      return t("games.hanafuda.ui.play_hand");
     case "DRAW_DECK":
-      return "山札をめくってください";
+      return t("games.hanafuda.ui.draw_deck");
     default:
       return "";
   }
@@ -158,15 +174,9 @@ const renderCard = (card: Card) => {
   // "12a" -> 月:12, 種別:a / "10d2" -> 月:10, 種別:d（末尾の数字はカスの識別用でしかない）
   const month = card.match(/^\d+/)![0];
   const type = card.replace(/[0-9]/g, "").charAt(0);
-  const typeNames: Record<string, string> = {
-    a: "光",
-    b: "タネ",
-    c: "短",
-    d: "カス",
-  };
 
-  // 改行を入れて表示
-  return `${month}月\n${typeNames[type]}`;
+  // 種別 a〜d は光・タネ・短冊・カス。改行を入れて表示
+  return `${t("games.hanafuda.ui.card_month", { month })}\n${t(`games.hanafuda.ui.card_types.${type}`)}`;
 };
 
 // --- アクション送信 ---

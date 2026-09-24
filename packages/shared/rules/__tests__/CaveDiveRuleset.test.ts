@@ -83,6 +83,16 @@ describe("CaveDiveRuleset", () => {
     expect(engine.dispatch({ type: "CHOOSE", playerId: "a", choice: "STAY" })).toBe(false);
   });
 
+  it("クライアントに届くマスク済み状態（山札が { remaining }）からも合法手を求められる", () => {
+    const engine = started();
+    const forA = masked(engine, "a") as unknown as CaveDiveState;
+    expect(CaveDiveRuleset.getLegalActions(forA, "a").map((a) => a.type)).toEqual([
+      "CHOOSE",
+      "CHOOSE",
+      "TORCH",
+    ]);
+  });
+
   it("宝は残っている人で山分け、端数は道端へ。逃げた人は取り分を確定する", () => {
     const engine = started();
     // 開始時の 1 枚を無視して展開を固定: 次は 7 → 5 → 2
