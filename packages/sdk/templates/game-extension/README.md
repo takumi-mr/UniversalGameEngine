@@ -44,6 +44,14 @@ Vue の実行時コード（`useGameSession` など）を引き込まないた�
 
 ## インストール
 
+**リポジトリの外で作る（作者向け）**: `@takumi-mr/uge-extension-builder` の `uge-ext init` がこの雛形からプロジェクトを作ります
+（SDK の import は `@takumi-mr/uge-sdk` に、ゲームの type は指定のものに置き換わります）。
+
+```bash
+npx @takumi-mr/uge-extension-builder init my-game --type my_game
+cd my-game && npm install && npm run check && npm run build   # .ugex を管理画面からアップロード
+```
+
 **バンドルとして入れる（ホストを再ビルドしない）**: このディレクトリは `package.json` を持っているので、そのままビルドできます。
 
 ```bash

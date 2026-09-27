@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import type { ExtensionManifest } from "@engine/sdk/extension/bundle";
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
 import { registerExtensions } from "@engine/extension-host";
-import { loadExtensionBundle } from "@engine/extension-host/bundle";
+import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { coreSharedModules, installSharedModules } from "@engine/extension-host/sharedModules";
 import type { UnpackedBundle } from "@engine/backend/extensions/archive";
 
@@ -29,7 +29,7 @@ export async function readBundleAt(
 ): Promise<{ manifest: ExtensionManifest; extensions: AnyGameExtension[] }> {
   installSharedModules(coreSharedModules);
   const manifestJson: unknown = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
-  return loadExtensionBundle({
+  return loadExtensionBundle<AnyGameExtension>({
     manifest: manifestJson,
     target: "server",
     importEntry: (path) => import(pathToFileURL(join(root, path)).href),

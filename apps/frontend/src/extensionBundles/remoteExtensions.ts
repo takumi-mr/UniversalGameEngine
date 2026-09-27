@@ -9,7 +9,7 @@
 //   管理画面でのインストール・更新・無効化に追いつけるよう、何度でも呼べる
 // - ensureRemoteGameVersion: 作成済みの部屋・リプレイの版（現行でない版）を、現行を変えずに読み込む
 import { gameRegistry, registerExtensions, setCurrentExtensions } from "@engine/extension-host";
-import { loadExtensionBundle } from "@engine/extension-host/bundle";
+import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { installSharedModules } from "@engine/extension-host/sharedModules";
 import type { AnyGameExtension } from "@engine/sdk/ui";
 import { isRulesVersionCompatible } from "@engine/sdk";
@@ -83,7 +83,7 @@ async function loadBundle(
   const loaded = key ? loadedBundles.get(key) : undefined;
   if (loaded) return loaded;
   const base = new URL(item.baseUrl, apiBase);
-  const { manifest, extensions } = await loadExtensionBundle({
+  const { manifest, extensions } = await loadExtensionBundle<AnyGameExtension>({
     manifest: item.manifest,
     target: "browser",
     importEntry: (path) => importModule(new URL(path, base).href),
