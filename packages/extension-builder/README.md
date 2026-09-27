@@ -35,14 +35,24 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 - 最後にサーバー向けのエントリを**バックエンドと同じ条件（Vue を提供しない）で読み込み**、中身から `games` を作ります。エントリのトップレベルで Vue を
   import しているなど、サーバーで読めないバンドルはここで失敗します。
 
-## インストール（今の段階）
+## インストール
 
-バックエンドの `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`。gitignore 済み）の下に出力ディレクトリを置いて再起動します。
+**管理画面から（推奨）**: `.ugex` を作り、管理者（バックエンドの `ADMIN_USERS`）がゲーム選択画面の「拡張機能の管理」（`/admin/extensions`）からアップロードします。
+サーバーの再起動は要りません。インストール前に適合性テスト（例外・決定論・`Math.random`・`actionSchema`・マスク）を行い、通らなければ理由を表示して入れません。
 
-- バックエンドと AI ワーカーが起動時に `server/index.js` を読み込んで登録します（`apps/backend/extensions/installedBundles.ts`）。
-- フロントは起動時に `GET /extensions` の一覧から `index.js` を読み込んで登録し、`styles` を `<link>` で読み込みます
+```bash
+bun run ext:build extensions/tictactoe --pack          # dist/ と dist の隣に <id>-<version>.ugex
+bun packages/extension-builder/cli.ts pack <バンドルのディレクトリ> [--out <file.ugex>]   # ビルド済みのものを .ugex にする
+```
+
+**手で置く**: バックエンドの `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`。gitignore 済み）の下に出力ディレクトリを置いて再起動します。
+
+どちらの場合も:
+
+- バックエンドと AI ワーカーは `server/index.js` を読み込んで登録します（`apps/backend/extensions/`）。
+- フロントは起動時とゲーム一覧を開いたとき（と、知らないゲームの URL を開いたとき）に `GET /extensions` の一覧から `index.js` を読み込んで登録し、`styles` を `<link>` で読み込みます
   （`apps/frontend/src/extensionBundles/remoteExtensions.ts`）。
 - 組み込みの拡張機能と同じ `type` のバンドル、SDK のバージョンが合わない（ホストより新しい・メジャーが違う）バンドル、
-  manifest とエントリの中身が食い違うバンドルは登録しません（ログを出して飛ばします）。
+  manifest とエントリの中身が食い違うバンドルは登録しません。
 
-置いたコードはサーバーでそのまま実行されます。`EXTENSIONS_DIR` は管理者だけが書き込めるようにしてください（署名・サンドボックスは今後の課題です）。
+置いたコードはサーバーでそのまま実行されます（署名・サンドボックスは今後の課題です）。

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUNDLE_FORMAT, SDK_VERSION } from "@engine/sdk/extension/bundle";
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
-import { loadBundlesFromDir } from "@engine/backend/extensions/installedBundles";
+import { loadBundlesFromDir } from "@engine/backend/extensions/bundleLoader";
 
 let dir: string;
 

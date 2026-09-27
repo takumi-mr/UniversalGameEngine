@@ -36,7 +36,7 @@ task ml:train / ml:train-shogi / ml:train-chess / ml:train-go / ml:train-az / ml
 task ml:serve                       # 学習済みモデルを実対局の「gRPC External」席の相手として動かす（--checkpoint で指定）
 task ml:test                        # apps/ml の単体テスト（pytest、サーバー不要）
 
-bun run ext:build extensions/<name> --out installed-extensions/<name>   # 拡張機能をバンドルにする（置いて backend を再起動するとゲームが増える）
+bun run ext:build extensions/<name> --pack   # 拡張機能をバンドル + .ugex にする（.ugex を管理画面からアップロードするとゲームが増える）
 bun run test                        # bun:test（packages/・apps/backend・extensions/）。パッケージ内で `bun test <pattern>` も可
 bun run test:frontend               # vitest（apps/frontend: jsdom + @vue/test-utils）。`cd apps/frontend && bun run test:watch` で watch
 bun run lint                        # eslint（error 0・warning 0 が基準。`any` は使わず、型を消す境界では `as unknown as X` と理由コメント）
@@ -45,7 +45,7 @@ bun x prettier --check .            # フォーマット
 ```
 
 個別起動: `cd apps/backend && bun dev`（`bun --watch server.ts`, HTTP :3000 / gRPC :50051）、`cd apps/frontend && bun dev`（Vite）。
-環境変数: `REDIS_URL`, `MONGO_URL`, `JWT_SECRET`（**本番では必須**。未設定だと起動を拒否。開発では警告つきで開発用の値）, `JWT_EXPIRES_IN`（既定 24h）, `AUTH_RATE_LIMIT`（ログイン / 登録の IP ごとの回数/分、既定 10）, `TRUST_PROXY`（プロキシの後ろで `req.ip` を正しく取る。Express の書式）, `BOT_PRESENCE_TTL_MS` / `BOT_OFFLINE_GRACE_MS` / `BOTS_PER_USER_LIMIT`（登録済みボット）, `AI_THINK_TIME_MS`（minimax / mcts の 1 手あたりの思考時間、既定 2000ms）, `EXTENSIONS_DIR`（ビルド済みの拡張機能の置き場所、既定 `<リポジトリ>/installed-extensions`）, `PORT`, `GRPC_PORT`, `RL_MODE`（`.env` を Task が読み込む。`docker compose` も同じ `.env` から `JWT_SECRET` を取り、未設定なら起動しない）。
+環境変数: `REDIS_URL`, `MONGO_URL`, `JWT_SECRET`（**本番では必須**。未設定だと起動を拒否。開発では警告つきで開発用の値）, `JWT_EXPIRES_IN`（既定 24h）, `AUTH_RATE_LIMIT`（ログイン / 登録の IP ごとの回数/分、既定 10）, `TRUST_PROXY`（プロキシの後ろで `req.ip` を正しく取る。Express の書式）, `BOT_PRESENCE_TTL_MS` / `BOT_OFFLINE_GRACE_MS` / `BOTS_PER_USER_LIMIT`（登録済みボット）, `AI_THINK_TIME_MS`（minimax / mcts の 1 手あたりの思考時間、既定 2000ms）, `EXTENSIONS_DIR`（ビルド済みの拡張機能の置き場所、既定 `<リポジトリ>/installed-extensions`）, `ADMIN_USERS`（管理者のユーザー名、カンマ区切り。拡張機能のインストール・無効化）, `EXTENSION_MAX_BYTES` / `EXTENSIONS_CACHE_DIR` / `EXTENSION_CONFORMANCE_TIMEOUT_MS`, `PORT`, `GRPC_PORT`, `RL_MODE`（`.env` を Task が読み込む。`docker compose` も同じ `.env` から `JWT_SECRET` を取り、未設定なら起動しない）。
 
 ## 3. アーキテクチャの要点（コードを触る前に知っておくこと）
 
@@ -75,7 +75,9 @@ applyWinResult?, getTimeoutAction?              // 任意
 
 - `bun run ext:build <dir>` が `manifest.json` + ブラウザ向け `index.js` + サーバー向け `server/index.js` を作る（形式は `@engine/sdk/extension/bundle`）。ルールはサーバーが正本なので、サーバーは Node 向けに解決した `server/` を読む。
 - SDK・vue・vue-i18n・vuetify・three・zod はバンドルに含めず、ホストが `globalThis.__UGE_SHARED__`（`@engine/extension-host/sharedModules` の `installSharedModules`）で渡す。バックエンドは Vue を渡さないので、**エントリ（index.ts）のトップレベルで Vue を import しない**（盤面は `vueBoard(() => import(...))` の遅延チャンクへ）。SDK は公開エントリ（`SHARED_MODULE_IDS`）だけを import する。
-- バックエンドと AI ワーカーは起動時に `EXTENSIONS_DIR` のバンドルを登録し（`apps/backend/extensions/installedBundles.ts`）、`GET /extensions`（認証なし）と `/extensions/files/...` で配る。フロントは起動時（`main.ts`）に読み込んで登録する（`src/extensionBundles/`）。
+- **管理画面からのインストール**: 管理者（`ADMIN_USERS`）が `.ugex`（`bun run ext:build <dir> --pack`）を `/admin/extensions` からアップロードすると、検査（`apps/backend/extensions/archive.ts`）→ 適合性テスト（`@engine/shared/conformance/gameConformance.ts` を Bun の Web Worker で制限時間つき）→ ストア（`extensionRepo`）に保存 → 登録 → `uge:extensions-changed` で他のインスタンスへ。他のインスタンスは `syncStoredBundles` / `ensureGameType`（`ensureSession`・部屋作成で呼ぶ）で追いつく。無効化は一覧から隠して新しい部屋を作らせないだけ（`isGameTypeCreatable`）。同じ id の更新はまだできない。
+- 手で置く場合は `EXTENSIONS_DIR`（起動時に読む）。`GET /extensions`（認証なし）と `/extensions/files/...` で配り、フロントは起動時（`main.ts`）・ゲーム一覧を開いたとき・知らないゲームの URL を開いたとき（ルーターのガード）に読み込む（`src/extensionBundles/`）。
+- AI ワーカーはストアに触らない（`bundleLoader.ts` だけを使い、管理画面からのゲームは要求の `bundleRoot` から読む）。テストで `worker_threads` はプロセス全体にモックされることがある（`WorkerAIPlayer.test.ts`）ので、適合性テストの Worker は Bun のグローバルの `Worker` を使う。
 - 登録は後から起きるので、ゲーム一覧を使う側は `listExtensions()` / `onExtensionRegistered()`（`@engine/extension-host`）で追従する。フロントの `getGameCatalog()` / `getGameUI()` は登録のたびに作り直す（モジュールの初期化時に一覧を固定しない）。
 
 ### エンジンとサーバー

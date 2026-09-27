@@ -49,6 +49,8 @@ export const useAuthStore = defineStore("auth", {
   state: () => ({
     username: localStorage.getItem("game_username") || null,
     token: localStorage.getItem("game_token") || null,
+    /** 管理者か（GET /auth/me。管理画面への導線を出すかの判断にだけ使い、権限はサーバーが API ごとに確かめる） */
+    isAdmin: false,
   }),
   getters: {
     isLoggedIn: (state) => !!state.token && !!state.username,
@@ -89,7 +91,27 @@ export const useAuthStore = defineStore("auth", {
     async register(username: string, password: string) {
       await this.requestSession("register", username, password);
     },
+    /** GET /auth/me でプロフィール（管理者か）を取り直す。失敗したら管理者ではない扱い */
+    async fetchProfile() {
+      if (!this.token) {
+        this.isAdmin = false;
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${this.token}` },
+        });
+        const body: unknown = res.ok ? await res.json() : null;
+        this.isAdmin =
+          typeof body === "object" &&
+          body !== null &&
+          (body as { isAdmin?: unknown }).isAdmin === true;
+      } catch {
+        this.isAdmin = false;
+      }
+    },
     logout() {
+      this.isAdmin = false;
       this.username = null;
       this.token = null;
       localStorage.removeItem("game_username");

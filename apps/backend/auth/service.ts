@@ -13,6 +13,7 @@ import {
   type UsernameError,
 } from "@engine/backend/auth/password";
 import { signUserToken } from "@engine/backend/auth/token";
+import { isAdmin } from "@engine/backend/auth/middleware";
 import type { UserGameRating, UserRecord } from "@engine/backend/auth/types";
 
 export type AuthErrorCode =
@@ -93,6 +94,8 @@ export async function loginWithPassword(
 export interface UserProfile {
   userId: string;
   createdAt: string;
+  /** 管理者か（拡張機能の管理画面を出すかの判断に使う。権限の判定はサーバーが API ごとに行う） */
+  isAdmin: boolean;
   ratings?: Record<string, UserGameRating>;
 }
 
@@ -103,6 +106,7 @@ export async function getProfile(userId: string): Promise<UserProfile | null> {
     ? {
         userId: user.username,
         createdAt: user.createdAt,
+        isAdmin: isAdmin(user.username),
         ratings: user.ratings ? structuredClone(user.ratings) : {},
       }
     : null;

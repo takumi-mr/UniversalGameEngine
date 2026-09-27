@@ -1,7 +1,7 @@
 // apps/backend/auth/middleware.ts
 import type { RequestHandler, Response } from "express";
 import { extractBearerToken, verifyUserToken } from "@engine/backend/auth/token";
-import { isRlMode } from "@engine/backend/config";
+import { adminUsers, isRlMode } from "@engine/backend/config";
 
 const authenticate =
   (allowAnonymousInRlMode: boolean): RequestHandler =>
@@ -42,4 +42,16 @@ export const authedUserId = (res: Response): string => {
   const userId: unknown = res.locals.userId;
   if (typeof userId !== "string") throw new Error("authedUserId called without requireAuth");
   return userId;
+};
+
+/** 管理者か（ADMIN_USERS に名前がある。ユーザー名は大文字小文字を区別しない） */
+export const isAdmin = (userId: string): boolean => adminUsers().has(userId.toLowerCase());
+
+/** requireAuth の後に付ける: 管理者でなければ 403 */
+export const requireAdmin: RequestHandler = (_req, res, next) => {
+  if (!isAdmin(authedUserId(res))) {
+    res.status(403).json({ error: "Administrator only", code: "FORBIDDEN" });
+    return;
+  }
+  next();
 };

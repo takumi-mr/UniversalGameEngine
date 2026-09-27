@@ -30,6 +30,11 @@ import { resolveBotForSeat } from "@engine/backend/bots/service";
 import type { BotRecord } from "@engine/backend/bots/types";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
 import { deliverChat } from "@engine/backend/chat";
+import {
+  ensureGameType,
+  isGameTypeCreatable,
+  syncStoredBundles,
+} from "@engine/backend/extensions/installedBundles";
 
 /** join-game のペイロード。clientSeed は不正な形式でも無視するだけなので unknown で受ける */
 interface JoinGameOptions {
@@ -42,6 +47,7 @@ const setupClusterHandlers = () => {
   onClusterEvent("uge:state-changed", ({ gameId, action }) => onRemoteStateChanged(gameId, action));
   onClusterEvent("uge:session-deleted", ({ gameId }) => dropLocalSession(gameId));
   onClusterEvent("uge:bot-turn", (turn) => streamManager.notifyBotTurn(turn));
+  onClusterEvent("uge:extensions-changed", () => syncStoredBundles());
 };
 
 export const setupSocketIO = (io: Server) => {
@@ -83,8 +89,10 @@ export const setupSocketIO = (io: Server) => {
         socket.emit("error-message", "Game type is required");
         return;
       }
+      // 別のインスタンスでインストールされたばかりのゲームならストアに追いつく
+      await ensureGameType(type.toLowerCase());
       const def = gameRegistry.getDefinition(type.toLowerCase());
-      if (!def) {
+      if (!def || !isGameTypeCreatable(def.type)) {
         console.error(`Unknown game type: ${type}`);
         socket.emit("error-message", `Unknown game type: ${type}`);
         return;

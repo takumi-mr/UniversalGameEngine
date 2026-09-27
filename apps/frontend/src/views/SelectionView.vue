@@ -38,6 +38,18 @@
           >
             {{ $t("bots.nav") }}
           </v-btn>
+          <v-btn
+            v-if="authStore.isAdmin"
+            block
+            color="secondary"
+            variant="tonal"
+            prepend-icon="mdi-puzzle"
+            class="mb-2"
+            data-testid="admin-extensions"
+            @click="router.push('/admin/extensions')"
+          >
+            {{ $t("extensionsAdmin.nav") }}
+          </v-btn>
           <v-btn block color="error" variant="tonal" prepend-icon="mdi-logout" @click="logout">
             {{ $t("common.logout") }}
           </v-btn>
@@ -168,6 +180,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { getGameCatalog, getGameCatalogEntry } from "@/games/registry";
+import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
@@ -215,7 +228,13 @@ const fetchJoinedRooms = async () => {
   }
 };
 
-onMounted(fetchJoinedRooms);
+onMounted(() => {
+  void fetchJoinedRooms();
+  // 管理者なら拡張機能の管理画面への導線を出す
+  void authStore.fetchProfile();
+  // 別のタブ・別の管理者がインストール・無効化した拡張機能に追いつく
+  void refreshRemoteExtensions();
+});
 
 const getGameEmoji = (type: string) => {
   const game = getGameCatalogEntry(type.toLowerCase());

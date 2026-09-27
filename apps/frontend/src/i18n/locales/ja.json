@@ -137,5 +137,48 @@
     "Puzzles": "パズル",
     "Special": "スペシャル",
     "All": "全てのゲーム"
+  },
+  "extensionsAdmin": {
+    "nav": "拡張機能の管理",
+    "title": "ゲームの拡張機能",
+    "description": "ビルド済みの拡張機能（.ugex）をアップロードすると、サーバーを再起動せずにゲームを追加できます。インストール前に適合性テスト（例外・決定論・乱数の扱い・アクションのスキーマ）を行います。",
+    "not_admin": "この画面は管理者だけが使えます（サーバーの ADMIN_USERS）。",
+    "file_label": "拡張機能のファイル（.ugex）",
+    "file_hint": "bun run ext:build <拡張機能のディレクトリ> --pack で作れます。",
+    "install": "インストール",
+    "installed": "インストール済み",
+    "installed_notice": "{name} をインストールしました。ゲーム一覧に追加されています。",
+    "empty": "まだ拡張機能はありません。",
+    "enabled": "有効",
+    "disabled": "無効",
+    "enable": "有効にする",
+    "disable": "無効にする",
+    "installed_by": "{user} が {date} にインストール",
+    "source_dir": "サーバーのディレクトリに置かれたもの（ここからは変更できません）",
+    "disable_note": "無効にするとゲーム一覧から消え、新しい部屋を作れなくなります。進行中の部屋はそのまま続けられます。",
+    "checks": {
+      "actionSchema": "アクションのスキーマ",
+      "playout": "対局の進行",
+      "determinism": "決定論（同じシードで同じ結果）",
+      "noMathRandom": "Math.random を使わない",
+      "legalActionsMatchSchema": "合法手がスキーマを通る",
+      "masking": "秘匿情報のマスク"
+    },
+    "errors": {
+      "NETWORK": "サーバーに接続できませんでした。",
+      "NO_FILE": "ファイルを選んでください。",
+      "TOO_LARGE": "ファイルが大きすぎます。",
+      "INVALID_ARCHIVE": "拡張機能のファイル（.ugex）として読めません。",
+      "INVALID_MANIFEST": "manifest.json が正しくありません。",
+      "INTEGRITY": "ファイルの中身が manifest と一致しません（壊れているか改ざんされています）。",
+      "ALREADY_INSTALLED": "この拡張機能はすでにインストールされています。",
+      "TYPE_CONFLICT": "同じ名前（type）のゲームがすでにあります。",
+      "INCOMPATIBLE_SDK": "このサーバーの SDK では動かせない拡張機能です。",
+      "CONFORMANCE_FAILED": "適合性テストに通りませんでした。",
+      "CONFORMANCE_TIMEOUT": "適合性テストが時間内に終わりませんでした（ルールが終わらない可能性があります）。",
+      "LOAD_FAILED": "サーバーで拡張機能を読み込めませんでした。",
+      "FORBIDDEN": "管理者だけが操作できます。",
+      "NOT_FOUND": "拡張機能が見つかりません。"
+    }
   }
 }

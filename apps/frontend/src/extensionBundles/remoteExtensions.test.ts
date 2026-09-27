@@ -120,4 +120,31 @@ describe("loadRemoteExtensions", () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it("読み込み済みのバンドルは読み直さず、一覧から消えたバンドルのゲームはゲーム一覧から隠す", async () => {
+    const { extension, manifest } = bundleFor("remote_toggle");
+    const item = { baseUrl: "/extensions/files/toggle/", manifest };
+    const importModule = vi.fn(async () => ({ default: [extension] }));
+
+    mockServer([item]);
+    expect(await loadRemoteExtensions("http://api.test", { importModule })).toEqual([
+      "remote_toggle",
+    ]);
+    // 2 回目は読み直さない（登録済みの type を二重に登録しようとしない）
+    expect(await loadRemoteExtensions("http://api.test", { importModule })).toEqual([]);
+    expect(importModule).toHaveBeenCalledTimes(1);
+    expect(getGameCatalog().map((g) => g.type)).toContain("remote_toggle");
+
+    // 管理画面で無効にされた → 一覧から消える。既存の部屋のためにメタ情報は引ける
+    mockServer([]);
+    await loadRemoteExtensions("http://api.test", { importModule });
+    expect(getGameCatalog().map((g) => g.type)).not.toContain("remote_toggle");
+    expect(getGameCatalogEntry("remote_toggle")).toBeDefined();
+
+    // 有効に戻された
+    mockServer([item]);
+    await loadRemoteExtensions("http://api.test", { importModule });
+    expect(getGameCatalog().map((g) => g.type)).toContain("remote_toggle");
+    expect(importModule).toHaveBeenCalledTimes(1);
+  });
 });

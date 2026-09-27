@@ -137,5 +137,48 @@
     "Puzzles": "Puzzles",
     "Special": "Special",
     "All": "All Games"
+  },
+  "extensionsAdmin": {
+    "nav": "Manage extensions",
+    "title": "Game extensions",
+    "description": "Upload a built extension (.ugex) to add games without restarting the server. Conformance tests (exceptions, determinism, randomness, action schema) run before installation.",
+    "not_admin": "Only administrators can use this page (ADMIN_USERS on the server).",
+    "file_label": "Extension file (.ugex)",
+    "file_hint": "Create one with bun run ext:build <extension-dir> --pack.",
+    "install": "Install",
+    "installed": "Installed",
+    "installed_notice": "Installed {name}. It is now in the game list.",
+    "empty": "No extensions yet.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "enable": "Enable",
+    "disable": "Disable",
+    "installed_by": "Installed by {user} on {date}",
+    "source_dir": "Placed in the server's directory (cannot be changed here)",
+    "disable_note": "Disabling hides the games from the list and prevents new rooms. Rooms in progress can continue.",
+    "checks": {
+      "actionSchema": "Action schema",
+      "playout": "Playing through",
+      "determinism": "Determinism (same seed, same result)",
+      "noMathRandom": "No Math.random",
+      "legalActionsMatchSchema": "Legal actions pass the schema",
+      "masking": "Hidden-information masking"
+    },
+    "errors": {
+      "NETWORK": "Could not reach the server.",
+      "NO_FILE": "Choose a file.",
+      "TOO_LARGE": "The file is too large.",
+      "INVALID_ARCHIVE": "This is not a valid extension file (.ugex).",
+      "INVALID_MANIFEST": "manifest.json is invalid.",
+      "INTEGRITY": "The files do not match the manifest (corrupted or tampered with).",
+      "ALREADY_INSTALLED": "This extension is already installed.",
+      "TYPE_CONFLICT": "A game with the same type already exists.",
+      "INCOMPATIBLE_SDK": "This extension cannot run on this server's SDK.",
+      "CONFORMANCE_FAILED": "The conformance tests failed.",
+      "CONFORMANCE_TIMEOUT": "The conformance tests did not finish in time (the rules may never finish).",
+      "LOAD_FAILED": "The server could not load the extension.",
+      "FORBIDDEN": "Only administrators can do this.",
+      "NOT_FOUND": "The extension was not found."
+    }
   }
 }

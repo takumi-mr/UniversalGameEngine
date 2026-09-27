@@ -35,6 +35,8 @@ export interface ClusterEvents {
   "uge:state-changed": { gameId: string; version: number; action?: BaseGameAction };
   /** セッションが削除された。各インスタンスはローカルキャッシュを捨てる */
   "uge:session-deleted": { gameId: string };
+  /** 拡張機能がインストールされた・有効/無効が変わった。各インスタンスはストアに追いつく */
+  "uge:extensions-changed": { id: string };
   /** gRPC ボットの手番が来た。ボットのストリームを持つインスタンスが転送する */
   "uge:bot-turn": {
     gameId: string;

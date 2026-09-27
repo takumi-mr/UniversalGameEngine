@@ -1,4 +1,6 @@
 // apps/backend/config.ts
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEV_JWT_SECRET = "dev-only-insecure-jwt-secret";
@@ -121,3 +123,34 @@ export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(
 export const EXTENSIONS_DIR: string =
   process.env.EXTENSIONS_DIR ||
   fileURLToPath(new URL("../../installed-extensions", import.meta.url));
+
+/**
+ * 管理者のユーザー名（環境変数 ADMIN_USERS。カンマ区切り、大文字小文字を区別しない）。
+ * 拡張機能のインストール・無効化は管理者だけができる。未設定なら誰も管理者ではない
+ */
+export const adminUsers = (): ReadonlySet<string> =>
+  new Set(
+    (process.env.ADMIN_USERS ?? "")
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+/** アップロードする拡張機能（.ugex）の大きさの上限（バイト）。MongoDB の 1 ドキュメントに収まる大きさにする */
+export const EXTENSION_MAX_BYTES = Math.min(
+  15 * 1024 * 1024,
+  Math.max(1024, Number(process.env.EXTENSION_MAX_BYTES) || 10 * 1024 * 1024),
+);
+
+/**
+ * アップロードされた拡張機能を展開して読み込むローカルの置き場所（インスタンスごと。消えてもストアから作り直す）。
+ * 既定は OS の一時ディレクトリの下
+ */
+export const EXTENSIONS_CACHE_DIR: string =
+  process.env.EXTENSIONS_CACHE_DIR || join(tmpdir(), "uge-extension-cache");
+
+/** インストール時の適合性テストの制限時間（ms）。終わらない（無限ループする）ルールを弾く */
+export const EXTENSION_CONFORMANCE_TIMEOUT_MS = Math.max(
+  1000,
+  Number(process.env.EXTENSION_CONFORMANCE_TIMEOUT_MS) || 30_000,
+);

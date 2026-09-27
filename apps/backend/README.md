@@ -80,17 +80,30 @@ bun test                # bun:test（ルートからは `bun run test`）
 - **オーナー確認**: `BotSpec.botId` のある席は、そのボットのトークンでしか `WaitForTurn` / `SubmitTurn` できない（所有者本人の JWT でも不可）。`botId` のない gRPC External 席は認証済みなら誰でも。
 - 同時に受ける対局数の上限は設けない（ボットはステートレスに現在の局面から手を選ぶだけ）。1 ユーザーの登録数は `BOTS_PER_USER_LIMIT`（既定 20）。
 
-## 🧩 ビルド済みの拡張機能（`extensions/`）
+## 🧩 ゲームの拡張機能（`extensions/`）
 
-`EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`、Docker では `/app/installed-extensions` にボリュームをマウント）の直下に
-`bun run ext:build` の出力ディレクトリを置くと、起動時に読み込んでゲームとして登録する（`installedBundles.ts` の `loadInstalledBundles`。
-サーバー本体と AI ワーカーがそれぞれ呼ぶ）。読み込むのは Node 向けのビルド（`server/index.js`）。壊れたバンドル・SDK の合わないバンドル・
-登録済みの `type` と重なるバンドルはログを出して飛ばす。
+ビルド済みの拡張機能（`bun run ext:build` の出力。形式は `@engine/sdk/extension/bundle`）を 2 通りで受け付ける。どちらも読み込むのは Node 向けのビルド（`server/index.js`）。
 
-- `GET /extensions`: 読み込めたバンドルの `{ baseUrl, manifest }[]`（認証なし）
-- `GET /extensions/files/<dir>/...`: バンドルのファイル（ディレクトリ一覧・ドットファイルは返さない）
+- **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS`、カンマ区切りのユーザー名）が `.ugex`（`bun run ext:build <dir> --pack`）をアップロードする。
+  1. `archive.ts` が展開して検査する（manifest の形式・ファイルの一覧と SHA-256 の一致・パス・大きさ `EXTENSION_MAX_BYTES`）。
+  2. ストアとの重複・登録済みの `type`・SDK の互換を確かめる。
+  3. `EXTENSIONS_CACHE_DIR` に展開し、**適合性テスト**（`@engine/shared/conformance`: 例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる。`reduce` に渡す状態は凍結する）を **Bun の Web Worker で制限時間つき**（`EXTENSION_CONFORMANCE_TIMEOUT_MS`）で走らせる。
+  4. 通ったものだけをストア（`extensions` コレクション。アーカイブも同じドキュメント。RL_MODE / テストはインメモリ）に保存して登録し、`uge:extensions-changed` で他のインスタンスに知らせる。
+  - 他のインスタンスはストアから展開して読み込む（`syncStoredBundles`）。通知を取りこぼしても、知らないゲームの部屋の復元（`ensureSession`）・部屋作成で `ensureGameType` が追いつく。
+  - **無効化**（`PATCH /extensions/admin`）は一覧から隠して新しい部屋を作らせないだけ（読み込んだコードは取り除けないので、進行中の部屋はそのまま続き、再起動後も読み込む）。
+  - 同じ `id` の再インストール（更新）はまだできない（409。バージョンの共存は今後）。
+- **手で置く（dir）**: `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`、Docker では `/app/installed-extensions` にボリュームをマウント）の直下に出力ディレクトリを置いて再起動する。API からは変更できない。
+- AI ワーカーはストアに触らない。手で置いたものは起動時に読み、管理画面からのものは要求に付いてくる `bundleRoot`（展開先）から読む。
 
-置いたコードはサーバーでそのまま実行されるので、`EXTENSIONS_DIR` は管理者だけが書き込めるようにする。反映には再起動が要る（実行時のインストール API は今後）。
+| API                               | 認証   | 内容                                                                                                                                                                                                                                                                                               |
+| --------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /extensions`                 | なし   | 有効なバンドルの `{ baseUrl, manifest }[]`                                                                                                                                                                                                                                                         |
+| `GET /extensions/files/<dir>/...` | なし   | バンドルのファイル（manifest に載っているものだけ。無効なものも配る）                                                                                                                                                                                                                              |
+| `GET /extensions/admin`           | 管理者 | 読み込んだ全バンドル（手で置いたもの・無効なものを含む）                                                                                                                                                                                                                                           |
+| `POST /extensions/admin`          | 管理者 | `.ugex`（`application/octet-stream`）をインストール。201 で適合性テストの結果も返す。失敗は `code`（`INVALID_ARCHIVE` / `INTEGRITY` / `ALREADY_INSTALLED` / `TYPE_CONFLICT` / `INCOMPATIBLE_SDK` / `CONFORMANCE_FAILED`（`details` に結果）/ `CONFORMANCE_TIMEOUT` / `LOAD_FAILED` / `TOO_LARGE`） |
+| `PATCH /extensions/admin`         | 管理者 | `{ id, enabled }` で有効・無効を切り替える                                                                                                                                                                                                                                                         |
+
+置いた・アップロードしたコードはサーバーでそのまま実行される（署名・サンドボックスは今後）。管理者は信頼できる人だけにする。
 
 ## 🔌 リアルタイム通信 (WebSockets)
 
@@ -112,7 +125,7 @@ Socket.io の接続には `auth.token` にログインで得た JWT が必要で
 - **gRPC ボット（`WaitForTurn`）へ流す局面はボット視点でマスク済み**: `botFactory.ts` の `encodeBotTurn` が `state_json` を `engine.getMaskedState(botId)` から作る（他のプレイヤーへの配信と同じ条件。観測テンソル・合法手はマスク前の状態から計算）。呼び出し元がボットのオーナーかの確認は未実装（TODO）。
 - **配信される状態にサーバーシードは含まれない**: `engine.getMaskedState()` が `prngSecret` を取り除く。終局後の開示はリプレイ記録の `finalServerSeed` で行う。
 - **配信メタのアクションは閲覧者ごとにマスクされる**: `broadcastLocal()` は `engine.getMaskedAction(action, viewerId)` を通してから `state-update` / `state-patch` に同梱する。ルールセットが `maskAction` を持てばそれに従う（本人にはそのまま。`null` なら同梱しない）。
-- **HTTP は `/auth/*` と `/extensions`（ビルド済みの拡張機能の一覧・ファイル。秘密ではなく、ログイン前のゲーム一覧にも使う）以外すべて `requireAuth`**（`/rooms`・`/rooms/:gameType`・`/replays/:gameId` を含む）。例外は部屋一覧の 2 つだけで、`requireAuthOrRlAnonymous` により **`RL_MODE=true` のときだけトークンなしを `anonymous` として通す**（gRPC と同じ規則。`serve.py` のポーリングがログインせずに使う）。無効なトークンは RL_MODE でも 401。
+- **HTTP は `/auth/*` と `/extensions`（ビルド済みの拡張機能の一覧・ファイル。秘密ではなく、ログイン前のゲーム一覧にも使う。`/extensions/admin` は要管理者）以外すべて `requireAuth`**（`/rooms`・`/rooms/:gameType`・`/replays/:gameId` を含む）。例外は部屋一覧の 2 つだけで、`requireAuthOrRlAnonymous` により **`RL_MODE=true` のときだけトークンなしを `anonymous` として通す**（gRPC と同じ規則。`serve.py` のポーリングがログインせずに使う）。無効なトークンは RL_MODE でも 401。
 - **リプレイは終局まで非公開**: `GET /replays/:gameId`（要ログイン）は記録に `finalServerSeed`（終局時の追記でだけ付く）が無ければ 404 を返す。対局中の記録には初期状態（配札・サーバーシード）と全アクションがそのまま入っているため。
 - **配信（write-behind）**: `@socket.io/redis-adapter` により `io.to(room).emit` と `fetchSockets()` はクラスタ全体に効く。状態更新は「自分のソケットへ配信 → 保存（ロック内） → `serverSideEmit("uge:state-changed")`」で、自分のクライアントは保存を待たずに受け取り、他のインスタンスは保存後に通知を受けて自分に接続しているソケット / gRPC ストリームにだけ配り直す。マスク・ハッシュ・差分パッチは配信先ごとではなく targetId（各プレイヤー / SPECTATOR）ごとに 1 回だけ計算する。`dispatchAction` 経由の更新には「その更新を生んだアクション」が同梱される（`state-update` の第 2 引数 `{ action }` / `state-patch` の `action`。`uge:state-changed` にも載せて他インスタンスも同梱できるようにする）。クライアントの効果音・演出用で、部屋の全員に届くのでアクションに秘匿情報を載せないこと。
 - **リプレイ記録は追記ログ**: 完全な履歴は MongoDB の `game_replays` にだけある。`REPLAY_FLUSH_SIZE`（既定 100）手たまるごとに `appendGameRecord()` で追記し、追記できた分はエンジン（＝ Redis のセッション記録）から切り詰めるので、1 手あたりの保存サイズは手数に比例しない。終局時に残りを追記してサーバーシードを開示する。追記はドキュメントの `persistedVersion` で重複排除されるので、古いセッション記録から復元したインスタンスが再送しても記録は壊れない。追記に失敗しても対局は止めず、履歴は次の機会まで保持される。

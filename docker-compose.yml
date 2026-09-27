@@ -11,6 +11,8 @@ services:
       - MONGO_URL=mongodb://mongodb:27017
       # .env（docker compose が自動で読む）の JWT_SECRET を渡す。未設定なら起動しない
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is not set (copy .env.example to .env and set a long random secret)}
+      # 拡張機能をインストールできる管理者（カンマ区切りのユーザー名）
+      - ADMIN_USERS=${ADMIN_USERS:-}
     volumes:
       # ビルド済みの拡張機能（bun run ext:build の出力）。置いたら backend を再起動する
       - ./installed-extensions:/app/installed-extensions:ro
