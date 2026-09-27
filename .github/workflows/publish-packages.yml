@@ -1,0 +1,179 @@
+name: Publish Packages (SDK / Builder)
+
+# SDK（@takumi-mr/uge-sdk）とビルダー（@takumi-mr/uge-extension-builder）を GitHub Packages に公開する。
+#
+# - タグを push すると、そのパッケージを公開する
+#     sdk-v<version>      例: git tag sdk-v0.2.0 && git push origin sdk-v0.2.0
+#     builder-v<version>  例: git tag builder-v0.2.0 && git push origin builder-v0.2.0
+#   タグの版は、ビルドした package.json の version（SDK は SDK_VERSION、ビルダーは BUILDER_VERSION と同じ）と一致していること。
+# - 手動実行（Actions の画面 → Run workflow）: パッケージを選び、dry_run を外すと公開する
+# - SDK・ビルダー・このワークフローを変える PR: 両方を dry-run する（テスト・ビルド・版の確認・npm publish --dry-run）
+#
+# 公開前にそのパッケージのテストを走らせ、同じ版がもう公開されていれば止める（公開した版は上書きできない）。
+# ビルダーは SDK を peer（~<SDK の版>）に持つので、SDK を上げたときは SDK を先に公開する。
+# 認証は Actions の GITHUB_TOKEN（packages: write）。パッケージの設定でこのリポジトリに書き込み権限が要る
+# （Package settings → Manage Actions access。このリポジトリに紐づけて公開したパッケージは既定で持っている）。
+
+on:
+  push:
+    tags:
+      - "sdk-v*"
+      - "builder-v*"
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 公開するパッケージ
+        type: choice
+        options:
+          - sdk
+          - builder
+        required: true
+      dry_run:
+        description: dry-run（公開しない）
+        type: boolean
+        default: true
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "packages/sdk/**"
+      - "packages/extension-builder/**"
+      - ".github/workflows/publish-packages.yml"
+
+# 同じパッケージの公開が重ならないようにする（PR の dry-run は PR ごと）
+concurrency:
+  group: publish-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: sdk
+            name: "@takumi-mr/uge-sdk"
+            dir: packages/sdk
+            build: sdk:build
+          - package: builder
+            name: "@takumi-mr/uge-extension-builder"
+            dir: packages/extension-builder
+            build: builder:build
+
+    steps:
+      # このパッケージを扱うか・dry-run か・タグの版を決める
+      - name: Plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PACKAGE: ${{ inputs.package }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          run=false; dry=true; tag_version=""
+          case "$EVENT" in
+            push)
+              if [[ "$REF_NAME" == "$PACKAGE-v"* ]]; then
+                run=true; dry=false; tag_version="${REF_NAME#"$PACKAGE-v"}"
+              fi ;;
+            workflow_dispatch)
+              if [[ "$INPUT_PACKAGE" == "$PACKAGE" ]]; then
+                run=true; dry="$INPUT_DRY_RUN"
+              fi ;;
+            pull_request)
+              run=true; dry=true ;;
+          esac
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "dry=$dry" >> "$GITHUB_OUTPUT"
+          echo "tag_version=$tag_version" >> "$GITHUB_OUTPUT"
+          echo "package=$PACKAGE run=$run dry_run=$dry tag_version=$tag_version"
+
+      - name: Checkout code
+        if: steps.plan.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        if: steps.plan.outputs.run == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      # npm publish 用（.npmrc に GitHub Packages と NODE_AUTH_TOKEN の参照を書く）。ビルダーは Node 20.19 以上で動く
+      - name: Setup Node
+        if: steps.plan.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: "@takumi-mr"
+
+      - name: Install Dependencies
+        if: steps.plan.outputs.run == 'true'
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # 公開するパッケージのテスト（公開用のビルドのテストを含む）
+      - name: Test
+        if: steps.plan.outputs.run == 'true'
+        run: bun test ${{ matrix.dir }}
+
+      - name: Build
+        if: steps.plan.outputs.run == 'true'
+        run: bun run ${{ matrix.build }}
+
+      # タグの版とビルドした版が一致すること、その版がまだ公開されていないこと
+      - name: Check version
+        id: version
+        if: steps.plan.outputs.run == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAME: ${{ matrix.name }}
+          DIR: ${{ matrix.dir }}
+          TAG_VERSION: ${{ steps.plan.outputs.tag_version }}
+          DRY: ${{ steps.plan.outputs.dry }}
+        run: |
+          version=$(node -p "require('./$DIR/dist/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "$NAME@$version"
+          if [[ -n "$TAG_VERSION" && "$TAG_VERSION" != "$version" ]]; then
+            echo "::error::The tag version ($TAG_VERSION) differs from the built package ($version)"
+            exit 1
+          fi
+          if npm view "$NAME@$version" version > /dev/null 2>&1; then
+            if [[ "$DRY" == "true" ]]; then
+              echo "::notice::$NAME@$version is already published (dry-run: bump the version before publishing)"
+            else
+              echo "::error::$NAME@$version is already published; bump the version"
+              exit 1
+            fi
+          fi
+
+      - name: Publish
+        if: steps.plan.outputs.run == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIR: ${{ matrix.dir }}
+          DRY: ${{ steps.plan.outputs.dry }}
+        run: |
+          if [[ "$DRY" == "true" ]]; then
+            npm publish "./$DIR/dist" --dry-run
+          else
+            npm publish "./$DIR/dist"
+          fi
+
+      - name: Summary
+        if: steps.plan.outputs.run == 'true'
+        env:
+          NAME: ${{ matrix.name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DRY: ${{ steps.plan.outputs.dry }}
+        run: |
+          if [[ "$DRY" == "true" ]]; then
+            echo "🧪 dry-run: $NAME@$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "📦 published: $NAME@$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          fi

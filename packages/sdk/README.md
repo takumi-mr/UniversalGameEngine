@@ -113,11 +113,10 @@ export default defineGame({
 - `exports` は `SDK_PUBLIC_ENTRIES`（`extension/bundle.ts` の `SHARED_MODULE_IDS` のうち SDK のもの＝ホストが共有モジュールとして提供するエントリ）だけです。それ以外を import したバンドルはホストで動かないので、外からは import できないようにしています。
 - 作者は `@takumi-mr/uge-sdk/...` から import し、ビルダーが共有モジュールの ID（`@engine/sdk/...`）に書き換えます（`toSharedModuleId`）。どちらの名前で書いたバンドルも同じホストで動きます。
 - **バージョン**: `package.json` の `version` と `SDK_VERSION` は一致させます（テストで確認）。公開した版は作者との互換性の約束です（ホストは `isSdkCompatible` で「メジャーが同じで、ホストの方が新しいか同じ」バンドルだけを読みます。0.x の間はマイナーまで同じ）。新しい SDK は、その SDK を持つホストを配備してから公開します。
-- 公開（手作業。自動化は今後）:
-  ```bash
-  bun run sdk:build
-  npm publish ./packages/sdk/dist   # ~/.npmrc に //npm.pkg.github.com/:_authToken=<write:packages のトークン>
-  ```
+- 公開は GitHub Actions（`.github/workflows/publish-packages.yml`）: `package.json` の `version` と `SDK_VERSION` を上げて main にマージし、
+  `git tag sdk-v<version> && git push origin sdk-v<version>`。テスト → ビルド → タグと版の一致・未公開の確認 → `npm publish` を行う。
+  Actions の画面から手動実行（dry-run も可）でき、SDK を変える PR では dry-run が走る。
+  手元から公開するなら `bun run sdk:build && npm publish ./packages/sdk/dist`（`~/.npmrc` に `write:packages` のトークン）。
 - 作者向けの説明は `README.npm.md`（公開パッケージの README になる）。ライセンスは `LICENSE`（MIT、SDK だけ）。
 
 ## 依存のルール

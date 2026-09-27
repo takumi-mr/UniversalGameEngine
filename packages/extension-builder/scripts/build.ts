@@ -102,7 +102,7 @@ export async function buildBuilder(
     description: pkg.description,
     license: "MIT",
     type: "module",
-    bin: { "uge-ext": "./cli.js" },
+    bin: { "uge-ext": "cli.js" },
     engines: { node: ">=20.19.0" },
     dependencies,
     // vue: 盤面（.vue）のコンパイルに作者の vue を使う。SDK: 作者のプロジェクトの型と、manifest に書く SDK の版
