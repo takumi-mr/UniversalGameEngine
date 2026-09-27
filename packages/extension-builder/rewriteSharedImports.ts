@@ -12,7 +12,12 @@
 // 書き換えるのはビルダー（rolldown）が出力した正規化済みの import 文なので、文の形は限られている。
 import { builtinModules } from "node:module";
 import { init, parse } from "es-module-lexer";
-import { SHARED_MODULES_GLOBAL, isSharedModuleId } from "@engine/sdk/extension/bundle";
+import {
+  SDK_PACKAGE_NAME,
+  SHARED_MODULES_GLOBAL,
+  isSharedModuleId,
+  toSharedModuleId,
+} from "@engine/sdk/extension/bundle";
 
 const registry = `globalThis.${SHARED_MODULES_GLOBAL}`;
 const IDENT = /^[A-Za-z_$][\w$]*$/;
@@ -103,17 +108,19 @@ export async function rewriteSharedImports(
   imports.forEach((imp, index) => {
     // import.meta
     if (imp.d === -2) return;
-    const specifier = imp.n;
-    if (specifier === undefined) {
+    const written = imp.n;
+    if (written === undefined) {
       if (imp.d > -1) return; // import(変数) はバンドル内の遅延チャンクではありえないが、書き換えずに残す
       throw new Error(`${fileName}: import without a static specifier`);
     }
-    if (specifier.startsWith("./") || specifier.startsWith("../")) return;
-    if (options.allowNodeBuiltins && isNodeBuiltin(specifier)) return;
+    if (written.startsWith("./") || written.startsWith("../")) return;
+    if (options.allowNodeBuiltins && isNodeBuiltin(written)) return;
+    // 公開名の SDK（@takumi-mr/uge-sdk/...）はワークスペースの名前（@engine/sdk/...）の共有モジュールとして受け取る
+    const specifier = toSharedModuleId(written);
     if (!isSharedModuleId(specifier)) {
       throw new Error(
-        `${fileName}: "${specifier}" is neither bundled nor provided by the host. ` +
-          `Import the SDK from its public entries (@engine/sdk, @engine/sdk/ui, ...) and bundle other packages.`,
+        `${fileName}: "${written}" is neither bundled nor provided by the host. ` +
+          `Import the SDK from its public entries (${SDK_PACKAGE_NAME}, ${SDK_PACKAGE_NAME}/ui, ...) and bundle other packages.`,
       );
     }
     shared.add(specifier);

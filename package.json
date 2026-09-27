@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "format": "bun x prettier --write .",
     "type-check": "vue-tsc --noEmit",
-    "ext:build": "bun packages/extension-builder/cli.ts build"
+    "ext:build": "bun packages/extension-builder/cli.ts build",
+    "sdk:build": "bun run --cwd packages/sdk build"
   },
   "simple-git-hooks": {
     "pre-commit": "bun x lint-staged"

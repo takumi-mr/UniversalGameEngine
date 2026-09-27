@@ -60,6 +60,20 @@ describe("rewriteSharedImports", () => {
     await expect(rewriteSharedImports(`import x from "assert";`, "x.js")).rejects.toThrow("assert");
   });
 
+  it("公開名の SDK（@takumi-mr/uge-sdk）はワークスペースの名前の共有モジュールとして受け取る", async () => {
+    const src = `import { requireRng } from "@takumi-mr/uge-sdk";
+import { vueBoard } from "@takumi-mr/uge-sdk/ui/GameUI";
+`;
+    const { code, shared } = await rewriteSharedImports(src, "x.js");
+    expect(shared).toEqual(["@engine/sdk", "@engine/sdk/ui/GameUI"]);
+    expect(code).toContain('import("@engine/sdk")');
+    expect(code).toContain('import("@engine/sdk/ui/GameUI")');
+    // 公開していないファイルは公開名でも断る
+    await expect(
+      rewriteSharedImports(`import { x } from "@takumi-mr/uge-sdk/GameRules";`, "x.js"),
+    ).rejects.toThrow("@takumi-mr/uge-sdk/GameRules");
+  });
+
   it("サーバー向けでは Node の組み込みを残す", async () => {
     const src = `import assert from "assert";\nimport { readFile } from "node:fs";\n`;
     const { code } = await rewriteSharedImports(src, "x.js", { allowNodeBuiltins: true });

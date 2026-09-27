@@ -17,7 +17,12 @@ import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { BUNDLE_FORMAT, SDK_VERSION, type ExtensionManifest } from "@engine/sdk/extension/bundle";
+import {
+  BUNDLE_FORMAT,
+  SDK_PACKAGE_NAME,
+  SDK_VERSION,
+  type ExtensionManifest,
+} from "@engine/sdk/extension/bundle";
 import { extensionsFromEntry } from "@engine/extension-host/bundle";
 import { coreSharedModules, installSharedModules } from "@engine/extension-host/sharedModules";
 import { rewriteSharedImports } from "@engine/extension-builder/rewriteSharedImports";
@@ -96,7 +101,9 @@ export async function buildExtension(
   // rewriteSharedImports がエラーにする（バンドルに SDK の複製やホストの実装を入れないため）。
   // 他の拡張機能（@engine/ext-*）は普通のライブラリとしてバンドルに含める
   const isExternal = (source: string) =>
-    /^@engine\/(sdk|shared|backend|extension-host|extension-builder)(\/|$)/.test(source);
+    /^@engine\/(sdk|shared|backend|extension-host|extension-builder)(\/|$)/.test(source) ||
+    source === SDK_PACKAGE_NAME ||
+    source.startsWith(`${SDK_PACKAGE_NAME}/`);
   const isSharedLibrary = (source: string) =>
     ["vue", "vue-i18n", "vuetify", "three", "zod"].includes(source);
 

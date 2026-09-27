@@ -61,6 +61,30 @@ export function isSharedModuleId(id: string): id is SharedModuleId {
   return SHARED_MODULE_SET.has(id);
 }
 
+/**
+ * SDK の公開名（GitHub Packages の npm レジストリ）。ワークスペースの中では @engine/sdk だが、
+ * リポジトリの外の作者はこの名前でインストールして import する。ビルダーは {@link toSharedModuleId} で
+ * 共有モジュールの ID（@engine/sdk/...）に直すので、どちらの名前で書いたバンドルも同じホストで動く
+ */
+export const SDK_PACKAGE_NAME = "@takumi-mr/uge-sdk";
+
+/** ワークスペースの中の SDK の名前（共有モジュールの ID に使う） */
+export const SDK_WORKSPACE_NAME = "@engine/sdk";
+
+/** import の指定子を共有モジュールの ID に直す（公開名の SDK → @engine/sdk）。SDK 以外はそのまま */
+export function toSharedModuleId(specifier: string): string {
+  if (specifier === SDK_PACKAGE_NAME) return SDK_WORKSPACE_NAME;
+  if (specifier.startsWith(`${SDK_PACKAGE_NAME}/`)) {
+    return SDK_WORKSPACE_NAME + specifier.slice(SDK_PACKAGE_NAME.length);
+  }
+  return specifier;
+}
+
+/** SDK の公開しているエントリ（パッケージ内のパス。"" はルート）。公開用の package.json の exports の元 */
+export const SDK_PUBLIC_ENTRIES: readonly string[] = SHARED_MODULE_IDS.filter(
+  (id) => id === SDK_WORKSPACE_NAME || id.startsWith(`${SDK_WORKSPACE_NAME}/`),
+).map((id) => id.slice(SDK_WORKSPACE_NAME.length + 1));
+
 /** バンドルに入っているゲーム（manifest に載せ、読み込んだエントリの中身と照合する） */
 export interface ManifestGame {
   type: string;

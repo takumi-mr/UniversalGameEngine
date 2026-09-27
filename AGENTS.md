@@ -37,6 +37,7 @@ task ml:serve                       # 学習済みモデルを実対局の「gRP
 task ml:test                        # apps/ml の単体テスト（pytest、サーバー不要）
 
 bun run ext:build extensions/<name> --pack   # 拡張機能をバンドル + .ugex にする（.ugex を管理画面からアップロードするとゲームが増える）
+bun run sdk:build                   # SDK を公開用のパッケージ @takumi-mr/uge-sdk（GitHub Packages）にする → packages/sdk/dist/
 bun run test                        # bun:test（packages/・apps/backend・extensions/）。パッケージ内で `bun test <pattern>` も可
 bun run test:frontend               # vitest（apps/frontend: jsdom + @vue/test-utils）。`cd apps/frontend && bun run test:watch` で watch
 bun run lint                        # eslint（error 0・warning 0 が基準。`any` は使わず、型を消す境界では `as unknown as X` と理由コメント）
@@ -70,6 +71,8 @@ applyWinResult?, getTimeoutAction?              // 任意
 - 乱数は `IGameRNG` 経由のみ。**エンジンは常に RNG を渡す**（シード未指定でも自動生成し `prngConfig` / `prngSecret` に記録するので、あらゆる対局が再現可能）。ルールセットでは `requireRng(rng)`（`@engine/sdk`）で受け取り、`Math.random` へのフォールバックは書かない — `packages/shared/__tests__/conformance/determinism.test.ts` がインストール済みの全ゲームで `Math.random` 呼び出しを検出して落とす。ルールセットを直接呼ぶテストでは `testing/withTestRng.ts` でラップする。ID 生成も乱数に頼らない（`nextBlockId` のように既存キーから決定論的に採番する）。
 
 ### ビルド済みの拡張機能（バンドル）
+
+SDK はリポジトリの外の作者には **`@takumi-mr/uge-sdk`**（GitHub Packages、MIT。`bun run sdk:build` → `packages/sdk/dist/`）として配る。ワークスペースの中の名前は `@engine/sdk` のまま。公開エントリは `SDK_PUBLIC_ENTRIES`（`SHARED_MODULE_IDS` の SDK 分）だけで、ビルダーは公開名の import を `@engine/sdk/...` に直す（`toSharedModuleId`）。**SDK に公開エントリを足す・契約を変えるときは `package.json` の version と `SDK_VERSION` を一緒に上げる**（0.x はマイナーが破壊的変更）。詳細は [packages/sdk/README.md](./packages/sdk/README.md) の「配布」。
 
 ゲームはワークスペースの組み込み（`installed.ts`）に加えて、**ビルド済みのバンドルを実行時に足せる**（[packages/extension-builder/README.md](./packages/extension-builder/README.md)）。
 

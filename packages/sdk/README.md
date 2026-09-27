@@ -9,8 +9,8 @@
 ルール・画面・効果音をまとめた拡張機能の雛形は [`templates/game-extension/`](./templates/game-extension/README.md) にあります。新しいゲームはここをコピーして始めます。
 既存のゲームはすべて拡張機能として [`extensions/`](../../extensions/README.md) にあります。
 
-> 位置づけ: ゲームエンジンとゲーム定義を切り離すための第一歩。現在はワークスペース内パッケージ（`workspace:*`）で、
-> npm 公開などの配布形式は未定です。配布形式が決まるまでは `private: true` のままにしています。
+> ワークスペースの中では `@engine/sdk`（`workspace:*`、TypeScript のソースのまま）として使い、リポジトリの外の作者には
+> **`@takumi-mr/uge-sdk`**（GitHub Packages、MIT）として配ります。下の「配布」を参照してください。
 
 ## 公開しているもの
 
@@ -102,6 +102,21 @@ export default defineGame({
 - `actionSchema` を書く（`playerId` / `timestamp` は含めない）。`getLegalActions` の全手がスキーマを通ること。
 - 着席・開始・離席・時間切れはエンジンの組み込みアクション（`BuiltinAction`）が扱う。
 - 状態・アクションの形や遷移を変えたら `version` のメジャーを上げる（記録済みの部屋・リプレイは、その版を読み込んでいるホストでだけ復元・再生される。拡張機能の更新では古い版がホストに残る）。
+
+## 配布（`@takumi-mr/uge-sdk`）
+
+`bun run sdk:build` で `packages/sdk/dist/` に公開用のパッケージを作ります（`scripts/build.ts`）。
+
+- `tsc`（`tsconfig.build.json`）で `.js` と `.d.ts` を出し、パッケージ内の import（`@engine/sdk/...`）を相対パスに書き換えます。テスト・雛形・スクリプトは含めません。
+- `exports` は `SDK_PUBLIC_ENTRIES`（`extension/bundle.ts` の `SHARED_MODULE_IDS` のうち SDK のもの＝ホストが共有モジュールとして提供するエントリ）だけです。それ以外を import したバンドルはホストで動かないので、外からは import できないようにしています。
+- 作者は `@takumi-mr/uge-sdk/...` から import し、ビルダーが共有モジュールの ID（`@engine/sdk/...`）に書き換えます（`toSharedModuleId`）。どちらの名前で書いたバンドルも同じホストで動きます。
+- **バージョン**: `package.json` の `version` と `SDK_VERSION` は一致させます（テストで確認）。公開した版は作者との互換性の約束です（ホストは `isSdkCompatible` で「メジャーが同じで、ホストの方が新しいか同じ」バンドルだけを読みます。0.x の間はマイナーまで同じ）。新しい SDK は、その SDK を持つホストを配備してから公開します。
+- 公開（手作業。自動化は今後）:
+  ```bash
+  bun run sdk:build
+  npm publish ./packages/sdk/dist   # ~/.npmrc に //npm.pkg.github.com/:_authToken=<write:packages のトークン>
+  ```
+- 作者向けの説明は `README.npm.md`（公開パッケージの README になる）。ライセンスは `LICENSE`（MIT、SDK だけ）。
 
 ## 依存のルール
 
