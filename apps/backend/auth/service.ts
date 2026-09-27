@@ -14,13 +14,21 @@ import {
 } from "@engine/backend/auth/password";
 import { signUserToken } from "@engine/backend/auth/token";
 import { isAdmin } from "@engine/backend/auth/middleware";
+import {
+  isGuestUserId,
+  newGuestUserId,
+  normalizeDisplayName,
+  type DisplayNameError,
+} from "@engine/backend/auth/guest";
 import type { UserGameRating, UserRecord } from "@engine/backend/auth/types";
 
 export type AuthErrorCode =
   | UsernameError
   | PasswordError
+  | DisplayNameError
   | "USERNAME_TAKEN"
-  | "INVALID_CREDENTIALS";
+  | "INVALID_CREDENTIALS"
+  | "FORBIDDEN";
 
 /** クライアントに返す HTTP ステータスと機械可読なコード */
 export class AuthError extends Error {
@@ -38,6 +46,7 @@ export class AuthError extends Error {
 export interface AuthSession {
   token: string;
   userId: string;
+  displayName?: string;
 }
 
 /** 認証手段を問わず、ユーザーに対してトークンを発行する */
@@ -91,16 +100,78 @@ export async function loginWithPassword(
   return issueSession(user);
 }
 
+/** ゲスト（匿名）アカウントとしてログインし、トークンを発行する */
+export async function loginAsGuest(rawDisplayName?: unknown): Promise<AuthSession> {
+  let name = "Guest";
+  if (rawDisplayName !== undefined && rawDisplayName !== null && rawDisplayName !== "") {
+    const normalized = normalizeDisplayName(rawDisplayName);
+    if (!normalized) {
+      throw new AuthError(
+        "DISPLAY_NAME_INVALID",
+        400,
+        "Display name must be 1-20 characters without control characters",
+      );
+    }
+    name = normalized;
+  }
+  const guestId = newGuestUserId();
+  const token = signUserToken(guestId, { displayName: name });
+  return {
+    token,
+    userId: guestId,
+    displayName: name,
+  };
+}
+
+/** ゲストの表示名を変更し、新しいトークンを返す */
+export async function updateGuestDisplayName(
+  userId: string,
+  rawDisplayName: unknown,
+): Promise<AuthSession> {
+  if (!isGuestUserId(userId)) {
+    throw new AuthError("FORBIDDEN", 403, "Only guest accounts can change display name this way");
+  }
+  const normalized = normalizeDisplayName(rawDisplayName);
+  if (!normalized) {
+    throw new AuthError(
+      "DISPLAY_NAME_INVALID",
+      400,
+      "Display name must be 1-20 characters without control characters",
+    );
+  }
+  const token = signUserToken(userId, { displayName: normalized });
+  return {
+    token,
+    userId,
+    displayName: normalized,
+  };
+}
+
 export interface UserProfile {
   userId: string;
+  displayName?: string;
   createdAt: string;
   /** 管理者か（拡張機能の管理画面を出すかの判断に使う。権限の判定はサーバーが API ごとに行う） */
   isAdmin: boolean;
+  isGuest?: boolean;
   ratings?: Record<string, UserGameRating>;
 }
 
 /** トークンの userId（ユーザー名）から公開してよいプロフィールを返す */
-export async function getProfile(userId: string): Promise<UserProfile | null> {
+export async function getProfile(
+  userId: string,
+  displayName?: string,
+): Promise<UserProfile | null> {
+  if (isGuestUserId(userId)) {
+    return {
+      userId,
+      displayName,
+      createdAt: new Date().toISOString(),
+      isAdmin: false,
+      isGuest: true,
+      ratings: {},
+    };
+  }
   const user = await userRepo.findByUsername(userId);
   return user
     ? {

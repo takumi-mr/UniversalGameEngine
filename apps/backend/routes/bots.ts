@@ -10,7 +10,7 @@
 //   DELETE /bots/:id
 // エラーは { error, code }（code は BotErrorCode）
 import { Router, type Request, type Response } from "express";
-import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
+import { authedUserId, requireAuth, requireRegistered } from "@engine/backend/auth/middleware";
 import {
   BotError,
   botPlayableGameTypes,
@@ -56,27 +56,30 @@ router.get("/mine", async (_req, res) => {
   await handle(res, async () => ({ bots: await listMyBots(authedUserId(res)) }));
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requireRegistered, async (req, res) => {
   const { name, gameTypes, visibility } = body(req);
   await handle(res, () => registerBot(authedUserId(res), { name, gameTypes, visibility }), 201);
 });
 
-router.patch("/:id", async (req, res) => {
+const paramId = (req: Request): string =>
+  Array.isArray(req.params.id) ? req.params.id[0]! : (req.params.id as string);
+
+router.patch("/:id", requireRegistered, async (req, res) => {
   const { name, gameTypes, visibility } = body(req);
   await handle(res, () =>
-    updateBot(authedUserId(res), req.params.id, { name, gameTypes, visibility }),
+    updateBot(authedUserId(res), paramId(req), { name, gameTypes, visibility }),
   );
 });
 
-router.post("/:id/token", async (req, res) => {
+router.post("/:id/token", requireRegistered, async (req, res) => {
   await handle(res, async () => ({
-    token: await rotateBotToken(authedUserId(res), req.params.id),
+    token: await rotateBotToken(authedUserId(res), paramId(req)),
   }));
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireRegistered, async (req, res) => {
   await handle(res, async () => {
-    await deleteBot(authedUserId(res), req.params.id);
+    await deleteBot(authedUserId(res), paramId(req));
     return { success: true };
   });
 });

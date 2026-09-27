@@ -1,7 +1,7 @@
 import { Server } from "socket.io";
 import { randomUUID } from "crypto";
 import { isClusterMode } from "@engine/backend/config";
-import { verifyUserToken } from "@engine/backend/auth/token";
+import { verifyUserTokenClaims } from "@engine/backend/auth/token";
 import {
   sessions,
   createSession,
@@ -66,13 +66,16 @@ export const setupSocketIO = (io: Server) => {
       return next(new Error("Authentication error"));
     }
 
-    const userId = typeof token === "string" ? verifyUserToken(token) : null;
-    if (!userId) {
+    const claims = typeof token === "string" ? verifyUserTokenClaims(token) : null;
+    if (!claims) {
       console.error(`[Socket Middleware] Invalid token for ${socket.id}`);
       return next(new Error("Invalid token"));
     }
-    socket.data.userId = userId;
-    console.log(`[Socket Middleware] Authentication SUCCESS for ${socket.id}, User: ${userId}`);
+    socket.data.userId = claims.userId;
+    socket.data.displayName = claims.displayName;
+    console.log(
+      `[Socket Middleware] Authentication SUCCESS for ${socket.id}, User: ${claims.userId}`,
+    );
     next();
   });
 
@@ -316,7 +319,13 @@ export const setupSocketIO = (io: Server) => {
       const session = await ensureSession(gameId);
       if (!session) return;
       // 判定・配信範囲は gRPC SendChat と共通（chat.ts）
-      await deliverChat(io, gameId, session, { userId, message, channel, recipientId });
+      await deliverChat(io, gameId, session, {
+        userId,
+        displayName: socket.data.displayName,
+        message,
+        channel,
+        recipientId,
+      });
     });
 
     // 着手アクションの受信

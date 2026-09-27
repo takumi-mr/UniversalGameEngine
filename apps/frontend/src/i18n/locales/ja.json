@@ -34,6 +34,7 @@
     "join_as_player": "プレイヤーとして参加",
     "join_as_spectator": "観戦者として参加",
     "cancel": "キャンセル",
+    "save": "保存",
     "create": "作成する",
     "sound": {
       "title": "サウンド",
@@ -60,12 +61,19 @@
   "auth": {
     "login_tab": "ログイン",
     "register_tab": "アカウント登録",
+    "guest_tab": "ゲスト",
     "password": "パスワード",
     "password_confirm": "パスワード（確認）",
     "username_hint": "英数字とアンダースコア 3〜20 文字",
     "password_hint": "8 文字以上",
+    "display_name": "表示名（ニックネーム）",
+    "display_name_hint": "最大 20 文字（未入力時は「Guest」）",
+    "guest_notice": "ゲストプレイはレーティング計算の対象外（カジュアル対戦）となります。",
     "login_button": "ログイン",
     "register_button": "アカウントを作成",
+    "guest_button": "ゲストとして開始",
+    "change_display_name": "表示名を変更",
+    "guest_badge": "ゲスト",
     "errors": {
       "USERNAME_INVALID": "ユーザー名は英数字とアンダースコア 3〜20 文字で入力してください。",
       "USERNAME_RESERVED": "そのユーザー名は使用できません。",
@@ -74,6 +82,8 @@
       "PASSWORD_TOO_LONG": "パスワードが長すぎます。",
       "PASSWORD_MISMATCH": "パスワードが一致しません。",
       "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。",
+      "DISPLAY_NAME_INVALID": "表示名は制御文字を除く 1〜20 文字で入力してください。",
+      "GUEST_NOT_ALLOWED": "この機能を利用するにはアカウント登録が必要です。",
       "RATE_LIMITED": "試行回数が多すぎます。しばらく待ってからやり直してください。",
       "NETWORK": "サーバーに接続できませんでした。",
       "UNKNOWN": "エラーが発生しました。もう一度お試しください。"

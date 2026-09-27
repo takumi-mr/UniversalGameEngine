@@ -7,6 +7,7 @@ import { streamManager } from "@engine/backend/network/StreamManager";
 
 export interface ChatPayload {
   userId: string;
+  displayName?: string;
   message: string;
   channel: "public" | "private";
   /** private で特定の個人に送るときの宛先。未指定 / "all" ならプレイヤー全員 */
@@ -16,6 +17,7 @@ export interface ChatPayload {
 
 export interface ChatInput {
   userId: string;
+  displayName?: string;
   message: unknown;
   channel?: unknown;
   recipientId?: unknown;
@@ -40,7 +42,7 @@ export async function deliverChat(
   session: GameSession,
   input: ChatInput,
 ): Promise<boolean> {
-  const { userId, message } = input;
+  const { userId, displayName, message } = input;
   if (!message || typeof message !== "string") return false;
   const channel: ChatPayload["channel"] = input.channel === "private" ? "private" : "public";
   const recipientId =
@@ -50,6 +52,7 @@ export async function deliverChat(
 
   const chatPayload: ChatPayload = {
     userId,
+    ...(displayName ? { displayName } : {}),
     message,
     channel,
     recipientId,

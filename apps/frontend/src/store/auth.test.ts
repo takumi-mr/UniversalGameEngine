@@ -101,4 +101,60 @@ describe("useAuthStore", () => {
     const store = useAuthStore();
     expect(store.isLoggedIn).toBe(true);
   });
+
+  it("loginAsGuest は /auth/guest にリクエストを送り、ゲスト状態と表示名を保持する", async () => {
+    const fetchMock = mockFetch(201, {
+      token: "guest-tok",
+      userId: "guest_1234567890ab",
+      displayName: "GuestNinja",
+    });
+    const store = useAuthStore();
+    await store.loginAsGuest("GuestNinja");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/auth/guest`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ displayName: "GuestNinja" }),
+      }),
+    );
+    expect(store.isLoggedIn).toBe(true);
+    expect(store.isGuest).toBe(true);
+    expect(store.username).toBe("guest_1234567890ab");
+    expect(store.displayName).toBe("GuestNinja");
+    expect(store.effectiveDisplayName).toBe("GuestNinja");
+    expect(localStorage.getItem("game_display_name")).toBe("GuestNinja");
+    expect(localStorage.getItem("game_is_guest")).toBe("true");
+  });
+
+  it("updateDisplayName は /auth/guest に PATCH を送り、表示名と新トークンを更新する", async () => {
+    mockFetch(201, {
+      token: "guest-tok-1",
+      userId: "guest_1234567890ab",
+      displayName: "GuestOld",
+    });
+    const store = useAuthStore();
+    await store.loginAsGuest("GuestOld");
+
+    const patchMock = mockFetch(200, {
+      token: "guest-tok-2",
+      userId: "guest_1234567890ab",
+      displayName: "GuestNew",
+    });
+    await store.updateDisplayName("GuestNew");
+
+    expect(patchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/auth/guest`,
+      expect.objectContaining({
+        method: "PATCH",
+        headers: expect.objectContaining({
+          Authorization: "Bearer guest-tok-1",
+        }),
+        body: JSON.stringify({ displayName: "GuestNew" }),
+      }),
+    );
+    expect(store.displayName).toBe("GuestNew");
+    expect(store.token).toBe("guest-tok-2");
+    expect(localStorage.getItem("game_display_name")).toBe("GuestNew");
+  });
 });

@@ -97,7 +97,7 @@
         <div class="sidebar-title">Players</div>
         <div v-for="[role, id] in playerEntries" :key="role" class="player-row">
           <span class="player-role">{{ role }}</span>
-          <span class="player-id">{{ id ?? "waiting..." }}</span>
+          <span class="player-id">{{ getPlayerName(id) }}</span>
         </div>
       </div>
 
@@ -149,6 +149,7 @@ import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
 import GameBoardHost from "@/components/game/GameBoardHost.vue";
 import { getGameCatalogEntry, hasGameBoard } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
+import { useAuthStore } from "@/store/auth";
 import { API_BASE_URL } from "@/config";
 import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 
@@ -193,14 +194,29 @@ const showSnackbar = ref(false);
 const snackbarMsg = ref("");
 const snackbarColor = ref("info");
 
+const authStore = useAuthStore();
+const displayNames = ref<Record<string, string>>({});
+
 const chatMessages = ref<
   {
     userId: string;
+    displayName?: string;
     message: string;
     channel: "public" | "private";
     timestamp: string;
   }[]
 >([]);
+
+const getPlayerName = (id: string | null): string => {
+  if (!id) return "waiting...";
+  if (id === myPlayerId.value && authStore.displayName) {
+    return authStore.displayName;
+  }
+  if (displayNames.value[id]) {
+    return displayNames.value[id];
+  }
+  return id;
+};
 
 // 盤面は拡張機能の画面定義（ui.board）から GameBoardHost が読み込む
 const hasBoard = computed(() => hasGameBoard(props.gameType));
@@ -275,8 +291,17 @@ onMounted(() => {
     }
   };
 
+  client.onMetadataUpdate = (meta) => {
+    if (meta.displayNames) {
+      displayNames.value = { ...displayNames.value, ...meta.displayNames };
+    }
+  };
+
   client.onChatMessage = (chat) => {
     chatMessages.value.push(chat);
+    if (chat.userId && chat.displayName) {
+      displayNames.value[chat.userId] = chat.displayName;
+    }
   };
 
   // 部屋を作ったときのルールの版（state-update より先に届く）。盤面はその版のものを出す

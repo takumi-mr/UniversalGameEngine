@@ -96,4 +96,39 @@ describe("Login", () => {
     );
     expect(push).not.toHaveBeenCalled();
   });
+
+  it("ゲストタブでは表示名を入力して送信し、成功したら /selection へ", async () => {
+    const wrapper = mountLogin();
+    const store = useAuthStore();
+    const loginAsGuest = vi.spyOn(store, "loginAsGuest").mockResolvedValue();
+
+    await wrapper.find('[data-testid="tab-guest"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="guest-display-name"]').exists()).toBe(true);
+    await setInput(wrapper, "guest-display-name", "GuestHero");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(loginAsGuest).toHaveBeenCalledWith("GuestHero");
+    expect(push).toHaveBeenCalledWith("/selection");
+  });
+
+  it("ゲストタブで表示名エラーが発生した場合はエラーメッセージを表示する", async () => {
+    const wrapper = mountLogin();
+    const store = useAuthStore();
+    vi.spyOn(store, "loginAsGuest").mockRejectedValue(new AuthError("DISPLAY_NAME_INVALID"));
+
+    await wrapper.find('[data-testid="tab-guest"]').trigger("click");
+    await flushPromises();
+
+    await setInput(wrapper, "guest-display-name", "bad\u0000name");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="error"]').text()).toContain(
+      "Display name must be 1-20 characters",
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
 });

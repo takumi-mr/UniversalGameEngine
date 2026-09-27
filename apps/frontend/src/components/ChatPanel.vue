@@ -38,7 +38,7 @@
         :class="['message-row', msg.channel, { 'is-me': msg.userId === myPlayerId }]"
       >
         <div class="message-meta">
-          <span class="message-user">{{ msg.userId }}</span>
+          <span class="message-user">{{ msg.displayName || msg.userId }}</span>
           <span v-if="msg.recipientId && msg.recipientId !== 'all'" class="message-to">
             ➔ {{ msg.recipientId }}
           </span>
@@ -83,6 +83,7 @@ import { ref, onUpdated, nextTick, computed } from "vue";
 
 interface ChatMessage {
   userId: string;
+  displayName?: string;
   message: string;
   channel: "public" | "private";
   recipientId?: string;

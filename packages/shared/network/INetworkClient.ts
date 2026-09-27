@@ -13,6 +13,7 @@ export interface GameMetadata {
   playerCount: number;
   spectatorCount: number;
   activePlayers: string[]; // 接続中のユーザーIDリストなど
+  displayNames?: Record<string, string>;
 }
 
 export interface GameCreateOptions {
@@ -28,6 +29,7 @@ export interface GameCreateOptions {
 
 export interface ChatMessage {
   userId: string;
+  displayName?: string;
   message: string;
   channel: "public" | "private";
   recipientId?: string;

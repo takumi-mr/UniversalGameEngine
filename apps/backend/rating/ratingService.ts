@@ -1,7 +1,7 @@
-// apps/backend/rating/ratingService.ts
 import type { BaseGameState, GameResult } from "@engine/sdk";
 import { userRepo } from "@engine/backend/auth/userStore";
 import type { UserRecord } from "@engine/backend/auth/types";
+import { isGuestUserId } from "@engine/backend/auth/guest";
 import { ratingStrategyRegistry } from "@engine/backend/rating/strategies/registry";
 import type { MatchOutcome, PlayerRatingInput, RatingChange } from "@engine/backend/rating/types";
 
@@ -10,7 +10,12 @@ import type { MatchOutcome, PlayerRatingInput, RatingChange } from "@engine/back
  */
 export function isAnonymous(playerId: string): boolean {
   const lower = playerId.toLowerCase();
-  return lower === "anonymous" || lower.startsWith("anonymous_") || lower.startsWith("guest");
+  return (
+    lower === "anonymous" ||
+    lower.startsWith("anonymous_") ||
+    lower.startsWith("guest") ||
+    isGuestUserId(lower)
+  );
 }
 
 export interface ProcessRatingOptions {
