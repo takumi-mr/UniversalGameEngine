@@ -47,7 +47,7 @@ describe("ビルダーの公開用のビルド", () => {
       name: BUILDER_PACKAGE_NAME,
       version: BUILDER_VERSION,
       license: "MIT",
-      bin: { "uge-ext": "./cli.js" },
+      bin: { "uge-ext": "cli.js" },
       publishConfig: { registry: "https://npm.pkg.github.com" },
     });
     expect(Object.keys(packageJson.dependencies as object).sort()).toEqual(

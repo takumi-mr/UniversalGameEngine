@@ -28,11 +28,10 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 - **manifest の `sdk`** は作者のプロジェクトに入っている `@takumi-mr/uge-sdk` の版です（ワークスペースの中では同梱した `SDK_VERSION`）。
   ビルダーは同梱した SDK でバンドルを確かめるので、それより新しい（互換でない）SDK のプロジェクトは断ります（`sdkVersion.ts`）。
 - バージョンは `package.json` の `version` と `BUILDER_VERSION`（`init.ts`）を一緒に上げます（テストで照合）。
-- 公開（手作業）:
-  ```bash
-  bun run builder:build
-  npm publish ./packages/extension-builder/dist   # ~/.npmrc に //npm.pkg.github.com/:_authToken=<write:packages のトークン>
-  ```
+- 公開は GitHub Actions（`.github/workflows/publish-packages.yml`）: `package.json` の `version` と `BUILDER_VERSION` を上げて main にマージし、
+  `git tag builder-v<version> && git push origin builder-v<version>`。SDK を上げたときは SDK を先に公開する（ビルダーは SDK を peer に持つ）。
+  Actions の画面から手動実行（dry-run も可）でき、ビルダーを変える PR では dry-run が走る。
+  手元から公開するなら `bun run builder:build && npm publish ./packages/extension-builder/dist`。
   作者向けの説明は `README.npm.md`、ライセンスは `LICENSE`（MIT）。
 
 ## バンドルの中身
