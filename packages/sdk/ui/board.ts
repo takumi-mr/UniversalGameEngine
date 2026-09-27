@@ -1,0 +1,82 @@
+// packages/sdk/ui/board.ts
+//
+// ゲーム画面（盤面）とホストの契約。UI フレームワークに依存しない:
+// ホストは要素を 1 つ渡して `mount(el, ctx)` を呼び、props が変わるたびに `update`、画面を閉じるときに `unmount` する。
+// 盤面は `ctx.send` でアクションを返す。Vue で書くなら `defineVueBoard`（`@engine/sdk/ui/vueBoard`）で包む。
+// Three.js・Babylon.js・Unity(WebGL) などは mount の中で canvas を作って直接描けばよい。
+// このファイルは Vue も DOM の実装も import しない（バックエンドからも型として参照できる）。
+import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
+import type { IGameEngine } from "@engine/sdk/GameEngine";
+
+/**
+ * ホスト（対局画面・リプレイ画面）が盤面に渡す props。
+ * mount 時に `ctx.props` で渡し、以後は変わるたびに {@link MountedBoard.update} で渡し直す。
+ */
+export interface GameBoardProps<S extends BaseGameState> {
+  /** 閲覧者視点でマスク済みの状態（Secret は展開済み。`revealed()` で読む） */
+  state: S;
+  /** 自分の ID。観戦者・リプレイでは "SPECTATOR" か未指定 */
+  myPlayerId?: string;
+  /** 部屋 ID（リプレイでは記録 ID か "replay"） */
+  gameId?: string;
+  /** サーバー時刻とのずれ（ms）。サーバー時刻 = Date.now() - clockSkew。締切・リアルタイム系で使う */
+  clockSkew?: number;
+}
+
+/**
+ * ホストが盤面に提供するサービス。
+ * 拡張機能はエンジンの実装（@engine/shared）を import できないので、ローカルでルールを進めるエンジンが要るとき
+ * （クライアント側予測など）はホストに作ってもらう。
+ */
+export interface GameHost {
+  /**
+   * サーバーと同じ仕組みでルールセットを動かすローカルのエンジンを作る。
+   * クライアント側予測（`@engine/sdk/prediction` の PredictiveEngine）に渡す
+   */
+  createLocalEngine<TState extends BaseGameState, TAction extends BaseGameAction>(
+    ruleset: GameRuleset<TState, TAction>,
+    options?: Record<string, unknown>,
+  ): IGameEngine<TState, TAction>;
+}
+
+/** mount に渡す文脈 */
+export interface BoardContext<S extends BaseGameState, A extends BaseGameAction> {
+  /** 最初の props */
+  props: GameBoardProps<S>;
+  /** アクションをサーバーへ送る（リプレイでは何もしない） */
+  send(action: A): void;
+  /** ホストのサービス */
+  host: GameHost;
+  /**
+   * ホストが UI フレームワークごとに渡す統合（キーはフレームワーク名。Vue なら "vue"）。
+   * ホストと同じ i18n・UI ライブラリを使いたい盤面のためのもので、フレームワークを使わない盤面は読まない。
+   * 中身はフレームワーク側の SDK（`defineVueBoard` など）が検査してから使う
+   */
+  integrations: Readonly<Record<string, unknown>>;
+}
+
+/** mount した盤面の操作 */
+export interface MountedBoard<S extends BaseGameState> {
+  /** props が変わった（状態の更新・視点の切り替え） */
+  update(props: GameBoardProps<S>): void;
+  /** 画面を閉じる。作った要素・イベント・WebGL コンテキストなどをすべて片付ける */
+  unmount(): void;
+}
+
+/**
+ * 盤面。`ui.board` から遅延ロードされる。
+ * mount は el の中身を自由に使ってよいが、el の外（document.body など）に置いたものは unmount で必ず外す
+ */
+export interface GameBoard<S extends BaseGameState, A extends BaseGameAction> {
+  mount(el: HTMLElement, ctx: BoardContext<S, A>): MountedBoard<S>;
+}
+
+/** レジストリに入れるときの型を消した盤面 */
+export type AnyGameBoard = GameBoard<BaseGameState, BaseGameAction>;
+
+/** 型推論のためのヘルパー。フレームワークを使わない盤面は `export default defineGameBoard({ mount(el, ctx) {...} })` */
+export function defineGameBoard<S extends BaseGameState, A extends BaseGameAction>(
+  board: GameBoard<S, A>,
+): GameBoard<S, A> {
+  return board;
+}

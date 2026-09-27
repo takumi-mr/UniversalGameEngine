@@ -1,6 +1,6 @@
 // @engine/ext-uno のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { UnoRuleset } from "@engine/ext-uno/rules/UnoRuleset";
 import ja from "@engine/ext-uno/locales/ja.json";
 import en from "@engine/ext-uno/locales/en.json";
@@ -17,7 +17,7 @@ const unoExtension = defineGameExtension({
   rules: "同じ色か同じ数字のカードを出していき、最初に手札がなくなった人の勝ちです。",
   ui: {
     category: "Card Games",
-    component: () => import("@engine/ext-uno/ui/Uno.vue"),
+    board: vueBoard(() => import("@engine/ext-uno/ui/Uno.vue")),
     messages: { ja: ja.uno, en: en.uno },
   },
 });

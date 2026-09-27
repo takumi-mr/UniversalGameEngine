@@ -1,7 +1,7 @@
 // @engine/ext-mahjong のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { booleanOption, oneOfOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { MahjongMatchRuleset } from "@engine/ext-mahjong/rules/MahjongMatchRuleset";
 import { MahjongRuleset } from "@engine/ext-mahjong/rules/MahjongRuleset";
 import ja from "@engine/ext-mahjong/locales/ja.json";
@@ -20,7 +20,7 @@ const mahjongExtension = defineGameExtension({
   createOptions: { akaDora: booleanOption },
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-mahjong/ui/Mahjong.vue"),
+    board: vueBoard(() => import("@engine/ext-mahjong/ui/Mahjong.vue")),
     sound: () => import("@engine/ext-mahjong/ui/sound/mahjong"),
     messages: { ja: ja.mahjong, en: en.mahjong },
   },
@@ -39,7 +39,7 @@ const mahjongMatchExtension = defineGameExtension({
   createOptions: { akaDora: booleanOption, mode: oneOfOption(["TONPU", "HANCHAN"]) },
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-mahjong/ui/MahjongMatch.vue"),
+    board: vueBoard(() => import("@engine/ext-mahjong/ui/MahjongMatch.vue")),
     sound: () => import("@engine/ext-mahjong/ui/sound/mahjongMatch"),
     messages: { ja: ja.mahjong_match, en: en.mahjong_match },
   },

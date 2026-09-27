@@ -1,0 +1,105 @@
+<template>
+  <div class="game-board-host">
+    <div ref="container" class="game-board-mount" />
+    <div v-if="loadError" class="board-error">⚠️ {{ loadError }}</div>
+  </div>
+</template>
+
+<script setup lang="ts">
+// 拡張機能の盤面（@engine/sdk/ui の GameBoard）を載せる枠。
+// 盤面はフレームワーク非依存の mount(el, ctx) で載せ、props が変わるたびに update、外すときに unmount する。
+// Vue の盤面（defineVueBoard）にはこのコンポーネントの appContext を渡すので、ホストの i18n・Vuetify がそのまま使える。
+import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
+import type { AnyGameBoard, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
+import type { VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import { loadGameBoard } from "@/games/registry";
+import { gameHost } from "@/gameHost";
+
+const props = defineProps<{
+  gameType: string;
+  state: BaseGameState;
+  myPlayerId?: string;
+  gameId?: string;
+  clockSkew?: number;
+}>();
+const emit = defineEmits<{ (e: "action", action: BaseGameAction): void }>();
+
+const container = ref<HTMLElement | null>(null);
+const loadError = ref<string | null>(null);
+const vue: VueBoardIntegration = { appContext: getCurrentInstance()!.appContext };
+
+let mounted: MountedBoard<BaseGameState> | null = null;
+// 読み込み中に外された・gameType が変わったときに、古い読み込み結果を載せないための世代
+let generation = 0;
+
+const boardProps = (): GameBoardProps<BaseGameState> => ({
+  state: props.state,
+  myPlayerId: props.myPlayerId,
+  gameId: props.gameId,
+  clockSkew: props.clockSkew,
+});
+
+function unmountBoard() {
+  generation++;
+  try {
+    mounted?.unmount();
+  } finally {
+    mounted = null;
+  }
+}
+
+async function mountBoard() {
+  unmountBoard();
+  loadError.value = null;
+  const gen = generation;
+  const loading = loadGameBoard(props.gameType);
+  if (!loading) return;
+  let board: AnyGameBoard;
+  try {
+    board = await loading;
+  } catch (err) {
+    if (gen === generation) loadError.value = errorText(err);
+    return;
+  }
+  const el = container.value;
+  if (gen !== generation || !el) return;
+  try {
+    mounted = board.mount(el, {
+      props: boardProps(),
+      send: (action) => emit("action", action),
+      host: gameHost,
+      integrations: { vue },
+    });
+  } catch (err) {
+    loadError.value = errorText(err);
+  }
+}
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+onMounted(mountBoard);
+onBeforeUnmount(unmountBoard);
+watch(() => props.gameType, mountBoard);
+watch(
+  () => [props.state, props.myPlayerId, props.gameId, props.clockSkew] as const,
+  () => mounted?.update(boardProps()),
+);
+</script>
+
+<style scoped>
+/* 盤面は今までどおり親（.game-container）の直下にあるように振る舞わせる。
+   mount 先の要素だけは実体の箱にする（canvas を張る盤面が大きさを測れるように） */
+.game-board-host {
+  display: contents;
+}
+.game-board-mount {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.board-error {
+  padding: 12px;
+  color: #ff6b6b;
+}
+</style>

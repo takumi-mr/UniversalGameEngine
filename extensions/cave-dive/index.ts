@@ -1,7 +1,7 @@
 // @engine/ext-cave-dive のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { CaveDiveRuleset } from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
 import ja from "@engine/ext-cave-dive/locales/ja.json";
 import en from "@engine/ext-cave-dive/locales/en.json";
@@ -20,7 +20,7 @@ const caveDiveExtension = defineGameExtension({
   createOptions: { decisionTimeMs: integerOption(0, 10 * 60 * 1000) },
   ui: {
     category: "Card Games",
-    component: () => import("@engine/ext-cave-dive/ui/CaveDive.vue"),
+    board: vueBoard(() => import("@engine/ext-cave-dive/ui/CaveDive.vue")),
     messages: { ja: ja.cave_dive, en: en.cave_dive },
   },
 });

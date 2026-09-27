@@ -1,6 +1,6 @@
 // @engine/ext-high-low のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { HighLowRuleset } from "@engine/ext-high-low/rules/HighLowRuleset";
 import ja from "@engine/ext-high-low/locales/ja.json";
 import en from "@engine/ext-high-low/locales/en.json";
@@ -20,7 +20,7 @@ const highLowExtension = defineGameExtension({
   determinizer: new HighLowDeterminizer(),
   ui: {
     category: "Card Games",
-    component: () => import("@engine/ext-high-low/ui/HighLow.vue"),
+    board: vueBoard(() => import("@engine/ext-high-low/ui/HighLow.vue")),
     messages: { ja: ja.high_low, en: en.high_low },
   },
 });

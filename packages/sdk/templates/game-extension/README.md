@@ -1,11 +1,11 @@
 # ゲーム拡張機能の雛形
 
-ルール（`GameRuleset`）と画面（Vue の盤面コンポーネント・効果音）を 1 つにまとめた、エンジンの拡張機能としてのゲームの雛形です。
+ルール（`GameRuleset`）と画面（盤面・効果音。盤面は Vue で書いて `vueBoard` で包む）を 1 つにまとめた、エンジンの拡張機能としてのゲームの雛形です。
 このディレクトリをコピーして、名前とルールを書き換えれば新しいゲームになります。題材は石取り（Nim）です。
 
 ```
 game-extension/
-├── index.ts       エントリ。defineGameExtension({ ...ゲーム情報, ruleset, ui: { category, component, sound } })
+├── index.ts       エントリ。defineGameExtension({ ...ゲーム情報, ruleset, ui: { category, board: vueBoard(() => import("./Board.vue")), sound } })
 ├── rules.ts       ルール（GameRuleset）と actionSchema（zod）。フロントでもバックエンドでも動く
 ├── rules.test.ts  ルールの単体テスト（bun:test）
 ├── tensorAdapter.ts       強化学習・外部ボット用の状態 ⇄ テンソル変換（任意。tensorAdapter に付ける）
@@ -26,16 +26,18 @@ game-extension/
 画面の見た目はコンポーネントの中で完結させ、ホストの UI ライブラリに頼らないでください。
 
 `index.ts` が `@engine/sdk/ui` ではなく `@engine/sdk/ui/GameUI` から import しているのは、バックエンドがこのファイルを読み込んだときに
-Vue の実行時コード（`useGameSession` など）を引き込まないためです。`component` / `sound` は遅延ロード（`() => import(...)`）なので、
+Vue の実行時コード（`useGameSession` など）を引き込まないためです。`board` / `sound` は遅延ロード（`() => import(...)`）なので、
 バックエンドが実行することはありません。
 
 ## ホストとの約束
 
-- **盤面**: ホストは `state`（閲覧者視点でマスク済み）/ `myPlayerId`（観戦者・リプレイは `"SPECTATOR"`）/ `gameId` / `clockSkew` を渡し、
-  `action` イベントで受け取ったアクションをサーバーへ送ります。
+- **盤面**: 契約はフレームワーク非依存の `GameBoard`（`mount(el, ctx)` → `{ update, unmount }`、`@engine/sdk/ui/board`）です。
+  ホストは `state`（閲覧者視点でマスク済み）/ `myPlayerId`（観戦者・リプレイは `"SPECTATOR"`）/ `gameId` / `clockSkew` を props として渡し、
+  `ctx.send` で受け取ったアクションをサーバーへ送ります。この雛形は Vue で書いて `vueBoard(() => import("./Board.vue"))` で包んでいるので、
+  コンポーネントは props を受け取り `action` イベントを出すだけで済みます（Three.js / Babylon.js / Unity などを直接使うなら `defineGameBoard({ mount })`）。
   「自分は誰か・何ができるか」は `useGameSession(props, emit, Ruleset)` の `isPlayer` / `isMyTurn` / `legalActions` / `can` / `send` を使い、ルール判定を UI に書かないでください。
   `send` は `playerId` を付け、観戦者なら何もしません。
-- **リプレイ**: 同じコンポーネントが観戦者視点で使われます。崩れるなら `ui.replay: false`。
+- **リプレイ**: 同じ盤面が観戦者視点で使われます（`send` は何もしない）。崩れるなら `ui.replay: false`。
 - **効果音**: 開始・自分の手番・勝敗はホストが共通で鳴らします。`sound.ts` にはゲーム固有の音だけを書きます。
 - **ルール**: [extensions/README.md](../../../../extensions/README.md) のベストプラクティス（純粋関数、`requireRng`、`Secret<T>`、`actionSchema`）に従います。
 

@@ -1,6 +1,6 @@
 // @engine/ext-shogi のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { ShogiRuleset } from "@engine/ext-shogi/rules/ShogiRuleset";
 import { ShogiTensorAdapter } from "@engine/ext-shogi/ai/ShogiTensorAdapter";
 import ja from "@engine/ext-shogi/locales/ja.json";
@@ -19,7 +19,7 @@ const shogiExtension = defineGameExtension({
   tensorAdapter: ShogiTensorAdapter,
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-shogi/ui/Shogi.vue"),
+    board: vueBoard(() => import("@engine/ext-shogi/ui/Shogi.vue")),
     messages: { ja: ja.shogi, en: en.shogi },
   },
 });
@@ -38,7 +38,7 @@ const shogi3dExtension = defineGameExtension({
   tensorAdapter: ShogiTensorAdapter,
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-shogi/ui/Shogi3D.vue"),
+    board: vueBoard(() => import("@engine/ext-shogi/ui/Shogi3D.vue")),
     messages: { ja: ja.shogi_3d, en: en.shogi_3d },
   },
 });

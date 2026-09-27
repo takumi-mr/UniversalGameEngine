@@ -1,6 +1,6 @@
 // @engine/ext-tictactoe のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import ja from "@engine/ext-tictactoe/locales/ja.json";
 import en from "@engine/ext-tictactoe/locales/en.json";
@@ -17,7 +17,7 @@ const tictactoeExtension = defineGameExtension({
   rules: "3x3のマス目に○と×を交互に書き、3つ並べたほうが勝ちというシンプルなゲーム。",
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-tictactoe/ui/TicTacToe.vue"),
+    board: vueBoard(() => import("@engine/ext-tictactoe/ui/TicTacToe.vue")),
     messages: { ja: ja.tictactoe, en: en.tictactoe },
   },
 });

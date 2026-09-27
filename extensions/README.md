@@ -12,7 +12,7 @@ extensions/<name>/
 ├── package.json   @engine/ext-<name>。peerDependencies に @engine/sdk とホストの共有依存（vue / vue-i18n / vuetify / three）
 ├── index.ts       defineGameExtension({...}) の配列を default export（ルール + 画面 + 文言 + 作成時オプション + テンソルアダプタ）
 ├── rules/         ルールセット（GameRuleset）とそのテスト（*.test.ts、bun:test）
-├── ui/            盤面コンポーネント・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
+├── ui/            盤面（Vue なら vueBoard で包む。GameBoard の mount で直接書いてもよい）・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
 テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
 └── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, ... } }）
 ```

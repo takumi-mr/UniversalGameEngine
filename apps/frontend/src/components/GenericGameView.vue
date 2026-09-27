@@ -32,9 +32,9 @@
           </div>
         </div>
 
-        <component
-          :is="gameComponent"
-          v-if="gameComponent && gameState && gameState.status !== 'WAITING'"
+        <GameBoardHost
+          v-if="hasBoard && gameState && gameState.status !== 'WAITING'"
+          :game-type="gameType"
           :state="gameState"
           :game-id="roomId"
           :my-player-id="myPlayerId"
@@ -43,7 +43,7 @@
         />
 
         <!-- Fallback if no specialized component -->
-        <div v-else-if="!gameComponent && gameState.status !== 'WAITING'" class="state-block">
+        <div v-else-if="!hasBoard && gameState.status !== 'WAITING'" class="state-block">
           <div class="state-header">
             <span class="tag">Raw Game State</span>
             <span class="status-badge" :class="gameState.status">{{ gameState.status }}</span>
@@ -145,7 +145,8 @@ import { useRouter } from "vue-router";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import ChatPanel from "@/components/ChatPanel.vue";
 import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
-import { getGameCatalogEntry, getGameComponent } from "@/games/registry";
+import GameBoardHost from "@/components/game/GameBoardHost.vue";
+import { getGameCatalogEntry, hasGameBoard } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
 import type { BaseGameState, BaseGameAction } from "@engine/sdk";
@@ -198,8 +199,8 @@ const chatMessages = ref<
   }[]
 >([]);
 
-// 盤面コンポーネントは拡張機能の画面定義（ui.component）から引く
-const gameComponent = computed(() => getGameComponent(props.gameType));
+// 盤面は拡張機能の画面定義（ui.board）から GameBoardHost が読み込む
+const hasBoard = computed(() => hasGameBoard(props.gameType));
 
 let client: SocketIoClient<GameState, GameAction>;
 

@@ -1,7 +1,7 @@
 // @engine/ext-tower-of-hanoi のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { TowerOfHanoiRuleset } from "@engine/ext-tower-of-hanoi/rules/TowerOfHanoiRuleset";
 import ja from "@engine/ext-tower-of-hanoi/locales/ja.json";
 import en from "@engine/ext-tower-of-hanoi/locales/en.json";
@@ -20,7 +20,7 @@ const towerOfHanoiExtension = defineGameExtension({
   createOptions: { diskCount: integerOption(1, 12) },
   ui: {
     category: "Puzzles",
-    component: () => import("@engine/ext-tower-of-hanoi/ui/TowerOfHanoi.vue"),
+    board: vueBoard(() => import("@engine/ext-tower-of-hanoi/ui/TowerOfHanoi.vue")),
     messages: { ja: ja.tower_of_hanoi, en: en.tower_of_hanoi },
   },
 });

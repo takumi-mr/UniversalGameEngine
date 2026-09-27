@@ -1,7 +1,7 @@
 // @engine/ext-othello のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { Othello3DRuleset } from "@engine/ext-othello/rules/Othello3DRuleset";
 import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
 import { OthelloTensorAdapter } from "@engine/ext-othello/ai/OthelloTensorAdapter";
@@ -23,7 +23,7 @@ const othelloExtension = defineGameExtension({
   createOptions: { size: integerOption(MIN_SIZE, MAX_SIZE) },
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-othello/ui/Othello.vue"),
+    board: vueBoard(() => import("@engine/ext-othello/ui/Othello.vue")),
     sound: () => import("@engine/ext-othello/ui/sound/othello"),
     messages: { ja: ja.othello, en: en.othello },
   },
@@ -43,7 +43,7 @@ const othello3dExtension = defineGameExtension({
   createOptions: { size: integerOption(2, 8) },
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-othello/ui/Othello3D.vue"),
+    board: vueBoard(() => import("@engine/ext-othello/ui/Othello3D.vue")),
     sound: () => import("@engine/ext-othello/ui/sound/othello3d"),
     messages: { ja: ja.othello_3d, en: en.othello_3d },
   },

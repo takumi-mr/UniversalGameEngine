@@ -3,8 +3,9 @@ import { gameRegistry } from "@engine/extension-host";
 import {
   gameCatalog,
   gameUiRegistry,
-  getGameComponent,
-  getReplayComponent,
+  hasGameBoard,
+  hasReplayBoard,
+  loadGameBoard,
 } from "@/games/registry";
 import { gameMessagesFor } from "@/i18n";
 
@@ -51,19 +52,22 @@ describe("gameCatalog", () => {
   });
 });
 
-describe("getGameComponent / getReplayComponent", () => {
-  it("同じ type には同じコンポーネントインスタンスを返す（再マウント防止）", () => {
-    expect(getGameComponent("tictactoe")).toBe(getGameComponent("tictactoe"));
-    expect(getReplayComponent("tictactoe")).toBe(getGameComponent("tictactoe"));
+describe("loadGameBoard / hasGameBoard / hasReplayBoard", () => {
+  it("同じ type の盤面は 1 回だけ読み込む", async () => {
+    expect(loadGameBoard("tictactoe")).toBe(loadGameBoard("tictactoe"));
+    const board = await loadGameBoard("tictactoe")!;
+    expect(typeof board.mount).toBe("function");
   });
 
-  it("component 未定義のゲームは null（Raw State 表示にフォールバック）", () => {
-    expect(getGameComponent("decathlon")).toBeNull();
-    expect(getGameComponent("unknown_game")).toBeNull();
+  it("board 未定義のゲームは盤面なし（Raw State 表示にフォールバック）", () => {
+    expect(hasGameBoard("decathlon")).toBe(false);
+    expect(loadGameBoard("decathlon")).toBeNull();
+    expect(hasGameBoard("unknown_game")).toBe(false);
   });
 
-  it("replay: false のゲームはリプレイ用コンポーネントを返さない", () => {
-    expect(getGameComponent("cyber_strike")).not.toBeNull();
-    expect(getReplayComponent("cyber_strike")).toBeNull();
+  it("replay: false のゲームはリプレイで盤面を使わない", () => {
+    expect(hasGameBoard("cyber_strike")).toBe(true);
+    expect(hasReplayBoard("cyber_strike")).toBe(false);
+    expect(hasReplayBoard("tictactoe")).toBe(true);
   });
 });
