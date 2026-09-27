@@ -2,24 +2,28 @@
   "name": "@engine/extension-builder",
   "version": "0.1.0",
   "private": true,
-  "description": "ゲーム拡張機能（extensions/*）を、ホストが実行時に読み込めるビルド済みバンドル（manifest.json + ESM）にする",
+  "description": "ゲーム拡張機能を、ホストが実行時に読み込めるビルド済みバンドル（manifest.json + ESM）・.ugex にするビルダー uge-ext（init / build / check / pack）",
+  "license": "MIT",
   "type": "module",
   "main": "index.ts",
   "types": "index.ts",
   "bin": {
     "uge-ext": "cli.ts"
   },
+  "scripts": {
+    "build": "bun scripts/build.ts"
+  },
   "dependencies": {
-    "@engine/extension-host": "workspace:*",
     "@engine/sdk": "workspace:*",
+    "@engine/shared": "workspace:*",
     "@vitejs/plugin-vue": "^6.0.5",
     "es-module-lexer": "^2.3.2",
     "fflate": "^0.8.2",
     "vite": "^8.0.0",
-    "vue": "^3.5.30"
+    "vue": "^3.5.30",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@engine/shared": "workspace:*",
     "@types/bun": "latest"
   }
 }

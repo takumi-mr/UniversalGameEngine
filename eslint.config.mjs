@@ -19,6 +19,7 @@ export default [
       // SDK の公開用のビルドの出力（bun run sdk:build とそのテスト）
       "packages/sdk/dist/**",
       "packages/sdk/.build-test/**",
+      "packages/extension-builder/.build-test/**",
     ],
   },
 

@@ -38,6 +38,7 @@ task ml:test                        # apps/ml の単体テスト（pytest、サ�
 
 bun run ext:build extensions/<name> --pack   # 拡張機能をバンドル + .ugex にする（.ugex を管理画面からアップロードするとゲームが増える）
 bun run sdk:build                   # SDK を公開用のパッケージ @takumi-mr/uge-sdk（GitHub Packages）にする → packages/sdk/dist/
+bun run builder:build               # ビルダーを公開用のパッケージ @takumi-mr/uge-extension-builder にする → packages/extension-builder/dist/
 bun run test                        # bun:test（packages/・apps/backend・extensions/）。パッケージ内で `bun test <pattern>` も可
 bun run test:frontend               # vitest（apps/frontend: jsdom + @vue/test-utils）。`cd apps/frontend && bun run test:watch` で watch
 bun run lint                        # eslint（error 0・warning 0 が基準。`any` は使わず、型を消す境界では `as unknown as X` と理由コメント）
@@ -74,10 +75,12 @@ applyWinResult?, getTimeoutAction?              // 任意
 
 SDK はリポジトリの外の作者には **`@takumi-mr/uge-sdk`**（GitHub Packages、MIT。`bun run sdk:build` → `packages/sdk/dist/`）として配る。ワークスペースの中の名前は `@engine/sdk` のまま。公開エントリは `SDK_PUBLIC_ENTRIES`（`SHARED_MODULE_IDS` の SDK 分）だけで、ビルダーは公開名の import を `@engine/sdk/...` に直す（`toSharedModuleId`）。**SDK に公開エントリを足す・契約を変えるときは `package.json` の version と `SDK_VERSION` を一緒に上げる**（0.x はマイナーが破壊的変更）。詳細は [packages/sdk/README.md](./packages/sdk/README.md) の「配布」。
 
+ビルダーは **`@takumi-mr/uge-extension-builder`**（`uge-ext init / build / check / pack`。`bun run builder:build`）として配る。ワークスペースのコード（SDK・エンジン・適合性テスト）を 1 本に同梱するので、**ビルダーはホスト（`@engine/extension-host`）を import しない**（バンドルの読み込み・検査は `@engine/sdk/extension/loader`、共有モジュールの窓口は `@engine/sdk/extension/sharedModules`、ビルダーが渡す中身は `packages/extension-builder/sharedModules.ts`）。manifest の `sdk` は作者のプロジェクトの SDK の版（`sdkVersion.ts`）。詳細は [packages/extension-builder/README.md](./packages/extension-builder/README.md) の「配布」。
+
 ゲームはワークスペースの組み込み（`installed.ts`）に加えて、**ビルド済みのバンドルを実行時に足せる**（[packages/extension-builder/README.md](./packages/extension-builder/README.md)）。
 
 - `bun run ext:build <dir>` が `manifest.json` + ブラウザ向け `index.js` + サーバー向け `server/index.js` を作る（形式は `@engine/sdk/extension/bundle`）。ルールはサーバーが正本なので、サーバーは Node 向けに解決した `server/` を読む。
-- SDK・vue・vue-i18n・vuetify・three・zod はバンドルに含めず、ホストが `globalThis.__UGE_SHARED__`（`@engine/extension-host/sharedModules` の `installSharedModules`）で渡す。バックエンドは Vue を渡さないので、**エントリ（index.ts）のトップレベルで Vue を import しない**（盤面は `vueBoard(() => import(...))` の遅延チャンクへ）。SDK は公開エントリ（`SHARED_MODULE_IDS`）だけを import する。
+- SDK・vue・vue-i18n・vuetify・three・zod はバンドルに含めず、ホストが `globalThis.__UGE_SHARED__`（`@engine/sdk/extension/sharedModules` の `installSharedModules`。ホストが渡す中身は `@engine/extension-host/sharedModules` の `coreSharedModules`）で渡す。バックエンドは Vue を渡さないので、**エントリ（index.ts）のトップレベルで Vue を import しない**（盤面は `vueBoard(() => import(...))` の遅延チャンクへ）。SDK は公開エントリ（`SHARED_MODULE_IDS`）だけを import する。
 - **管理画面からのインストール**: 管理者（`ADMIN_USERS`）が `.ugex`（`bun run ext:build <dir> --pack`）を `/admin/extensions` からアップロードすると、検査（`apps/backend/extensions/archive.ts`）→ 適合性テスト（`@engine/shared/conformance/gameConformance.ts` を Bun の Web Worker で制限時間つき）→ ストア（`extensionRepo`）に保存 → 登録 → `uge:extensions-changed` で他のインスタンスへ。他のインスタンスは `syncStoredBundles` / `ensureGameType`（`ensureSession`・部屋作成で呼ぶ）で追いつく。無効化は一覧から隠して新しい部屋を作らせないだけ（`isGameTypeCreatable`）。**同じ id の新しい版をアップロードすると更新**（現行になり、古い版は作成済みの部屋・リプレイのために読み込んだまま。`PATCH /extensions/admin { id, activeVersion }` で戻せる。古い版のアップロードは 409 `VERSION_NOT_NEWER`）。ストアは版ごとの `extensions` と拡張機能ごとの状態 `extension_states`（有効・現行の版）。フロントは部屋に入ると `room-info`（`rulesVersion`）を受け取り、`GameBoardHost` の `rulesVersion` で現行でない版のバンドルも読み込む（`ensureRemoteGameVersion`）。
 - 手で置く場合は `EXTENSIONS_DIR`（起動時に読む）。`GET /extensions`（認証なし）と `/extensions/files/...` で配り、フロントは起動時（`main.ts`）・ゲーム一覧を開いたとき・知らないゲームの URL を開いたとき（ルーターのガード）に読み込む（`src/extensionBundles/`）。
 - AI ワーカーはストアに触らない（`bundleLoader.ts` だけを使い、管理画面からのゲームは要求の `bundleRoot` から読む）。テストで `worker_threads` はプロセス全体にモックされることがある（`WorkerAIPlayer.test.ts`）ので、適合性テストの Worker は Bun のグローバルの `Worker` を使う。

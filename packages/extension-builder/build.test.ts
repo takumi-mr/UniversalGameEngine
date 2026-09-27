@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SDK_VERSION, type ExtensionManifest } from "@engine/sdk/extension/bundle";
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
-import { loadExtensionBundle } from "@engine/extension-host/bundle";
+import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import template from "@engine/sdk/templates/game-extension/index";
 import { buildExtension } from "@engine/extension-builder/build";

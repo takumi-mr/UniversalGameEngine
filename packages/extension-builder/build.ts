@@ -20,12 +20,13 @@ import vue from "@vitejs/plugin-vue";
 import {
   BUNDLE_FORMAT,
   SDK_PACKAGE_NAME,
-  SDK_VERSION,
   type ExtensionManifest,
 } from "@engine/sdk/extension/bundle";
-import { extensionsFromEntry } from "@engine/extension-host/bundle";
-import { coreSharedModules, installSharedModules } from "@engine/extension-host/sharedModules";
+import { extensionsFromEntry } from "@engine/sdk/extension/loader";
+import { installSharedModules } from "@engine/sdk/extension/sharedModules";
 import { rewriteSharedImports } from "@engine/extension-builder/rewriteSharedImports";
+import { builderSharedModules } from "@engine/extension-builder/sharedModules";
+import { resolveSdkVersion } from "@engine/extension-builder/sdkVersion";
 
 export interface BuildExtensionOptions {
   /** 拡張機能のパッケージのディレクトリ（package.json がある場所） */
@@ -77,6 +78,15 @@ function stubVuePlugin(): Plugin {
   };
 }
 
+/**
+ * ファイルの import 用の URL。同じプロセスで同じ場所に何度もビルドする（uge-ext check・テスト）と
+ * 前の中身がモジュールのキャッシュから返るので、毎回違うクエリを付ける
+ */
+let importCounter = 0;
+export function freshFileUrl(path: string): string {
+  return `${pathToFileURL(path).href}?t=${Date.now()}-${importCounter++}`;
+}
+
 async function listFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
   return entries
@@ -96,6 +106,8 @@ export async function buildExtension(
   }
   const id = pkg.name;
   const entry = pkg.main ?? "index.ts";
+  // どの SDK で書かれたか（作者のプロジェクトの SDK。このビルダーで確かめられない新しい SDK なら断る）
+  const sdkVersion = await resolveSdkVersion(root);
 
   // SDK とエンジン・ホストの実装は外に出す。共有モジュールでないもの（SDK の非公開のファイル・エンジン実装など）は
   // rewriteSharedImports がエラーにする（バンドルに SDK の複製やホストの実装を入れないため）。
@@ -146,10 +158,10 @@ export async function buildExtension(
   });
 
   // サーバー向けのエントリをバックエンドと同じ条件（Vue を提供しない）で読み込み、ゲームの一覧を取る
-  installSharedModules(coreSharedModules);
+  installSharedModules(builderSharedModules);
   const entryFile = "index.js";
   const serverEntryFile = `${SERVER_DIR}/index.js`;
-  const mod: unknown = await import(pathToFileURL(join(outDir, serverEntryFile)).href);
+  const mod: unknown = await import(freshFileUrl(join(outDir, serverEntryFile)));
   const files = await listFiles(outDir);
   const hashes: Record<string, string> = {};
   for (const file of files) {
@@ -162,7 +174,7 @@ export async function buildExtension(
     format: BUNDLE_FORMAT,
     id,
     version: pkg.version,
-    sdk: SDK_VERSION,
+    sdk: sdkVersion,
     entry: entryFile,
     serverEntry: serverEntryFile,
     styles: files.filter((f) => f.endsWith(".css")),

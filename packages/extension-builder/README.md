@@ -8,6 +8,33 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 # = bun packages/extension-builder/cli.ts build <拡張機能のディレクトリ> [--out <出力先>]（既定 <拡張機能>/dist）
 ```
 
+| コマンド                                                          | 内容                                                                                                |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `uge-ext init <dir> [--name <package-name>] [--type <game_type>]` | SDK の雛形（石取り）から、`@takumi-mr/uge-sdk` を使うプロジェクトを作る（リポジトリの外の作者向け） |
+| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`        | バンドルを作る。`--pack` で管理画面からアップロードする `.ugex` も                                  |
+| `uge-ext check <dir> [--out <dir>]`                               | ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）    |
+| `uge-ext pack <bundle-dir> [--out <file.ugex>]`                   | ビルド済みのバンドルを `.ugex` にする                                                               |
+
+## 配布（`@takumi-mr/uge-extension-builder`）
+
+リポジトリの外の作者には `@takumi-mr/uge-extension-builder`（GitHub Packages、MIT、Node 20.19+）として配ります。
+`bun run builder:build` で `packages/extension-builder/dist/` に公開用のパッケージを作ります（`scripts/build.ts`）。
+
+- `cli.ts` を Bun.build で Node 向けの ESM 1 本（と遅延チャンク）にまとめ、**ワークスペースのコード（SDK・エンジン・適合性テスト）を同梱**します。
+  作者のプロジェクトにエンジンを入れずに `uge-ext check` が動き、ビルダーはホスト（`@engine/extension-host`）に依存しません。
+  外部の依存として残すのは vite・@vitejs/plugin-vue・es-module-lexer・fflate・zod だけで、vue と `@takumi-mr/uge-sdk` は peer（盤面のコンパイルと型に作者のものを使う）。
+- `uge-ext init` の雛形は `packages/sdk/templates/game-extension` から `TEMPLATE_FILES` を `dist/template/` にコピーしたもの。
+  作るプロジェクトの依存の範囲（`PROJECT_DEPENDENCY_RANGES`）はホストに合わせ、`init.test.ts` がワークスペースの package.json と照合します。
+- **manifest の `sdk`** は作者のプロジェクトに入っている `@takumi-mr/uge-sdk` の版です（ワークスペースの中では同梱した `SDK_VERSION`）。
+  ビルダーは同梱した SDK でバンドルを確かめるので、それより新しい（互換でない）SDK のプロジェクトは断ります（`sdkVersion.ts`）。
+- バージョンは `package.json` の `version` と `BUILDER_VERSION`（`init.ts`）を一緒に上げます（テストで照合）。
+- 公開（手作業）:
+  ```bash
+  bun run builder:build
+  npm publish ./packages/extension-builder/dist   # ~/.npmrc に //npm.pkg.github.com/:_authToken=<write:packages のトークン>
+  ```
+  作者向けの説明は `README.npm.md`、ライセンスは `LICENSE`（MIT）。
+
 ## バンドルの中身
 
 形式と manifest の型は [`@engine/sdk/extension/bundle`](../sdk/extension/bundle.ts) が正です。
@@ -29,7 +56,7 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 - **共有モジュールはバンドルに含めない**: SDK（公開エントリのみ）・`vue`・`vue-i18n`・`vuetify`・`three`・`zod` は、ホストと同じ実体でなければ壊れる
   （SDK の provide キーやサブゲームの解決、Vue のリアクティビティ）ので、`import { ref } from "vue"` を
   `const { ref } = await globalThis.__UGE_SHARED__.import("vue")` に書き換えます（`rewriteSharedImports.ts`）。
-  ホストは読み込む前に `installSharedModules`（`@engine/extension-host/sharedModules`）で窓口を置きます。ブラウザでも Bun でも同じ仕組みで、import map は要りません。
+  読み込む側（ホスト・ビルダー）は読み込む前に `installSharedModules`（`@engine/sdk/extension/sharedModules`）で窓口を置きます。ブラウザでも Bun でも同じ仕組みで、import map は要りません。
 - それ以外の依存（riichi・three の addons・他の拡張機能のコードなど）はバンドルに含めます。SDK の非公開のファイル（`@engine/sdk/GameRules` など）や
   エンジン実装（`@engine/shared`）を import しているとビルドが失敗します。
 - 最後にサーバー向けのエントリを**バックエンドと同じ条件（Vue を提供しない）で読み込み**、中身から `games` を作ります。エントリのトップレベルで Vue を

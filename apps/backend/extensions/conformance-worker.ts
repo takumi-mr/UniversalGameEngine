@@ -7,7 +7,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadExtensionBundle } from "@engine/extension-host/bundle";
+import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { coreSharedModules, installSharedModules } from "@engine/extension-host/sharedModules";
 import {
   runGameConformance,

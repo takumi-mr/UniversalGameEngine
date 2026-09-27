@@ -20,3 +20,5 @@ extensions/*/dist/
 # SDK の公開用のビルド（bun run sdk:build）
 packages/sdk/dist/
 packages/sdk/.build-test/
+packages/extension-builder/dist/
+packages/extension-builder/.build-test/

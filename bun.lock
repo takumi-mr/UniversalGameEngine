@@ -543,16 +543,16 @@
         "uge-ext": "cli.ts",
       },
       "dependencies": {
-        "@engine/extension-host": "workspace:*",
         "@engine/sdk": "workspace:*",
+        "@engine/shared": "workspace:*",
         "@vitejs/plugin-vue": "^6.0.5",
         "es-module-lexer": "^2.3.2",
         "fflate": "^0.8.2",
         "vite": "^8.0.0",
         "vue": "^3.5.30",
+        "zod": "^4.6.5",
       },
       "devDependencies": {
-        "@engine/shared": "workspace:*",
         "@types/bun": "latest",
       },
     },
