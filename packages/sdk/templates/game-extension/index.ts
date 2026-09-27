@@ -20,6 +20,9 @@ export default defineGameExtension({
   tensorAdapter: NimTensorAdapter,
   ui: {
     category: "Puzzles",
+    // ゲーム選択画面などに出す画像（省略可）。アイコンは emoji の代わりに、background はカードの背景に出る。
+    // 遅延ロードにすると、バンドルでは data URI のチャンクになり画面を出すときに読む（URL の文字列も書ける）
+    icon: () => import("./icon.svg"),
     board: vueBoard(() => import("./Board.vue")),
     sound: () => import("./sound"),
     // ロビー・ヘルプに出す文言（ロケールごと。en は必須）。盤面からは t("games.nim_template.xxx") で読める

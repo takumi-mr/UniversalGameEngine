@@ -9,6 +9,7 @@ import {
   getExtensionUI,
   type AnyGameBoard,
   type GameCategory,
+  type GameImage,
   type GameUIDefinition,
 } from "@engine/sdk/ui";
 
@@ -23,6 +24,10 @@ export interface GameCatalogEntry {
   name: string;
   description: string;
   emoji: string;
+  /** アイコン画像（ui.icon）。無ければ emoji を出す */
+  icon?: GameImage;
+  /** ゲーム選択画面のカードの背景画像（ui.background） */
+  background?: GameImage;
   minPlayers: number;
   maxPlayers: number;
   rules?: string;
@@ -55,6 +60,8 @@ function buildSnapshot(): Snapshot {
         name: def.name,
         description: def.description,
         emoji: def.emoji,
+        icon: u.icon,
+        background: u.background,
         minPlayers: def.minPlayers,
         maxPlayers: def.maxPlayers,
         rules: def.rules,
