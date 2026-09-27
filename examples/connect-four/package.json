@@ -1,0 +1,26 @@
+{
+  "name": "@example/ext-connect-four",
+  "version": "0.1.0",
+  "private": true,
+  "description": "サンプル: 公開版の SDK（@takumi-mr/uge-sdk）とビルダー（uge-ext）だけで作った四目並べの拡張機能",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "uge-ext build . --pack",
+    "check": "uge-ext check .",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@takumi-mr/uge-sdk": "~0.1.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@takumi-mr/uge-extension-builder": "~0.1.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0",
+    "vue": "^3.5.30",
+    "vue-i18n": "^11.3.0",
+    "vue-tsc": "^3.2.6"
+  }
+}
