@@ -7,9 +7,9 @@ import {
   CaveDiveRuleset,
   type CaveDiveState,
   type CaveDiveAction,
-} from "@engine/shared/rules/CaveDiveRuleset";
-import { ShogiRuleset } from "@engine/shared/rules/ShogiRuleset";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+} from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
+import { ShogiRuleset } from "@engine/ext-shogi/rules/ShogiRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 
 const T0 = 1_000_000;
 

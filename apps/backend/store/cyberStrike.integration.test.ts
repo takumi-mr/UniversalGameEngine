@@ -10,7 +10,7 @@ import {
   BOT_ID,
   type CyberStrikeState,
   type CyberStrikeAction,
-} from "@engine/shared/rules/CyberStrikeRuleset";
+} from "@engine/ext-cyber-strike/rules/CyberStrikeRuleset";
 import type { Server } from "socket.io";
 
 const mockIo = {

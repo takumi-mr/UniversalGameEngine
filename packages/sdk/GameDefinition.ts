@@ -4,10 +4,18 @@
 // ホスト（バックエンドのゲームレジストリ）はこの形でゲームを受け取って登録する。
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
 import type { IAITensorAdapter } from "@engine/sdk/IAITensorAdapter";
+import type { CreateOptionsSchema } from "@engine/sdk/options";
 
 export interface GameDefinition<TState extends BaseGameState, TAction extends BaseGameAction> {
   /** ゲームの識別子。小文字スネークケース（例 `othello_3d`）。部屋・リプレイ・AI アダプタのキーになる */
   type: string;
+  /**
+   * ルールのバージョン（semver）。ホストは部屋とリプレイ記録に作成時のバージョンを残し、
+   * メジャーが変わった記録は復元・再生しない（`rulesVersion.ts`）。
+   * 状態・アクションの形や遷移を変えたら MAJOR、互換のある追加は MINOR、挙動を変えない修正は PATCH を上げる。
+   * 画面や文言だけの変更ではルールのバージョンは上げない（拡張機能パッケージの version を上げる）
+   */
+  version: string;
   name: string;
   ruleset: GameRuleset<TState, TAction>;
   minPlayers: number;
@@ -21,6 +29,17 @@ export interface GameDefinition<TState extends BaseGameState, TAction extends Ba
    * encodeLegalActions の各 ID は decodeAction で getLegalActions の手と 1 対 1 に戻ること。
    */
   tensorAdapter?: IAITensorAdapter<TState, TAction>;
+  /**
+   * 部屋作成時にクライアントが指定できる options (オプショナル)。キーごとの検証関数で、
+   * ここに無いキー・検証を通らない値はホストが捨てる（`options.ts` の integerOption など）。
+   * 共通キー（clientSeed / playersConfig / addAi）はホストが扱うので書かない
+   */
+  createOptions?: CreateOptionsSchema;
+  /**
+   * createOptions を通した後の、キーをまたぐ制約 (オプショナル)。通してよい options を返す。
+   * 例: 地雷の数は盤面のマス数より少ない
+   */
+  refineCreateOptions?: (options: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /**
@@ -32,7 +51,7 @@ export type AnyGameDefinition = GameDefinition<BaseGameState, BaseGameAction>;
 /**
  * ゲーム定義を書くためのヘルパー。値はそのまま返し、State / Action 型の推論だけを助ける。
  * ```ts
- * export default defineGame({ type: "tic_tac_toe", name: "Tic Tac Toe", ruleset: TicTacToeRuleset, ... });
+ * export default defineGame({ type: "tic_tac_toe", version: "1.0.0", name: "Tic Tac Toe", ruleset: TicTacToeRuleset, ... });
  * ```
  */
 export function defineGame<TState extends BaseGameState, TAction extends BaseGameAction>(

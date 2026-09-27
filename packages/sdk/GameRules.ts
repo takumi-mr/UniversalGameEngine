@@ -145,7 +145,7 @@ export interface GameRuleset<
   /**
    * rng を一切使わない（展開がシードに依存しない）ルールセットは false にする (オプショナル。既定は使う扱い)。
    * フロントはこれを見てクライアントシードの入力欄を出さない。宣言したのに rng を呼ぶと
-   * `rules/__tests__/determinism.test.ts` が落ちる。サブゲームを持つメタ系は種目次第なので付けない。
+   * `packages/shared/__tests__/conformance/determinism.test.ts` が落ちる。サブゲームを持つメタ系は種目次第なので付けない。
    */
   usesRng?: boolean;
 
@@ -193,6 +193,10 @@ export interface GameRuleset<
  */
 export interface GameRecord<TState extends BaseGameState, TAction extends BaseGameAction> {
   gameId: string;
+  /** ゲームタイプ（GameDefinition.type）。バージョンを記録するようになる前の記録には無い */
+  gameType?: string;
+  /** 記録したときのルールのバージョン（GameDefinition.version）。無ければ LEGACY_RULES_VERSION */
+  rulesVersion?: string;
 
   // 再現用
   initialState: TState;

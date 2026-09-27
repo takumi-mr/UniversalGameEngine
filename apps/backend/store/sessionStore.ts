@@ -7,7 +7,12 @@
 //   withSession(gameId): ロック → キャッシュ（なければ復元） → ストアより古ければ再読込 → 処理 → commit（配信 + 保存）
 // の手順で対局を進めるので、クライアントがどのインスタンスに接続していても同じ結果になる。
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction, BaseGameState } from "@engine/sdk";
+import {
+  isRulesVersionCompatible,
+  LEGACY_RULES_VERSION,
+  type BaseGameAction,
+  type BaseGameState,
+} from "@engine/sdk";
 import { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import { HybridGameRepository } from "@engine/backend/infra/HybridGameRepository";
 import { GenericGameServer } from "@engine/shared/network/GenericGameServer";
@@ -16,7 +21,7 @@ import { compare, type Operation } from "fast-json-patch";
 import { calculateStateHash } from "@engine/shared";
 import { streamManager } from "@engine/backend/network/StreamManager";
 import type { IAIPlayer } from "@engine/shared/ai/IAIPlayer";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+import { gameRegistry } from "@engine/extension-host";
 import type { IGameRepository, BotSpec, SessionRecord } from "@engine/shared/stores/repository";
 import { useInMemoryStore, REDIS_URL, MONGO_URL, REPLAY_FLUSH_SIZE } from "@engine/backend/config";
 import { createBotPlayer } from "@engine/backend/ai/botFactory";
@@ -70,6 +75,8 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
 
   // ゲームタイプ（正規化済み）
   public gameType: string;
+  // 部屋を作ったときのルールのバージョン（GameDefinition.version）。部屋とリプレイ記録に残す
+  public rulesVersion: string;
 
   // AI プレイヤー。bots が永続化される定義、aiPlayers はそこから生成した実行時オブジェクト
   public bots: BotSpec[] = [];
@@ -84,9 +91,11 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
   /** 何手溜まったらリプレイ記録へ追記して履歴を切り詰めるか（テストで差し替え可能） */
   public static replayFlushSize = REPLAY_FLUSH_SIZE;
 
-  constructor(roomId: string, engine: SessionEngine, gameType: string) {
+  constructor(roomId: string, engine: SessionEngine, gameType: string, rulesVersion?: string) {
     super(roomId, engine);
     this.gameType = normalizeGameType(gameType);
+    this.rulesVersion =
+      rulesVersion ?? gameRegistry.getDefinition(this.gameType)?.version ?? LEGACY_RULES_VERSION;
   }
 
   /** ボットを追加する（定義と実行時オブジェクトの両方） */
@@ -112,6 +121,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       bots: this.bots,
       replay: this.engine.getReplayData(),
       isRatingProcessed: this.isRatingProcessed,
+      rulesVersion: this.rulesVersion,
     };
   }
 
@@ -209,6 +219,8 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
     try {
       await repo.appendGameRecord(this.roomId, {
         initialState: record.initialState,
+        gameType: this.gameType,
+        rulesVersion: this.rulesVersion,
         serverSeedHash: record.serverSeedHash,
         clientSeed: record.clientSeed,
         fromVersion,
@@ -502,9 +514,15 @@ export function createSession<TState extends BaseGameState, TAction extends Base
   gameId: string,
   engine: UniversalEngine<TState, TAction>,
   type: string,
+  rulesVersion?: string,
 ) {
   // ゲームごとの型はここで消す（サーバーはどのゲームも共通の基底型で扱う）
-  const server = new SocketGameServer(gameId, engine as unknown as SessionEngine, type);
+  const server = new SocketGameServer(
+    gameId,
+    engine as unknown as SessionEngine,
+    type,
+    rulesVersion,
+  );
   const session: GameSession = { server, type: server.gameType };
   sessions.set(gameId, session);
   return session;
@@ -533,6 +551,15 @@ export async function ensureSession(gameId: string): Promise<GameSession | null>
     return null;
   }
 
+  // ルールのメジャーバージョンが変わっていたら、記録済みの状態・履歴を今のルールでは再現できない
+  if (!isRulesVersionCompatible(saved.rulesVersion, def.version)) {
+    console.warn(
+      `[ensureSession] Game ${gameId} was created with ${type}@${saved.rulesVersion ?? LEGACY_RULES_VERSION}, ` +
+        `which is incompatible with the installed ${type}@${def.version}; not restoring`,
+    );
+    return null;
+  }
+
   // 復元中に別の経路で同じセッションが作られていたらそちらを使う
   const raced = sessions.get(gameId);
   if (raced) return raced;
@@ -540,7 +567,7 @@ export async function ensureSession(gameId: string): Promise<GameSession | null>
   const engine = new UniversalEngine(def.ruleset, {});
   // replay（初期状態・履歴）も戻さないと、この後で終局したときのリプレイ記録が不完全になる
   engine.loadState(saved.state, saved.replay);
-  const session = createSession(gameId, engine, type);
+  const session = createSession(gameId, engine, type, saved.rulesVersion ?? LEGACY_RULES_VERSION);
   session.server.restoreBots(saved.bots ?? []);
   console.log(`[ensureSession] Game ${gameId} restored from storage (type: ${type})`);
   return session;

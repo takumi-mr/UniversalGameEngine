@@ -1,18 +1,19 @@
 # 🧠 Universal Game Engine - Shared (Core)
 
-フロントエンドとバックエンドの双方で共有される、ゲームエンジンのコアロジック、AIエンジン、および共通のルールセット定義を格納しています。
+フロントエンドとバックエンドの双方で共有される、ゲームエンジンのコアロジックと AI エンジンを格納しています。
+エンジンはゲームを 1 つも持ちません。ゲームは拡張機能（[`extensions/`](../../extensions/README.md)）で、[`@engine/extension-host`](../extension-host/index.ts) がインストール済みのものをレジストリに登録します。
 
 ## 🏗️ ディレクトリ構造
 
-- `/rules`: 各ゲーム（オセロ、将棋、テキサスホールデム等 18 種以上）の実装。
-- `/ai`: 統一された `IAIPlayer` インターフェースに基づく AI 探索アルゴリズム（`AIPlayer/`）と、状態⇄テンソル変換（`TensorAdapter/`）。
+- `/ai`: 統一された `IAIPlayer` インターフェースに基づく AI 探索アルゴリズム（`AIPlayer/`）と、テンソルアダプタのレジストリ（`AITensorAdapterRegistry.ts`。アダプタ本体は各拡張機能）。
+- `/__tests__/conformance`: インストール済みの全ゲームに対する適合性テスト（actionSchema・決定論・不変性・合法手・ハッシュ・拡張機能の契約）。
 - `/network`: **gRPC** プロト定義および WebSocket 用のメッセージ型定義。
 - `UniversalEngine.ts`: 状態遷移、バリデーション、差分計算を統括。
-- `GameRegistry.ts`: 登録された全ゲームのメタデータ管理。
+- `GameRegistry.ts`: ゲームレジストリ（空で始まり、`@engine/extension-host` が拡張機能を登録する。type の重複・不正な version を拒否）。
 
 ## 📐 設計の核心：GameRuleset
 
-新しいゲームの実装は、[`@engine/sdk`](../sdk/README.md) の `GameRuleset` インターフェースを実装し、[`GameRegistry.ts`](./GameRegistry.ts) に登録することで完了します。
+新しいゲームは、[`@engine/sdk`](../sdk/README.md) の `GameRuleset` インターフェースを実装した拡張機能（[`extensions/`](../../extensions/README.md)）として作り、[`packages/extension-host/installed.ts`](../extension-host/installed.ts) に足すことで登録されます。
 
 ```typescript
 interface GameRuleset<TState extends BaseGameState, TAction extends BaseGameAction, TOptions> {
@@ -45,4 +46,4 @@ interface GameRuleset<TState extends BaseGameState, TAction extends BaseGameActi
 ## 🤖 先進的な AI 統合
 
 - **探索アルゴリズム**: **Minimax (Alpha-Beta)**, **MCTS (モンテカルロ木探索)** が標準搭載されています。
-- **AI テンソル連携 (`IAITensorAdapter`)**: 各ゲームの状態を機械学習ライブラリで扱いやすい数値配列へ変換する仕組み。[`ai/TensorAdapter/`](./ai/TensorAdapter/) に実装して登録すると、バックエンドの gRPC `Reset` / `Step` から強化学習ループ（[`apps/ml`](../../apps/ml/README.md)）で利用できます。
+- **AI テンソル連携 (`IAITensorAdapter`)**: 各ゲームの状態を機械学習ライブラリで扱いやすい数値配列へ変換する仕組み。拡張機能の `ai/` に実装して `GameDefinition.tensorAdapter` に付けると、バックエンドの gRPC `Reset` / `Step` から強化学習ループ（[`apps/ml`](../../apps/ml/README.md)）で利用できます。

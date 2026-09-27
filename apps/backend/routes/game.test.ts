@@ -7,7 +7,7 @@ import { sessions, repo, createSession } from "@engine/backend/store/sessionStor
 import { setIoInstance } from "@engine/backend/socket/roomManager";
 import { JWT_SECRET } from "@engine/backend/config";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import type { Server } from "socket.io";
 
 // Mock Socket.IO Server

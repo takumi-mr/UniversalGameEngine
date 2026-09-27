@@ -1,0 +1,24 @@
+{
+  "sudoku": {
+    "name": "Sudoku",
+    "description": "Classic number placement puzzle on a 9×9 grid.",
+    "rules": "Fill the 9×9 grid so that every row, column, and 3×3 box contains the digits 1 through 9 exactly once.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Fill the Numbers!",
+        "content": "Sudoku is a logic puzzle where you place numbers from 1 to 9 into a grid. Use your brain to fill every square!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "No Duplicates!",
+        "content": "1. [Row] Each horizontal line must have 1-9.\n2. [Column] Each vertical line must have 1-9.\n3. [Block] Each 3x3 square must also have 1-9."
+      },
+      "goal": {
+        "label": "Goal",
+        "title": "Sudoku Master!",
+        "content": "The game ends when all 81 squares are filled correctly. Double check for any mistakes!"
+      }
+    }
+  }
+}

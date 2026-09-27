@@ -1,0 +1,55 @@
+{
+  "chess": {
+    "name": "Chess",
+    "description": "Global strategy game.",
+    "rules": "A classic strategy game. Move your pieces (King, Queen, Rooks, etc.) to checkmate the opponent's King.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Become a Grandmaster!",
+        "content": "Chess is a game of strategy. Your goal is to trap the opponent's King while protecting your own. Lead your army to victory!"
+      },
+      "pieces": {
+        "label": "Pieces",
+        "title": "Learn the Moves!",
+        "content": "👑 [King] Moves 1 space in any direction. Most important!\n👸 [Queen] Moves any distance in any direction. Super strong!\n🏰 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n🏇 [Knight] Jumps in an 'L' shape.\n💂 [Pawn] Moves 1 space forward. Captures diagonally forward."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Checkmate!",
+        "content": "When the opponent's King cannot escape capture, it's 'Checkmate' and you win the game!"
+      }
+    }
+  },
+  "chess_3d": {
+    "name": "3D Chess",
+    "description": "Chess on a 3D board. Rotate the camera to view from any angle.",
+    "rules": "A classic strategy game. Move your pieces (King, Queen, Rooks, etc.) to checkmate the opponent's King.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Become a Grandmaster!",
+        "content": "Chess is a game of strategy. Your goal is to trap the opponent's King while protecting your own. Lead your army to victory!"
+      },
+      "pieces": {
+        "label": "Pieces",
+        "title": "Learn the Moves!",
+        "content": "👑 [King] Moves 1 space in any direction. Most important!\n👸 [Queen] Moves any distance in any direction. Super strong!\n🏰 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n🏇 [Knight] Jumps in an 'L' shape.\n💂 [Pawn] Moves 1 space forward. Captures diagonally forward."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Checkmate!",
+        "content": "When the opponent's King cannot escape capture, it's 'Checkmate' and you win the game!"
+      },
+      "camera": {
+        "label": "Camera",
+        "title": "Look all around!",
+        "content": "🖱️ Right-drag to rotate the board and scroll to zoom. Click a piece to select it, then click a square to move."
+      }
+    },
+    "ui": {
+      "promotion_title": "Choose a piece to promote to",
+      "camera_hint": "Right-drag to rotate / scroll to zoom"
+    }
+  }
+}

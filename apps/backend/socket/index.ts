@@ -11,7 +11,7 @@ import {
   onRemoteStateChanged,
   normalizeGameType,
 } from "@engine/backend/store/sessionStore";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+import { gameRegistry } from "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import {
   scheduleRoomCleanup,

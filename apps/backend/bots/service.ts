@@ -2,9 +2,9 @@
 //
 // 登録済みボットのユースケース（登録 / 一覧 / 更新 / トークン再発行 / 削除、トークン認証、着席時の解決）。
 // ルート（routes/bots.ts）と gRPC（grpc-server.ts）、部屋作成（socket/index.ts）はここを呼ぶ。
-import { gameRegistry } from "@engine/shared/GameRegistry";
-import { aiTensorRegistry } from "@engine/shared/ai/AITensorAdapterRegistry";
-import "@engine/shared/ai/TensorAdapter";
+import { gameRegistry } from "@engine/extension-host";
+import { aiTensorRegistry } from "@engine/extension-host";
+import "@engine/extension-host";
 import { botRepo } from "@engine/backend/bots/botStore";
 import { generateBotToken, hashBotToken, isBotToken } from "@engine/backend/bots/token";
 import type { BotRecord, BotVisibility } from "@engine/backend/bots/types";

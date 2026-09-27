@@ -1,0 +1,24 @@
+{
+  "go": {
+    "name": "Go",
+    "description": "Strategy board game of territory.",
+    "rules": "Surround more territory than your opponent to win.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Surround Territory!",
+        "content": "Go is a game of space. You and your opponent place stones to 'fence off' parts of the board. The one with the most territory wins!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Capture Stones!",
+        "content": "1. Take turns placing a stone on the intersections.\n2. If you completely surround an opponent's stone, you capture it!\n3. Once placed, stones cannot be moved."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Most Space Wins!",
+        "content": "At the end, count the empty spaces inside your territory. More space means more points!"
+      }
+    }
+  }
+}

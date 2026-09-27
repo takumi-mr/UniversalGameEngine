@@ -198,7 +198,7 @@ const chatMessages = ref<
   }[]
 >([]);
 
-// 盤面コンポーネントは src/games/<type>/index.ts の定義から引く
+// 盤面コンポーネントは拡張機能の画面定義（ui.component）から引く
 const gameComponent = computed(() => getGameComponent(props.gameType));
 
 let client: SocketIoClient<GameState, GameAction>;
@@ -241,7 +241,7 @@ const currentPlayersList = computed(() => {
   return Object.values(gameState.value.players).filter(Boolean) as string[];
 });
 
-// 効果音・BGM（ゲームごとの定義は src/games/<type>/sound.ts、共通音は src/sound/common.ts）
+// 効果音・BGM（ゲームごとの定義は拡張機能の ui.sound、共通音は src/sound/common.ts）
 useGameSound({
   gameType: props.gameType,
   state: gameState,

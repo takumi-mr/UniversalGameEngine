@@ -2,7 +2,7 @@
 // Worker スレッド本体。このファイルは Worker として起動され、
 // メインスレッドから渡されたゲーム状態・合法手を受け取り AI 計算を行い結果を返す。
 import { parentPort } from "worker_threads";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+import { gameRegistry } from "@engine/extension-host";
 import { MinimaxPlayer } from "@engine/shared/ai/AIPlayer/MinimaxPlayer";
 import { MCTSPlayer } from "@engine/shared/ai/AIPlayer/MCTSPlayer";
 import type { BaseGameAction } from "@engine/shared";

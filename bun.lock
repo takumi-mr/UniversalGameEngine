@@ -13,7 +13,35 @@
       },
       "devDependencies": {
         "@engine/backend": "workspace:*",
-        "@engine/input-prediction": "workspace:*",
+        "@engine/ext-cave-dive": "workspace:*",
+        "@engine/ext-chess": "workspace:*",
+        "@engine/ext-cyber-strike": "workspace:*",
+        "@engine/ext-daifugo": "workspace:*",
+        "@engine/ext-decathlon": "workspace:*",
+        "@engine/ext-equilibrium": "workspace:*",
+        "@engine/ext-go": "workspace:*",
+        "@engine/ext-hakoiri-musume": "workspace:*",
+        "@engine/ext-hanafuda": "workspace:*",
+        "@engine/ext-high-low": "workspace:*",
+        "@engine/ext-logic-circuit": "workspace:*",
+        "@engine/ext-mahjong": "workspace:*",
+        "@engine/ext-mancala": "workspace:*",
+        "@engine/ext-minesweeper": "workspace:*",
+        "@engine/ext-novel": "workspace:*",
+        "@engine/ext-othello": "workspace:*",
+        "@engine/ext-pokemon-pocket": "workspace:*",
+        "@engine/ext-rubiks-cube": "workspace:*",
+        "@engine/ext-shogi": "workspace:*",
+        "@engine/ext-speed": "workspace:*",
+        "@engine/ext-sudoku": "workspace:*",
+        "@engine/ext-texas-holdem": "workspace:*",
+        "@engine/ext-the-game-of-life": "workspace:*",
+        "@engine/ext-tictactoe": "workspace:*",
+        "@engine/ext-tower-of-hanoi": "workspace:*",
+        "@engine/ext-uno": "workspace:*",
+        "@engine/ext-werewolf": "workspace:*",
+        "@engine/ext-wordle": "workspace:*",
+        "@engine/extension-host": "workspace:*",
         "@engine/sdk": "workspace:*",
         "@engine/shared": "workspace:*",
         "@eslint/js": "^10.0.1",
@@ -94,9 +122,453 @@
         "vue-tsc": "^3.2.5",
       },
     },
-    "packages/input-prediction": {
-      "name": "@engine/input-prediction",
+    "extensions/cave-dive": {
+      "name": "@engine/ext-cave-dive",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+    },
+    "extensions/chess": {
+      "name": "@engine/ext-chess",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/cyber-strike": {
+      "name": "@engine/ext-cyber-strike",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/daifugo": {
+      "name": "@engine/ext-daifugo",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/decathlon": {
+      "name": "@engine/ext-decathlon",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+      },
+    },
+    "extensions/equilibrium": {
+      "name": "@engine/ext-equilibrium",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+    },
+    "extensions/go": {
+      "name": "@engine/ext-go",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/hakoiri-musume": {
+      "name": "@engine/ext-hakoiri-musume",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/hanafuda": {
+      "name": "@engine/ext-hanafuda",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+    },
+    "extensions/high-low": {
+      "name": "@engine/ext-high-low",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/logic-circuit": {
+      "name": "@engine/ext-logic-circuit",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/mahjong": {
+      "name": "@engine/ext-mahjong",
+      "version": "1.0.0",
+      "dependencies": {
+        "riichi": "^1.2.0",
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "@vue/test-utils": "^2.4.6",
+        "three": "^0.183.2",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+        "vuetify": "3.7.15",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+        "vuetify": "3.7.15",
+      },
+    },
+    "extensions/mancala": {
+      "name": "@engine/ext-mancala",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/minesweeper": {
+      "name": "@engine/ext-minesweeper",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/novel": {
+      "name": "@engine/ext-novel",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+      },
+    },
+    "extensions/othello": {
+      "name": "@engine/ext-othello",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/pokemon-pocket": {
+      "name": "@engine/ext-pokemon-pocket",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+      },
+    },
+    "extensions/rubiks-cube": {
+      "name": "@engine/ext-rubiks-cube",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/shogi": {
+      "name": "@engine/ext-shogi",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "three": "^0.183.2",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/speed": {
+      "name": "@engine/ext-speed",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/sudoku": {
+      "name": "@engine/ext-sudoku",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/texas-holdem": {
+      "name": "@engine/ext-texas-holdem",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/the-game-of-life": {
+      "name": "@engine/ext-the-game-of-life",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+      },
+    },
+    "extensions/tictactoe": {
+      "name": "@engine/ext-tictactoe",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+      },
+    },
+    "extensions/tower-of-hanoi": {
+      "name": "@engine/ext-tower-of-hanoi",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/uno": {
+      "name": "@engine/ext-uno",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "extensions/werewolf": {
+      "name": "@engine/ext-werewolf",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+      },
+    },
+    "extensions/wordle": {
+      "name": "@engine/ext-wordle",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "vue": "^3.5.30",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+      },
+    },
+    "packages/extension-host": {
+      "name": "@engine/extension-host",
       "version": "0.1.0",
+      "dependencies": {
+        "@engine/ext-cave-dive": "workspace:*",
+        "@engine/ext-chess": "workspace:*",
+        "@engine/ext-cyber-strike": "workspace:*",
+        "@engine/ext-daifugo": "workspace:*",
+        "@engine/ext-decathlon": "workspace:*",
+        "@engine/ext-equilibrium": "workspace:*",
+        "@engine/ext-go": "workspace:*",
+        "@engine/ext-hakoiri-musume": "workspace:*",
+        "@engine/ext-hanafuda": "workspace:*",
+        "@engine/ext-high-low": "workspace:*",
+        "@engine/ext-logic-circuit": "workspace:*",
+        "@engine/ext-mahjong": "workspace:*",
+        "@engine/ext-mancala": "workspace:*",
+        "@engine/ext-minesweeper": "workspace:*",
+        "@engine/ext-novel": "workspace:*",
+        "@engine/ext-othello": "workspace:*",
+        "@engine/ext-pokemon-pocket": "workspace:*",
+        "@engine/ext-rubiks-cube": "workspace:*",
+        "@engine/ext-shogi": "workspace:*",
+        "@engine/ext-speed": "workspace:*",
+        "@engine/ext-sudoku": "workspace:*",
+        "@engine/ext-texas-holdem": "workspace:*",
+        "@engine/ext-the-game-of-life": "workspace:*",
+        "@engine/ext-tictactoe": "workspace:*",
+        "@engine/ext-tower-of-hanoi": "workspace:*",
+        "@engine/ext-uno": "workspace:*",
+        "@engine/ext-werewolf": "workspace:*",
+        "@engine/ext-wordle": "workspace:*",
+        "@engine/sdk": "workspace:*",
+        "@engine/shared": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "latest",
       },
@@ -106,13 +578,17 @@
       "version": "0.1.0",
       "devDependencies": {
         "@types/bun": "latest",
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
         "vue": "^3.5.30",
         "zod": "^4.6.5",
       },
       "peerDependencies": {
+        "three": "^0.183.2",
         "vue": "^3.5.30",
       },
       "optionalPeers": [
+        "three",
         "vue",
       ],
     },
@@ -185,7 +661,63 @@
 
     "@engine/backend": ["@engine/backend@workspace:apps/backend"],
 
-    "@engine/input-prediction": ["@engine/input-prediction@workspace:packages/input-prediction"],
+    "@engine/ext-cave-dive": ["@engine/ext-cave-dive@workspace:extensions/cave-dive"],
+
+    "@engine/ext-chess": ["@engine/ext-chess@workspace:extensions/chess"],
+
+    "@engine/ext-cyber-strike": ["@engine/ext-cyber-strike@workspace:extensions/cyber-strike"],
+
+    "@engine/ext-daifugo": ["@engine/ext-daifugo@workspace:extensions/daifugo"],
+
+    "@engine/ext-decathlon": ["@engine/ext-decathlon@workspace:extensions/decathlon"],
+
+    "@engine/ext-equilibrium": ["@engine/ext-equilibrium@workspace:extensions/equilibrium"],
+
+    "@engine/ext-go": ["@engine/ext-go@workspace:extensions/go"],
+
+    "@engine/ext-hakoiri-musume": ["@engine/ext-hakoiri-musume@workspace:extensions/hakoiri-musume"],
+
+    "@engine/ext-hanafuda": ["@engine/ext-hanafuda@workspace:extensions/hanafuda"],
+
+    "@engine/ext-high-low": ["@engine/ext-high-low@workspace:extensions/high-low"],
+
+    "@engine/ext-logic-circuit": ["@engine/ext-logic-circuit@workspace:extensions/logic-circuit"],
+
+    "@engine/ext-mahjong": ["@engine/ext-mahjong@workspace:extensions/mahjong"],
+
+    "@engine/ext-mancala": ["@engine/ext-mancala@workspace:extensions/mancala"],
+
+    "@engine/ext-minesweeper": ["@engine/ext-minesweeper@workspace:extensions/minesweeper"],
+
+    "@engine/ext-novel": ["@engine/ext-novel@workspace:extensions/novel"],
+
+    "@engine/ext-othello": ["@engine/ext-othello@workspace:extensions/othello"],
+
+    "@engine/ext-pokemon-pocket": ["@engine/ext-pokemon-pocket@workspace:extensions/pokemon-pocket"],
+
+    "@engine/ext-rubiks-cube": ["@engine/ext-rubiks-cube@workspace:extensions/rubiks-cube"],
+
+    "@engine/ext-shogi": ["@engine/ext-shogi@workspace:extensions/shogi"],
+
+    "@engine/ext-speed": ["@engine/ext-speed@workspace:extensions/speed"],
+
+    "@engine/ext-sudoku": ["@engine/ext-sudoku@workspace:extensions/sudoku"],
+
+    "@engine/ext-texas-holdem": ["@engine/ext-texas-holdem@workspace:extensions/texas-holdem"],
+
+    "@engine/ext-the-game-of-life": ["@engine/ext-the-game-of-life@workspace:extensions/the-game-of-life"],
+
+    "@engine/ext-tictactoe": ["@engine/ext-tictactoe@workspace:extensions/tictactoe"],
+
+    "@engine/ext-tower-of-hanoi": ["@engine/ext-tower-of-hanoi@workspace:extensions/tower-of-hanoi"],
+
+    "@engine/ext-uno": ["@engine/ext-uno@workspace:extensions/uno"],
+
+    "@engine/ext-werewolf": ["@engine/ext-werewolf@workspace:extensions/werewolf"],
+
+    "@engine/ext-wordle": ["@engine/ext-wordle@workspace:extensions/wordle"],
+
+    "@engine/extension-host": ["@engine/extension-host@workspace:packages/extension-host"],
 
     "@engine/sdk": ["@engine/sdk@workspace:packages/sdk"],
 
@@ -537,7 +1069,7 @@
 
     "@vue/compiler-ssr": ["@vue/compiler-ssr@3.5.30", "", { "dependencies": { "@vue/compiler-dom": "3.5.30", "@vue/shared": "3.5.30" } }, "sha512-NsYK6OMTnx109PSL2IAyf62JP6EUdk4Dmj6AkWcJGBvN0dQoMYtVekAmdqgTtWQgEJo+Okstbf/1p7qZr5H+bA=="],
 
-    "@vue/devtools-api": ["@vue/devtools-api@7.7.9", "", { "dependencies": { "@vue/devtools-kit": "^7.7.9" } }, "sha512-kIE8wvwlcZ6TJTbNeU2HQNtaxLx3a84aotTITUuL/4bzfPxzajGBOoqjMhwZJ8L9qFYDU/lAYMEEm11dnZOD6g=="],
+    "@vue/devtools-api": ["@vue/devtools-api@6.6.4", "", {}, "sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g=="],
 
     "@vue/devtools-kit": ["@vue/devtools-kit@7.7.9", "", { "dependencies": { "@vue/devtools-shared": "^7.7.9", "birpc": "^2.3.0", "hookable": "^5.5.3", "mitt": "^3.0.1", "perfect-debounce": "^1.0.0", "speakingurl": "^14.0.1", "superjson": "^2.2.2" } }, "sha512-PyQ6odHSgiDVd4hnTP+aDk2X4gl2HmLDfiyEnn3/oV+ckFDuswRs4IbBT7vacMuGdwY/XemxBoh302ctbsptuA=="],
 
@@ -853,7 +1385,7 @@
 
     "estraverse": ["estraverse@5.3.0", "", {}, "sha512-MMdARuVEQziNTeJD8DgMqmhwR11BRQ/cBP+pLtYdSTnf3MIO8fFeiINEbX36ZdNlfU/7A9f3gUw49B3oQsvwBA=="],
 
-    "estree-walker": ["estree-walker@2.0.2", "", {}, "sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w=="],
+    "estree-walker": ["estree-walker@3.0.3", "", { "dependencies": { "@types/estree": "^1.0.0" } }, "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g=="],
 
     "esutils": ["esutils@2.0.3", "", {}, "sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g=="],
 
@@ -1619,7 +2151,7 @@
 
     "@engine/backend/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
-    "@engine/input-prediction/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
+    "@engine/extension-host/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
     "@engine/sdk/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
@@ -1657,9 +2189,11 @@
 
     "@typescript-eslint/eslint-plugin/ignore": ["ignore@7.0.5", "", {}, "sha512-Hs59xBNfUIunMFgWAbGX5cq6893IbWg4KnrjbYwX3tx0ztorVgTDA6B2sxf8ejHJ4wz8BqGUMYlnzNBer5NvGg=="],
 
-    "@vitest/mocker/estree-walker": ["estree-walker@3.0.3", "", { "dependencies": { "@types/estree": "^1.0.0" } }, "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g=="],
-
     "@vue/compiler-core/entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
+
+    "@vue/compiler-core/estree-walker": ["estree-walker@2.0.2", "", {}, "sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w=="],
+
+    "@vue/compiler-sfc/estree-walker": ["estree-walker@2.0.2", "", {}, "sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w=="],
 
     "app-builder-lib/@electron/get": ["@electron/get@3.1.0", "", { "dependencies": { "debug": "^4.1.1", "env-paths": "^2.2.0", "fs-extra": "^8.1.0", "got": "^11.8.5", "progress": "^2.0.3", "semver": "^6.2.0", "sumchecker": "^3.0.1" }, "optionalDependencies": { "global-agent": "^3.0.0" } }, "sha512-F+nKc0xW+kVbBRhFzaMgPy3KwmuNTYX1fx6+FxxoSnNgwYX6LD7AKBTWkU0MQ6IBoe7dz069CNkR673sPAgkCQ=="],
 
@@ -1733,6 +2267,8 @@
 
     "path-scurry/lru-cache": ["lru-cache@10.4.3", "", {}, "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ=="],
 
+    "pinia/@vue/devtools-api": ["@vue/devtools-api@7.7.9", "", { "dependencies": { "@vue/devtools-kit": "^7.7.9" } }, "sha512-kIE8wvwlcZ6TJTbNeU2HQNtaxLx3a84aotTITUuL/4bzfPxzajGBOoqjMhwZJ8L9qFYDU/lAYMEEm11dnZOD6g=="],
+
     "postject/commander": ["commander@9.5.0", "", {}, "sha512-KRs7WVDKg86PWiuAqhDrAQnTXZKraVcCc6vFdL14qrZ/DcWwuRo7VoiYXalXO7S5GKpqYiVEwCbgFDfxNHKJBQ=="],
 
     "restore-cursor/signal-exit": ["signal-exit@4.1.0", "", {}, "sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw=="],
@@ -1761,10 +2297,6 @@
 
     "vue-eslint-parser/espree": ["espree@9.6.1", "", { "dependencies": { "acorn": "^8.9.0", "acorn-jsx": "^5.3.2", "eslint-visitor-keys": "^3.4.1" } }, "sha512-oruZaFkjorTpF32kDSI5/75ViwGeZginGGy2NoOSg3Q9bnwlnmDm4HLnkl0RE3n+njDXR037aY1+x58Z/zFdwQ=="],
 
-    "vue-i18n/@vue/devtools-api": ["@vue/devtools-api@6.6.4", "", {}, "sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g=="],
-
-    "vue-router/@vue/devtools-api": ["@vue/devtools-api@6.6.4", "", {}, "sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g=="],
-
     "w3c-xmlserializer/xml-name-validator": ["xml-name-validator@5.0.0", "", {}, "sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg=="],
 
     "whatwg-encoding/iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
@@ -1785,7 +2317,7 @@
 
     "@engine/backend/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
-    "@engine/input-prediction/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
+    "@engine/extension-host/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
     "@engine/sdk/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 

@@ -62,8 +62,15 @@ import { getReplayComponent } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
-import { gameRegistry } from "@engine/shared/GameRegistry";
-import type { GameRecord, GameRuleset, BaseGameState, BaseGameAction } from "@engine/sdk";
+import { gameRegistry } from "@engine/extension-host";
+import {
+  isRulesVersionCompatible,
+  LEGACY_RULES_VERSION,
+  type GameRecord,
+  type GameRuleset,
+  type BaseGameState,
+  type BaseGameAction,
+} from "@engine/sdk";
 
 const props = defineProps<{
   gameType: string;
@@ -82,7 +89,7 @@ const ruleset = ref<GameRuleset<BaseGameState, BaseGameAction> | null>(null);
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const fileInput = ref<HTMLInputElement | null>(null);
 
-// 盤面コンポーネントは src/games/<type>/index.ts の定義から引く（replay: false のゲームは JSON 表示）
+// 盤面コンポーネントは拡張機能の画面定義（ui.component）から引く（replay: false のゲームは JSON 表示）
 const gameComponent = computed(() => getReplayComponent(props.gameType));
 
 // 効果音: 1 手ずつ進んだときだけ鳴らす（シークで飛んだときは鳴らさない）。BGM はリプレイでは流さない
@@ -120,6 +127,23 @@ onMounted(async () => {
   }
 });
 
+/**
+ * 記録を今のルールで再生できるか。リプレイは今インストールされているルールでアクションを適用し直すので、
+ * 別のゲームの記録・ルールのメジャーバージョンが違う記録は再生しない（途中で不正な手になり、再現が崩れる）
+ */
+const checkRecord = (record: AnyGameRecord): void => {
+  if (record.gameType && record.gameType !== props.gameType) {
+    throw new Error(`This record is for "${record.gameType}", not "${props.gameType}".`);
+  }
+  const installed = gameRegistry.getDefinition(props.gameType)?.version;
+  if (installed && !isRulesVersionCompatible(record.rulesVersion, installed)) {
+    throw new Error(
+      `This record was made with rules v${record.rulesVersion ?? LEGACY_RULES_VERSION}, ` +
+        `which is incompatible with the installed v${installed}.`,
+    );
+  }
+};
+
 const fetchGameRecord = async (id: string) => {
   loading.value = true;
   errorMsg.value = "";
@@ -131,9 +155,19 @@ const fetchGameRecord = async (id: string) => {
       if (response.status === 404) {
         throw new Error("Game record not found on server.");
       }
+      if (response.status === 409) {
+        const body: { recordedVersion?: string; installedVersion?: string } = await response
+          .json()
+          .catch(() => ({}));
+        throw new Error(
+          `The record was made with rules v${body.recordedVersion ?? "?"}, ` +
+            `which is incompatible with the installed v${body.installedVersion ?? "?"}.`,
+        );
+      }
       throw new Error(`Failed to fetch: ${response.statusText}`);
     }
     const data: AnyGameRecord = await response.json();
+    checkRecord(data);
     gameRecord.value = data;
   } catch (err) {
     console.error("Fetch error:", err);
@@ -162,6 +196,7 @@ const onFileSelected = (event: Event) => {
       if (!parsed.initialState || !Array.isArray(parsed.actions)) {
         throw new Error("Invalid GameRecord format");
       }
+      checkRecord(parsed);
 
       gameRecord.value = parsed;
       errorMsg.value = "";

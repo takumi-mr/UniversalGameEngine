@@ -12,7 +12,7 @@ import { BOT_OFFLINE_GRACE_MS } from "@engine/backend/config";
 import { createSession, repo, sessions } from "@engine/backend/store/sessionStore";
 import { setIoInstance } from "@engine/backend/socket/roomManager";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 
 if (!(botRepo instanceof InMemoryBotRepository)) throw new Error("expected in-memory bot repo");
 const bots: InMemoryBotRepository = botRepo;

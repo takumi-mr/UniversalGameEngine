@@ -3,9 +3,11 @@
 エンジンに追加するゲーム（拡張機能）と、エンジン本体・ホストの画面との**契約**だけを収めたパッケージです。2 層に分かれています。
 
 - **`@engine/sdk`（コア）**: ルールセットとエンジンの契約。実行時の依存はありません（zod も不要。`actionSchema` は `safeParse` を持つ構造的な型）。バックエンドとルールセットはここだけを使います。
+- **`@engine/sdk/prediction`**: クライアント側予測 `PredictiveEngine`（自分の入力をローカルに即時適用し、サーバー確定状態に巻き戻して未確認の入力を再適用する。ローカルのエンジンは `IGameEngine` で受け取るので、画面ではホストの `useGameHost().createLocalEngine(ruleset)` を渡す）と、ロールバック方式のネットコード向けの入力予測（`InputPredictor` の契約、既定の予測器 `HoldLastInputPredictor`、成績の物差し `PredictionStats`、オフライン評価 `evaluatePredictor`）。依存なし。詳しくは [prediction/README.md](./prediction/README.md)。
 - **`@engine/sdk/ui`**: ゲーム画面（Vue の盤面コンポーネント・効果音）の契約と、ルールと画面をまとめた拡張機能の定義。`vue` を optional な peerDependency として要求します。
 
 ルール・画面・効果音をまとめた拡張機能の雛形は [`templates/game-extension/`](./templates/game-extension/README.md) にあります。新しいゲームはここをコピーして始めます。
+既存のゲームはすべて拡張機能として [`extensions/`](../../extensions/README.md) にあります。
 
 > 位置づけ: ゲームエンジンとゲーム定義を切り離すための第一歩。現在はワークスペース内パッケージ（`workspace:*`）で、
 > npm 公開などの配布形式は未定です。配布形式が決まるまでは `private: true` のままにしています。
@@ -14,23 +16,32 @@
 
 ### `@engine/sdk`
 
-| モジュール                                     | 内容                                                                                                                                                                                                                  | 主な利用者                           |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| [`GameRules.ts`](./GameRules.ts)               | `GameRuleset<TState, TAction, TOptions>`、`BaseGameState` / `BaseGameAction`、`BuiltinAction`、`GameResult`、`Secret<T>` / `createSecret` / `isSecret`、`Masked<T>`、`ActionSchema`、`GameRecord`                     | ゲーム作者                           |
-| [`GameDefinition.ts`](./GameDefinition.ts)     | `GameDefinition`（ルールセット + ロビー用メタデータ + 任意の `tensorAdapter`）、`AnyGameDefinition`、`defineGame()`                                                                                                   | ゲーム作者・ゲームレジストリ         |
-| [`IGameRNG.ts`](./IGameRNG.ts)                 | 乱数生成器のインターフェース                                                                                                                                                                                          | ゲーム作者                           |
-| [`requireRng.ts`](./requireRng.ts)             | `requireRng(rng)` — エンジンが渡す RNG を必須として受け取る                                                                                                                                                           | ゲーム作者                           |
-| [`IAITensorAdapter.ts`](./IAITensorAdapter.ts) | `IAITensorAdapter` — 状態 ⇄ テンソル・行動 ID の変換（強化学習・gRPC の外部ボット用。任意）。`GameDefinition.tensorAdapter` に付けられる（gRPC で使われるのは、まだ shared の `aiTensorRegistry` に登録したものだけ） | ゲーム作者・AI                       |
-| [`GameEngine.ts`](./GameEngine.ts)             | `IGameEngine`（エンジンの公開インターフェース）、`DispatchOptions`、`EngineReplayData`、`ClientActionResult`                                                                                                          | ホスト（サーバー・クライアント・AI） |
+| モジュール                                                 | 内容                                                                                                                                                                                              | 主な利用者                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| [`GameRules.ts`](./GameRules.ts)                           | `GameRuleset<TState, TAction, TOptions>`、`BaseGameState` / `BaseGameAction`、`BuiltinAction`、`GameResult`、`Secret<T>` / `createSecret` / `isSecret`、`Masked<T>`、`ActionSchema`、`GameRecord` | ゲーム作者                           |
+| [`GameDefinition.ts`](./GameDefinition.ts)                 | `GameDefinition`（ルールセット + ルールのバージョン + ロビー用メタデータ + 任意の `tensorAdapter` / `createOptions` / `refineCreateOptions`）、`AnyGameDefinition`、`defineGame()`                | ゲーム作者・ゲームレジストリ         |
+| [`IGameRNG.ts`](./IGameRNG.ts)                             | 乱数生成器のインターフェース                                                                                                                                                                      | ゲーム作者                           |
+| [`requireRng.ts`](./requireRng.ts)                         | `requireRng(rng)` — エンジンが渡す RNG を必須として受け取る                                                                                                                                       | ゲーム作者                           |
+| [`IAITensorAdapter.ts`](./IAITensorAdapter.ts)             | `IAITensorAdapter` — 状態 ⇄ テンソル・行動 ID の変換（強化学習・gRPC の外部ボット用。任意）。`GameDefinition.tensorAdapter` に付けると、ホストが `aiTensorRegistry` に登録する                    | ゲーム作者・AI                       |
+| [`rulesVersion.ts`](./rulesVersion.ts)                     | `isRulesVersionCompatible` / `parseRulesVersion` / `LEGACY_RULES_VERSION` — ルールのバージョン（semver）の互換判定（メジャーが同じなら互換。0.x はマイナー）                                      | ホスト                               |
+| [`options.ts`](./options.ts)                               | `OptionValidator` / `CreateOptionsSchema` と `integerOption` / `numberOption` / `booleanOption` / `oneOfOption` / `stringOption` — 部屋作成時の options の検証                                    | ゲーム作者・ホスト                   |
+| [`subGame.ts`](./subGame.ts)                               | `resolveSubGame` / `setSubGameResolver` — 他のゲームを種目として遊ぶメタ系（Decathlon）がホストのレジストリからゲームを引く窓口                                                                   | ゲーム作者・ホスト                   |
+| [`validateClientAction.ts`](./validateClientAction.ts)     | クライアント由来のアクションの構造検査 + actionSchema（ホストが適用前に通す。メタ系は種目のアクションの検証にも使う）                                                                             | ホスト・メタ系のゲーム               |
+| [`IAIStateDeterminizer.ts`](./IAIStateDeterminizer.ts)     | 不完全情報ゲームの決定化（ISMCTS 用。任意）                                                                                                                                                       | ゲーム作者・AI                       |
+| [`helpers/ScenarioEngine.ts`](./helpers/ScenarioEngine.ts) | 分岐シナリオの評価器（複数のゲームが使う純粋な部品。バレルには含めない）                                                                                                                          | ゲーム作者                           |
+| [`GameEngine.ts`](./GameEngine.ts)                         | `IGameEngine`（エンジンの公開インターフェース）、`DispatchOptions`、`EngineReplayData`、`ClientActionResult`                                                                                      | ホスト（サーバー・クライアント・AI） |
 
 ### `@engine/sdk/ui`
 
-| モジュール                                           | 内容                                                                                                                                                                          | 主な利用者                   |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| [`ui/GameUI.ts`](./ui/GameUI.ts)                     | `GameBoardProps` / `GameBoardEmits`（盤面コンポーネントの props / イベント）、`GameUIDefinition` / `defineGameUI`、`GameExtension` / `defineGameExtension` / `getExtensionUI` | ゲーム作者・フロントのホスト |
-| [`ui/useGameSession.ts`](./ui/useGameSession.ts)     | `useGameSession(props, emit, ruleset)` — `isPlayer` / `isMyTurn` / `legalActions` / `can` / `send`                                                                            | ゲーム作者                   |
-| [`ui/useSelectAndMove.ts`](./ui/useSelectAndMove.ts) | 「駒を選ぶ → 移動先を選ぶ」の状態機械（合法手だけから判定）                                                                                                                   | ゲーム作者                   |
-| [`ui/sound.ts`](./ui/sound.ts)                       | `GameSoundProfile` / `defineSoundProfile`（効果音・BGM の定義）、`normalizeCues`                                                                                              | ゲーム作者・フロントのホスト |
+| モジュール                                             | 内容                                                                                                                                                                                                                                                                                    | 主な利用者                   |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| [`ui/GameUI.ts`](./ui/GameUI.ts)                       | `GameBoardProps` / `GameBoardEmits`（盤面コンポーネントの props / イベント）、`GameUIDefinition`（カテゴリ・盤面・効果音・文言 `messages`・部屋作成前のフック `prepareCreateOptions`）/ `defineGameUI`、`GameExtension` / `AnyGameExtension` / `defineGameExtension` / `getExtensionUI` | ゲーム作者・フロントのホスト |
+| [`ui/useGameSession.ts`](./ui/useGameSession.ts)       | `useGameSession(props, emit, ruleset)` — `isPlayer` / `isMyTurn` / `legalActions` / `can` / `send`                                                                                                                                                                                      | ゲーム作者                   |
+| [`ui/useSelectAndMove.ts`](./ui/useSelectAndMove.ts)   | 「駒を選ぶ → 移動先を選ぶ」の状態機械（合法手だけから判定）                                                                                                                                                                                                                             | ゲーム作者                   |
+| [`ui/gameHost.ts`](./ui/gameHost.ts)                   | `useGameHost()` / `provideGameHost()` / `GameHost` — ホストが盤面に提供するサービス（`createLocalEngine(ruleset)`: サーバーと同じ仕組みでルールを動かすローカルのエンジン）                                                                                                             | ゲーム作者・フロントのホスト |
+| [`ui/revealed.ts`](./ui/revealed.ts)                   | `revealed(secret)` — サーバーから届いた（展開済みの）`Secret<T>` を読む                                                                                                                                                                                                                 | ゲーム作者                   |
+| [`ui/three/BaseThreeUI.ts`](./ui/three/BaseThreeUI.ts) | Three.js の盤面の共通基盤（`three` は optional peer。バレルに含めない）                                                                                                                                                                                                                 | ゲーム作者                   |
+| [`ui/sound.ts`](./ui/sound.ts)                         | `GameSoundProfile` / `defineSoundProfile`（効果音・BGM の定義）、`normalizeCues`                                                                                                                                                                                                        | ゲーム作者・フロントのホスト |
 
 `ui/GameUI.ts` は Vue を型としてだけ参照するので、拡張機能のエントリ（`defineGameExtension`）はバックエンドから読み込んでも Vue を実行しません。
 エントリでは `@engine/sdk/ui`（バレル。`useGameSession` などの実行時コードを含む）ではなく `@engine/sdk/ui/GameUI` から import してください。
@@ -70,6 +81,7 @@ export const DiceRuleset: GameRuleset<DiceState, DiceAction> = {
 
 export default defineGame({
   type: "dice_duel",
+  version: "1.0.0",
   name: "Dice Duel",
   ruleset: DiceRuleset,
   minPlayers: 2,
@@ -79,16 +91,16 @@ export default defineGame({
 });
 ```
 
-守ること（詳細は [rules/README.md](../shared/rules/README.md)）:
+守ること（詳細は [extensions/README.md](../../extensions/README.md)）:
 
 - `reduce` は純粋関数。state は開発・テスト時に deepFreeze される。
 - 乱数は `requireRng(rng)` 経由だけ（`Math.random` は使わない）。rng を一切使わないゲームは `usesRng: false`。
 - 秘匿情報（手札・山札・正解）は `createSecret()` で包む。包んでいない項目は観戦者を含む全員に届く。
 - `actionSchema` を書く（`playerId` / `timestamp` は含めない）。`getLegalActions` の全手がスキーマを通ること。
 - 着席・開始・離席・時間切れはエンジンの組み込みアクション（`BuiltinAction`）が扱う。
+- 状態・アクションの形や遷移を変えたら `version` のメジャーを上げる（記録済みの部屋・リプレイは復元・再生されなくなる）。
 
 ## 依存のルール
 
 - `@engine/sdk` は他のワークスペース（`@engine/shared` / `@engine/backend` / フロント）に依存しない（eslint の `no-restricted-imports` で強制）。コアは Vue・`@engine/sdk/ui` にも依存せず、Vue を使えるのは `ui/` だけ。
-- 拡張機能（`templates/` を含む）は `@engine/sdk` / `@engine/sdk/ui` だけに依存する（エンジン実装・ホストの `@/…` を import しない）。
-- `packages/shared/rules/` のルールセット本体は `UniversalEngine` / `GameRegistry` などエンジン実装に依存しない（同上。テストは除く）。
+- 拡張機能（`extensions/*` と `templates/`）は `@engine/sdk` / `@engine/sdk/ui` とホストの共有依存だけに依存する（エンジン実装・ホストの `@/…` を import しない。テストは除く）。

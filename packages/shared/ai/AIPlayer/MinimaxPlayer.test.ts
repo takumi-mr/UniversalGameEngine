@@ -1,6 +1,9 @@
 // packages/shared/ai/MinimaxPlayer.test.ts
 import { describe, expect, it } from "bun:test";
-import { TicTacToeRuleset, type TicTacToeState } from "@engine/shared/rules/TicTacToeRuleset";
+import {
+  TicTacToeRuleset,
+  type TicTacToeState,
+} from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import { MinimaxPlayer } from "@engine/shared/ai/AIPlayer/MinimaxPlayer";
 
 describe("MinimaxPlayer", () => {

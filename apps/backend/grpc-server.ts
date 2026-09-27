@@ -13,13 +13,12 @@ import {
   withSession,
   normalizeGameType,
 } from "@engine/backend/store/sessionStore";
-import { gameRegistry } from "@engine/shared/GameRegistry";
-import { aiTensorRegistry } from "@engine/shared/ai/AITensorAdapterRegistry";
+import { gameRegistry } from "@engine/extension-host";
+import { aiTensorRegistry } from "@engine/extension-host";
 // 組み込みテンソルアダプタ（othello 等）を aiTensorRegistry に登録する
-import "@engine/shared/ai/TensorAdapter";
+import "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction, BaseGameState } from "@engine/sdk";
-import type { AnyRuleset } from "@engine/shared/rules/subGameResolver";
+import type { BaseGameAction, BaseGameState, AnyRuleset } from "@engine/sdk";
 import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { encodeBotTurn } from "@engine/backend/ai/botFactory";
 import { sanitizeCreateOptions } from "@engine/backend/gameOptions";

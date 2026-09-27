@@ -7,7 +7,7 @@ import {
   OthelloRuleset,
   type OthelloAction,
   type OthelloState,
-} from "@engine/shared/rules/OthelloRuleset";
+} from "@engine/ext-othello/rules/OthelloRuleset";
 import { withTestRng } from "@engine/shared/testing/withTestRng";
 import { soundDriver } from "@/sound/SoundDriver";
 import { useGameSound } from "@/sound/useGameSound";

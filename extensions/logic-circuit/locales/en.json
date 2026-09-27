@@ -1,0 +1,12 @@
+{
+  "logic_circuit": {
+    "name": "Logic Circuit Sandbox",
+    "description": "A playground for building logic circuits freely.",
+    "rules": "Place gates such as AND, OR and NOT to see how electrical signals flow. Toggle the switches and check whether the LEDs light up."
+  },
+  "logic_lab": {
+    "name": "Logic Lab",
+    "description": "A logic-circuit puzzle. Work your way up to building a computer!",
+    "rules": "Design a circuit that completes the target truth table. The level is cleared when every combination of switches produces the correct output."
+  }
+}

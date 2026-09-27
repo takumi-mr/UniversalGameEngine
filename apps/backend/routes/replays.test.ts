@@ -14,7 +14,7 @@ import {
 } from "@engine/backend/store/sessionStore";
 import { setIoInstance } from "@engine/backend/socket/roomManager";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import type { Server } from "socket.io";
 
 const mockIo = {
@@ -68,11 +68,45 @@ describe("Replay Routes", () => {
       const response = await request(app).get("/replays/r1").set("Authorization", authed());
       expect(response.status).toBe(200);
       expect(response.body.gameId).toBe("r1");
+      // 記録にはゲームタイプとルールのバージョンが残る
+      expect(response.body.gameType).toBe("tictactoe");
+      expect(response.body.rulesVersion).toBe("1.0.0");
       expect(response.body.finalServerSeed).toBeTruthy();
       expect(response.body.actions.length).toBe(8); // JOIN ×2 + START + 5 手
     } finally {
       SocketGameServer.replayFlushSize = original;
     }
+  });
+
+  test("GET /replays/:gameId は記録のルールのメジャーが今のルールと違えば 409 を返す", async () => {
+    const engine = new UniversalEngine(TicTacToeRuleset, {});
+    const chunk = {
+      initialState: engine.getState(),
+      serverSeedHash: "h",
+      clientSeed: "c",
+      fromVersion: 0,
+      actions: [],
+      stateHashes: [],
+      finalServerSeed: "s",
+    };
+    await repo.appendGameRecord("rv1", { ...chunk, gameType: "tictactoe", rulesVersion: "1.2.0" });
+    await repo.appendGameRecord("rv2", { ...chunk, gameType: "tictactoe", rulesVersion: "2.0.0" });
+    await repo.appendGameRecord("rv3", { ...chunk, gameType: "not_installed" });
+
+    const ok = await request(app).get("/replays/rv1").set("Authorization", authed());
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ gameType: "tictactoe", rulesVersion: "1.2.0" });
+
+    const incompatible = await request(app).get("/replays/rv2").set("Authorization", authed());
+    expect(incompatible.status).toBe(409);
+    expect(incompatible.body).toMatchObject({
+      recordedVersion: "2.0.0",
+      installedVersion: "1.0.0",
+    });
+
+    const missing = await request(app).get("/replays/rv3").set("Authorization", authed());
+    expect(missing.status).toBe(409);
+    expect(missing.body.error).toBe("Game is not installed");
   });
 
   test("GET /replays/:gameId は存在しない記録に 404 を返す", async () => {

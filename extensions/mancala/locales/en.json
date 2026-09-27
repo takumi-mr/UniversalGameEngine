@@ -1,0 +1,24 @@
+{
+  "mancala": {
+    "name": "Mancala",
+    "description": "One of the oldest board games. Sow seeds and collect them in your store.",
+    "rules": "Choose a pit on your side and drop seeds one by one in a clockwise direction. The player with the most seeds in their store at the end wins.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Sow and Collect!",
+        "content": "One of the oldest games in the world! You pick up seeds from a pit and 'sow' them one by one around the board to collect them in your 'Store'."
+      },
+      "flow": {
+        "label": "Flow",
+        "title": "Sow the Seeds!",
+        "content": "1. Pick all seeds from one pit on your side.\n2. Drop one seed into each pit moving counter-clockwise.\n3. If your last seed lands in your Store, you get another turn!"
+      },
+      "special": {
+        "label": "Capture",
+        "title": "Steal from Opponent!",
+        "content": "If your last seed lands in an empty pit on your side, you capture that seed and all seeds in the opposite pit for your Store!"
+      }
+    }
+  }
+}

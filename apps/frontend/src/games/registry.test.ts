@@ -1,16 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+import { gameRegistry } from "@engine/extension-host";
 import {
   gameCatalog,
   gameUiRegistry,
   getGameComponent,
   getReplayComponent,
 } from "@/games/registry";
-import en from "@/i18n/locales/en.json";
-import ja from "@/i18n/locales/ja.json";
+import { gameMessagesFor } from "@/i18n";
 
-// src/games/<type>/index.ts の定義と shared の GameRegistry がずれていないことを保証する。
-// （一覧にあるのに登録されていないゲームは、ルーム作成時にサーバーで失敗する）
+// インストール済みの拡張機能から作った画面定義が、ゲームレジストリ・文言とずれていないことを保証する。
 describe("gameUiRegistry", () => {
   const types = Object.keys(gameUiRegistry);
 
@@ -20,10 +18,8 @@ describe("gameUiRegistry", () => {
 
   // メニュー（ゲーム選択・ルーム一覧）は games.<type>.name / description を表示する
   it.each(types.map((t) => [t] as const))("%s は ja / en の名前と説明を持つ", (type) => {
-    for (const messages of [ja, en]) {
-      const entry = (messages.games as Record<string, { name?: string; description?: string }>)[
-        type
-      ];
+    for (const locale of ["ja", "en"] as const) {
+      const entry = gameMessagesFor(locale)[type];
       expect(entry?.name).toBeTruthy();
       expect(entry?.description).toBeTruthy();
     }

@@ -6,7 +6,11 @@
 // 既に持っているので、ルールセット側の変更なしにこの機能の効果を確認できる。
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { SpeedRuleset, type SpeedState, type SpeedAction } from "@engine/shared/rules/SpeedRuleset";
+import {
+  SpeedRuleset,
+  type SpeedState,
+  type SpeedAction,
+} from "@engine/ext-speed/rules/SpeedRuleset";
 import { combineClientSeed } from "@engine/shared/utils/combineClientSeed";
 
 const START = { type: "START" as const, playerId: "p1", timestamp: 1 };

@@ -1,0 +1,24 @@
+{
+  "texas_holdem": {
+    "name": "Texas Hold'em",
+    "description": "Authentic poker experience.",
+    "rules": "Make the best 5-card hand using 2 private cards and 5 community cards.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Make the Best Hand!",
+        "content": "The most popular poker game! You get 2 hidden cards, and use them with 5 shared cards on the table to make the strongest 5-card combo."
+      },
+      "hands": {
+        "label": "Hands",
+        "title": "Master the Combos!",
+        "content": "✨ [Royal Flush] A, K, Q, J, 10 of the same suit. The best!\n🌈 [Flush] 5 cards of the same suit.\n🔢 [Straight] 5 cards in numerical order.\n👫 [One Pair] 2 cards of the same number."
+      },
+      "flow": {
+        "label": "Flow",
+        "title": "Bet Your Chips!",
+        "content": "1. When you get cards, choose to 'Bet' chips if you feel strong.\n2. Cards appear on the table in stages. Decide to stay in or 'Fold'.\n3. The strongest hand at the end takes all the chips in the pot!"
+      }
+    }
+  }
+}

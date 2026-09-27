@@ -376,28 +376,16 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getGameCatalogEntry } from "@/games/registry";
+import { getGameCatalogEntry, prepareCreateOptions } from "@/games/registry";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import GameHelpDialog from "@/components/game/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
-import { generatePuzzle } from "@/utils/sudokuGenerator";
 import { useAuthStore } from "@/store/auth";
 import { useRoomStore } from "@/store/room";
 import { botSlotValue, isBotSlot, useBotStore } from "@/store/bots";
 import { API_BASE_URL } from "@/config";
-
-// ゲーム起動前に呼ばれる汎用フック
-// 各ゲームの初期化処理を追加できる。戻り値は createGame の gameOptions に渡される
-type GameHookFn = () => Promise<Record<string, unknown> | undefined>;
-const gameHooks: Record<string, GameHookFn> = {
-  sudoku: async () => {
-    const initialBoard = generatePuzzle("medium");
-    console.log("[gameHook:sudoku] puzzle generated", initialBoard);
-    return { initialBoard };
-  },
-};
 
 const route = useRoute();
 const router = useRouter();
@@ -523,8 +511,8 @@ const confirmCreate = async () => {
 const createNewRoom = async (aiType?: string, seed?: string) => {
   creating.value = true;
   try {
-    const hookFn = gameHooks[gameType.value];
-    const gameOptions: Record<string, unknown> = (hookFn ? await hookFn() : undefined) ?? {};
+    // 拡張機能が部屋作成前に用意する options（数独の問題生成など。ui.prepareCreateOptions）
+    const gameOptions = await prepareCreateOptions(gameType.value);
 
     if (aiType) {
       gameOptions.addAi = aiType;
@@ -550,8 +538,8 @@ const createNewRoom = async (aiType?: string, seed?: string) => {
 const startCustomMatch = async () => {
   creating.value = true;
   try {
-    const hookFn = gameHooks[gameType.value];
-    const gameOptions: Record<string, unknown> = (hookFn ? await hookFn() : undefined) ?? {};
+    // 拡張機能が部屋作成前に用意する options（数独の問題生成など。ui.prepareCreateOptions）
+    const gameOptions = await prepareCreateOptions(gameType.value);
     gameOptions.playersConfig = customSlots.value;
     if (customSeed.value) gameOptions.clientSeed = customSeed.value;
 

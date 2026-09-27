@@ -1,0 +1,24 @@
+{
+  "tictactoe": {
+    "name": "Tic Tac Toe",
+    "description": "Simple and classic game.",
+    "rules": "Players take turns putting their marks (X or O) in the 3x3 grid. The first player to get 3 marks in a row wins.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Connect 3 to Win!",
+        "content": "Tic Tac Toe is a simple game on a 3x3 grid. You play as O or X, trying to get 3 of your marks in a line!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Take Turns!",
+        "content": "1. On your turn, place your mark in any empty square.\n2. You cannot place your mark where someone has already played."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Aim for a Line!",
+        "content": "You win if you get 3 of your marks in a horizontal, vertical, or diagonal row!"
+      }
+    }
+  }
+}

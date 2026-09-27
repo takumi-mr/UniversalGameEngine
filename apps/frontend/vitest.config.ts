@@ -19,7 +19,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    include: ["src/**/*.test.ts"],
+    // 拡張機能（extensions/*）の画面のテストは bun:test と分けるため *.vitest.ts にしてある
+    include: ["src/**/*.test.ts", "../../extensions/**/*.vitest.ts"],
     server: {
       deps: {
         inline: ["vuetify"],

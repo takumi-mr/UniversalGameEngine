@@ -52,12 +52,16 @@ bun run dev  # または task dev
 - **[`apps/frontend`](./apps/frontend/README.md)**: Vue 3 + Vite + TypeScript。Three.jsを利用した3D表示をサポート。ブラウザ版に加え、**Electron** によるデスクトップアプリも提供。
 - **[`apps/backend`](./apps/backend/README.md)**: Bunベース。Socket.io、gRPC (Node gRPC JS) の両方を搭載。
 - **[`packages/sdk`](./packages/sdk/README.md)**: ゲーム（拡張機能）とエンジンの契約（`GameRuleset` / `GameDefinition` / `IGameEngine` など）を公開する SDK。
-- **[`packages/shared`](./packages/shared/README.md)**: コアエンジン、AIプレイヤー、および各ゲームのルールセット定義。
+- **[`extensions/*`](./extensions/README.md)**: ゲーム（拡張機能）。1 ゲーム = 1 パッケージで、ルール・画面・文言・AI 変換を持つ。ルールにはバージョン（semver）があり、部屋とリプレイに記録される。
+- **[`packages/extension-host`](./packages/extension-host/installed.ts)**: インストール済みの拡張機能の一覧と、ホストのレジストリへの登録。
+- **[`packages/shared`](./packages/shared/README.md)**: コアエンジン（ゲームは持たない）と AI プレイヤー。
 - **[`apps/ml`](./apps/ml/README.md)**: Python (PyTorch)。gRPC の `Reset`/`Step` を使った強化学習クライアントと Google Colab ノートブック。
 
 ---
 
 ## 🎮 対応ゲーム一覧 (GameRuleset)
+
+すべて [`extensions/`](./extensions/README.md) の拡張機能として実装されています。
 
 | カテゴリ           | ゲーム名           | ステータス  | 備考                             |
 | ------------------ | ------------------ | ----------- | -------------------------------- |
@@ -104,7 +108,7 @@ graph TD
 
     subgraph "Core Engine (packages/shared)"
         Engine["UniversalEngine (Core)"]
-        Ruleset["GameRuleset (Logic)"]
+        Ruleset["GameRuleset (extensions/*)"]
         RNG["ProvablyFairRNG (Determinism)"]
         Secret["Secret<T> (Obfuscation)"]
     end

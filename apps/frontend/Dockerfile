@@ -7,11 +7,13 @@ WORKDIR /app
 # Copy root files for dependency resolution
 COPY package.json bun.lock tsconfig.base.json ./
 COPY packages/sdk packages/sdk
+COPY packages/extension-host packages/extension-host
+# ゲーム（拡張機能）。インストール済みの一覧は packages/extension-host/installed.ts
+COPY extensions extensions
 COPY packages/shared packages/shared
 COPY apps/frontend apps/frontend
 # ルート package.json が参照する他ワークスペースは package.json だけ置く（bun install の解決に必要）
 COPY apps/backend/package.json apps/backend/package.json
-COPY packages/input-prediction/package.json packages/input-prediction/package.json
 
 # Install dependencies
 RUN bun install --ignore-scripts

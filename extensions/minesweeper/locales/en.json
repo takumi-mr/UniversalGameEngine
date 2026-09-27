@@ -1,0 +1,24 @@
+{
+  "minesweeper": {
+    "name": "Minesweeper",
+    "description": "Classic logic puzzle game.",
+    "rules": "The numbers on the board indicate the number of mines in the adjacent 8 squares. Use them to uncover all safe squares to win.",
+    "tabs": {
+      "summary": {
+        "label": "About",
+        "title": "Clear the cells avoiding mines!",
+        "content": "Minesweeper is a puzzle game where you must open all safe cells without stepping on a 'mine'!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Numbers are the key!",
+        "content": "1. Click a cell to open it.\n2. Right-click on a cell you think has a mine to place a flag.\n3. The number in an opened cell tells you how many mines are in the surrounding 8 cells."
+      },
+      "win": {
+        "label": "How to Win",
+        "title": "Open all safe cells!",
+        "content": "You win if you open all cells that don't have mines. If you click a mine, it's game over!"
+      }
+    }
+  }
+}

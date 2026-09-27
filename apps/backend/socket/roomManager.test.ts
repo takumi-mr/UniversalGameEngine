@@ -14,7 +14,7 @@ import {
 } from "@engine/backend/store/sessionStore";
 import { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import type { BaseGameState } from "@engine/sdk";
 import type { Server } from "socket.io";
 

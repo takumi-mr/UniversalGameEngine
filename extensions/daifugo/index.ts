@@ -1,0 +1,27 @@
+// @engine/ext-daifugo のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
+// ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
+import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { DaifugoRuleset } from "@engine/ext-daifugo/rules/DaifugoRuleset";
+import ja from "@engine/ext-daifugo/locales/ja.json";
+import en from "@engine/ext-daifugo/locales/en.json";
+
+const daifugoExtension = defineGameExtension({
+  type: "daifugo",
+  version: "1.0.0",
+  name: "大富豪",
+  ruleset: DaifugoRuleset,
+  minPlayers: 2,
+  maxPlayers: 4,
+  description: "大富豪（ジョーカー入り54枚）。",
+  emoji: "🎴",
+  rules:
+    "手札を早く出し切り、大富豪を目指すトランプゲームです。オプションで革命（4枚以上の同ランク出しで強弱反転）・8切り（8を出すと場が流れる）といったローカルルールを有効にできます。",
+  ui: {
+    category: "Card Games",
+    component: () => import("@engine/ext-daifugo/ui/Daifugo.vue"),
+    messages: { ja: ja.daifugo, en: en.daifugo },
+  },
+});
+
+// 型ごとに State / Action が異なるゲームを 1 つの配列に入れるため、ここで型を消す
+export default [daifugoExtension as unknown as AnyGameExtension] satisfies AnyGameExtension[];

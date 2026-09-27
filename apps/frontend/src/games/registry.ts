@@ -1,16 +1,19 @@
 import { defineAsyncComponent, type Component } from "vue";
-import { gameRegistry } from "@engine/shared/GameRegistry";
-import type { GameCategory, GameUIDefinition } from "@engine/sdk/ui";
+import { gameRegistry, installedExtensions } from "@engine/extension-host";
+import { getExtensionUI, type GameCategory, type GameUIDefinition } from "@engine/sdk/ui";
 
-// `src/games/<type>/index.ts` を自動収集する。ゲーム追加時にこのファイルを触る必要はない。
-const modules = import.meta.glob<{ default: GameUIDefinition }>("./*/index.ts", { eager: true });
+// インストール済みの拡張機能（extensions/*）の画面定義を集める。ゲーム追加時にこのファイルを触る必要はない。
+// ルール（GameDefinition）と同じ拡張機能から取るので、画面だけ・ルールだけのずれは起きない。
 
-/** type → フロント定義 */
+/** type → フロント定義。ui を持たない（ルールだけの）拡張機能は含まない */
 export const gameUiRegistry: Readonly<Record<string, GameUIDefinition>> = Object.fromEntries(
-  Object.values(modules).map((m) => [m.default.type, m.default]),
+  installedExtensions.flatMap((ext) => {
+    const ui = getExtensionUI(ext);
+    return ui ? [[ui.type, ui] as const] : [];
+  }),
 );
 
-/** ゲーム選択画面・ルーム画面が使う一覧エントリ（shared のメタ情報 + フロント定義の合成） */
+/** ゲーム選択画面・ルーム画面が使う一覧エントリ（GameDefinition のメタ情報 + 画面定義の合成） */
 export interface GameCatalogEntry {
   type: string;
   name: string;
@@ -22,12 +25,11 @@ export interface GameCatalogEntry {
   category: GameCategory;
   /** 乱数を使うか（false ならクライアントシードの入力欄を出さない）。ルールセットの usesRng から */
   usesRng: boolean;
+  /** ルールのバージョン（GameDefinition.version） */
+  version: string;
 }
 
-/**
- * フロントに画面定義があり、かつ shared の GameRegistry にも登録されているゲームの一覧。
- * 片方にしかないものは出さない（ルーム作成時にサーバーで失敗するため）。
- */
+/** 画面定義を持つゲームの一覧（ゲーム選択画面・ルーム画面） */
 export const gameCatalog: readonly GameCatalogEntry[] = Object.values(gameUiRegistry).flatMap(
   (ui) => {
     const def = gameRegistry.getDefinition(ui.type);
@@ -43,6 +45,7 @@ export const gameCatalog: readonly GameCatalogEntry[] = Object.values(gameUiRegi
         rules: def.rules,
         category: ui.category,
         usesRng: def.ruleset.usesRng !== false,
+        version: def.version,
       },
     ];
   },
@@ -72,4 +75,12 @@ export function getReplayComponent(type: string): Component | null {
   const ui = gameUiRegistry[type];
   if (!ui || ui.replay === false) return null;
   return getGameComponent(type);
+}
+
+/**
+ * 部屋を作る直前にクライアントで用意する作成時 options（数独の問題生成など）。
+ * 拡張機能の ui.prepareCreateOptions が無ければ空
+ */
+export async function prepareCreateOptions(type: string): Promise<Record<string, unknown>> {
+  return (await gameUiRegistry[type]?.prepareCreateOptions?.()) ?? {};
 }

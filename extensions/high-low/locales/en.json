@@ -1,0 +1,24 @@
+{
+  "high_low": {
+    "name": "High-Low Card",
+    "description": "Compare card values.",
+    "rules": "Guess if the next card is higher or lower than the current one.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Next Card: Big or Small?",
+        "content": "A simple card game where you guess the rank of the next card. Is it going to be higher or lower than the one on the table?"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Know the Ranks!",
+        "content": "1. Cards rank from A (lowest) up to K (highest).\n2. Click 'High' if you think the next card is bigger, or 'Low' if you think it's smaller."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Check the Odds!",
+        "content": "If the current card is a '2', the next card is very likely to be 'High'! Think about what cards haven't appeared yet."
+      }
+    }
+  }
+}

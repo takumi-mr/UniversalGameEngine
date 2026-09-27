@@ -1,0 +1,26 @@
+{
+  "hakoiri_musume": {
+    "name": "Hakoiri Musume",
+    "description": "Classical sliding puzzle.",
+    "rules": "Slide the blocks on a 4x5 board and move the 2x2 'daughter' block to the exit at the bottom center.",
+    "move_count": "{count} moves",
+    "reset": "Reset",
+    "tabs": {
+      "summary": {
+        "label": "About",
+        "title": "Escort the daughter to the exit!",
+        "content": "Slide the blocks on the board to move the largest 'daughter' block out through the exit at the bottom."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Slide into empty spaces!",
+        "content": "1. You can move a block if there is an empty space next to it.\n2. You cannot jump over or overlap other blocks.\n3. Select a block and move it toward an empty direction!"
+      },
+      "win": {
+        "label": "Goal",
+        "title": "The exit is at the bottom center!",
+        "content": "Clear the game by moving the 'daughter' block (2x2 size) to the bottom center. Try to clear it in as few moves as possible!"
+      }
+    }
+  }
+}

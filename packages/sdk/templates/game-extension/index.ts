@@ -7,6 +7,8 @@ import { NimTensorAdapter } from "./tensorAdapter";
 export default defineGameExtension({
   // 小文字スネークケース。部屋・リプレイ・AI アダプタのキーになる
   type: "nim_template",
+  // ルールのバージョン（semver）。状態・アクションの形や遷移を変えたら MAJOR を上げる
+  version: "1.0.0",
   name: "Nim",
   ruleset: NimRuleset,
   minPlayers: 2,
