@@ -135,4 +135,70 @@ describe("Auth Routes", () => {
     // 登録も同じ枠
     expect((await register("Alice")).status).toBe(429);
   });
+
+  test("POST /auth/register は guest_ で始まるユーザー名を予約名として拒否する", async () => {
+    const res = await register("guest_alice");
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("USERNAME_RESERVED");
+  });
+
+  test("POST /auth/guest は表示名付きでトークンとゲストIDを発行する", async () => {
+    const res = await request(app).post("/auth/guest").send({ displayName: "CustomName" });
+    expect(res.status).toBe(201);
+    expect(res.body.userId).toMatch(/^guest_[a-f0-9]{12}$/);
+    expect(res.body.displayName).toBe("CustomName");
+    expect(typeof res.body.token).toBe("string");
+
+    // GET /auth/me でプロフィールと表示名が取れる
+    const me = await request(app).get("/auth/me").set("Authorization", `Bearer ${res.body.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.userId).toBe(res.body.userId);
+    expect(me.body.displayName).toBe("CustomName");
+    expect(me.body.isGuest).toBe(true);
+  });
+
+  test("POST /auth/guest は表示名未指定ならデフォルト Guest で発行する", async () => {
+    const res = await request(app).post("/auth/guest").send({});
+    expect(res.status).toBe(201);
+    expect(res.body.displayName).toBe("Guest");
+  });
+
+  test("POST /auth/guest は不正な表示名（長すぎる/制御文字）を 400 で拒否する", async () => {
+    const longRes = await request(app)
+      .post("/auth/guest")
+      .send({ displayName: "a".repeat(21) });
+    expect(longRes.status).toBe(400);
+    expect(longRes.body.code).toBe("DISPLAY_NAME_INVALID");
+
+    const ctrlRes = await request(app).post("/auth/guest").send({ displayName: "bad\u0000name" });
+    expect(ctrlRes.status).toBe(400);
+    expect(ctrlRes.body.code).toBe("DISPLAY_NAME_INVALID");
+  });
+
+  test("PATCH /auth/guest は表示名を変更して新しいトークンを返す", async () => {
+    const initial = await request(app).post("/auth/guest").send({ displayName: "OldName" });
+    const patchRes = await request(app)
+      .patch("/auth/guest")
+      .set("Authorization", `Bearer ${initial.body.token}`)
+      .send({ displayName: "NewName" });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.displayName).toBe("NewName");
+    expect(patchRes.body.userId).toBe(initial.body.userId);
+
+    // 新しいトークンで GET /auth/me を呼ぶと NewName が返る
+    const me = await request(app)
+      .get("/auth/me")
+      .set("Authorization", `Bearer ${patchRes.body.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.displayName).toBe("NewName");
+  });
+
+  test("PATCH /auth/guest は登録ユーザーが呼ぶと 403", async () => {
+    const user = await register("Alice");
+    const res = await request(app)
+      .patch("/auth/guest")
+      .set("Authorization", `Bearer ${user.body.token}`)
+      .send({ displayName: "NewName" });
+    expect(res.status).toBe(403);
+  });
 });

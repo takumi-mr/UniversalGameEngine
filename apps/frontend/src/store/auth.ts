@@ -10,6 +10,7 @@ export type AuthErrorCode =
   | "PASSWORD_TOO_LONG"
   | "PASSWORD_MISMATCH"
   | "INVALID_CREDENTIALS"
+  | "DISPLAY_NAME_INVALID"
   | "RATE_LIMITED"
   | "NETWORK"
   | "UNKNOWN";
@@ -32,6 +33,7 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<AuthErrorCode>([
   "PASSWORD_TOO_LONG",
   "PASSWORD_MISMATCH",
   "INVALID_CREDENTIALS",
+  "DISPLAY_NAME_INVALID",
   "RATE_LIMITED",
   "NETWORK",
   "UNKNOWN",
@@ -43,17 +45,21 @@ const toErrorCode = (code: unknown): AuthErrorCode =>
 interface AuthResponse {
   token: string;
   userId: string;
+  displayName?: string;
 }
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
     username: localStorage.getItem("game_username") || null,
+    displayName: localStorage.getItem("game_display_name") || null,
     token: localStorage.getItem("game_token") || null,
+    isGuest: localStorage.getItem("game_is_guest") === "true",
     /** 管理者か（GET /auth/me。管理画面への導線を出すかの判断にだけ使い、権限はサーバーが API ごとに確かめる） */
     isAdmin: false,
   }),
   getters: {
     isLoggedIn: (state) => !!state.token && !!state.username,
+    effectiveDisplayName: (state) => state.displayName || state.username || "",
   },
   actions: {
     /** `POST /auth/login` / `POST /auth/register` を呼び、成功したらトークンを保持する */
@@ -81,9 +87,13 @@ export const useAuthStore = defineStore("auth", {
       }
       const session: AuthResponse = { token: body.token, userId: body.userId };
       this.username = session.userId;
+      this.displayName = null;
       this.token = session.token;
+      this.isGuest = false;
       localStorage.setItem("game_username", session.userId);
       localStorage.setItem("game_token", session.token);
+      localStorage.removeItem("game_display_name");
+      localStorage.removeItem("game_is_guest");
     },
     async login(username: string, password: string) {
       await this.requestSession("login", username, password);
@@ -91,7 +101,75 @@ export const useAuthStore = defineStore("auth", {
     async register(username: string, password: string) {
       await this.requestSession("register", username, password);
     },
-    /** GET /auth/me でプロフィール（管理者か）を取り直す。失敗したら管理者ではない扱い */
+    /** `POST /auth/guest` を呼び、ゲストセッションを開始する */
+    async loginAsGuest(displayName?: string) {
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE_URL}/auth/guest`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(displayName ? { displayName } : {}),
+        });
+      } catch {
+        throw new AuthError("NETWORK");
+      }
+
+      const data: unknown = await res.json().catch(() => null);
+      const body =
+        typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+      if (!res.ok) {
+        const message = typeof body.error === "string" ? body.error : undefined;
+        throw new AuthError(toErrorCode(body.code), message);
+      }
+      if (typeof body.token !== "string" || typeof body.userId !== "string") {
+        throw new AuthError("UNKNOWN");
+      }
+      const dName =
+        typeof body.displayName === "string" ? body.displayName : displayName || "Guest";
+      this.username = body.userId;
+      this.displayName = dName;
+      this.token = body.token;
+      this.isGuest = true;
+      this.isAdmin = false;
+      localStorage.setItem("game_username", body.userId);
+      localStorage.setItem("game_display_name", dName);
+      localStorage.setItem("game_token", body.token);
+      localStorage.setItem("game_is_guest", "true");
+    },
+    /** `PATCH /auth/guest` で表示名を変更し、新しいトークンを保存する */
+    async updateDisplayName(displayName: string) {
+      if (!this.token) throw new AuthError("NETWORK");
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE_URL}/auth/guest`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.token}`,
+          },
+          body: JSON.stringify({ displayName }),
+        });
+      } catch {
+        throw new AuthError("NETWORK");
+      }
+
+      const data: unknown = await res.json().catch(() => null);
+      const body =
+        typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+      if (!res.ok) {
+        const message = typeof body.error === "string" ? body.error : undefined;
+        throw new AuthError(toErrorCode(body.code), message);
+      }
+      if (typeof body.token !== "string") {
+        throw new AuthError("UNKNOWN");
+      }
+      const dName = typeof body.displayName === "string" ? body.displayName : displayName;
+      this.displayName = dName;
+      this.token = body.token;
+      localStorage.setItem("game_display_name", dName);
+      localStorage.setItem("game_token", body.token);
+    },
+    /** GET /auth/me でプロフィール（管理者か、ゲストか）を取り直す。失敗したら管理者ではない扱い */
     async fetchProfile() {
       if (!this.token) {
         this.isAdmin = false;
@@ -102,20 +180,34 @@ export const useAuthStore = defineStore("auth", {
           headers: { Authorization: `Bearer ${this.token}` },
         });
         const body: unknown = res.ok ? await res.json() : null;
-        this.isAdmin =
-          typeof body === "object" &&
-          body !== null &&
-          (body as { isAdmin?: unknown }).isAdmin === true;
+        if (typeof body === "object" && body !== null) {
+          const p = body as { isAdmin?: unknown; displayName?: unknown; isGuest?: unknown };
+          this.isAdmin = p.isAdmin === true;
+          if (p.isGuest === true) {
+            this.isGuest = true;
+            localStorage.setItem("game_is_guest", "true");
+            if (typeof p.displayName === "string") {
+              this.displayName = p.displayName;
+              localStorage.setItem("game_display_name", p.displayName);
+            }
+          }
+        } else {
+          this.isAdmin = false;
+        }
       } catch {
         this.isAdmin = false;
       }
     },
     logout() {
       this.isAdmin = false;
+      this.isGuest = false;
       this.username = null;
+      this.displayName = null;
       this.token = null;
       localStorage.removeItem("game_username");
+      localStorage.removeItem("game_display_name");
       localStorage.removeItem("game_token");
+      localStorage.removeItem("game_is_guest");
     },
   },
 });

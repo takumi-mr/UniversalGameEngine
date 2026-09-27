@@ -34,6 +34,7 @@
     "join_as_player": "Join as Player",
     "join_as_spectator": "Join as Spectator",
     "cancel": "Cancel",
+    "save": "Save",
     "create": "Create",
     "sound": {
       "title": "Sound",
@@ -60,12 +61,19 @@
   "auth": {
     "login_tab": "Log in",
     "register_tab": "Sign up",
+    "guest_tab": "Guest",
     "password": "Password",
     "password_confirm": "Confirm password",
     "username_hint": "3-20 letters, digits or underscores",
     "password_hint": "At least 8 characters",
+    "display_name": "Display name (Nickname)",
+    "display_name_hint": "Max 20 characters (Defaults to 'Guest')",
+    "guest_notice": "Guest games are unrated (casual matches).",
     "login_button": "Log in",
     "register_button": "Create account",
+    "guest_button": "Play as Guest",
+    "change_display_name": "Change Display Name",
+    "guest_badge": "Guest",
     "errors": {
       "USERNAME_INVALID": "Username must be 3-20 letters, digits or underscores.",
       "USERNAME_RESERVED": "That username is reserved.",
@@ -74,6 +82,8 @@
       "PASSWORD_TOO_LONG": "Password is too long.",
       "PASSWORD_MISMATCH": "Passwords do not match.",
       "INVALID_CREDENTIALS": "Incorrect username or password.",
+      "DISPLAY_NAME_INVALID": "Display name must be 1-20 characters without control characters.",
+      "GUEST_NOT_ALLOWED": "Please register an account to use this feature.",
       "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
       "NETWORK": "Could not reach the server.",
       "UNKNOWN": "Something went wrong. Please try again."

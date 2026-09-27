@@ -62,12 +62,22 @@ export const updatePresence = async (gameId: string) => {
   const roomSockets = await io.in(gameId).fetchSockets();
   const count = roomSockets.length;
   const socketIds = roomSockets.map((s) => s.id);
+  const displayNames: Record<string, string> = {};
+  for (const s of roomSockets) {
+    const data = (s as { data?: { userId?: unknown; displayName?: unknown } }).data;
+    const uid = data?.userId;
+    const dname = data?.displayName;
+    if (typeof uid === "string" && typeof dname === "string" && dname.length > 0) {
+      displayNames[uid] = dname;
+    }
+  }
 
   // ルーム内の全員に現在の人数などを送信
   io.to(gameId).emit("metadata-update", {
     playerCount: Math.min(count, 2), // 例えば2人までをプレイヤーとする
     spectatorCount: Math.max(0, count - 2),
     activePlayers: socketIds,
+    displayNames,
   });
 
   // gRPCストリームへの通知

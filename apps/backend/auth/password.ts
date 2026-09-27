@@ -2,6 +2,7 @@
 //
 // パスワードのハッシュ化と、ユーザー名 / パスワードの形式検査。
 // ハッシュは Bun 組み込みの `Bun.password`（argon2id。ソルトとパラメータはハッシュ文字列に含まれる）を使う。
+import { isGuestUserId } from "@engine/backend/auth/guest";
 
 /** ユーザー名の形式: 英数字とアンダースコア、3〜20 文字 */
 export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
@@ -14,10 +15,16 @@ export const PASSWORD_MAX_LENGTH = 128;
  * - spectator: 配信先 ID `SPECTATOR`（sessionStore）と衝突する
  * - anonymous: gRPC が無認証の呼び出しに割り当てる ID
  * - bot_ で始まるもの: サーバーが着席させるボットの playerId（`bot_<idx>_<rand>`）と見分けがつかなくなる
+ * - guest_ で始まるもの: ゲストの席 ID（auth/guest.ts）。接頭辞でゲストを判定する（レーティング対象外など）ので取らせない
  */
 const isReservedUsername = (username: string): boolean => {
   const lower = username.toLowerCase();
-  return lower === "spectator" || lower === "anonymous" || lower.startsWith("bot_");
+  return (
+    lower === "spectator" ||
+    lower === "anonymous" ||
+    lower.startsWith("bot_") ||
+    isGuestUserId(lower)
+  );
 };
 
 export type UsernameError = "USERNAME_INVALID" | "USERNAME_RESERVED";

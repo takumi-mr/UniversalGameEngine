@@ -99,6 +99,25 @@ describe("ratingService", () => {
     })();
   });
 
+  it("ゲスト（guest_）ユーザーが参加している場合はレート変動がスキップされること", () => {
+    return (async () => {
+      const state: BaseGameState = {
+        status: "FINISHED",
+        players: { "1": "alice", "-1": "guest_a1b2c3d4e5f6" },
+      };
+      const result: GameResult = {
+        isFinished: true,
+        winnerIds: ["alice"],
+      };
+
+      const changes = await processSessionRatings("othello", state, result);
+      expect(changes).toEqual([]);
+
+      const aliceRatings = await userRepo.getRatings("alice");
+      expect(aliceRatings["othello"]).toBeUndefined();
+    })();
+  });
+
   it("DB に存在しないユーザーが参加している場合もスキップされること", () => {
     return (async () => {
       const state: BaseGameState = {

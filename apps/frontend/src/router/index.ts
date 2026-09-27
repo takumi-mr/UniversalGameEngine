@@ -59,9 +59,12 @@ const router = createRouter({
 // Guard for authentication
 router.beforeEach((to, _from, next) => {
   const isAuthenticated = !!localStorage.getItem("game_token");
+  const isGuest = localStorage.getItem("game_is_guest") === "true";
   if (to.name !== "Login" && !isAuthenticated) {
     next({ name: "Login" });
   } else if (to.name === "Login" && isAuthenticated) {
+    next({ name: "Selection" });
+  } else if ((to.name === "Bots" || to.name === "AdminExtensions") && isGuest) {
     next({ name: "Selection" });
   } else {
     next();

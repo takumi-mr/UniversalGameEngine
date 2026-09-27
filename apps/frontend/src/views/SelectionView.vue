@@ -3,8 +3,14 @@
     <!-- Sidebar for Game Categories -->
     <!-- Permanent on desktop; below md it becomes a temporary drawer opened from the app bar -->
     <v-navigation-drawer v-model="drawer" mobile-breakpoint="md" border="none">
-      <div v-if="mobile" class="px-4 pt-4 pb-2 text-body-2 text-medium-emphasis">
-        {{ $t("common.logged_in_as", { username: authStore.username }) }}
+      <div
+        v-if="mobile"
+        class="px-4 pt-4 pb-2 text-body-2 text-medium-emphasis d-flex align-center"
+      >
+        <v-chip v-if="authStore.isGuest" size="x-small" color="warning" class="mr-2">
+          {{ $t("auth.guest_badge") }}
+        </v-chip>
+        <span>{{ $t("common.logged_in_as", { username: authStore.effectiveDisplayName }) }}</span>
       </div>
       <v-list density="compact" nav>
         <v-list-item
@@ -29,6 +35,7 @@
       <template #append>
         <div class="pa-4">
           <v-btn
+            v-if="!authStore.isGuest"
             block
             color="primary"
             variant="tonal"
@@ -37,6 +44,17 @@
             @click="router.push('/bots')"
           >
             {{ $t("bots.nav") }}
+          </v-btn>
+          <v-btn
+            v-if="authStore.isGuest"
+            block
+            color="info"
+            variant="tonal"
+            prepend-icon="mdi-rename"
+            class="mb-2"
+            @click="openRenameDialog"
+          >
+            {{ $t("auth.change_display_name") }}
           </v-btn>
           <v-btn
             v-if="authStore.isAdmin"
@@ -70,8 +88,19 @@
       <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
       <LanguageSwitcher />
 
-      <div v-if="!mobile" class="px-4 text-body-2 text-medium-emphasis">
-        {{ $t("common.logged_in_as", { username: authStore.username }) }}
+      <div v-if="!mobile" class="px-4 text-body-2 text-medium-emphasis d-flex align-center">
+        <v-chip v-if="authStore.isGuest" size="x-small" color="warning" class="mr-2">
+          {{ $t("auth.guest_badge") }}
+        </v-chip>
+        <span>{{ $t("common.logged_in_as", { username: authStore.effectiveDisplayName }) }}</span>
+        <v-btn
+          v-if="authStore.isGuest"
+          icon="mdi-pencil"
+          variant="text"
+          size="x-small"
+          class="ml-1"
+          @click="openRenameDialog"
+        />
       </div>
     </v-app-bar>
 
@@ -179,12 +208,43 @@
         </v-row>
       </v-container>
     </v-main>
+
+    <!-- 表示名変更ダイアログ（ゲスト用） -->
+    <v-dialog v-model="renameDialog" max-width="400">
+      <v-card class="pa-4 rounded-xl">
+        <v-card-title class="text-h6 font-weight-bold">
+          {{ $t("auth.change_display_name") }}
+        </v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model="newDisplayName"
+            :label="$t('auth.display_name')"
+            variant="outlined"
+            maxlength="20"
+            :hint="$t('auth.display_name_hint')"
+            persistent-hint
+            autofocus
+            @keyup.enter="saveDisplayName"
+          />
+          <v-alert v-if="renameError" type="error" variant="tonal" density="compact" class="mt-3">
+            {{ renameError }}
+          </v-alert>
+        </v-card-text>
+        <v-card-actions class="justify-end">
+          <v-btn variant="text" @click="renameDialog = false">{{ $t("common.cancel") }}</v-btn>
+          <v-btn color="primary" :loading="renaming" @click="saveDisplayName">
+            {{ $t("common.save") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-app>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { getGameCatalog } from "@/games/registry";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 import { useDisplay } from "vuetify";
@@ -193,13 +253,44 @@ import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import GameIcon from "@/components/GameIcon.vue";
 import GameCardBackground from "@/components/GameCardBackground.vue";
 
-import { useAuthStore } from "@/store/auth";
+import { AuthError, useAuthStore } from "@/store/auth";
 import { API_BASE_URL } from "@/config";
 import type { RoomSummary } from "@/store/room";
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { t } = useI18n();
 const { smAndDown: mobile } = useDisplay();
+
+const renameDialog = ref(false);
+const newDisplayName = ref("");
+const renameError = ref("");
+const renaming = ref(false);
+
+const openRenameDialog = () => {
+  newDisplayName.value = authStore.displayName || "";
+  renameError.value = "";
+  renameDialog.value = true;
+};
+
+const saveDisplayName = async () => {
+  const name = newDisplayName.value.trim();
+  if (!name) return;
+  renaming.value = true;
+  renameError.value = "";
+  try {
+    await authStore.updateDisplayName(name);
+    renameDialog.value = false;
+  } catch (err) {
+    if (err instanceof AuthError) {
+      renameError.value = t(`auth.errors.${err.code}`);
+    } else {
+      renameError.value = t("auth.errors.UNKNOWN");
+    }
+  } finally {
+    renaming.value = false;
+  }
+};
 
 // null lets v-navigation-drawer decide: open on desktop, closed below the breakpoint
 const drawer = ref<boolean | null>(null);

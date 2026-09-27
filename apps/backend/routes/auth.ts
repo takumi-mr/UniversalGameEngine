@@ -9,11 +9,13 @@ import { Router, type Request, type Response } from "express";
 import {
   AuthError,
   getProfile,
+  loginAsGuest,
   loginWithPassword,
   registerWithPassword,
+  updateGuestDisplayName,
   type AuthSession,
 } from "@engine/backend/auth/service";
-import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
+import { authedDisplayName, authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import { authLimiter } from "@engine/backend/rateLimiter";
 
 const router = Router();
@@ -64,8 +66,27 @@ router.post("/login", async (req, res) => {
   await respond(res, 200, () => loginWithPassword(username, password));
 });
 
+router.post("/guest", async (req, res) => {
+  if (rateLimited(req, res)) return;
+  const body: unknown = req.body;
+  const displayName =
+    typeof body === "object" && body !== null
+      ? (body as { displayName?: unknown }).displayName
+      : undefined;
+  await respond(res, 201, () => loginAsGuest(displayName));
+});
+
+router.patch("/guest", requireAuth, async (req, res) => {
+  const body: unknown = req.body;
+  const displayName =
+    typeof body === "object" && body !== null
+      ? (body as { displayName?: unknown }).displayName
+      : undefined;
+  await respond(res, 200, () => updateGuestDisplayName(authedUserId(res), displayName));
+});
+
 router.get("/me", requireAuth, async (_req, res) => {
-  const profile = await getProfile(authedUserId(res));
+  const profile = await getProfile(authedUserId(res), authedDisplayName(res));
   // トークンは有効でもアカウントが消えている場合（DB を作り直した等）は再ログインさせる
   if (!profile) {
     res.status(401).json({ error: "Account not found", code: "ACCOUNT_NOT_FOUND" });
