@@ -7,7 +7,7 @@
 //   withSession(gameId): ロック → キャッシュ（なければ復元） → ストアより古ければ再読込 → 処理 → commit（配信 + 保存）
 // の手順で対局を進めるので、クライアントがどのインスタンスに接続していても同じ結果になる。
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import { HybridGameRepository } from "@engine/backend/infra/HybridGameRepository";
 import { GenericGameServer } from "@engine/shared/network/GenericGameServer";

@@ -46,7 +46,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Chess3DUI } from "@/three/Chess3DUI";
 import { ChessRuleset } from "@engine/shared/rules/ChessRuleset";
 import type { ChessState, ChessAction } from "@engine/shared/rules/ChessRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: ChessState;

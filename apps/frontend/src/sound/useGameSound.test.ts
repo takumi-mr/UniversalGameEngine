@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { defineComponent, h, nextTick, ref, type Ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import {
   OthelloRuleset,
   type OthelloAction,

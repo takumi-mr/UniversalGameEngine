@@ -12,10 +12,15 @@
 //   → 全種目が終わったら合計点が最多の人が勝ち
 //
 // サブゲームの生成・委譲は MetaGameRuleset の共通部品を使う。
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import { createSecret, type Secret } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
-import { requireRng } from "@engine/shared/utils/requireRng";
+import {
+  type BaseGameState,
+  type BaseGameAction,
+  type GameRuleset,
+  createSecret,
+  type Secret,
+  type IGameRNG,
+  requireRng,
+} from "@engine/sdk";
 import { ScenarioEngine, type ScenarioNode } from "@engine/shared/utils/ScenarioEngine";
 import {
   applySubGameAction,

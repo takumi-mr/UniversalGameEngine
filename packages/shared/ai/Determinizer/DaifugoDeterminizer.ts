@@ -1,4 +1,4 @@
-import { createSecret, isSecret, type Secret } from "@engine/shared/GameRules";
+import { createSecret, isSecret, type Secret } from "@engine/sdk";
 import type { IAIStateDeterminizer } from "@engine/shared/ai/IAIStateDeterminizer";
 import { buildFullDeck, type Card, type DaifugoState } from "@engine/shared/rules/DaifugoRuleset";
 

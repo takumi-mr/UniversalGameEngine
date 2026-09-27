@@ -1,5 +1,5 @@
 // apps/frontend/src/utils/revealed.ts
-import type { Secret } from "@engine/shared/GameRules";
+import type { Secret } from "@engine/sdk";
 
 /**
  * サーバーから届く状態は engine.getMaskedState() 済みで、Secret<T> はラッパーではなく

@@ -1,6 +1,6 @@
 // apps/frontend/src/utils/mahjong.ts
 // 麻雀 UI の表示用ヘルパー（牌の日本語表記・席風）
-import { createSecret } from "@engine/shared/GameRules";
+import { createSecret } from "@engine/sdk";
 import { WINDS, type MahjongState, type Wind } from "@engine/shared/rules/mahjong/MahjongRuleset";
 import type { Tile } from "@engine/shared/rules/mahjong/MahjongTiles";
 import { revealed } from "@/utils/revealed";

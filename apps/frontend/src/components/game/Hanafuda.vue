@@ -127,7 +127,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { HanafudaRuleset } from "@engine/shared/rules/HanafudaRuleset";
 import type { HanafudaState, HanafudaAction, Card } from "@engine/shared/rules/HanafudaRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 import { revealed } from "@/utils/revealed";
 
 const props = defineProps<{

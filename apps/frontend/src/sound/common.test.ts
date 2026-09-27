@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import type { BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameState } from "@engine/sdk";
 import { CommonSound, deriveCommonCues } from "@/sound/common";
-import type { SoundContext } from "@/sound/types";
+import type { SoundContext } from "@engine/sdk/ui";
 
 const base = (over: Partial<BaseGameState> = {}): BaseGameState => ({
   status: "PLAYING",

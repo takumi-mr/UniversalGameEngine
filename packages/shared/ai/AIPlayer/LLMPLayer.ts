@@ -1,5 +1,5 @@
 // packages/shared/ai/LLMPLayer.ts
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 import type { IAIPlayer } from "@engine/shared/ai/IAIPlayer";
 
 /**

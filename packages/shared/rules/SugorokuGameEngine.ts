@@ -1,5 +1,4 @@
-import type { BaseGameState } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameState, IGameRNG } from "@engine/sdk";
 
 export interface BoardSpace<TState extends BaseGameState> {
   id: string;

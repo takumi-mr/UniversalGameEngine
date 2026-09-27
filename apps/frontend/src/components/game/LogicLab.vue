@@ -231,7 +231,7 @@ import {
   type LogicCircuitAction,
 } from "@engine/shared/rules/LogicCircuitRuleset";
 import type { LogicBlock, Connection } from "@engine/shared/utils/LogicCircuitEngine";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: LogicLabState | LogicCircuitState;

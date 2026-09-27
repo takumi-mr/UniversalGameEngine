@@ -1,6 +1,5 @@
 // packages/shared/ai/AITensorAdapterRegistry.ts
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
-import type { IAITensorAdapter } from "@engine/shared/ai/IAITensorAdapter";
+import type { BaseGameState, BaseGameAction, IAITensorAdapter } from "@engine/sdk";
 
 class AITensorAdapterRegistry {
   // 任意のゲームタイプ文字列に対して、アダプターを保持する

@@ -130,7 +130,7 @@
 import { computed } from "vue";
 import { HighLowRuleset } from "@engine/shared/rules/HighLowRuleset";
 import type { HighLowState, HighLowAction } from "@engine/shared/rules/HighLowRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 import { revealed } from "@/utils/revealed";
 
 const props = defineProps<{

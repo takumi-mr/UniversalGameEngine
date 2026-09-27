@@ -4,7 +4,7 @@
 // 状態の更新ごとに「共通イベント + ゲーム固有の onAction / onStateChange」を評価して効果音を鳴らし、
 // BGM を切り替える composable。ルールセット・エンジンには一切触れない（フロント側だけの仕組み）。
 import { onMounted, onUnmounted, watch, type Ref } from "vue";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import { gameRegistry } from "@engine/shared/GameRegistry";
 import { gameUiRegistry } from "@/games/registry";
 import { soundDriver } from "@/sound/SoundDriver";
@@ -15,7 +15,7 @@ import {
   type GameSoundProfile,
   type SoundContext,
   type SoundCues,
-} from "@/sound/types";
+} from "@engine/sdk/ui";
 
 export interface UseGameSoundOptions {
   gameType: string;

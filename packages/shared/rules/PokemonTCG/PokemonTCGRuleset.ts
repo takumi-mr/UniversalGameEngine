@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import { requireRng, type BaseGameState, type GameRuleset, type IGameRNG } from "@engine/sdk";
 import {
   type EnergyType,
   PokemonTCGRegistry,

@@ -42,7 +42,7 @@
 import { ref, onMounted, onUnmounted } from "vue";
 import { WordleRuleset } from "@engine/shared/rules/WordleRuleset";
 import type { WordleState, WordleAction } from "@engine/shared/rules/WordleRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: WordleState;

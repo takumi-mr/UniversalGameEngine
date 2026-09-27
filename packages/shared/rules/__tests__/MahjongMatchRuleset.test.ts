@@ -9,7 +9,7 @@ import {
 import type { MahjongState, Tile } from "@engine/shared/rules/mahjong/MahjongRuleset";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { createSecret } from "@engine/shared/GameRules";
+import { createSecret } from "@engine/sdk";
 
 const players = ["p1", "p2", "p3", "p4"];
 const rng = () => new ProvablyFairRNG("match-test", "mahjong", 0);

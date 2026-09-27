@@ -1,9 +1,4 @@
-import type {
-  BaseGameState,
-  BaseGameAction,
-  GameRuleset,
-  GameRecord,
-} from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction, GameRuleset, GameRecord } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { calculateStateHash } from "@engine/shared/utils/hash";
 

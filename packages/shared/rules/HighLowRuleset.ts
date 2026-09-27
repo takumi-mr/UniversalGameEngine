@@ -1,9 +1,13 @@
 // packages/shared/rules/HighLowRuleset.ts
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import type { GameRuleset, BaseGameState } from "@engine/shared/GameRules";
-import { createSecret, type Secret } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import {
+  requireRng,
+  type GameRuleset,
+  type BaseGameState,
+  createSecret,
+  type Secret,
+  type IGameRNG,
+} from "@engine/sdk";
 
 // --- 1. ドメイン（トランプ特有）の型定義 ---
 export type Suit = "♠" | "♥" | "♦" | "♣";

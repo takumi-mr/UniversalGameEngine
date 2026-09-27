@@ -1,6 +1,6 @@
 import { expect, test, describe } from "bun:test";
 import { UniversalEngine, type UniversalEngineOptions } from "@engine/shared/UniversalEngine";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/sdk";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
 
 // Mock types

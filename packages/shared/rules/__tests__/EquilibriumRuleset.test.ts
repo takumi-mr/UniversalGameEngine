@@ -2,7 +2,7 @@
 // JOIN → START → 封印入札 → メインフェーズ → 勝利条件 までを、エンジン経由で実際に通す。
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { Masked } from "@engine/shared/GameRules";
+import type { Masked } from "@engine/sdk";
 import {
   EquilibriumRuleset,
   cardNeedsTarget,

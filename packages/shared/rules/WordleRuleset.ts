@@ -1,8 +1,13 @@
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import { createSecret, type Secret } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import {
+  requireRng,
+  type BaseGameState,
+  type BaseGameAction,
+  type GameRuleset,
+  createSecret,
+  type Secret,
+  type IGameRNG,
+} from "@engine/sdk";
 
 // --- 型定義 ---
 /** 1 文字の判定。correct = 位置も一致、present = 別の位置にある、absent = 含まれない */

@@ -1,5 +1,5 @@
 // packages/shared/ai/TensorAdapter/GoTensorAdapter.ts
-import type { IAITensorAdapter } from "@engine/shared/ai/IAITensorAdapter";
+import type { IAITensorAdapter } from "@engine/sdk";
 import { GoRuleset } from "@engine/shared/rules/GoRuleset";
 import type { GoState, GoAction } from "@engine/shared/rules/GoRuleset";
 

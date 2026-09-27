@@ -72,7 +72,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Shogi3DUI } from "@/three/Shogi3DUI";
 import { ShogiRuleset } from "@engine/shared/rules/ShogiRuleset";
 import type { ShogiState, ShogiAction } from "@engine/shared/rules/ShogiRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: ShogiState;

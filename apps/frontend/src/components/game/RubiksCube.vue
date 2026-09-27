@@ -51,7 +51,7 @@ import { ref, onMounted, onUnmounted, computed, watch } from "vue";
 import type { RubiksState, RubiksAction, FaceName } from "@engine/shared/rules/RubicCubeRuleset";
 import { RubiksRuleset } from "@engine/shared/rules/RubicCubeRuleset";
 import { RubiksCubeUI } from "@/three/RubiksCubeUI";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: RubiksState;

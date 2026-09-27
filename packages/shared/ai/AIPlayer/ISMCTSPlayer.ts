@@ -1,4 +1,4 @@
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/sdk";
 import type { IAIPlayer, AIDiagnosticValue } from "@engine/shared/ai/IAIPlayer";
 import type { IAIStateDeterminizer } from "@engine/shared/ai/IAIStateDeterminizer";
 import type { MCTSOptions } from "@engine/shared/ai/AIPlayer/MCTSPlayer";

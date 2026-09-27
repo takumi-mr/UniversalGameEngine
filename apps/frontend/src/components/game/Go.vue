@@ -39,7 +39,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { Go3DUI } from "@/three/GoUI";
 import { GoRuleset } from "@engine/shared/rules/GoRuleset";
 import type { GoState, GoAction } from "@engine/shared/rules/GoRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: GoState;

@@ -15,7 +15,7 @@ import {
 import { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
-import type { BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameState } from "@engine/sdk";
 import type { Server } from "socket.io";
 
 // bun test では NODE_ENV=test なのでリポジトリはインメモリ実装になる

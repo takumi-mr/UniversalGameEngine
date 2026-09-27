@@ -7,7 +7,7 @@
 // 通知には Socket.io の serverSideEmit（アダプタの pub/sub）をそのまま使う。
 import { randomUUID } from "crypto";
 import type { Server } from "socket.io";
-import type { BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameAction } from "@engine/sdk";
 
 /** このプロセスを識別する ID（自分が発行したイベントを無視するために使う） */
 export const INSTANCE_ID = randomUUID();

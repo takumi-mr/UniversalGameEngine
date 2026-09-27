@@ -1,7 +1,7 @@
 // packages/shared/rules/__tests__/TexasHoldemRuleset.test.ts
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { createSecret, type Masked } from "@engine/shared/GameRules";
+import { createSecret, type Masked } from "@engine/sdk";
 import {
   TexasHoldemRuleset,
   type TexasHoldemState,

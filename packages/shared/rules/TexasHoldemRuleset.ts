@@ -6,10 +6,15 @@
 // - ブラインド、ミニマムレイズ、オールイン（不足分コール / ショートオールインは再オープンしない）、サイドポットに対応
 // - ショーダウンでは手札 2 枚 + コミュニティ 5 枚から最強の 5 枚で役を比較する。残り 1 人になれば即終了
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import { createSecret, type Secret } from "@engine/shared/GameRules";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import {
+  requireRng,
+  createSecret,
+  type Secret,
+  type BaseGameState,
+  type BaseGameAction,
+  type GameRuleset,
+  type IGameRNG,
+} from "@engine/sdk";
 import {
   compareHandRanks,
   evaluateBestHand,

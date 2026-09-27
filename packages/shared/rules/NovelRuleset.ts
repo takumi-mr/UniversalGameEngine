@@ -1,7 +1,6 @@
 // packages/shared/rules/NovelRuleset.ts
 import { z } from "zod";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameState, BaseGameAction, GameRuleset, IGameRNG } from "@engine/sdk";
 import {
   ScenarioEngine,
   type ScenarioFlags,

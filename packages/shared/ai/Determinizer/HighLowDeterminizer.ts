@@ -5,7 +5,7 @@ import {
   type HighLowState,
   type Suit,
 } from "@engine/shared/rules/HighLowRuleset";
-import { isSecret } from "@engine/shared/GameRules";
+import { isSecret } from "@engine/sdk";
 
 const SUITS: Suit[] = ["♠", "♥", "♦", "♣"];
 

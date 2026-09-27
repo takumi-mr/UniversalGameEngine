@@ -11,9 +11,9 @@
 
 - `computeNextMove(state, legalActions, options)`: 現在の状態と合法手を受け取り、次に実行するアクションを非同期で返します。
 
-### [IAITensorAdapter.ts](./IAITensorAdapter.ts)
+### `IAITensorAdapter`（[`@engine/sdk`](../../sdk/IAITensorAdapter.ts)）
 
-ゲームの状態をニューラルネットワーク等に入力可能なテンソル形式に変換するためのアダプターインターフェースです。
+ゲームの状態をニューラルネットワーク等に入力可能なテンソル形式に変換するためのアダプターインターフェースです。ゲーム（拡張機能）側が実装するものなので、インターフェースは SDK にあります。
 
 ## 実装済みAIプレイヤー ([AIPlayer/](./AIPlayer/))
 

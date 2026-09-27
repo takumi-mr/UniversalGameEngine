@@ -16,10 +16,15 @@
 //   海底摸月・河底撈魚・天和・地和 / ダブロン（供託は頭ハネ）・三家和は流局 /
 //   荒牌流局のノーテン罰符と連荘 / 途中流局（九種九牌・四風連打・四家立直・四開槓）
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import { createSecret, type Secret } from "@engine/shared/GameRules";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import {
+  requireRng,
+  createSecret,
+  type Secret,
+  type BaseGameState,
+  type BaseGameAction,
+  type GameRuleset,
+  type IGameRNG,
+} from "@engine/sdk";
 import {
   MahjongHandEvaluator,
   type EvaluatedHand,

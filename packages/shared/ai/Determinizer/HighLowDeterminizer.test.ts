@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Card, HighLowState } from "@engine/shared/rules/HighLowRuleset";
 import { HighLowDeterminizer } from "@engine/shared/ai/Determinizer/HighLowDeterminizer";
-import type { Masked } from "@engine/shared/GameRules";
+import type { Masked } from "@engine/sdk";
 
 /** 山札は Secret<Card[]> なので、マスク済み状態では枚数分の "?" に展開されている */
 const masked = (state: Masked<HighLowState>) => state as unknown as HighLowState;

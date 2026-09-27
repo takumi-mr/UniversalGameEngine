@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { TheGameOfLifeRuleset as RealTheGameOfLifeRuleset } from "@engine/shared/rules/TheGameOfLifeRuleset";
 import { withTestRng } from "@engine/shared/testing/withTestRng";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { IGameRNG } from "@engine/sdk";
 
 /** nextFloat だけ固定値を返すテスト用 RNG（SPIN は nextFloat しか使わない） */
 const fixedRng = (value: number): IGameRNG => ({

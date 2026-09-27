@@ -1,5 +1,5 @@
 // packages/shared/ai/MinimaxPlayer.ts
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/sdk";
 import type { IAIPlayer } from "@engine/shared/ai/IAIPlayer";
 
 /**

@@ -3,7 +3,7 @@
 // リーチ麻雀のサウンド定義。1 局戦（mahjong）と半荘戦（mahjong_match、局を SUBGAME_ACTION で包む）で共有する。
 // 音の判定はアクション種別が主で、アクションからは分からない結果（流局）だけ状態差分で拾う。
 import type { MahjongAction, MahjongState } from "@engine/shared/rules/mahjong/MahjongRuleset";
-import type { SoundAssetDef, BgmDef, SoundContext, SoundCue, SoundCues } from "@/sound/types";
+import type { SoundAssetDef, BgmDef, SoundContext, SoundCue, SoundCues } from "@engine/sdk/ui";
 
 const BASE_URL = "/sounds/mahjong";
 

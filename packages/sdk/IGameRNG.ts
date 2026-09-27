@@ -1,4 +1,4 @@
-// packages/shared/utils/IGameRNG.ts
+// packages/sdk/IGameRNG.ts
 
 /**
  * 汎用的な乱数生成器のインターフェース

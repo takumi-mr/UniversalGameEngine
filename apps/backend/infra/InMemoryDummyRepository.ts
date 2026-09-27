@@ -4,7 +4,7 @@ import type {
   SessionRecord,
   GameRecordChunk,
 } from "@engine/shared/stores/repository";
-import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/sdk";
 
 /**
  * 強化学習（RL）・単体テスト用のインメモリリポジトリ。

@@ -1,5 +1,5 @@
 // packages/shared/GameRegistry.ts
-import type { GameRuleset, BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction, GameDefinition, AnyGameDefinition } from "@engine/sdk";
 import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
 import { ChessRuleset } from "@engine/shared/rules/ChessRuleset";
 import { ShogiRuleset } from "@engine/shared/rules/ShogiRuleset";
@@ -32,23 +32,6 @@ import { CaveDiveRuleset } from "@engine/shared/rules/CaveDiveRuleset";
 import { setSubGameResolver } from "@engine/shared/rules/subGameResolver";
 import { DecathlonRuleset } from "@engine/shared/rules/DecathlonRuleset";
 import { CyberStrikeRuleset } from "@engine/shared/rules/CyberStrikeRuleset";
-
-export interface GameDefinition<TState extends BaseGameState, TAction extends BaseGameAction> {
-  type: string;
-  name: string;
-  ruleset: GameRuleset<TState, TAction>;
-  minPlayers: number;
-  maxPlayers: number;
-  description: string;
-  emoji: string;
-  rules?: string;
-}
-
-/**
- * レジストリから取り出した定義。具体的な State / Action 型は登録時に消えているので、
- * 利用側はエンジン共通の BaseGameState / BaseGameAction として扱う。
- */
-export type AnyGameDefinition = GameDefinition<BaseGameState, BaseGameAction>;
 
 class GameRegistry {
   private games = new Map<string, AnyGameDefinition>();

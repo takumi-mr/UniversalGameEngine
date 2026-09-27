@@ -1,5 +1,5 @@
 // packages/shared/utils/ProvablyFairRNG.ts
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { IGameRNG } from "@engine/sdk";
 import { hmacSha256 } from "@engine/shared/utils/crypto";
 
 /**

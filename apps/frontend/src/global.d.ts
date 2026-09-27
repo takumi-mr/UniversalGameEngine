@@ -4,7 +4,7 @@ import type {
   GameMetadata,
   ChatMessage,
 } from "@engine/shared/network/INetworkClient";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 
 /** electron/preload.ts が contextBridge で公開する API（型はそちらと揃える） */
 export interface ElectronAPI {

@@ -1,5 +1,5 @@
 import type { MahjongAction, MahjongState } from "@engine/shared/rules/mahjong/MahjongRuleset";
-import { defineSoundProfile, normalizeCues, type SoundCue } from "@/sound/types";
+import { defineSoundProfile, normalizeCues, type SoundCue } from "@engine/sdk/ui";
 import {
   mahjongActionCues,
   mahjongBgm,

@@ -3,7 +3,7 @@ import type {
   MahjongMatchState,
 } from "@engine/shared/rules/mahjong/MahjongMatchRuleset";
 import type { MahjongAction, MahjongState } from "@engine/shared/rules/mahjong/MahjongRuleset";
-import { defineSoundProfile, type SoundCue } from "@/sound/types";
+import { defineSoundProfile, type SoundCue } from "@engine/sdk/ui";
 import {
   mahjongActionCues,
   mahjongBgm,

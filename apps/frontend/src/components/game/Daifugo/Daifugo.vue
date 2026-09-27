@@ -91,7 +91,7 @@
 import { ref, computed } from "vue";
 import { DaifugoRuleset } from "@engine/shared/rules/DaifugoRuleset";
 import type { DaifugoState, DaifugoAction, Card } from "@engine/shared/rules/DaifugoRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 import { revealed } from "@/utils/revealed";
 import CardFace from "@/components/game/Daifugo/DaifugoCardFace.vue"; // 後述のカードコンポーネント
 

@@ -86,7 +86,7 @@ import type {
   HakoiriMusumeAction,
   Block,
 } from "@engine/shared/rules/HakoiriMusumeRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: HakoiriMusumeState;

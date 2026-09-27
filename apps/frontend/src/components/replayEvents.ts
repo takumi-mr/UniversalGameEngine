@@ -1,4 +1,4 @@
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 
 /** ReplayViewer の表示ステップが変わったときの通知（効果音など、スロットの外で状態の変化を追いたい親向け） */
 export interface ReplayStepEvent {

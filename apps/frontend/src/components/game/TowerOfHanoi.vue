@@ -80,7 +80,7 @@ import type {
   TowerOfHanoiState,
   TowerOfHanoiAction,
 } from "@engine/shared/rules/TowerOfHanoiRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: TowerOfHanoiState;

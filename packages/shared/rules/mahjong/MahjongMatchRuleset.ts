@@ -6,8 +6,7 @@
 // 進行: 空席の WAITING で始まり、エンジンの組み込み JOIN で 4 人が着席したら START で東 1 局を配牌する。
 // options.playerIds（または players）を渡した場合は最初から着席・開始済み（テスト・RL 用）。
 import { z } from "zod";
-import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameAction, BaseGameState, GameRuleset, IGameRNG } from "@engine/sdk";
 import {
   applySubGameAction,
   createSubGame,

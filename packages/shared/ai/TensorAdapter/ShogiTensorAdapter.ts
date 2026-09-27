@@ -1,5 +1,5 @@
 // packages/shared/ai/TensorAdapter/ShogiTensorAdapter.ts
-import type { IAITensorAdapter } from "@engine/shared/ai/IAITensorAdapter";
+import type { IAITensorAdapter } from "@engine/sdk";
 import { ShogiRuleset } from "@engine/shared/rules/ShogiRuleset";
 import type { ShogiState, ShogiAction } from "@engine/shared/rules/ShogiRuleset";
 

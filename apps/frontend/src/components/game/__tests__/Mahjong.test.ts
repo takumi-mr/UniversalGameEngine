@@ -9,7 +9,7 @@ import { createI18n } from "vue-i18n";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { createSecret } from "@engine/shared/GameRules";
+import { createSecret } from "@engine/sdk";
 import "@engine/shared/GameRegistry";
 import {
   MahjongRuleset,

@@ -12,7 +12,7 @@
 
 ## 📐 設計の核心：GameRuleset
 
-新しいゲームの実装は、[`GameRules.ts`](./GameRules.ts) の `GameRuleset` インターフェースを実装し、[`GameRegistry.ts`](./GameRegistry.ts) に登録することで完了します。
+新しいゲームの実装は、[`@engine/sdk`](../sdk/README.md) の `GameRuleset` インターフェースを実装し、[`GameRegistry.ts`](./GameRegistry.ts) に登録することで完了します。
 
 ```typescript
 interface GameRuleset<TState extends BaseGameState, TAction extends BaseGameAction, TOptions> {

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameState, BaseGameAction, GameRuleset, IGameRNG } from "@engine/sdk";
 
 export interface TowerOfHanoiState extends BaseGameState {
   towers: number[][]; // [tower0, tower1, tower2], each containing disk sizes (e.g. [5, 4, 3])

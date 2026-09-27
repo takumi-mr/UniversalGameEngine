@@ -1,7 +1,7 @@
 // packages/shared/rules/__tests__/HanafudaRuleset.test.ts
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { Masked } from "@engine/shared/GameRules";
+import type { Masked } from "@engine/sdk";
 import {
   HanafudaRuleset,
   getMonth,

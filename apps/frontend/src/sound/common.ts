@@ -3,8 +3,8 @@
 // 全ゲーム共通の効果音。開始・自分の手番・勝敗は BaseGameState と ruleset.checkWinCondition から
 // 導けるので、ゲームごとのプロファイルを書かなくてもここで鳴る。
 // ゲーム側が同じキーを se に定義すれば、そのゲームだけ音を差し替えられる。
-import type { BaseGameState, GameRuleset, BaseGameAction } from "@engine/shared/GameRules";
-import type { SoundAssetDef, SoundContext, SoundCue } from "@/sound/types";
+import type { BaseGameState, GameRuleset, BaseGameAction } from "@engine/sdk";
+import type { SoundAssetDef, SoundContext, SoundCue } from "@engine/sdk/ui";
 
 export const SPECTATOR_ID = "SPECTATOR";
 

@@ -1,5 +1,5 @@
 // packages/shared/ai/TensorAdapter/ChessTensorAdapter.ts
-import type { IAITensorAdapter } from "@engine/shared/ai/IAITensorAdapter";
+import type { IAITensorAdapter } from "@engine/sdk";
 import { ChessRuleset, PROMOTION_PIECES } from "@engine/shared/rules/ChessRuleset";
 import type { ChessState, ChessAction } from "@engine/shared/rules/ChessRuleset";
 

@@ -1,7 +1,6 @@
 // packages/shared/rules/ChessRuleset.ts
 import { z } from "zod";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameState, BaseGameAction, GameRuleset, IGameRNG } from "@engine/sdk";
 
 // --- 定数定義 ---
 // 1: Pawn, 2: Knight, 3: Bishop, 4: Rook, 5: Queen, 6: King

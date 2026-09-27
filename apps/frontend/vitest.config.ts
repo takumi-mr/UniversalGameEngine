@@ -12,6 +12,8 @@ export default defineConfig({
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
+    // vite.config.ts と同じ（@engine/sdk/ui と拡張機能が同じ Vue の実体を使う）
+    dedupe: ["vue"],
   },
   plugins: [vue()],
   test: {

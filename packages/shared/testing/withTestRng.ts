@@ -1,5 +1,5 @@
 // packages/shared/testing/withTestRng.ts
-import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk";
 import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
 
 /**

@@ -8,7 +8,7 @@ import {
   CLIENT_ACTION_MAX_DEPTH,
 } from "@engine/shared/utils/validateClientAction";
 import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
-import type { BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameAction } from "@engine/sdk";
 
 const state = TicTacToeRuleset.getInitialState();
 

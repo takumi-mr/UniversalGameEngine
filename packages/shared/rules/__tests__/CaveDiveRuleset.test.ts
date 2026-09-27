@@ -2,7 +2,7 @@
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine, type InternalGameState } from "@engine/shared/UniversalEngine";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
-import { createSecret, type Masked } from "@engine/shared/GameRules";
+import { createSecret, type Masked } from "@engine/sdk";
 import {
   CaveDiveRuleset,
   TOTAL_ROUNDS,

@@ -2,7 +2,7 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import path from "node:path";
 import { GrpcNetworkClient } from "../network/GrpcNetworkClient";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 
 // ESM環境で __dirname を使えるようにする
 import { fileURLToPath } from "node:url";

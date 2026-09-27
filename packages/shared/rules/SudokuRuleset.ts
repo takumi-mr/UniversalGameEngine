@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameState, BaseGameAction, GameRuleset, IGameRNG } from "@engine/sdk";
 
 // --- 1. 型定義 ---
 

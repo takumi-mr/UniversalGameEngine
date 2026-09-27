@@ -13,7 +13,8 @@ import {
   onRemoteStateChanged,
 } from "@engine/backend/store/sessionStore";
 import { setIoInstance } from "@engine/backend/network/io";
-import { UniversalEngine, type EngineReplayData } from "@engine/shared/UniversalEngine";
+import { UniversalEngine } from "@engine/shared/UniversalEngine";
+import type { EngineReplayData } from "@engine/sdk";
 import {
   TicTacToeRuleset,
   type TicTacToeAction,
@@ -23,7 +24,7 @@ import { ReplayEngine } from "@engine/shared/ReplayEngine";
 import { CaveDiveRuleset, type CaveDiveAction } from "@engine/shared/rules/CaveDiveRuleset";
 import { SpeedRuleset } from "@engine/shared/rules/SpeedRuleset";
 import { TowerOfHanoiRuleset } from "@engine/shared/rules/TowerOfHanoiRuleset";
-import type { BaseGameAction, BaseGameState, GameRecord } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState, GameRecord } from "@engine/sdk";
 import type { Server } from "socket.io";
 
 // このインスタンスに接続しているソケット（テストごとに差し替える）
