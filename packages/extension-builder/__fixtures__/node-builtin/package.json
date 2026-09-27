@@ -1,0 +1,8 @@
+{
+  "name": "@fixture/ext-node-builtin",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ビルダーのテスト用: ルールが Node の組み込み（assert）を使う拡張機能",
+  "type": "module",
+  "main": "index.ts"
+}

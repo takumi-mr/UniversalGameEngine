@@ -1,6 +1,6 @@
 import { createI18n } from "vue-i18n";
-import { installedExtensions } from "@engine/extension-host";
-import type { GameMessages } from "@engine/sdk/ui";
+import { listExtensions, onExtensionRegistered } from "@engine/extension-host";
+import type { AnyGameExtension, GameMessages } from "@engine/sdk/ui";
 import en from "@/i18n/locales/en.json";
 import ja from "@/i18n/locales/ja.json";
 
@@ -8,15 +8,24 @@ type Locale = "en" | "ja";
 type MessageSchema = typeof en & { games: Record<string, GameMessages> };
 
 /**
- * 拡張機能の文言（ui.messages）を `games.<type>` の下に集める。
- * そのロケールの文言が無いゲームは en（フォールバック）を使う
+ * 拡張機能 1 つの文言。そのロケールの文言が無ければ en（フォールバック）、
+ * 文言を持たない拡張機能はゲーム定義の name / description / rules を使う（ロビーに名前を出すため）
  */
+function extensionMessages(ext: AnyGameExtension, locale: Locale): GameMessages {
+  return (
+    ext.ui?.messages?.[locale] ??
+    ext.ui?.messages?.en ?? {
+      name: ext.name,
+      description: ext.description,
+      ...(ext.rules ? { rules: ext.rules } : {}),
+    }
+  );
+}
+
+/** 拡張機能の文言（ui.messages）を `games.<type>` の下に集める */
 export function gameMessagesFor(locale: Locale): Record<string, GameMessages> {
   return Object.fromEntries(
-    installedExtensions.flatMap((ext) => {
-      const messages = ext.ui?.messages?.[locale] ?? ext.ui?.messages?.en;
-      return messages ? [[ext.type, messages] as const] : [];
-    }),
+    listExtensions().map((ext) => [ext.type, extensionMessages(ext, locale)] as const),
   );
 }
 
@@ -34,6 +43,15 @@ const i18n = createI18n<[MessageSchema], Locale>({
     en: messagesFor("en"),
     ja: messagesFor("ja"),
   },
+});
+
+// 後から登録された拡張機能（サーバーから読み込んだバンドル）の文言を games.<type> の下に足す
+onExtensionRegistered((ext) => {
+  for (const locale of ["en", "ja"] as const) {
+    i18n.global.mergeLocaleMessage(locale, {
+      games: { [ext.type]: extensionMessages(ext, locale) },
+    });
+  }
 });
 
 export default i18n;

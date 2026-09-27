@@ -5,6 +5,7 @@
 
 ```
 game-extension/
+├── package.json   @example/ext-nim（name / version がバンドルの id / version になる）
 ├── index.ts       エントリ。defineGameExtension({ ...ゲーム情報, ruleset, ui: { category, board: vueBoard(() => import("./Board.vue")), sound } })
 ├── rules.ts       ルール（GameRuleset）と actionSchema（zod）。フロントでもバックエンドでも動く
 ├── rules.test.ts  ルールの単体テスト（bun:test）
@@ -43,7 +44,16 @@ Vue の実行時コード（`useGameSession` など）を引き込まないた�
 
 ## インストール
 
+**バンドルとして入れる（ホストを再ビルドしない）**: このディレクトリは `package.json` を持っているので、そのままビルドできます。
+
+```bash
+bun run ext:build packages/sdk/templates/game-extension --out installed-extensions/nim
+# バックエンドを再起動すると「石取り（雛形）」がゲーム一覧に出る
+```
+
+**組み込みとして入れる（ワークスペースに加える）**:
+
 1. このディレクトリを `extensions/<name>/` にコピーし、`package.json` を作る（`"name": "@engine/ext-<name>"`、`main: "index.ts"`。既存の `extensions/tictactoe/package.json` が参考になる）。相対 import は `@engine/ext-<name>/...` に直す。
 2. `packages/extension-host/installed.ts` に import を足し、ルートと `packages/extension-host` の package.json に `"@engine/ext-<name>": "workspace:*"` を足して `bun install`。
 
-雛形そのものはインストールされていません（型検査・lint・テストの対象で、`apps/frontend/src/games/extensionTemplate.test.ts` がホストとして盤面をマウントできることを確認しています）。
+雛形そのものはインストールされていません（型検査・lint・テストの対象で、`apps/frontend/src/games/extensionTemplate.test.ts` がホストとして盤面をマウントできることを、`packages/extension-builder/build.test.ts` がバンドルにしてもルールが同じ結果になることを確認しています）。

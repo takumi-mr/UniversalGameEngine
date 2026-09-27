@@ -6,7 +6,7 @@
 import { onMounted, onUnmounted, watch, type Ref } from "vue";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import { gameRegistry } from "@engine/extension-host";
-import { gameUiRegistry } from "@/games/registry";
+import { getGameUI } from "@/games/registry";
 import { soundDriver } from "@/sound/SoundDriver";
 import { commonSounds, deriveCommonCues } from "@/sound/common";
 import { useSoundStore } from "@/store/sound";
@@ -81,7 +81,7 @@ export function useGameSound(opts: UseGameSoundOptions): GameSoundHandle {
 
   onMounted(async () => {
     store.sync();
-    const loader = gameUiRegistry[opts.gameType]?.sound;
+    const loader = getGameUI(opts.gameType)?.sound;
     let loaded: GameSoundProfile | null = null;
     if (loader) {
       try {

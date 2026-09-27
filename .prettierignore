@@ -3,3 +3,5 @@
 **/dist
 **/dist-electron
 **/.pytest_cache
+# ビルド済みの拡張機能（bun run ext:build の出力）
+installed-extensions

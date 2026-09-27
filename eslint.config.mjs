@@ -14,6 +14,8 @@ export default [
       ".bun/**",
       "**/coverage/**",
       "**/.venv/**",
+      // ビルド済みの拡張機能（bun run ext:build の出力）
+      "installed-extensions/**",
     ],
   },
 

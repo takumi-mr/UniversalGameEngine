@@ -1,4 +1,5 @@
 // apps/backend/config.ts
+import { fileURLToPath } from "node:url";
 
 const DEV_JWT_SECRET = "dev-only-insecure-jwt-secret";
 
@@ -110,3 +111,13 @@ export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(
   1,
   Number(process.env.CREATE_GAME_OPTIONS_MAX_BYTES) || 16 * 1024,
 );
+
+/**
+ * ビルド済みの拡張機能（`uge-ext build` の出力）を置くディレクトリ。直下の各ディレクトリ（manifest.json があるもの）を
+ * 起動時に読み込んでゲームとして登録し、`GET /extensions` と `/extensions/files/...` でフロントに配る。
+ * 既定はリポジトリ直下の installed-extensions（gitignore 済み）。置いたコードはサーバーでそのまま実行されるので、
+ * 管理者だけが書き込めるようにする
+ */
+export const EXTENSIONS_DIR: string =
+  process.env.EXTENSIONS_DIR ||
+  fileURLToPath(new URL("../../installed-extensions", import.meta.url));

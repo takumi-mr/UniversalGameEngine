@@ -7,8 +7,6 @@
   "main": "index.ts",
   "types": "index.ts",
   "dependencies": {
-    "@engine/sdk": "workspace:*",
-    "@engine/shared": "workspace:*",
     "@engine/ext-cave-dive": "workspace:*",
     "@engine/ext-chess": "workspace:*",
     "@engine/ext-cyber-strike": "workspace:*",
@@ -36,7 +34,10 @@
     "@engine/ext-tower-of-hanoi": "workspace:*",
     "@engine/ext-uno": "workspace:*",
     "@engine/ext-werewolf": "workspace:*",
-    "@engine/ext-wordle": "workspace:*"
+    "@engine/ext-wordle": "workspace:*",
+    "@engine/sdk": "workspace:*",
+    "@engine/shared": "workspace:*",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/bun": "latest"

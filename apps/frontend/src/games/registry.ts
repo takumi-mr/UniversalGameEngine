@@ -1,4 +1,5 @@
-import { gameRegistry, installedExtensions } from "@engine/extension-host";
+import { shallowRef } from "vue";
+import { gameRegistry, listExtensions, onExtensionRegistered } from "@engine/extension-host";
 import {
   getExtensionUI,
   type AnyGameBoard,
@@ -6,16 +7,9 @@ import {
   type GameUIDefinition,
 } from "@engine/sdk/ui";
 
-// インストール済みの拡張機能（extensions/*）の画面定義を集める。ゲーム追加時にこのファイルを触る必要はない。
+// 登録済みの拡張機能（組み込み + サーバーから読み込んだバンドル）の画面定義を集める。ゲーム追加時にこのファイルを触る必要はない。
 // ルール（GameDefinition）と同じ拡張機能から取るので、画面だけ・ルールだけのずれは起きない。
-
-/** type → フロント定義。ui を持たない（ルールだけの）拡張機能は含まない */
-export const gameUiRegistry: Readonly<Record<string, GameUIDefinition>> = Object.fromEntries(
-  installedExtensions.flatMap((ext) => {
-    const ui = getExtensionUI(ext);
-    return ui ? [[ui.type, ui] as const] : [];
-  }),
-);
+// バンドルは起動後に登録されることがあるので、一覧は登録のたびに作り直し、Vue の computed から読めば追従する。
 
 /** ゲーム選択画面・ルーム画面が使う一覧エントリ（GameDefinition のメタ情報 + 画面定義の合成） */
 export interface GameCatalogEntry {
@@ -33,10 +27,21 @@ export interface GameCatalogEntry {
   version: string;
 }
 
-/** 画面定義を持つゲームの一覧（ゲーム選択画面・ルーム画面） */
-export const gameCatalog: readonly GameCatalogEntry[] = Object.values(gameUiRegistry).flatMap(
-  (ui) => {
-    const def = gameRegistry.getDefinition(ui.type);
+interface Snapshot {
+  /** type → フロント定義。ui を持たない（ルールだけの）拡張機能は含まない */
+  ui: Readonly<Record<string, GameUIDefinition>>;
+  catalog: readonly GameCatalogEntry[];
+}
+
+function buildSnapshot(): Snapshot {
+  const ui: Record<string, GameUIDefinition> = Object.fromEntries(
+    listExtensions().flatMap((ext) => {
+      const def = getExtensionUI(ext);
+      return def ? [[def.type, def] as const] : [];
+    }),
+  );
+  const catalog = Object.values(ui).flatMap((u): GameCatalogEntry[] => {
+    const def = gameRegistry.getDefinition(u.type);
     if (!def) return [];
     return [
       {
@@ -47,16 +52,37 @@ export const gameCatalog: readonly GameCatalogEntry[] = Object.values(gameUiRegi
         minPlayers: def.minPlayers,
         maxPlayers: def.maxPlayers,
         rules: def.rules,
-        category: ui.category,
+        category: u.category,
         usesRng: def.ruleset.usesRng !== false,
         version: def.version,
       },
     ];
-  },
-);
+  });
+  return { ui, catalog };
+}
+
+// 拡張機能が登録されるたびに作り直す（読む側は .value を通すので Vue の依存として追跡される）
+const snapshot = shallowRef<Snapshot>(buildSnapshot());
+onExtensionRegistered(() => {
+  snapshot.value = buildSnapshot();
+});
+
+/** type → フロント定義。ui を持たない（ルールだけの）拡張機能は含まない */
+export function listGameUIs(): Readonly<Record<string, GameUIDefinition>> {
+  return snapshot.value.ui;
+}
+
+export function getGameUI(type: string): GameUIDefinition | undefined {
+  return snapshot.value.ui[type];
+}
+
+/** 画面定義を持つゲームの一覧（ゲーム選択画面・ルーム画面） */
+export function getGameCatalog(): readonly GameCatalogEntry[] {
+  return snapshot.value.catalog;
+}
 
 export function getGameCatalogEntry(type: string): GameCatalogEntry | undefined {
-  return gameCatalog.find((g) => g.type === type);
+  return getGameCatalog().find((g) => g.type === type);
 }
 
 // 盤面の読み込みは type ごとに 1 回だけにする（同じ盤面を対局・リプレイで使い回す）
@@ -64,18 +90,18 @@ const boardCache = new Map<string, Promise<AnyGameBoard>>();
 
 /** 盤面を持つか（持たなければ Raw State 表示にフォールバック） */
 export function hasGameBoard(type: string): boolean {
-  return !!gameUiRegistry[type]?.board;
+  return !!getGameUI(type)?.board;
 }
 
 /** リプレイ画面でも盤面を使うか（replay: false のゲームは JSON 表示） */
 export function hasReplayBoard(type: string): boolean {
-  const ui = gameUiRegistry[type];
+  const ui = getGameUI(type);
   return !!ui?.board && ui.replay !== false;
 }
 
 /** 盤面を読み込む。盤面を持たないゲームは null */
 export function loadGameBoard(type: string): Promise<AnyGameBoard> | null {
-  const loader = gameUiRegistry[type]?.board;
+  const loader = getGameUI(type)?.board;
   if (!loader) return null;
   let board = boardCache.get(type);
   if (!board) {
@@ -92,5 +118,5 @@ export function loadGameBoard(type: string): Promise<AnyGameBoard> | null {
  * 拡張機能の ui.prepareCreateOptions が無ければ空
  */
 export async function prepareCreateOptions(type: string): Promise<Record<string, unknown>> {
-  return (await gameUiRegistry[type]?.prepareCreateOptions?.()) ?? {};
+  return (await getGameUI(type)?.prepareCreateOptions?.()) ?? {};
 }

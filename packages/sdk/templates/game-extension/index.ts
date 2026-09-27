@@ -22,5 +22,18 @@ export default defineGameExtension({
     category: "Puzzles",
     board: vueBoard(() => import("./Board.vue")),
     sound: () => import("./sound"),
+    // ロビー・ヘルプに出す文言（ロケールごと。en は必須）。盤面からは t("games.nim_template.xxx") で読める
+    messages: {
+      ja: {
+        name: "石取り（雛形）",
+        description: "山から交互に石を取り、最後の 1 個を取った人が勝ち。",
+        rules: "自分の番に 1〜3 個の石を取ります。最後の石を取った人の勝ちです。",
+      },
+      en: {
+        name: "Nim (template)",
+        description: "Take turns removing stones; whoever takes the last one wins.",
+        rules: "On your turn, take 1 to 3 stones. Whoever takes the last stone wins.",
+      },
+    },
   },
 });

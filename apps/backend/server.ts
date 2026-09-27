@@ -13,6 +13,8 @@ import gameRoutes from "@engine/backend/routes/game";
 import replaysRoutes from "@engine/backend/routes/replays";
 import botsRoutes from "@engine/backend/routes/bots";
 import ratingsRoutes from "@engine/backend/routes/ratings";
+import extensionsRoutes from "@engine/backend/routes/extensions";
+import { loadInstalledBundles } from "@engine/backend/extensions/installedBundles";
 import { setupSocketIO } from "@engine/backend/socket";
 import { startCleanupSweeper } from "@engine/backend/socket/roomManager";
 import { startDeadlineSweeper } from "@engine/backend/store/deadlineSweeper";
@@ -26,6 +28,9 @@ process.on("uncaughtException", (err) => {
 process.on("unhandledRejection", (reason, _promise) => {
   console.error("[UNHANDLED REJECTION]", reason);
 });
+
+// ビルド済みの拡張機能（EXTENSIONS_DIR）を登録してから受け付ける（保存済みの部屋の復元にもルールが要るため）
+await loadInstalledBundles();
 
 const app = express();
 // プロキシの後ろでは X-Forwarded-For から接続元 IP を取る（認証のレート制限に使う）
@@ -46,6 +51,7 @@ app.use("/game", gameRoutes);
 app.use("/replays", replaysRoutes);
 app.use("/bots", botsRoutes);
 app.use("/ratings", ratingsRoutes);
+app.use("/extensions", extensionsRoutes);
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
