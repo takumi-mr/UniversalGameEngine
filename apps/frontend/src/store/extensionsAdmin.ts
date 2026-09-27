@@ -10,6 +10,8 @@ export interface AdminExtensionView {
   /** store: 管理画面からインストール / dir: サーバーの EXTENSIONS_DIR に手で置いたもの（ここからは変えられない） */
   source: "store" | "dir";
   enabled: boolean;
+  /** その拡張機能の現行の版か（古い版は作成済みの部屋・リプレイのために残る） */
+  active: boolean;
   games: { type: string; version: string; name: string }[];
   sdk: string;
   installedBy: string | null;
@@ -87,6 +89,16 @@ export const useExtensionsAdminStore = defineStore("extensionsAdmin", {
       });
       await Promise.all([this.fetchAll(), refreshRemoteExtensions()]);
       return result.reports;
+    },
+
+    /** インストール済みの版を現行にする（戻す） */
+    async activate(id: string, activeVersion: string) {
+      await this.request("", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, activeVersion }),
+      });
+      await Promise.all([this.fetchAll(), refreshRemoteExtensions()]);
     },
 
     async setEnabled(id: string, enabled: boolean) {

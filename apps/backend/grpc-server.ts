@@ -12,6 +12,7 @@ import {
   ensureSession,
   withSession,
   normalizeGameType,
+  sessionDefinition,
 } from "@engine/backend/store/sessionStore";
 import { gameRegistry } from "@engine/extension-host";
 import { aiTensorRegistry } from "@engine/extension-host";
@@ -405,8 +406,9 @@ const gameServiceHandlers: GameServiceHandlers = {
 
     // ロックの中で初期化 → 保存する（Step と同じく、どのインスタンスでも同じ結果になる）
     const handled = await withSession(gameId, async (session) => {
-      const def = gameRegistry.getDefinition(session.type);
-      const adapter = aiTensorRegistry.getAdapter(session.type);
+      // 部屋を作ったときの版の定義・アダプタ（拡張機能を更新しても観測・行動 ID の形を変えない）
+      const def = sessionDefinition(session);
+      const adapter = def?.tensorAdapter ?? aiTensorRegistry.getAdapter(session.type);
       if (!def)
         return callback({
           code: grpc.status.INTERNAL,
@@ -483,8 +485,9 @@ const gameServiceHandlers: GameServiceHandlers = {
       });
 
     try {
-      const def = gameRegistry.getDefinition(session.type);
-      const adapter = aiTensorRegistry.getAdapter(session.type);
+      // 部屋を作ったときの版の定義・アダプタ（拡張機能を更新しても観測・行動 ID の形を変えない）
+      const def = sessionDefinition(session);
+      const adapter = def?.tensorAdapter ?? aiTensorRegistry.getAdapter(session.type);
       if (!def)
         return callback({
           code: grpc.status.INTERNAL,
@@ -627,8 +630,9 @@ const gameServiceHandlers: GameServiceHandlers = {
     if (denied) return callback({ code: grpc.status.PERMISSION_DENIED, message: denied });
 
     try {
-      const def = gameRegistry.getDefinition(session.type);
-      const adapter = aiTensorRegistry.getAdapter(session.type);
+      // 部屋を作ったときの版の定義・アダプタ（拡張機能を更新しても観測・行動 ID の形を変えない）
+      const def = sessionDefinition(session);
+      const adapter = def?.tensorAdapter ?? aiTensorRegistry.getAdapter(session.type);
       if (!def || !adapter)
         return callback({
           code: grpc.status.INTERNAL,

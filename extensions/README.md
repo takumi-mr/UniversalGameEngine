@@ -21,7 +21,7 @@ extensions/<name>/
   エンジン実装（`@engine/shared`）・サーバー（`@engine/backend`）・ホストの画面（`@/…`）は import しない（eslint で強制。テストは除く）。
   ローカルでエンジンが要るとき（クライアント側予測）は、ホストが `useGameHost().createLocalEngine(ruleset)`（`@engine/sdk/ui`）で渡す
   （`@engine/sdk/prediction` の `PredictiveEngine` に入れる。例: `extensions/cyber-strike/ui/CyberStrike.vue`）。
-- **ルールのバージョン**: `version`（semver）。部屋とリプレイに記録され、メジャーが違う記録は復元・再生されない。
+- **ルールのバージョン**: `version`（semver）。部屋とリプレイに記録され、その版を動かせる定義（ちょうど同じ版か、メジャーが同じ版）で復元・再生される。拡張機能を更新しても古い版は残るので、作成済みの部屋・リプレイは作ったときのルールで続く（動かせる版が無い記録は復元・再生されない）。
   状態・アクションの形や遷移を変えたら MAJOR、互換のある追加は MINOR、挙動を変えない修正は PATCH。画面・文言だけの変更ではルールの version は上げず、package.json の version を上げる。
 - **Bun の isolated install**: import する外部パッケージは package.json に宣言する（宣言しないと解決できない）。
 - **ビルド済みのバンドルとして配る**: `bun run ext:build extensions/<name>` でホストが実行時に読み込めるバンドルになる

@@ -8,7 +8,7 @@
 // の手順で対局を進めるので、クライアントがどのインスタンスに接続していても同じ結果になる。
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import {
-  isRulesVersionCompatible,
+  type AnyGameDefinition,
   LEGACY_RULES_VERSION,
   type BaseGameAction,
   type BaseGameState,
@@ -101,7 +101,13 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
 
   /** ボットを追加する（定義と実行時オブジェクトの両方） */
   public addBot(spec: BotSpec): SessionAIPlayer | null {
-    const player = createBotPlayer(spec, this.roomId, this.gameType, this.engine);
+    const player = createBotPlayer(
+      spec,
+      this.roomId,
+      this.gameType,
+      this.engine,
+      this.rulesVersion,
+    );
     if (!player) return null;
     this.bots.push(spec);
     this.aiPlayers.set(spec.playerId, player);
@@ -544,6 +550,16 @@ export function createSession<TState extends BaseGameState, TAction extends Base
 }
 
 /**
+ * その部屋のルールの定義（部屋を作ったときのバージョンを動かせるもの）。
+ * 拡張機能を更新しても、作成済みの部屋は作ったときの版の定義（テンソルアダプタ・人数など）を使う
+ */
+export function sessionDefinition(
+  session: Pick<GameSession, "server">,
+): AnyGameDefinition | undefined {
+  return gameRegistry.resolveDefinition(session.server.gameType, session.server.rulesVersion);
+}
+
+/**
  * セッションをキャッシュから取得する。なければリポジトリから復元する。
  * どのインスタンスからでも同じ対局を扱えるようにするための入口。
  */
@@ -560,19 +576,18 @@ export async function ensureSession(gameId: string): Promise<GameSession | null>
   if (!saved || !saved.type) return null;
 
   const type = normalizeGameType(saved.type);
+  const rulesVersion = saved.rulesVersion ?? LEGACY_RULES_VERSION;
+  // 部屋を作ったときのルールのバージョンを動かせる定義を使う（拡張機能を更新しても、古い版を残してあれば続けられる）。
   // 別のインスタンスでインストールされた拡張機能のゲームなら、ストアから読み込んでから復元する
-  await ensureGameType(type);
-  const def = gameRegistry.getDefinition(type);
+  await ensureGameType(type, rulesVersion);
+  const def = gameRegistry.resolveDefinition(type, rulesVersion);
   if (!def) {
-    console.warn(`[ensureSession] Unknown game type '${saved.type}' for game ${gameId}`);
-    return null;
-  }
-
-  // ルールのメジャーバージョンが変わっていたら、記録済みの状態・履歴を今のルールでは再現できない
-  if (!isRulesVersionCompatible(saved.rulesVersion, def.version)) {
+    const installed = gameRegistry.getDefinition(type)?.version;
     console.warn(
-      `[ensureSession] Game ${gameId} was created with ${type}@${saved.rulesVersion ?? LEGACY_RULES_VERSION}, ` +
-        `which is incompatible with the installed ${type}@${def.version}; not restoring`,
+      installed
+        ? `[ensureSession] Game ${gameId} was created with ${type}@${rulesVersion}, ` +
+            `which no installed version of ${type} (current ${installed}) can run; not restoring`
+        : `[ensureSession] Unknown game type '${saved.type}' for game ${gameId}`,
     );
     return null;
   }
@@ -584,7 +599,7 @@ export async function ensureSession(gameId: string): Promise<GameSession | null>
   const engine = new UniversalEngine(def.ruleset, {});
   // replay（初期状態・履歴）も戻さないと、この後で終局したときのリプレイ記録が不完全になる
   engine.loadState(saved.state, saved.replay);
-  const session = createSession(gameId, engine, type, saved.rulesVersion ?? LEGACY_RULES_VERSION);
+  const session = createSession(gameId, engine, type, rulesVersion);
   session.server.restoreBots(saved.bots ?? []);
   console.log(`[ensureSession] Game ${gameId} restored from storage (type: ${type})`);
   return session;

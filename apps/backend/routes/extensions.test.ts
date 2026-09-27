@@ -18,6 +18,13 @@ import {
 import { writeUnpackedBundle } from "@engine/backend/extensions/bundleLoader";
 import { unpackExtensionArchive } from "@engine/backend/extensions/archive";
 import { bundleFixture } from "@engine/backend/extensions/__fixtures__/bundleFixture";
+import {
+  createSession,
+  dropLocalSession,
+  ensureSession,
+  sessionDefinition,
+} from "@engine/backend/store/sessionStore";
+import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 const app = express();
 app.use(express.json());
@@ -109,7 +116,9 @@ describe("Extensions admin API", () => {
     const failed = res.body.details[0].checks.filter((c: { ok: boolean }) => !c.ok);
     expect(failed.map((c: { name: string }) => c.name)).toContain("noMathRandom");
     expect(gameRegistry.getDefinition("route_random")).toBeUndefined();
-    expect(await extensionRepo.get("@test/route_random")).toBeNull();
+    expect((await extensionRepo.listVersions()).some((r) => r.id === "@test/route_random")).toBe(
+      false,
+    );
   });
 
   test("無効にすると一覧から消えて部屋を作れなくなり、有効に戻せる", async () => {
@@ -120,10 +129,12 @@ describe("Extensions admin API", () => {
     expect(off.status).toBe(200);
     expect(off.body.enabled).toBe(false);
     expect(isGameTypeCreatable("route_counter")).toBe(false);
+    // 一覧には載るが、ゲーム一覧に出す現行（active）ではなくなる（進行中の部屋の画面のために配る）
     const list = await request(app).get("/extensions");
-    expect(list.body.map((b: { manifest: { id: string } }) => b.manifest.id)).not.toContain(
-      "@test/route_counter",
-    );
+    expect(
+      list.body.find((b: { manifest: { id: string } }) => b.manifest.id === "@test/route_counter")
+        .active,
+    ).toBe(false);
     // 管理画面には無効なものも出る
     const admin = await request(app).get("/extensions/admin").set(as("admin"));
     expect(admin.body.find((b: { id: string }) => b.id === "@test/route_counter").enabled).toBe(
@@ -147,23 +158,120 @@ describe("Extensions admin API", () => {
   test("別のインスタンスがストアに入れた拡張機能は、知らないゲームに出会ったときに読み込む", async () => {
     const { manifest, archive } = bundleFixture("route_remote");
     const now = new Date().toISOString();
-    await extensionRepo.create(
+    await extensionRepo.createVersion(
       {
         id: manifest.id,
         version: manifest.version,
         manifest,
         sha256: unpackExtensionArchive(archive, Number.MAX_SAFE_INTEGER).sha256,
-        enabled: true,
         installedBy: "other-instance",
         installedAt: now,
-        updatedAt: now,
       },
       archive,
     );
+    await extensionRepo.putState({
+      id: manifest.id,
+      enabled: true,
+      activeVersion: manifest.version,
+      updatedAt: now,
+    });
     expect(gameRegistry.getDefinition("route_remote")).toBeUndefined();
     expect(await ensureGameType("route_remote")).toBe(true);
     expect(isGameTypeCreatable("route_remote")).toBe(true);
     expect(await ensureGameType("route_never_installed")).toBe(false);
+  });
+});
+
+describe("拡張機能の版（更新・共存・戻す）", () => {
+  const ID = "@test/versioned";
+  const TYPE = "route_versioned";
+  const v = (version: string, rulesVersion: string, name: string) =>
+    bundleFixture(TYPE, { id: ID, version, rulesVersion, name }).archive;
+  const patch = (body: Record<string, unknown>) =>
+    request(app).patch("/extensions/admin").set(as("admin")).send(body);
+
+  test("新しい版をアップロードすると現行になり、古い版は作成済みの部屋・リプレイのために残る", async () => {
+    expect((await upload(v("1.0.0", "1.0.0", "Counter v1"))).status).toBe(201);
+    const room = createSession(
+      "versioned-room",
+      new UniversalEngine(gameRegistry.getDefinition(TYPE)!.ruleset, {}),
+      TYPE,
+    );
+    expect(room.server.rulesVersion).toBe("1.0.0");
+    await room.server.commit();
+
+    const up = await upload(v("2.0.0", "2.0.0", "Counter v2"));
+    expect(up.status).toBe(201);
+    expect(up.body.extension).toMatchObject({ id: ID, version: "2.0.0", active: true });
+
+    // 新しい部屋・一覧は v2、v1 の記録は v1 の定義で動かす
+    expect(gameRegistry.getDefinition(TYPE)?.name).toBe("Counter v2");
+    expect(gameRegistry.resolveDefinition(TYPE, "1.0.0")?.name).toBe("Counter v1");
+    expect(sessionDefinition(room)?.name).toBe("Counter v1");
+
+    // 別のインスタンスで復元しても、部屋を作ったときの版のルールで動く
+    dropLocalSession("versioned-room");
+    const restored = await ensureSession("versioned-room");
+    expect(restored).not.toBeNull();
+    expect(sessionDefinition(restored!)?.name).toBe("Counter v1");
+
+    // 配信の一覧: 全ての版が載り、現行だけが active
+    const list = await request(app).get("/extensions");
+    const mine = list.body
+      .filter((b: { manifest: { id: string } }) => b.manifest.id === ID)
+      .map((b: { manifest: { version: string }; active: boolean }) => [
+        b.manifest.version,
+        b.active,
+      ]);
+    expect(mine.sort()).toEqual([
+      ["1.0.0", false],
+      ["2.0.0", true],
+    ]);
+  });
+
+  test("同じ版・古い版のアップロードは断る", async () => {
+    const same = await upload(v("2.0.0", "2.0.0", "Counter v2"));
+    expect(same.status).toBe(409);
+    expect(same.body.code).toBe("ALREADY_INSTALLED");
+    const older = await upload(v("1.5.0", "1.5.0", "Counter v1.5"));
+    expect(older.status).toBe(409);
+    expect(older.body.code).toBe("VERSION_NOT_NEWER");
+  });
+
+  test("インストール済みの版を現行に戻せる", async () => {
+    const back = await patch({ id: ID, activeVersion: "1.0.0" });
+    expect(back.status).toBe(200);
+    expect(back.body).toMatchObject({ version: "1.0.0", active: true });
+    expect(gameRegistry.getDefinition(TYPE)?.name).toBe("Counter v1");
+    expect(isGameTypeCreatable(TYPE)).toBe(true);
+
+    expect((await patch({ id: ID, activeVersion: "9.9.9" })).status).toBe(404);
+    expect((await patch({ id: ID })).status).toBe(400);
+
+    expect((await patch({ id: ID, activeVersion: "2.0.0" })).body.version).toBe("2.0.0");
+    expect(gameRegistry.getDefinition(TYPE)?.name).toBe("Counter v2");
+  });
+
+  test("ルールの版を変えない更新（画面だけ）は同じ版の定義を置き換え、戻すと元の定義に戻る", async () => {
+    const id = "@test/ui_only";
+    const type = "route_ui_only";
+    const make = (version: string, name: string) =>
+      bundleFixture(type, { id, version, rulesVersion: "1.0.0", name }).archive;
+    expect((await upload(make("1.0.0", "UI v1"))).status).toBe(201);
+    expect((await upload(make("1.0.1", "UI v2"))).status).toBe(201);
+    expect(gameRegistry.getDefinition(type)?.name).toBe("UI v2");
+    expect(gameRegistry.resolveDefinition(type, "1.0.0")?.name).toBe("UI v2");
+
+    await patch({ id, activeVersion: "1.0.0" });
+    expect(gameRegistry.getDefinition(type)?.name).toBe("UI v1");
+  });
+
+  test("別の拡張機能と同じ type は、版が違っても入れない", async () => {
+    const res = await upload(
+      bundleFixture(TYPE, { id: "@test/impostor", rulesVersion: "3.0.0" }).archive,
+    );
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("TYPE_CONFLICT");
   });
 });
 

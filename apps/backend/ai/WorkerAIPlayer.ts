@@ -8,7 +8,8 @@ import path from "path";
 import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 import type { IAIPlayer, AIDiagnosticValue, AIMoveOptions } from "@engine/shared/ai/IAIPlayer";
 import type { WorkerRequest, WorkerResponse } from "@engine/backend/ai/ai-worker";
-import { findBundleByGameType } from "@engine/backend/extensions/installedBundles";
+import { gameRegistry } from "@engine/extension-host";
+import { findBundleForDefinition } from "@engine/backend/extensions/installedBundles";
 
 // ai-worker.ts のパスを解決する
 // bun run dev では TypeScript ファイルをそのまま実行できるため .ts 拡張子を使用する
@@ -17,6 +18,8 @@ const WORKER_PATH = path.resolve(__dirname, "ai-worker.ts");
 export type AIType = "minimax" | "mcts";
 
 export interface WorkerAIOptions {
+  /** 部屋を作ったときのルールのバージョン（拡張機能を更新しても、その版の定義で読む） */
+  rulesVersion?: string;
   maxDepth?: number;
   iterations?: number;
   /** 1 手あたりの思考時間の上限（ms） */
@@ -86,7 +89,8 @@ export class WorkerAIPlayer<
       stateJson: JSON.stringify(state),
       legalActionsJson: JSON.stringify(legalActions),
       hiddenInformation: moveOptions.hiddenInformation ?? false,
-      bundleRoot: findBundleByGameType(this.gameType)?.root,
+      rulesVersion: this.options.rulesVersion,
+      bundleRoot: this.bundleRoot(),
       options: this.options,
     };
 
@@ -125,6 +129,12 @@ export class WorkerAIPlayer<
   // -----------------------------------------------------------------------
   // 内部ヘルパー
   // -----------------------------------------------------------------------
+
+  /** 管理画面からインストールした拡張機能のゲームなら、この部屋の版のバンドルの展開先（Worker が読み込む） */
+  private bundleRoot(): string | undefined {
+    const def = gameRegistry.resolveDefinition(this.gameType, this.options.rulesVersion);
+    return def ? findBundleForDefinition(def)?.root : undefined;
+  }
 
   /**
    * Worker を取得または新規生成する。

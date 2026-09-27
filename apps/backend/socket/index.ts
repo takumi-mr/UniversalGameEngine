@@ -10,6 +10,7 @@ import {
   dropLocalSession,
   onRemoteStateChanged,
   normalizeGameType,
+  sessionDefinition,
 } from "@engine/backend/store/sessionStore";
 import { gameRegistry } from "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
@@ -237,7 +238,7 @@ export const setupSocketIO = (io: Server) => {
             const uniquePlayersCount = new Set(
               Object.values(current.players ?? {}).filter((p) => p !== null),
             ).size;
-            const def = gameRegistry.getDefinition(session.type);
+            const def = sessionDefinition(session);
 
             if (current.status === "WAITING" && def && uniquePlayersCount >= def.minPlayers) {
               const firstPlayerId = Object.values(current.players ?? {}).find((p) => p !== null)!;
@@ -270,6 +271,12 @@ export const setupSocketIO = (io: Server) => {
       // 参加した瞬間に現在の状態を送信
       console.log(`User ${userId} (socket: ${socket.id}) joined room ${gameId}`);
       const targetId = players.includes(userId) ? userId : "SPECTATOR";
+      // 部屋のルールの版（拡張機能を更新した後も、作ったときの版の画面を出せるように）。state-update より先に送る
+      socket.emit("room-info", {
+        gameId,
+        gameType: result.server.gameType,
+        rulesVersion: result.server.rulesVersion,
+      });
       socket.emit("state-update", result.server.engine.getMaskedState(targetId));
 
       if (players.length > 0) {

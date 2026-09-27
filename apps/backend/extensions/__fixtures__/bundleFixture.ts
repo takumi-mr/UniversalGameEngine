@@ -13,11 +13,20 @@ export interface BundleFixtureOptions {
   sdk?: string;
   /** reduce の本体の前に差し込む文（例: "Math.random();"、"while (true) {}"） */
   reducePrelude?: string;
+  /** ゲームのルールのバージョン（GameDefinition.version。既定 1.0.0） */
+  rulesVersion?: string;
+  /** ゲームの名前（版の区別をテストで見るため） */
+  name?: string;
 }
 
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 
-function serverEntry(type: string, reducePrelude: string): string {
+function serverEntry(
+  type: string,
+  reducePrelude: string,
+  rulesVersion: string,
+  name: string,
+): string {
   return `
 const { z } = await globalThis.__UGE_SHARED__.import("zod");
 const turnOf = (s) => s.activePlayers?.[0] ?? s.players?.["1"];
@@ -36,7 +45,7 @@ const ruleset = {
   checkWinCondition: (s) => ({ isFinished: s.count >= 5 }),
   getLegalActions: (s, pid) => (s.status === "PLAYING" && turnOf(s) === pid ? [{ type: "ADD", playerId: pid }] : []),
 };
-export default [{ type: ${JSON.stringify(type)}, version: "1.0.0", name: "Counter", description: "count to 5", emoji: "🔢", minPlayers: 2, maxPlayers: 2, ruleset }];
+export default [{ type: ${JSON.stringify(type)}, version: ${JSON.stringify(rulesVersion)}, name: ${JSON.stringify(name)}, description: "count to 5", emoji: "🔢", minPlayers: 2, maxPlayers: 2, ruleset }];
 `;
 }
 
@@ -46,7 +55,9 @@ export function bundleFiles(
   options: BundleFixtureOptions = {},
 ): { manifest: ExtensionManifest; files: Record<string, Uint8Array> } {
   const encoder = new TextEncoder();
-  const entry = encoder.encode(serverEntry(type, options.reducePrelude ?? ""));
+  const rulesVersion = options.rulesVersion ?? "1.0.0";
+  const name = options.name ?? "Counter";
+  const entry = encoder.encode(serverEntry(type, options.reducePrelude ?? "", rulesVersion, name));
   const files: Record<string, Uint8Array> = {
     "index.js": entry,
     "server/index.js": entry,
@@ -60,7 +71,7 @@ export function bundleFiles(
     entry: "index.js",
     serverEntry: "server/index.js",
     styles: ["index.css"],
-    games: [{ type, version: "1.0.0", name: "Counter" }],
+    games: [{ type, version: rulesVersion, name }],
     files: Object.fromEntries(Object.entries(files).map(([path, data]) => [path, sha256(data)])),
   };
   return { manifest, files };

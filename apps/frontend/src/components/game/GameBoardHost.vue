@@ -13,11 +13,18 @@ import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import type { AnyGameBoard, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
 import type { VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import { gameRegistry } from "@engine/extension-host";
 import { loadGameBoard } from "@/games/registry";
+import { ensureRemoteGameVersion } from "@/extensionBundles/remoteExtensions";
 import { gameHost } from "@/gameHost";
 
 const props = defineProps<{
   gameType: string;
+  /**
+   * 部屋を作ったとき・リプレイを記録したときのルールの版。渡すとその版の盤面を出す
+   * （拡張機能を更新した後の古い部屋。現行でない版はサーバーから読み込む）
+   */
+  rulesVersion?: string;
   state: BaseGameState;
   myPlayerId?: string;
   gameId?: string;
@@ -30,7 +37,7 @@ const loadError = ref<string | null>(null);
 const vue: VueBoardIntegration = { appContext: getCurrentInstance()!.appContext };
 
 let mounted: MountedBoard<BaseGameState> | null = null;
-// 読み込み中に外された・gameType が変わったときに、古い読み込み結果を載せないための世代
+// 読み込み中に外された・gameType / rulesVersion が変わったときに、古い読み込み結果を載せないための世代
 let generation = 0;
 
 const boardProps = (): GameBoardProps<BaseGameState> => ({
@@ -53,7 +60,12 @@ async function mountBoard() {
   unmountBoard();
   loadError.value = null;
   const gen = generation;
-  const loading = loadGameBoard(props.gameType);
+  const { gameType, rulesVersion } = props;
+  if (rulesVersion && !gameRegistry.getDefinitionVersion(gameType, rulesVersion)) {
+    await ensureRemoteGameVersion(gameType, rulesVersion);
+    if (gen !== generation) return;
+  }
+  const loading = loadGameBoard(gameType, rulesVersion);
   if (!loading) return;
   let board: AnyGameBoard;
   try {
@@ -80,7 +92,7 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 onMounted(mountBoard);
 onBeforeUnmount(unmountBoard);
-watch(() => props.gameType, mountBoard);
+watch(() => [props.gameType, props.rulesVersion] as const, mountBoard);
 watch(
   () => [props.state, props.myPlayerId, props.gameId, props.clockSkew] as const,
   () => mounted?.update(boardProps()),

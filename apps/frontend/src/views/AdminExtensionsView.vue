@@ -107,22 +107,24 @@
           </v-sheet>
 
           <v-row v-else>
-            <v-col v-for="ext in store.extensions" :key="ext.id" cols="12" md="6">
-              <v-card class="rounded-xl pa-2" border="none" :data-testid="`ext-${ext.id}`">
+            <v-col v-for="group in groups" :key="group.id" cols="12" md="6">
+              <v-card class="rounded-xl pa-2" border="none" :data-testid="`ext-${group.id}`">
                 <v-card-item>
-                  <v-card-title class="font-weight-bold">{{ ext.id }}</v-card-title>
+                  <v-card-title class="font-weight-bold">{{ group.id }}</v-card-title>
                   <v-card-subtitle>
-                    v{{ ext.version }} · SDK {{ ext.sdk }} ·
-                    <span :class="ext.enabled ? 'text-success' : 'text-medium-emphasis'">
+                    v{{ group.active.version }} · SDK {{ group.active.sdk }} ·
+                    <span :class="group.enabled ? 'text-success' : 'text-medium-emphasis'">
                       {{
-                        ext.enabled ? $t("extensionsAdmin.enabled") : $t("extensionsAdmin.disabled")
+                        group.enabled
+                          ? $t("extensionsAdmin.enabled")
+                          : $t("extensionsAdmin.disabled")
                       }}
                     </span>
                   </v-card-subtitle>
                 </v-card-item>
                 <v-card-text class="pt-0">
                   <v-chip
-                    v-for="game in ext.games"
+                    v-for="game in group.active.games"
                     :key="game.type"
                     size="small"
                     variant="tonal"
@@ -132,27 +134,63 @@
                     {{ game.name }} ({{ game.type }}@{{ game.version }})
                   </v-chip>
                   <div class="text-caption text-medium-emphasis mt-2">
-                    <template v-if="ext.source === 'store'">
+                    <template v-if="group.source === 'store'">
                       {{
                         $t("extensionsAdmin.installed_by", {
-                          user: ext.installedBy,
-                          date: formatDate(ext.installedAt),
+                          user: group.active.installedBy,
+                          date: formatDate(group.active.installedAt),
                         })
                       }}
                     </template>
                     <template v-else>{{ $t("extensionsAdmin.source_dir") }}</template>
                   </div>
+
+                  <!-- 版の一覧（古い版は作成済みの部屋・リプレイのために残っている。現行に戻せる） -->
+                  <div v-if="group.versions.length > 1" class="mt-3" data-testid="versions">
+                    <div class="text-caption font-weight-bold mb-1">
+                      {{ $t("extensionsAdmin.versions") }}
+                    </div>
+                    <div
+                      v-for="v in group.versions"
+                      :key="v.version"
+                      class="d-flex align-center text-body-2"
+                    >
+                      <span>v{{ v.version }}</span>
+                      <v-chip
+                        v-if="v.active"
+                        size="x-small"
+                        color="primary"
+                        variant="tonal"
+                        class="ml-2"
+                      >
+                        {{ $t("extensionsAdmin.current") }}
+                      </v-chip>
+                      <v-spacer />
+                      <v-btn
+                        v-if="!v.active"
+                        size="small"
+                        variant="text"
+                        :loading="toggling === `${group.id}@${v.version}`"
+                        :data-testid="`activate-${group.id}@${v.version}`"
+                        @click="activate(group.id, v.version)"
+                      >
+                        {{ $t("extensionsAdmin.activate") }}
+                      </v-btn>
+                    </div>
+                  </div>
                 </v-card-text>
-                <v-card-actions v-if="ext.source === 'store'">
+                <v-card-actions v-if="group.source === 'store'">
                   <v-spacer />
                   <v-btn
-                    :color="ext.enabled ? 'error' : 'primary'"
+                    :color="group.enabled ? 'error' : 'primary'"
                     variant="text"
-                    :loading="toggling === ext.id"
-                    :data-testid="`toggle-${ext.id}`"
-                    @click="toggle(ext)"
+                    :loading="toggling === group.id"
+                    :data-testid="`toggle-${group.id}`"
+                    @click="toggle(group)"
                   >
-                    {{ ext.enabled ? $t("extensionsAdmin.disable") : $t("extensionsAdmin.enable") }}
+                    {{
+                      group.enabled ? $t("extensionsAdmin.disable") : $t("extensionsAdmin.enable")
+                    }}
                   </v-btn>
                 </v-card-actions>
               </v-card>
@@ -168,9 +206,10 @@
 </template>
 
 <script setup lang="ts">
-// 管理者向け: ゲームの拡張機能（.ugex）のインストールと有効・無効の切り替え。
+// 管理者向け: ゲームの拡張機能（.ugex）のインストール・更新（新しい版のアップロード）・現行の版の切り替え・有効/無効。
 // 権限の判定はサーバーが API ごとに行うので、ここでの isAdmin は画面の出し分けにだけ使う。
 import { computed, onMounted, ref } from "vue";
+import { compareRulesVersions } from "@engine/sdk";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
@@ -245,11 +284,45 @@ async function install() {
   }
 }
 
-async function toggle(ext: AdminExtensionView) {
-  toggling.value = ext.id;
+/** 拡張機能ごとにまとめた表示（API は版ごとに 1 行返す） */
+interface ExtensionGroup {
+  id: string;
+  source: AdminExtensionView["source"];
+  enabled: boolean;
+  /** 現行の版（無ければ最新の版） */
+  active: AdminExtensionView;
+  /** 全ての版（新しい順） */
+  versions: AdminExtensionView[];
+}
+
+const groups = computed<ExtensionGroup[]>(() => {
+  const byId = new Map<string, AdminExtensionView[]>();
+  for (const ext of store.extensions) byId.set(ext.id, [...(byId.get(ext.id) ?? []), ext]);
+  return [...byId.entries()].map(([id, versions]) => {
+    const sorted = [...versions].sort((a, b) => compareRulesVersions(b.version, a.version));
+    const active = versions.find((v) => v.active) ?? sorted[0]!;
+    return { id, source: active.source, enabled: active.enabled, active, versions: sorted };
+  });
+});
+
+async function toggle(group: ExtensionGroup) {
+  toggling.value = group.id;
   error.value = null;
   try {
-    await store.setEnabled(ext.id, !ext.enabled);
+    await store.setEnabled(group.id, !group.enabled);
+  } catch (err) {
+    showError(err);
+  } finally {
+    toggling.value = null;
+  }
+}
+
+async function activate(id: string, version: string) {
+  toggling.value = `${id}@${version}`;
+  error.value = null;
+  try {
+    await store.activate(id, version);
+    notice.value = t("extensionsAdmin.activated_notice", { id, version });
   } catch (err) {
     showError(err);
   } finally {

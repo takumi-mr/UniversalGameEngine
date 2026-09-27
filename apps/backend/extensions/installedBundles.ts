@@ -4,14 +4,19 @@
 // - dir:   EXTENSIONS_DIR に手で置いたもの（起動時に読み込む。API では変更できない）
 // - store: 管理画面からアップロードしたもの（リポジトリに保存し、各インスタンスが EXTENSIONS_CACHE_DIR に展開して読み込む）
 //
-// ストアのバンドルは無効化しても読み込んだままにする（読み込んだコードは取り除けず、既存の部屋はそのルールで続くため）。
-// 無効なものは一覧（GET /extensions）に出さず、新しい部屋を作らせない（isGameTypeCreatable）。
+// ストアの拡張機能は版（manifest.version）を複数持てる。新しい版をアップロードするとそれが現行になり、
+// 古い版は作成済みの部屋・リプレイのために読み込んだままにする（ゲームのレジストリがルールのバージョンごとに定義を持つ）。
+// 管理画面から現行の版を戻す（activateVersion）こともできる。
+// 無効化（setExtensionEnabled）は一覧（GET /extensions の active）から外し、新しい部屋を作らせないだけ
+// （読み込んだコードは取り除けず、既存の部屋はそのルールで続くため）。
 // 別のインスタンスでのインストール・切り替えは "uge:extensions-changed" で届き、syncStoredBundles で追いつく。
-// 知らないゲームの部屋・部屋作成に出会ったときも ensureGameType で追いつく（通知の取りこぼし対策）。
+// 知らないゲーム（の版）の部屋・部屋作成に出会ったときも ensureGameType で追いつく（通知の取りこぼし対策）。
 import { access } from "node:fs/promises";
 import { join } from "node:path";
+import { compareRulesVersions, type AnyGameDefinition } from "@engine/sdk";
 import { isSdkCompatible, SDK_VERSION, type ExtensionManifest } from "@engine/sdk/extension/bundle";
-import { gameRegistry, registerExtensions } from "@engine/extension-host";
+import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { gameRegistry, registerExtensions, setCurrentExtensions } from "@engine/extension-host";
 import type { ConformanceReport } from "@engine/shared/conformance/gameConformance";
 import {
   EXTENSION_CONFORMANCE_TIMEOUT_MS,
@@ -35,7 +40,7 @@ import {
   ConformanceTimeoutError,
   runConformanceInWorker,
 } from "@engine/backend/extensions/runConformance";
-import type { StoredExtension } from "@engine/backend/extensions/types";
+import type { ExtensionState, StoredExtension } from "@engine/backend/extensions/types";
 import { publishClusterEvent } from "@engine/backend/network/io";
 
 export interface InstalledBundle {
@@ -44,9 +49,13 @@ export interface InstalledBundle {
   /** バンドルのディレクトリ（絶対パス） */
   root: string;
   manifest: ExtensionManifest;
+  /** このバンドルの中身（ゲームの定義） */
+  extensions: AnyGameExtension[];
   source: "dir" | "store";
-  /** false なら一覧に出さず、新しい部屋を作らせない */
+  /** 拡張機能（id）が有効か。false なら一覧に出さず、新しい部屋を作らせない */
   enabled: boolean;
+  /** その拡張機能の現行の版か（新しい部屋に使う） */
+  active: boolean;
   /** store のときだけ */
   stored?: StoredExtension;
 }
@@ -65,8 +74,15 @@ function serialized<T>(task: () => Promise<T>): Promise<T> {
 const storeDirName = (record: Pick<StoredExtension, "manifest" | "sha256">) =>
   `store-${cacheDirName(record.manifest, record.sha256)}`;
 
-function findStored(id: string): InstalledBundle | undefined {
-  return [...bundles.values()].find((b) => b.source === "store" && b.manifest.id === id);
+/** その拡張機能（id）の読み込み済みの版（古い順） */
+function versionsOf(id: string): InstalledBundle[] {
+  return [...bundles.values()]
+    .filter((b) => b.source === "store" && b.manifest.id === id)
+    .sort((a, b) => compareRulesVersions(a.manifest.version, b.manifest.version));
+}
+
+function findStored(id: string, version: string): InstalledBundle | undefined {
+  return versionsOf(id).find((b) => b.manifest.version === version);
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -78,23 +94,52 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-/** ストアのバンドル 1 つを展開して読み込み、登録する */
+/**
+ * そのゲーム（type）を持っているのは誰か: 拡張機能の id、組み込み（"builtin"）、まだ誰も持っていない（undefined）。
+ * 同じ id の別の版だけが、同じ type の新しい版を登録できる
+ */
+function ownerOfType(type: string): string | undefined {
+  if (!gameRegistry.getDefinition(type)) return undefined;
+  const bundle = [...bundles.values()].find((b) => b.extensions.some((e) => e.type === type));
+  return bundle ? bundle.manifest.id : "builtin";
+}
+
+function assertTypesAvailable(manifest: ExtensionManifest): void {
+  const taken = manifest.games
+    .map((g) => g.type)
+    .filter((type) => {
+      const owner = ownerOfType(type);
+      return owner !== undefined && owner !== manifest.id;
+    });
+  if (taken.length > 0) {
+    throw new ExtensionInstallError(
+      "TYPE_CONFLICT",
+      409,
+      `Game type already registered by another extension: ${taken.join(", ")}`,
+    );
+  }
+}
+
+/** ストアの版 1 つを展開して読み込み、（現行にはせずに）登録する */
 async function loadStored(record: StoredExtension): Promise<InstalledBundle> {
   const dirName = storeDirName(record);
   const root = join(EXTENSIONS_CACHE_DIR, dirName);
   if (!(await exists(join(root, "manifest.json")))) {
-    const archive = await extensionRepo.getArchive(record.id);
-    if (!archive) throw new Error(`The archive of ${record.id} is missing in the store`);
+    const archive = await extensionRepo.getArchive(record.id, record.version);
+    if (!archive) throw new Error(`The archive of ${record.id}@${record.version} is missing`);
     await writeUnpackedBundle(unpackExtensionArchive(archive, Number.MAX_SAFE_INTEGER), root);
   }
   const { manifest, extensions } = await readBundleAt(root);
-  registerExtensions(extensions);
+  assertTypesAvailable(manifest);
+  registerExtensions(extensions, { allowVersions: true, makeCurrent: false });
   const bundle: InstalledBundle = {
     dirName,
     root,
     manifest,
+    extensions,
     source: "store",
-    enabled: record.enabled,
+    enabled: true,
+    active: false,
     stored: record,
   };
   bundles.set(dirName, bundle);
@@ -102,32 +147,47 @@ async function loadStored(record: StoredExtension): Promise<InstalledBundle> {
   return bundle;
 }
 
+/** 拡張機能ごとの状態（有効・現行の版）を、読み込み済みの版とレジストリの現行に反映する */
+function applyState(id: string, state: ExtensionState | undefined): void {
+  const versions = versionsOf(id);
+  if (versions.length === 0) return;
+  const active =
+    versions.find((b) => b.manifest.version === state?.activeVersion) ?? versions.at(-1)!;
+  for (const bundle of versions) {
+    bundle.enabled = state?.enabled ?? true;
+    bundle.active = bundle === active;
+  }
+  setCurrentExtensions(active.extensions);
+}
+
 /**
- * ストアに追いつく: まだ読み込んでいないものを読み込み、有効・無効を反映する。
+ * ストアに追いつく: まだ読み込んでいない版を読み込み、有効・無効と現行の版を反映する。
  * 読み込めないものはログを出して飛ばす
  */
 export function syncStoredBundles(): Promise<void> {
   return serialized(async () => {
     let records: StoredExtension[];
+    let states: ExtensionState[];
     try {
-      records = await extensionRepo.list();
+      [records, states] = await Promise.all([
+        extensionRepo.listVersions(),
+        extensionRepo.listStates(),
+      ]);
     } catch (err) {
       console.error("[extensions] cannot list the stored extensions:", err);
       return;
     }
+    records.sort((a, b) => compareRulesVersions(a.version, b.version));
     for (const record of records) {
-      const loaded = findStored(record.id);
-      if (loaded) {
-        loaded.enabled = record.enabled;
-        loaded.stored = record;
-        continue;
-      }
+      if (findStored(record.id, record.version)) continue;
       try {
         await loadStored(record);
       } catch (err) {
-        console.error(`[extensions] ${record.id}: failed to load from the store:`, err);
+        console.error(`[extensions] ${record.id}@${record.version}: failed to load:`, err);
       }
     }
+    const byId = new Map(states.map((s) => [s.id, s]));
+    for (const id of new Set(records.map((r) => r.id))) applyState(id, byId.get(id));
   });
 }
 
@@ -141,8 +201,10 @@ export function loadInstalledBundles(dir: string = EXTENSIONS_DIR): Promise<Inst
         dirName: loaded.dirName,
         root: loaded.root,
         manifest: loaded.manifest,
+        extensions: loaded.extensions,
         source: "dir",
         enabled: true,
+        active: true,
       });
     }
     await syncStoredBundles();
@@ -151,7 +213,7 @@ export function loadInstalledBundles(dir: string = EXTENSIONS_DIR): Promise<Inst
   return loading;
 }
 
-/** 読み込んだ全バンドル（無効なものも含む） */
+/** 読み込んだ全バンドル（無効なもの・現行でない版も含む） */
 export function listInstalledBundles(): readonly InstalledBundle[] {
   return [...bundles.values()];
 }
@@ -160,25 +222,31 @@ export function getInstalledBundle(dirName: string): InstalledBundle | undefined
   return bundles.get(dirName);
 }
 
-/** そのゲームを入れたバンドル（組み込みのゲームなら undefined） */
-export function findBundleByGameType(type: string): InstalledBundle | undefined {
-  return [...bundles.values()].find((b) => b.manifest.games.some((g) => g.type === type));
+/** その定義を入れたバンドル（組み込みのゲームなら undefined） */
+export function findBundleForDefinition(def: AnyGameDefinition): InstalledBundle | undefined {
+  return [...bundles.values()].find((b) => b.extensions.some((e) => (e as unknown) === def));
 }
 
-/** 新しい部屋を作ってよいゲームか（登録済みで、無効化したバンドルのゲームでない） */
+/** そのゲームの現行の定義を入れたバンドル（組み込みのゲームなら undefined） */
+export function findBundleByGameType(type: string): InstalledBundle | undefined {
+  const def = gameRegistry.getDefinition(type);
+  return def ? findBundleForDefinition(def) : undefined;
+}
+
+/** 新しい部屋を作ってよいゲームか（登録済みで、現行の版の拡張機能が無効でない） */
 export function isGameTypeCreatable(type: string): boolean {
   if (!gameRegistry.getDefinition(type)) return false;
   return findBundleByGameType(type)?.enabled ?? true;
 }
 
 /**
- * 知らないゲームなら、別のインスタンスでインストールされたかもしれないのでストアに追いつく。
- * 追いついた後に登録されていれば true
+ * そのゲーム（rulesVersion を渡せば、その版を動かせる定義）が無ければ、別のインスタンスでインストールされたかもしれないので
+ * ストアに追いつく。追いついた後に見つかれば true
  */
-export async function ensureGameType(type: string): Promise<boolean> {
-  if (gameRegistry.getDefinition(type)) return true;
+export async function ensureGameType(type: string, rulesVersion?: string): Promise<boolean> {
+  if (gameRegistry.resolveDefinition(type, rulesVersion)) return true;
   await syncStoredBundles();
-  return !!gameRegistry.getDefinition(type);
+  return !!gameRegistry.resolveDefinition(type, rulesVersion);
 }
 
 export interface InstallResult {
@@ -186,18 +254,27 @@ export interface InstallResult {
   reports: ConformanceReport[];
 }
 
-/** インストールの前に弾けるものを弾く（ストア・レジストリとの重なり、SDK の互換） */
+/** インストールの前に弾けるものを弾く（同じ版・古い版、他の拡張機能と重なる type、SDK の互換） */
 async function precheck(unpacked: UnpackedBundle): Promise<void> {
   const { manifest } = unpacked;
-  const existing = await extensionRepo.get(manifest.id);
-  if (existing || findStored(manifest.id)) {
+  const stored = (await extensionRepo.listVersions()).filter((r) => r.id === manifest.id);
+  const known = new Set([
+    ...stored.map((r) => r.version),
+    ...versionsOf(manifest.id).map((b) => b.manifest.version),
+  ]);
+  if (known.has(manifest.version)) {
     throw new ExtensionInstallError(
       "ALREADY_INSTALLED",
       409,
-      `${manifest.id} is already installed` +
-        (existing && existing.version !== manifest.version
-          ? ` (version ${existing.version}; upgrading an installed extension is not supported yet)`
-          : ""),
+      `${manifest.id}@${manifest.version} is already installed`,
+    );
+  }
+  const newest = [...known].sort(compareRulesVersions).at(-1);
+  if (newest && compareRulesVersions(manifest.version, newest) < 0) {
+    throw new ExtensionInstallError(
+      "VERSION_NOT_NEWER",
+      409,
+      `${manifest.id}@${manifest.version} is older than the installed ${newest} (activate an installed version instead)`,
     );
   }
   if (!isSdkCompatible(manifest.sdk, SDK_VERSION)) {
@@ -207,18 +284,12 @@ async function precheck(unpacked: UnpackedBundle): Promise<void> {
       `${manifest.id} was built with SDK ${manifest.sdk}; this server runs SDK ${SDK_VERSION}`,
     );
   }
-  const taken = manifest.games.filter((g) => gameRegistry.getDefinition(g.type)).map((g) => g.type);
-  if (taken.length > 0) {
-    throw new ExtensionInstallError(
-      "TYPE_CONFLICT",
-      409,
-      `Game type already registered: ${taken.join(", ")}`,
-    );
-  }
+  assertTypesAvailable(manifest);
 }
 
 /**
- * .ugex をインストールする: 検査 → 展開 → 適合性テスト（Worker・制限時間つき）→ 読み込み → ストアに保存 → 登録 → 他のインスタンスに通知。
+ * .ugex をインストールする（同じ拡張機能の新しい版なら更新）:
+ * 検査 → 展開 → 適合性テスト（Worker・制限時間つき）→ 読み込み → ストアに保存 → 登録して現行にする → 他のインスタンスに通知。
  * 失敗は ExtensionInstallError（HTTP のステータスと code つき）
  */
 export async function installExtension(
@@ -236,10 +307,8 @@ export async function installExtension(
       version: unpacked.manifest.version,
       manifest: unpacked.manifest,
       sha256: unpacked.sha256,
-      enabled: true,
       installedBy,
       installedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
     };
     const dirName = storeDirName(record);
     const root = join(EXTENSIONS_CACHE_DIR, dirName);
@@ -269,37 +338,72 @@ export async function installExtension(
 
     // ここまで通ったものだけを、このインスタンスで読み込んで保存・登録する
     const { manifest, extensions } = await readBundleAt(root);
-    if (!(await extensionRepo.create(record, archive))) {
+    if (!(await extensionRepo.createVersion(record, archive))) {
       throw new ExtensionInstallError(
         "ALREADY_INSTALLED",
         409,
-        `${manifest.id} is already installed`,
+        `${manifest.id}@${manifest.version} is already installed`,
       );
     }
-    registerExtensions(extensions);
+    const previous = await extensionRepo.getState(manifest.id);
+    const state: ExtensionState = {
+      id: manifest.id,
+      enabled: previous?.enabled ?? true,
+      activeVersion: manifest.version,
+      updatedAt: new Date().toISOString(),
+    };
+    await extensionRepo.putState(state);
+    registerExtensions(extensions, { allowVersions: true, makeCurrent: false });
     const bundle: InstalledBundle = {
       dirName,
       root,
       manifest,
+      extensions,
       source: "store",
-      enabled: true,
+      enabled: state.enabled,
+      active: false,
       stored: record,
     };
     bundles.set(dirName, bundle);
+    applyState(manifest.id, state);
     publishClusterEvent("uge:extensions-changed", { id: manifest.id });
-    console.log(`🧩 Extension ${manifest.id}@${manifest.version} installed by ${installedBy}`);
+    const verb = previous ? `upgraded to ${manifest.version}` : "installed";
+    console.log(`🧩 Extension ${manifest.id}@${manifest.version} ${verb} by ${installedBy}`);
     return { bundle, reports };
   });
 }
 
-/** ストアのバンドルの有効・無効を切り替える。見つからなければ null */
-export async function setExtensionEnabled(
+/** 拡張機能の状態を書き換えて反映し、他のインスタンスに知らせる。拡張機能が無ければ null */
+async function updateState(
   id: string,
-  enabled: boolean,
+  patch: Partial<Pick<ExtensionState, "enabled" | "activeVersion">>,
 ): Promise<InstalledBundle | null> {
-  const record = await extensionRepo.setEnabled(id, enabled);
-  if (!record) return null;
-  await syncStoredBundles();
-  publishClusterEvent("uge:extensions-changed", { id });
-  return findStored(id) ?? null;
+  await loadInstalledBundles();
+  const result = await serialized(async () => {
+    const versions = versionsOf(id);
+    if (versions.length === 0) return null;
+    const current = (await extensionRepo.getState(id)) ?? {
+      id,
+      enabled: true,
+      activeVersion: versions.at(-1)!.manifest.version,
+      updatedAt: new Date().toISOString(),
+    };
+    const next: ExtensionState = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    if (!versions.some((b) => b.manifest.version === next.activeVersion)) return null;
+    await extensionRepo.putState(next);
+    applyState(id, next);
+    return versions.find((b) => b.active) ?? null;
+  });
+  if (result) publishClusterEvent("uge:extensions-changed", { id });
+  return result;
+}
+
+/** 拡張機能の有効・無効を切り替える。見つからなければ null */
+export function setExtensionEnabled(id: string, enabled: boolean): Promise<InstalledBundle | null> {
+  return updateState(id, { enabled });
+}
+
+/** インストール済みの版を現行にする（戻す）。拡張機能・版が見つからなければ null */
+export function activateVersion(id: string, version: string): Promise<InstalledBundle | null> {
+  return updateState(id, { activeVersion: version });
 }

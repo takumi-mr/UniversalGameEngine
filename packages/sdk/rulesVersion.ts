@@ -38,3 +38,11 @@ export function isRulesVersionCompatible(recorded: string | undefined, current: 
   // 0.x は MINOR が破壊的変更の単位
   return a.major !== 0 || a.minor === b.minor;
 }
+
+/** semver の大小（a < b なら負、同じなら 0、a > b なら正）。形式が不正なものは一番小さいとみなす */
+export function compareRulesVersions(a: string, b: string): number {
+  const x = parseRulesVersion(a);
+  const y = parseRulesVersion(b);
+  if (!x || !y) return (x ? 1 : 0) - (y ? 1 : 0);
+  return x.major - y.major || x.minor - y.minor || x.patch - y.patch;
+}

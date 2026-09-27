@@ -5,19 +5,30 @@ import { computed } from "vue";
 import { SDK_VERSION, type ExtensionManifest } from "@engine/sdk/extension/bundle";
 import { defineGameExtension, defineGameBoard } from "@engine/sdk/ui";
 import tictactoe from "@engine/ext-tictactoe";
-import { getGameCatalog, getGameCatalogEntry, hasGameBoard, loadGameBoard } from "@/games/registry";
+import {
+  getGameCatalog,
+  getGameCatalogEntry,
+  getGameUI,
+  hasGameBoard,
+  loadGameBoard,
+} from "@/games/registry";
+import { gameRegistry } from "@engine/extension-host";
 import i18n from "@/i18n";
-import { loadRemoteExtensions } from "@/extensionBundles/remoteExtensions";
+import { ensureRemoteGameVersion, loadRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 
 const base = tictactoe[0]!;
 const board = defineGameBoard({ mount: () => ({ update() {}, unmount() {} }) });
 
-/** 組み込みの三目並べのルールを別の type で配るバンドル */
-function bundleFor(type: string) {
+/** 組み込みの三目並べのルールを別の type で配るバンドル（version: 拡張機能の版、rulesVersion: ゲームのルールの版） */
+function bundleFor(
+  type: string,
+  { version = "1.0.0", rulesVersion = base.version, name = `Remote ${type}` } = {},
+) {
   const extension = defineGameExtension({
     ...base,
     type,
-    name: `Remote ${type}`,
+    version: rulesVersion,
+    name,
     ui: {
       category: "Puzzles",
       board: async () => ({ default: board }),
@@ -30,18 +41,18 @@ function bundleFor(type: string) {
   const manifest: ExtensionManifest = {
     format: 1,
     id: `@test/${type}`,
-    version: "1.0.0",
+    version,
     sdk: SDK_VERSION,
     entry: "index.js",
     serverEntry: "server/index.js",
     styles: ["index.css"],
-    games: [{ type, version: base.version, name: `Remote ${type}` }],
+    games: [{ type, version: rulesVersion, name }],
     files: {},
   };
   return { extension, manifest };
 }
 
-function mockServer(items: { baseUrl: string; manifest: unknown }[]) {
+function mockServer(items: { baseUrl: string; manifest: unknown; active?: boolean }[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(JSON.stringify(items), { status: 200 })),
@@ -146,5 +157,95 @@ describe("loadRemoteExtensions", () => {
     await loadRemoteExtensions("http://api.test", { importModule });
     expect(getGameCatalog().map((g) => g.type)).toContain("remote_toggle");
     expect(importModule).toHaveBeenCalledTimes(1);
+  });
+
+  it("新しい版が現行になり、古い版は現行を変えずに（部屋・リプレイのために）読み込める", async () => {
+    const v1 = bundleFor("remote_versioned", {
+      version: "1.0.0",
+      rulesVersion: "1.0.0",
+      name: "V1",
+    });
+    const v2 = bundleFor("remote_versioned", {
+      version: "2.0.0",
+      rulesVersion: "2.0.0",
+      name: "V2",
+    });
+    const items = {
+      v1: { baseUrl: "/extensions/files/v1/", manifest: v1.manifest },
+      v2: { baseUrl: "/extensions/files/v2/", manifest: v2.manifest },
+    };
+    const importModule = importFrom({
+      "http://api.test/extensions/files/v1/index.js": { default: [v1.extension] },
+      "http://api.test/extensions/files/v2/index.js": { default: [v2.extension] },
+    });
+
+    // v1 だけがある
+    mockServer([{ ...items.v1, active: true }]);
+    await loadRemoteExtensions("http://api.test", { importModule });
+    expect(getGameCatalogEntry("remote_versioned")?.name).toBe("V1");
+
+    // v2 に更新された（v1 は active でなくなる）
+    mockServer([
+      { ...items.v1, active: false },
+      { ...items.v2, active: true },
+    ]);
+    await loadRemoteExtensions("http://api.test", { importModule });
+    expect(getGameCatalogEntry("remote_versioned")?.name).toBe("V2");
+    expect(getGameCatalog().map((g) => g.type)).toContain("remote_versioned");
+    // 読み込み済みの v1 はそのまま部屋の版として引ける
+    expect(
+      await ensureRemoteGameVersion("remote_versioned", "1.0.0", {
+        importModule,
+        apiBase: "http://api.test",
+      }),
+    ).toBe(true);
+    expect(gameRegistry.resolveDefinition("remote_versioned", "1.0.0")?.name).toBe("V1");
+    expect(getGameUI("remote_versioned", "1.0.0")).toBeDefined();
+
+    // v1 に戻された
+    mockServer([
+      { ...items.v1, active: true },
+      { ...items.v2, active: false },
+    ]);
+    await loadRemoteExtensions("http://api.test", { importModule });
+    expect(getGameCatalogEntry("remote_versioned")?.name).toBe("V1");
+  });
+
+  it("現行でない版の部屋を開くと、その版のバンドルを現行を変えずに読み込む", async () => {
+    const v1 = bundleFor("remote_lazy", { version: "1.0.0", rulesVersion: "1.0.0", name: "Lazy1" });
+    const v2 = bundleFor("remote_lazy", { version: "2.0.0", rulesVersion: "2.0.0", name: "Lazy2" });
+    const importModule = vi.fn(
+      importFrom({
+        "http://api.test/extensions/files/l1/index.js": { default: [v1.extension] },
+        "http://api.test/extensions/files/l2/index.js": { default: [v2.extension] },
+      }),
+    );
+    const list = [
+      { baseUrl: "/extensions/files/l1/", manifest: v1.manifest, active: false },
+      { baseUrl: "/extensions/files/l2/", manifest: v2.manifest, active: true },
+    ];
+    mockServer(list);
+    await loadRemoteExtensions("http://api.test", { importModule });
+    expect(importModule).toHaveBeenCalledTimes(1);
+    expect(gameRegistry.getDefinitionVersion("remote_lazy", "1.0.0")).toBeUndefined();
+
+    mockServer(list);
+    expect(
+      await ensureRemoteGameVersion("remote_lazy", "1.0.0", {
+        importModule,
+        apiBase: "http://api.test",
+      }),
+    ).toBe(true);
+    expect(gameRegistry.getDefinitionVersion("remote_lazy", "1.0.0")?.name).toBe("Lazy1");
+    // 現行は v2 のまま
+    expect(getGameCatalogEntry("remote_lazy")?.name).toBe("Lazy2");
+    // 動かせる版が無ければ false
+    mockServer(list);
+    expect(
+      await ensureRemoteGameVersion("remote_lazy", "9.0.0", {
+        importModule,
+        apiBase: "http://api.test",
+      }),
+    ).toBe(false);
   });
 });
