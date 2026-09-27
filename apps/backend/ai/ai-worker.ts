@@ -31,6 +31,8 @@ export interface WorkerRequest {
    * Worker はストアに触らないので、知らないゲームはここから読み込む
    */
   bundleRoot?: string;
+  /** 部屋を作ったときのルールのバージョン（この版を動かせる定義で読む） */
+  rulesVersion?: string;
   /** AI オプション（深さ上限, イテレーション数 等） */
   options?: {
     maxDepth?: number;
@@ -74,7 +76,10 @@ const loadedRoots = new Map<string, Promise<void>>();
 function loadBundleRoot(root: string): Promise<void> {
   let loading = loadedRoots.get(root);
   if (!loading) {
-    loading = readBundleAt(root).then(({ extensions }) => registerExtensions(extensions));
+    // 同じゲームの別の版が登録済みでもよい（拡張機能の更新）。現行は変えない（Worker は版を指定して引く）
+    loading = readBundleAt(root).then(({ extensions }) =>
+      registerExtensions(extensions, { allowVersions: true, makeCurrent: false }),
+    );
     loadedRoots.set(root, loading);
   }
   return loading;
@@ -85,9 +90,10 @@ parentPort.on("message", async (req: WorkerRequest) => {
 
   try {
     await bundlesLoaded;
-    if (!gameRegistry.getDefinition(gameType) && req.bundleRoot)
+    if (!gameRegistry.resolveDefinition(gameType, req.rulesVersion) && req.bundleRoot) {
       await loadBundleRoot(req.bundleRoot);
-    const def = gameRegistry.getDefinition(gameType);
+    }
+    const def = gameRegistry.resolveDefinition(gameType, req.rulesVersion);
     if (!def) {
       const res: WorkerResponse = {
         requestId,

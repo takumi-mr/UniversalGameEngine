@@ -11,6 +11,14 @@ import type { Operation } from "fast-json-patch";
 import { calculateStateHash } from "@engine/shared";
 import type { BaseGameState } from "@engine/shared";
 
+/** 部屋の情報（サーバーの room-info） */
+export interface RoomInfo {
+  gameId: string;
+  gameType: string;
+  /** 部屋を作ったときのルールのバージョン */
+  rulesVersion: string;
+}
+
 export class SocketIoClient<TState extends BaseGameState, TAction> implements INetworkClient<
   TState,
   TAction
@@ -26,6 +34,8 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
   public onError: (message: string) => void = () => {};
   public onMetadataUpdate: (metadata: GameMetadata) => void = () => {};
   public onChatMessage: (chat: ChatMessage) => void = () => {};
+  /** 部屋に入ったときに届く部屋の情報（ルールの版）。state-update より先に届く */
+  public onRoomInfo: (info: RoomInfo) => void = () => {};
   /** クライアント時計 − サーバー時計（ms）。turnDeadline のカウントダウン補正用 */
   public clockSkew = 0;
 
@@ -111,6 +121,10 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
         }
       },
     );
+
+    this.socket.on("room-info", (info: RoomInfo) => {
+      this.onRoomInfo(info);
+    });
 
     this.socket.on("error-message", (msg: string) => {
       this.onError(msg);

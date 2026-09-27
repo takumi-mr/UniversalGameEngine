@@ -12,7 +12,7 @@ export interface GameDefinition<TState extends BaseGameState, TAction extends Ba
   type: string;
   /**
    * ルールのバージョン（semver）。ホストは部屋とリプレイ記録に作成時のバージョンを残し、
-   * メジャーが変わった記録は復元・再生しない（`rulesVersion.ts`）。
+   * 記録はその版を動かせる定義（同じ版か、メジャーが同じ版）で復元・再生する（`rulesVersion.ts`。ホストは同じゲームの複数の版を持てる）。
    * 状態・アクションの形や遷移を変えたら MAJOR、互換のある追加は MINOR、挙動を変えない修正は PATCH を上げる。
    * 画面や文言だけの変更ではルールのバージョンは上げない（拡張機能パッケージの version を上げる）
    */

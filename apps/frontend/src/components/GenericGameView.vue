@@ -35,6 +35,7 @@
         <GameBoardHost
           v-if="hasBoard && gameState && gameState.status !== 'WAITING'"
           :game-type="gameType"
+          :rules-version="roomRulesVersion"
           :state="gameState"
           :game-id="roomId"
           :my-player-id="myPlayerId"
@@ -176,6 +177,8 @@ const gameState = ref<GameState | null>(null);
 const lastAction = ref<GameAction | null>(null);
 // サーバー時計との差（締切カウントダウンと、リアルタイム系ゲームの予測に使う）
 const clockSkew = ref(0);
+// 部屋のルールの版（拡張機能を更新した後の古い部屋でも、その版の盤面を出す）
+const roomRulesVersion = ref<string | undefined>(undefined);
 // 締切カウントダウン（サーバー時計との差を補正）
 const now = ref(Date.now());
 let clockTimer: ReturnType<typeof setInterval> | null = null;
@@ -274,6 +277,11 @@ onMounted(() => {
 
   client.onChatMessage = (chat) => {
     chatMessages.value.push(chat);
+  };
+
+  // 部屋を作ったときのルールの版（state-update より先に届く）。盤面はその版のものを出す
+  client.onRoomInfo = (info) => {
+    roomRulesVersion.value = info.rulesVersion;
   };
 
   client.connect(props.roomId, {

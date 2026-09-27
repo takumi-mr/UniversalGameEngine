@@ -38,6 +38,7 @@
             <GameBoardHost
               v-if="hasBoard"
               :game-type="gameType"
+              :rules-version="recordRulesVersion"
               :state="state"
               :game-id="recordId ?? 'replay'"
               my-player-id="SPECTATOR"
@@ -60,12 +61,12 @@ import SoundMenu from "@/components/SoundMenu.vue";
 import type { ReplayStepEvent } from "@/components/replayEvents";
 import GameBoardHost from "@/components/game/GameBoardHost.vue";
 import { hasReplayBoard } from "@/games/registry";
+import { ensureRemoteGameVersion } from "@/extensionBundles/remoteExtensions";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
 import { gameRegistry } from "@engine/extension-host";
 import {
-  isRulesVersionCompatible,
   LEGACY_RULES_VERSION,
   type GameRecord,
   type GameRuleset,
@@ -86,6 +87,8 @@ const errorMsg = ref("");
 type AnyGameRecord = GameRecord<BaseGameState, BaseGameAction>;
 const gameRecord = ref<AnyGameRecord | null>(null);
 const ruleset = ref<GameRuleset<BaseGameState, BaseGameAction> | null>(null);
+// 再生している記録のルールの版（盤面もその版のものを出す）
+const recordRulesVersion = ref<string | undefined>(undefined);
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -129,20 +132,28 @@ onMounted(async () => {
 });
 
 /**
- * 記録を今のルールで再生できるか。リプレイは今インストールされているルールでアクションを適用し直すので、
- * 別のゲームの記録・ルールのメジャーバージョンが違う記録は再生しない（途中で不正な手になり、再現が崩れる）
+ * 記録を再生するルールを用意する。リプレイは記録したときの版のルールでアクションを適用し直すので、
+ * その版（無ければメジャーが同じ版）を使う。拡張機能を更新していれば、サーバーから古い版のバンドルを読み込む。
+ * 別のゲームの記録・動かせる版が無い記録は再生しない（途中で不正な手になり、再現が崩れる）
  */
-const checkRecord = (record: AnyGameRecord): void => {
+const prepareRecord = async (record: AnyGameRecord): Promise<void> => {
   if (record.gameType && record.gameType !== props.gameType) {
     throw new Error(`This record is for "${record.gameType}", not "${props.gameType}".`);
   }
-  const installed = gameRegistry.getDefinition(props.gameType)?.version;
-  if (installed && !isRulesVersionCompatible(record.rulesVersion, installed)) {
+  const version = record.rulesVersion ?? LEGACY_RULES_VERSION;
+  if (!gameRegistry.getDefinitionVersion(props.gameType, version)) {
+    await ensureRemoteGameVersion(props.gameType, version);
+  }
+  const definition = gameRegistry.resolveDefinition(props.gameType, version);
+  if (!definition) {
+    const installed = gameRegistry.getDefinition(props.gameType)?.version ?? "?";
     throw new Error(
-      `This record was made with rules v${record.rulesVersion ?? LEGACY_RULES_VERSION}, ` +
-        `which is incompatible with the installed v${installed}.`,
+      `This record was made with rules v${version}, ` +
+        `which no installed version (current v${installed}) can replay.`,
     );
   }
+  ruleset.value = definition.ruleset;
+  recordRulesVersion.value = version;
 };
 
 const fetchGameRecord = async (id: string) => {
@@ -168,7 +179,7 @@ const fetchGameRecord = async (id: string) => {
       throw new Error(`Failed to fetch: ${response.statusText}`);
     }
     const data: AnyGameRecord = await response.json();
-    checkRecord(data);
+    await prepareRecord(data);
     gameRecord.value = data;
   } catch (err) {
     console.error("Fetch error:", err);
@@ -188,7 +199,7 @@ const onFileSelected = (event: Event) => {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       const content = e.target?.result as string;
       const parsed = JSON.parse(content) as AnyGameRecord;
@@ -197,7 +208,7 @@ const onFileSelected = (event: Event) => {
       if (!parsed.initialState || !Array.isArray(parsed.actions)) {
         throw new Error("Invalid GameRecord format");
       }
-      checkRecord(parsed);
+      await prepareRecord(parsed);
 
       gameRecord.value = parsed;
       errorMsg.value = "";

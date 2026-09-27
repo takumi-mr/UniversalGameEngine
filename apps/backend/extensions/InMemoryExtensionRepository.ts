@@ -1,39 +1,48 @@
 // apps/backend/extensions/InMemoryExtensionRepository.ts
-// RL_MODE / テスト用。MongoExtensionRepository と同じ契約（id の一意性）で振る舞う
-import type { IExtensionRepository, StoredExtension } from "@engine/backend/extensions/types";
+// RL_MODE / テスト用。MongoExtensionRepository と同じ契約（id・版の一意性）で振る舞う
+import type {
+  ExtensionState,
+  IExtensionRepository,
+  StoredExtension,
+} from "@engine/backend/extensions/types";
+
+const key = (id: string, version: string) => `${id}@${version}`;
 
 export class InMemoryExtensionRepository implements IExtensionRepository {
-  private readonly records = new Map<string, { record: StoredExtension; archive: Uint8Array }>();
+  private readonly versions = new Map<string, { record: StoredExtension; archive: Uint8Array }>();
+  private readonly states = new Map<string, ExtensionState>();
 
-  async list(): Promise<StoredExtension[]> {
-    return [...this.records.values()].map(({ record }) => structuredClone(record));
+  async listVersions(): Promise<StoredExtension[]> {
+    return [...this.versions.values()].map(({ record }) => structuredClone(record));
   }
 
-  async get(id: string): Promise<StoredExtension | null> {
-    const found = this.records.get(id);
-    return found ? structuredClone(found.record) : null;
+  async getArchive(id: string, version: string): Promise<Uint8Array | null> {
+    return this.versions.get(key(id, version))?.archive.slice() ?? null;
   }
 
-  async getArchive(id: string): Promise<Uint8Array | null> {
-    const found = this.records.get(id);
-    return found ? found.archive.slice() : null;
-  }
-
-  async create(record: StoredExtension, archive: Uint8Array): Promise<boolean> {
-    if (this.records.has(record.id)) return false;
-    this.records.set(record.id, { record: structuredClone(record), archive: archive.slice() });
+  async createVersion(record: StoredExtension, archive: Uint8Array): Promise<boolean> {
+    const k = key(record.id, record.version);
+    if (this.versions.has(k)) return false;
+    this.versions.set(k, { record: structuredClone(record), archive: archive.slice() });
     return true;
   }
 
-  async setEnabled(id: string, enabled: boolean): Promise<StoredExtension | null> {
-    const found = this.records.get(id);
-    if (!found) return null;
-    found.record = { ...found.record, enabled, updatedAt: new Date().toISOString() };
-    return structuredClone(found.record);
+  async listStates(): Promise<ExtensionState[]> {
+    return [...this.states.values()].map((s) => ({ ...s }));
+  }
+
+  async getState(id: string): Promise<ExtensionState | null> {
+    const state = this.states.get(id);
+    return state ? { ...state } : null;
+  }
+
+  async putState(state: ExtensionState): Promise<void> {
+    this.states.set(state.id, { ...state });
   }
 
   /** テスト用: すべて消す */
   clear(): void {
-    this.records.clear();
+    this.versions.clear();
+    this.states.clear();
   }
 }

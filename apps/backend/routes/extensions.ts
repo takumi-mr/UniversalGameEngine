@@ -1,11 +1,12 @@
 // apps/backend/routes/extensions.ts
 //
 // ビルド済みの拡張機能（バンドル）の配信と管理。
-//   GET   /extensions                 有効なバンドルの一覧（manifest と、ファイルの置き場所 baseUrl）。認証なし
+//   GET   /extensions                 読み込んだバンドルの一覧（manifest・ファイルの置き場所 baseUrl・active）。認証なし。
+//                                     active はゲーム一覧に出す現行の版（有効な拡張機能の現行の版）。それ以外は作成済みの部屋・リプレイの画面用
 //   GET   /extensions/files/<dir>/…   バンドルのファイル（manifest に載っているものだけ）。認証なし
 //   GET   /extensions/admin           読み込んだ全バンドル（無効なもの・手で置いたものを含む）。管理者のみ
 //   POST  /extensions/admin           .ugex（application/octet-stream）をインストールする。管理者のみ
-//   PATCH /extensions/admin           { id, enabled } で有効・無効を切り替える。管理者のみ
+//   PATCH /extensions/admin           { id, enabled?, activeVersion? } で有効・無効、現行の版を切り替える。管理者のみ
 // ゲームの一覧・画面のコードは秘密ではないので配信は認証しない（ログイン画面より前にゲーム一覧を出せるように）。
 // 無効にしたバンドルのファイルも配る（既存の部屋のクライアントが画面を読み込めるように）。
 import { raw, Router, type Response } from "express";
@@ -18,6 +19,7 @@ import {
   installExtension,
   listInstalledBundles,
   loadInstalledBundles,
+  activateVersion,
   setExtensionEnabled,
   type InstalledBundle,
 } from "@engine/backend/extensions/installedBundles";
@@ -33,6 +35,7 @@ const adminView = (bundle: InstalledBundle) => ({
   version: bundle.manifest.version,
   source: bundle.source,
   enabled: bundle.enabled,
+  active: bundle.active,
   games: bundle.manifest.games,
   sdk: bundle.manifest.sdk,
   installedBy: bundle.stored?.installedBy ?? null,
@@ -42,9 +45,11 @@ const adminView = (bundle: InstalledBundle) => ({
 
 router.get("/", (_req, res) => {
   res.json(
-    listInstalledBundles()
-      .filter((b) => b.enabled)
-      .map((bundle) => ({ baseUrl: baseUrl(bundle), manifest: bundle.manifest })),
+    listInstalledBundles().map((bundle) => ({
+      baseUrl: baseUrl(bundle),
+      manifest: bundle.manifest,
+      active: bundle.enabled && bundle.active,
+    })),
   );
 });
 
@@ -96,12 +101,27 @@ router.post("/admin", raw({ type: () => true, limit: EXTENSION_MAX_BYTES }), asy
 });
 
 router.patch("/admin", async (req, res) => {
-  const { id, enabled } = (req.body ?? {}) as { id?: unknown; enabled?: unknown };
-  if (typeof id !== "string" || typeof enabled !== "boolean") {
-    res.status(400).json({ error: "id (string) and enabled (boolean) are required" });
+  const { id, enabled, activeVersion } = (req.body ?? {}) as {
+    id?: unknown;
+    enabled?: unknown;
+    activeVersion?: unknown;
+  };
+  const valid =
+    typeof id === "string" &&
+    (enabled === undefined || typeof enabled === "boolean") &&
+    (activeVersion === undefined || typeof activeVersion === "string") &&
+    (enabled !== undefined || activeVersion !== undefined);
+  if (!valid) {
+    res.status(400).json({
+      error: "id (string) and enabled (boolean) or activeVersion (string) are required",
+    });
     return;
   }
-  const bundle = await setExtensionEnabled(id, enabled);
+  let bundle: InstalledBundle | null = null;
+  if (typeof activeVersion === "string") bundle = await activateVersion(id, activeVersion);
+  if (typeof enabled === "boolean" && (activeVersion === undefined || bundle)) {
+    bundle = await setExtensionEnabled(id, enabled);
+  }
   if (!bundle) {
     res.status(404).json({ error: "Not installed from the admin page", code: "NOT_FOUND" });
     return;

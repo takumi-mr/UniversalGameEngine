@@ -3,7 +3,8 @@ import { Router } from "express";
 import { requireAuth } from "@engine/backend/auth/middleware";
 import { repo } from "@engine/backend/store/sessionStore";
 import { gameRegistry } from "@engine/extension-host";
-import { isRulesVersionCompatible, LEGACY_RULES_VERSION } from "@engine/sdk";
+import { LEGACY_RULES_VERSION } from "@engine/sdk";
+import { ensureGameType } from "@engine/backend/extensions/installedBundles";
 
 const router = Router();
 
@@ -23,24 +24,28 @@ router.get("/:gameId", async (req, res) => {
       return res.status(404).json({ error: "Replay not found" });
     }
 
-    // 記録したときのルールと、今インストールされているルールのメジャーが違えば再生できない
-    // （リプレイはクライアントが今のルールでアクションを適用し直して再現するため）。
+    // 記録したときの版を動かせるルールが無ければ再生できない（リプレイはクライアントがその版のルールで
+    // アクションを適用し直して再現するため）。拡張機能を更新しても、古い版を残してあれば再生できる。
     // ゲームタイプを記録するようになる前の記録は判定できないので、そのまま返す
-    const def = record.gameType ? gameRegistry.getDefinition(record.gameType) : undefined;
-    if (record.gameType && !def) {
-      return res.status(409).json({
-        error: "Game is not installed",
-        gameType: record.gameType,
-        recordedVersion: record.rulesVersion ?? LEGACY_RULES_VERSION,
-      });
-    }
-    if (def && !isRulesVersionCompatible(record.rulesVersion, def.version)) {
-      return res.status(409).json({
-        error: "Incompatible rules version",
-        gameType: record.gameType,
-        recordedVersion: record.rulesVersion ?? LEGACY_RULES_VERSION,
-        installedVersion: def.version,
-      });
+    if (record.gameType) {
+      const recordedVersion = record.rulesVersion ?? LEGACY_RULES_VERSION;
+      await ensureGameType(record.gameType, recordedVersion);
+      const current = gameRegistry.getDefinition(record.gameType);
+      if (!current) {
+        return res.status(409).json({
+          error: "Game is not installed",
+          gameType: record.gameType,
+          recordedVersion,
+        });
+      }
+      if (!gameRegistry.resolveDefinition(record.gameType, recordedVersion)) {
+        return res.status(409).json({
+          error: "Incompatible rules version",
+          gameType: record.gameType,
+          recordedVersion,
+          installedVersion: current.version,
+        });
+      }
     }
 
     res.json(record);

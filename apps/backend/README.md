@@ -91,7 +91,8 @@ bun test                # bun:test（ルートからは `bun run test`）
   4. 通ったものだけをストア（`extensions` コレクション。アーカイブも同じドキュメント。RL_MODE / テストはインメモリ）に保存して登録し、`uge:extensions-changed` で他のインスタンスに知らせる。
   - 他のインスタンスはストアから展開して読み込む（`syncStoredBundles`）。通知を取りこぼしても、知らないゲームの部屋の復元（`ensureSession`）・部屋作成で `ensureGameType` が追いつく。
   - **無効化**（`PATCH /extensions/admin`）は一覧から隠して新しい部屋を作らせないだけ（読み込んだコードは取り除けないので、進行中の部屋はそのまま続き、再起動後も読み込む）。
-  - 同じ `id` の再インストール（更新）はまだできない（409。バージョンの共存は今後）。
+  - **更新**: 同じ `id` の新しい版をアップロードすると、同じ検査・適合性テストを通ったうえで現行になる。古い版は読み込んだままにし、作成済みの部屋・リプレイは作ったときの版のルールで動かす（ゲームのレジストリが版ごとに定義を持つ。`sessionDefinition(session)`）。`PATCH /extensions/admin { id, activeVersion }` で現行を戻せる。同じ版・古い版のアップロードは 409（`ALREADY_INSTALLED` / `VERSION_NOT_NEWER`）。ルールのバージョンを変えない更新（画面だけ）は同じルールの版の定義を置き換える。
+  - ストアは版ごとの `extensions`（`_id` = `<id>@<version>`、アーカイブを含む）と拡張機能ごとの `extension_states`（有効・現行の版）。#129 の形式（`_id` = id）のドキュメントも読める。
 - **手で置く（dir）**: `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`、Docker では `/app/installed-extensions` にボリュームをマウント）の直下に出力ディレクトリを置いて再起動する。API からは変更できない。
 - AI ワーカーはストアに触らない。手で置いたものは起動時に読み、管理画面からのものは要求に付いてくる `bundleRoot`（展開先）から読む。
 

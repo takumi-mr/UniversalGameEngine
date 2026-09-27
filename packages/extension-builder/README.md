@@ -38,7 +38,7 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 ## インストール
 
 **管理画面から（推奨）**: `.ugex` を作り、管理者（バックエンドの `ADMIN_USERS`）がゲーム選択画面の「拡張機能の管理」（`/admin/extensions`）からアップロードします。
-サーバーの再起動は要りません。インストール前に適合性テスト（例外・決定論・`Math.random`・`actionSchema`・マスク）を行い、通らなければ理由を表示して入れません。
+サーバーの再起動は要りません。同じ拡張機能の新しい版（package.json の version を上げたもの）をアップロードすると更新になり、古い版は進行中の部屋とリプレイのために残ります。インストール前に適合性テスト（例外・決定論・`Math.random`・`actionSchema`・マスク）を行い、通らなければ理由を表示して入れません。
 
 ```bash
 bun run ext:build extensions/tictactoe --pack          # dist/ と dist の隣に <id>-<version>.ugex

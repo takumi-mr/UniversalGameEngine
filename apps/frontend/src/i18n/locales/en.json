@@ -141,7 +141,7 @@
   "extensionsAdmin": {
     "nav": "Manage extensions",
     "title": "Game extensions",
-    "description": "Upload a built extension (.ugex) to add games without restarting the server. Conformance tests (exceptions, determinism, randomness, action schema) run before installation.",
+    "description": "Upload a built extension (.ugex) to add or update games without restarting the server (uploading a newer version of the same extension updates it; older versions stay for rooms in progress and replays). Conformance tests (exceptions, determinism, randomness, action schema) run before installation.",
     "not_admin": "Only administrators can use this page (ADMIN_USERS on the server).",
     "file_label": "Extension file (.ugex)",
     "file_hint": "Create one with bun run ext:build <extension-dir> --pack.",
@@ -178,7 +178,12 @@
       "CONFORMANCE_TIMEOUT": "The conformance tests did not finish in time (the rules may never finish).",
       "LOAD_FAILED": "The server could not load the extension.",
       "FORBIDDEN": "Only administrators can do this.",
-      "NOT_FOUND": "The extension was not found."
-    }
+      "NOT_FOUND": "The extension was not found.",
+      "VERSION_NOT_NEWER": "This version is older than an installed one. Use \"Make current\" in the list to roll back."
+    },
+    "versions": "Versions",
+    "current": "Current",
+    "activate": "Make current",
+    "activated_notice": "{id} now uses v{version}."
   }
 }
