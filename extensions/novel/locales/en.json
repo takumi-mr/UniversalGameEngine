@@ -1,0 +1,25 @@
+{
+  "novel": {
+    "name": "Cradle in the Circuit - EVE Protocol -",
+    "description": "A mysterious pull request from a deceased fiancé. A cyber psycho-horror visual novel delving into the boundaries of AI and self.",
+    "rules": "Read through the story, make choices, and solve minigames (waveform tuning, firewall routing) to uncover the truth. Your Sanity and Sync Rate will lead you to four distinct endings.",
+    "ui": {
+      "chapter": "Chapter",
+      "sanity": "Sanity",
+      "syncRate": "Sync Rate",
+      "backlog": "Backlog",
+      "auto": "Auto",
+      "skip": "Skip",
+      "restart": "Restart",
+      "submit": "Submit / Execute",
+      "frequency": "Frequency",
+      "amplitude": "Amplitude",
+      "phase": "Phase",
+      "sync_score": "Sync Score",
+      "moves_left": "Moves Left",
+      "rotate_hint": "Click to rotate node",
+      "ending": "Ending Reached",
+      "close": "Close"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "novel": {
+    "name": "回路のゆりかご - EVE Protocol -",
+    "description": "死んだはずの婚約者から届いた謎のプルリクエスト。深淵のAIと自我の境界を描くサイバー・サイコホラーノベル。",
+    "rules": "テキストを読み進め、選択肢や途中で発生するミニゲーム（波形同期・ファイアウォール接続）をクリアして真相を突き止めます。あなたの理性（Sanity）と同期率（SyncRate）によって4つの結末へ分岐します。",
+    "ui": {
+      "chapter": "章",
+      "sanity": "理性 (Sanity)",
+      "syncRate": "同期率 (Sync)",
+      "backlog": "ログ履歴",
+      "auto": "オート",
+      "skip": "スキップ",
+      "restart": "最初から",
+      "submit": "送信 / 実行",
+      "frequency": "周波数",
+      "amplitude": "振幅",
+      "phase": "位相",
+      "sync_score": "同調率",
+      "moves_left": "残り操作回数",
+      "rotate_hint": "クリックでセルを回転",
+      "ending": "エンディング到達",
+      "close": "閉じる"
+    }
+  }
+}
