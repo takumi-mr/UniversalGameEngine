@@ -1,0 +1,72 @@
+// packages/shared/ai/searchUtils.ts
+//
+// 探索系 AI（MCTS / Minimax）が、どのルールセットでも同じように動くための共通部品。
+// - 乱数: ルールセットは rng 必須（requireRng）なので、探索中の reduce にも探索用の乱数を渡す。
+//         乱数で決まる展開（山札・ダイス）は「その 1 回分のサンプル」として扱う
+// - 勝敗: GameResult.winnerIds で判定する（message の文言には依存しない）
+// - 手番: activePlayers のうち合法手を持つプレイヤーを順に扱う（複数人・同時手番のゲームも 1 人ずつ進める近似）
+import type { BaseGameAction, BaseGameState, GameResult, GameRuleset, IGameRNG } from "@engine/sdk";
+import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
+
+/** 探索用の乱数。seed を渡せば探索結果を再現できる（テスト用） */
+export function createSearchRng(seed?: number): IGameRNG {
+  return new MersenneTwisterRNG(seed ?? Math.floor(Math.random() * 2 ** 31));
+}
+
+/**
+ * 終局時の playerId にとっての結果。勝ち 1 / 引き分け 0.5 / 負け 0。
+ * winnerIds が空（引き分け）・未設定なら 0.5。同時勝利（チーム・分け合い）は勝者全員を勝ちとする
+ */
+export function outcomeFor(result: GameResult, playerId: string): number {
+  if (!result.winnerIds || result.winnerIds.length === 0) return 0.5;
+  return result.winnerIds.includes(playerId) ? 1 : 0;
+}
+
+export interface ActorChoice<TAction> {
+  actor: string;
+  actions: TAction[];
+}
+
+/**
+ * 次に手を出すプレイヤーと、その合法手。activePlayers のうち合法手を持つ最初のプレイヤー
+ * （prefer が手番に含まれ合法手を持てば、そのプレイヤーを優先する）。誰も指せなければ null
+ */
+export function chooseActor<TState extends BaseGameState, TAction extends BaseGameAction>(
+  ruleset: GameRuleset<TState, TAction>,
+  state: TState,
+  prefer?: string,
+): ActorChoice<TAction> | null {
+  const active = state.activePlayers ?? [];
+  const order =
+    prefer && active.includes(prefer) ? [prefer, ...active.filter((p) => p !== prefer)] : active;
+  for (const actor of order) {
+    const actions = ruleset.getLegalActions(state, actor);
+    if (actions.length > 0) return { actor, actions };
+  }
+  return null;
+}
+
+/**
+ * 探索中に 1 手進める。アクションにはエンジンと同じく playerId を付ける。
+ * ルールセットが例外を投げたら null（その手は探索から外す。1 つのゲームの不具合で探索全体を止めない）
+ */
+export function stepState<TState extends BaseGameState, TAction extends BaseGameAction>(
+  ruleset: GameRuleset<TState, TAction>,
+  state: TState,
+  action: TAction,
+  actor: string,
+  rng: IGameRNG,
+): TState | null {
+  try {
+    return ruleset.reduce(state, { ...action, playerId: actor }, rng);
+  } catch {
+    return null;
+  }
+}
+
+/** 思考時間の締切。limitMs が無ければ締切なし */
+export function deadlineOf(limitMs: number | undefined): () => boolean {
+  if (limitMs === undefined || !Number.isFinite(limitMs)) return () => false;
+  const end = Date.now() + limitMs;
+  return () => Date.now() >= end;
+}

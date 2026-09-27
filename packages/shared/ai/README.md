@@ -23,11 +23,34 @@
 
 ### [MinimaxPlayer.ts](./AIPlayer/MinimaxPlayer.ts)
 
-ミニマックス法（およびαβ枝刈り）を用いた探索型AIです。確定完全情報ゲームに適しています。
+ミニマックス法（αβ枝刈り・反復深化）を用いた探索型AIです。確定完全情報ゲームに適しています。
+`maxDepth` まで 1 手ずつ深くし、`timeLimitMs` を過ぎたら直前に読み切った深さの最善手を返します。
+終局の評価は `winnerIds` から行い（早い勝ち・遅い負けほど高い）、終局していない局面は `evaluationFunction`（既定 0）で評価します。
+
+### [ISMCTSPlayer.ts](./AIPlayer/ISMCTSPlayer.ts)
+
+情報集合 MCTS。反復ごとにマスク済みの状態を決定化で埋め、その状態で合法な手だけで木を辿ります。MCTS と同じく乱数・`winnerIds`・複数人・`timeLimitMs` に対応しています。
 
 ### [MCTSPlayer.ts](./AIPlayer/MCTSPlayer.ts)
 
 モンテカルロ木探索 (MCTS) を用いた探索型AIです。盤面評価関数を定義しにくいゲームや、探索空間が広いゲームに適しています。
+`iterations` と `timeLimitMs` の早い方で打ち切ります。各ノードは「そのノードへの手を指したプレイヤー」から見た勝率を持つので、3 人以上でも使えます。
+
+### 探索系 AI の共通の前提（[searchUtils.ts](./searchUtils.ts)）
+
+Minimax / MCTS はルールセットの `getLegalActions` / `reduce` / `checkWinCondition` だけで動き、特定のゲームを前提にしません。
+
+- **乱数**: 探索中の `reduce` にも探索用の乱数を渡します（ルールセットは `requireRng` で乱数を必須にしているため）。乱数で決まる展開（山札・ダイス）は 1 回分のサンプルとして扱います。
+- **勝敗**: `GameResult.winnerIds` で判定します（`message` の文言には依存しません）。空なら引き分け、複数なら全員の勝ち。
+- **手番**: `activePlayers` のうち合法手を持つプレイヤーを 1 人ずつ進めます。同時手番のゲームは「順に出す」近似になります。Minimax は自分以外を全員相手とみなします。
+- **例外**: ある手でルールセットが例外を投げたら、その手は探索から外します。
+- **隠された情報**: バックエンドは AI から見えない情報（閲覧権限の無い `Secret`）がある局面では、その AI 視点でマスクした状態を渡します（`SocketGameServer.getAiView`。見えない情報が無ければ完全な状態）。
+  探索 AI の実体は [createSearchPlayer.ts](./createSearchPlayer.ts) が選びます:
+  - 見えない情報なし → MCTS / Minimax
+  - 見えない情報あり + ゲームが決定化（`GameDefinition.determinizer`）を持つ → `mcts` は ISMCTS、`minimax` は PIMC（[DeterminizedPlayer.ts](./AIPlayer/DeterminizedPlayer.ts): 決定化ごとに Minimax を回して多数決）
+  - 見えない情報あり + 決定化なし → 覗かずに読む手段が無いので、合法手からランダム（ワーカーがゲームタイプごとに 1 回警告）
+    今決定化を持つのは大富豪と HighLow。他の隠し情報のあるゲームで探索 AI を強くするには、拡張機能に決定化を書く。
+- バックエンドの 1 手あたりの思考時間は `AI_THINK_TIME_MS`（既定 2000ms）です。
 
 ### [GrpcBotPlayer.ts](./AIPlayer/GrpcBotPlayer.ts)
 

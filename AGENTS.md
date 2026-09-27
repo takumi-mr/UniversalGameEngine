@@ -43,7 +43,7 @@ bun x prettier --check .            # フォーマット
 ```
 
 個別起動: `cd apps/backend && bun dev`（`bun --watch server.ts`, HTTP :3000 / gRPC :50051）、`cd apps/frontend && bun dev`（Vite）。
-環境変数: `REDIS_URL`, `MONGO_URL`, `JWT_SECRET`（**本番では必須**。未設定だと起動を拒否。開発では警告つきで開発用の値）, `JWT_EXPIRES_IN`（既定 24h）, `AUTH_RATE_LIMIT`（ログイン / 登録の IP ごとの回数/分、既定 10）, `TRUST_PROXY`（プロキシの後ろで `req.ip` を正しく取る。Express の書式）, `BOT_PRESENCE_TTL_MS` / `BOT_OFFLINE_GRACE_MS` / `BOTS_PER_USER_LIMIT`（登録済みボット）, `PORT`, `GRPC_PORT`, `RL_MODE`（`.env` を Task が読み込む。`docker compose` も同じ `.env` から `JWT_SECRET` を取り、未設定なら起動しない）。
+環境変数: `REDIS_URL`, `MONGO_URL`, `JWT_SECRET`（**本番では必須**。未設定だと起動を拒否。開発では警告つきで開発用の値）, `JWT_EXPIRES_IN`（既定 24h）, `AUTH_RATE_LIMIT`（ログイン / 登録の IP ごとの回数/分、既定 10）, `TRUST_PROXY`（プロキシの後ろで `req.ip` を正しく取る。Express の書式）, `BOT_PRESENCE_TTL_MS` / `BOT_OFFLINE_GRACE_MS` / `BOTS_PER_USER_LIMIT`（登録済みボット）, `AI_THINK_TIME_MS`（minimax / mcts の 1 手あたりの思考時間、既定 2000ms）, `PORT`, `GRPC_PORT`, `RL_MODE`（`.env` を Task が読み込む。`docker compose` も同じ `.env` から `JWT_SECRET` を取り、未設定なら起動しない）。
 
 ## 3. アーキテクチャの要点（コードを触る前に知っておくこと）
 
@@ -86,7 +86,7 @@ applyWinResult?, getTimeoutAction?              // 任意
 
 ### AI と強化学習
 
-- `packages/shared/ai/AIPlayer/`: `IAIPlayer` 実装（Random, Minimax, MCTS, ISMCTS, GrpcBot, LLM）。
+- `packages/shared/ai/AIPlayer/`: `IAIPlayer` 実装（Random, Minimax, MCTS, ISMCTS, GrpcBot, LLM）。Minimax / MCTS / ISMCTS はどのルールセットでも動く（探索中の `reduce` に探索用の乱数を渡す、勝敗は `winnerIds`、手番は `activePlayers` のうち合法手を持つ人を順に、`timeLimitMs` で打ち切り。`ai/searchUtils.ts`）。**AI には見える情報だけを渡す**: 見えない情報がある局面ではその AI 視点でマスクした状態を渡し（`SocketGameServer.getAiView`）、探索は拡張機能の `GameDefinition.determinizer` で埋めて読む（mcts → ISMCTS、minimax → PIMC。決定化の無いゲームは合法手からランダム。`ai/createSearchPlayer.ts`）。決定化は `packages/shared/__tests__/conformance/determinizer.test.ts` が検証する。
 - テンソルアダプタ: ゲーム状態 ⇄ テンソル/行動 ID 変換（`IAITensorAdapter`、`@engine/sdk`）。拡張機能の `ai/<Name>TensorAdapter.ts` に実装し、`GameDefinition.tensorAdapter` に付けると `@engine/extension-host` が `aiTensorRegistry` に登録する。**登録がないゲームは gRPC `Reset`/`Step` が `UNIMPLEMENTED`** を返す。現在登録済み: `othello`（64 要素・自分=+1/相手=-1、actionId = `y*size+x`）、`shogi` / `shogi_3d`（95 要素 = 自分視点の盤 81 + 持ち駒 7×2、actionId = 移動先マス × 27 + 種別、2187 通り）、`chess` / `chess_3d`（71 要素 = 自分視点の盤 64（黒は上下反転）+ キャスリング権 4 + アンパッサン 1 + 50 手カウンタ 1 + 同形回数 1、actionId = 移動先マス × 28 + 種別、1792 通り）、`go`（2N + 2 要素 = 自分視点の盤 N + 直前の盤 N + 連続パス数 1 + 自分視点のコミ 1。N = 盤のサイズ²。actionId = 打つ点の index、N がパス。9 路なら 164 / 82）。詳細は [apps/ml/README.md](./apps/ml/README.md)。観測次元 ≠ 行動数のゲームは Python 側 `games.py` の `GameSpec` に `n_actions` を書く。
 - gRPC RL API（`packages/shared/network/game.proto`, 実装 `apps/backend/grpc-server.ts`）は **`RL_MODE=true` のときだけ有効**（それ以外は `PERMISSION_DENIED`）。無認証でセッションを操作し、マスクなしの状態を返すため本番で有効にしない。契約:
   - `Reset(game_id, player_ids?)`: 全席着席 + `PLAYING` 化。`active_players[0]` 視点の観測を返す。

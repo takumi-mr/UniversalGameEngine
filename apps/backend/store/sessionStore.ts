@@ -447,8 +447,11 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
           continue;
         }
 
+        // AI には、その AI から見える情報だけを渡す（相手の手札・山札などを覗かせない）。
+        // 見えない情報が無ければ完全な状態と情報量は同じなので、ルールの reduce がそのまま使える完全な状態を渡す
+        const { view, hiddenInformation } = this.getAiView(playerId);
         aiPlayer
-          .computeNextMove(state, legalActions)
+          .computeNextMove(view, legalActions, { hiddenInformation })
           .then(async (action) => {
             this.computingAIPlayers.delete(playerId);
             if (!action) return;
@@ -462,6 +465,17 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
           });
       }
     }
+  }
+
+  /**
+   * AI（playerId）に渡す局面。見えない情報があればその AI 視点でマスクした状態、無ければ完全な状態
+   */
+  public getAiView(playerId: string): { view: BaseGameState; hiddenInformation: boolean } {
+    const hiddenInformation = this.engine.hasHiddenInformationFor(playerId);
+    return {
+      view: hiddenInformation ? this.engine.getMaskedState(playerId) : this.engine.getState(),
+      hiddenInformation,
+    };
   }
 
   /** AI が思考中かどうか（思考中はキャッシュを捨てない） */

@@ -4,6 +4,7 @@ import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameU
 import { DaifugoRuleset } from "@engine/ext-daifugo/rules/DaifugoRuleset";
 import ja from "@engine/ext-daifugo/locales/ja.json";
 import en from "@engine/ext-daifugo/locales/en.json";
+import { DaifugoDeterminizer } from "@engine/ext-daifugo/ai/DaifugoDeterminizer";
 
 const daifugoExtension = defineGameExtension({
   type: "daifugo",
@@ -16,6 +17,8 @@ const daifugoExtension = defineGameExtension({
   emoji: "🎴",
   rules:
     "手札を早く出し切り、大富豪を目指すトランプゲームです。オプションで革命（4枚以上の同ランク出しで強弱反転）・8切り（8を出すと場が流れる）といったローカルルールを有効にできます。",
+  // 相手の手札・山札を見ずに探索するための決定化（ホストの mcts / minimax が使う）
+  determinizer: new DaifugoDeterminizer(),
   ui: {
     category: "Card Games",
     component: () => import("@engine/ext-daifugo/ui/Daifugo.vue"),

@@ -9,6 +9,7 @@ import { aiTensorRegistry } from "@engine/extension-host";
 import "@engine/extension-host";
 import { WorkerAIPlayer } from "@engine/backend/ai/WorkerAIPlayer";
 import { notifyBotTurn } from "@engine/backend/network/StreamManager";
+import { AI_THINK_TIME_MS } from "@engine/backend/config";
 
 /** ルーム作成時に指定できる AI の種別 */
 export const BOT_TYPES = ["grpc_bot", "random", "minimax", "mcts"] as const;
@@ -74,7 +75,8 @@ export function createBotPlayer(
         botId,
         gameType,
         "minimax",
-        { maxDepth: 3 },
+        // 深さは思考時間内で読める分だけ（反復深化）。軽いゲームは 6 手先まで読む
+        { maxDepth: 6, timeLimitMs: AI_THINK_TIME_MS },
         spec.name ?? `Minimax AI ${idx}`,
       );
     case "mcts":
@@ -82,7 +84,8 @@ export function createBotPlayer(
         botId,
         gameType,
         "mcts",
-        { iterations: 1000 },
+        // 反復回数と思考時間の早い方で打ち切る
+        { iterations: 5000, timeLimitMs: AI_THINK_TIME_MS },
         spec.name ?? `MCTS AI ${idx}`,
       );
     default:

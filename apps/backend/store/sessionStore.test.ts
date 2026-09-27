@@ -13,6 +13,7 @@ import {
   onRemoteStateChanged,
 } from "@engine/backend/store/sessionStore";
 import { setIoInstance } from "@engine/backend/network/io";
+import { gameRegistry } from "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import type { EngineReplayData, BaseGameAction, BaseGameState, GameRecord } from "@engine/sdk";
 import {
@@ -145,6 +146,27 @@ describe("sessionStore", () => {
 
   it("ensureSession は存在しないゲームには null を返す", async () => {
     expect(await ensureSession("missing")).toBeNull();
+  });
+
+  it("AI には、その AI から見える情報だけを渡す（相手の手札を覗かせない）", () => {
+    const def = gameRegistry.getDefinition("daifugo")!;
+    const engine = new UniversalEngine<BaseGameState, BaseGameAction>(def.ruleset, {
+      serverSeed: "s",
+      clientSeed: "c",
+    });
+    for (const id of ["p1", "p2", "p3"]) engine.dispatch({ type: "JOIN", playerId: id });
+    engine.dispatch({ type: "START", playerId: "p1" });
+    const { server } = createSession("gai", engine, "daifugo");
+
+    const { view, hiddenInformation } = server.getAiView("p1");
+    expect(hiddenInformation).toBe(true);
+    const hands = (view as unknown as { hands: Record<string, unknown[]> }).hands;
+    expect(hands.p1.every((c) => c !== "?")).toBe(true);
+    expect(hands.p2.every((c) => c === "?")).toBe(true);
+
+    // 見えない情報が無いゲームは、完全な状態（ルールの reduce がそのまま使える形）を渡す
+    const ttt = createSession("gai2", newTicTacToe(), "tictactoe").server;
+    expect(ttt.getAiView("p1")).toEqual({ view: ttt.engine.getState(), hiddenInformation: false });
   });
 
   it("部屋にはルールのバージョンを記録し、メジャーが違う部屋は復元しない", async () => {

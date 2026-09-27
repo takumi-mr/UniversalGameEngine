@@ -13,7 +13,7 @@ extensions/<name>/
 ├── index.ts       defineGameExtension({...}) の配列を default export（ルール + 画面 + 文言 + 作成時オプション + テンソルアダプタ）
 ├── rules/         ルールセット（GameRuleset）とそのテスト（*.test.ts、bun:test）
 ├── ui/            盤面コンポーネント・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
-├── ai/            テンソルアダプタ・決定化（任意）
+テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
 └── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, ... } }）
 ```
 

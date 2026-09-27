@@ -4,6 +4,7 @@ import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameU
 import { HighLowRuleset } from "@engine/ext-high-low/rules/HighLowRuleset";
 import ja from "@engine/ext-high-low/locales/ja.json";
 import en from "@engine/ext-high-low/locales/en.json";
+import { HighLowDeterminizer } from "@engine/ext-high-low/ai/HighLowDeterminizer";
 
 const highLowExtension = defineGameExtension({
   type: "high_low",
@@ -15,6 +16,8 @@ const highLowExtension = defineGameExtension({
   description: "引いたカードの強さで競うカードゲーム。",
   emoji: "🃏",
   rules: "次に引くカードが現在のカードより「高い」か「低い」かを予想します。",
+  // 相手の手札・山札を見ずに探索するための決定化（ホストの mcts / minimax が使う）
+  determinizer: new HighLowDeterminizer(),
   ui: {
     category: "Card Games",
     component: () => import("@engine/ext-high-low/ui/HighLow.vue"),

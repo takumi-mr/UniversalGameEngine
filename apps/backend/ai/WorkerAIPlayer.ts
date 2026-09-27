@@ -6,7 +6,7 @@
 import { Worker } from "worker_threads";
 import path from "path";
 import type { BaseGameState, BaseGameAction } from "@engine/sdk";
-import type { IAIPlayer, AIDiagnosticValue } from "@engine/shared/ai/IAIPlayer";
+import type { IAIPlayer, AIDiagnosticValue, AIMoveOptions } from "@engine/shared/ai/IAIPlayer";
 import type { WorkerRequest, WorkerResponse } from "@engine/backend/ai/ai-worker";
 
 // ai-worker.ts のパスを解決する
@@ -18,6 +18,8 @@ export type AIType = "minimax" | "mcts";
 export interface WorkerAIOptions {
   maxDepth?: number;
   iterations?: number;
+  /** 1 手あたりの思考時間の上限（ms） */
+  timeLimitMs?: number;
   explorationConstant?: number;
   thinkDelayMs?: number;
 }
@@ -65,7 +67,11 @@ export class WorkerAIPlayer<
   // IAIPlayer 実装
   // -----------------------------------------------------------------------
 
-  public async computeNextMove(state: TState, legalActions: TAction[]): Promise<TAction | null> {
+  public async computeNextMove(
+    state: TState,
+    legalActions: TAction[],
+    moveOptions: AIMoveOptions = {},
+  ): Promise<TAction | null> {
     if (!legalActions || legalActions.length === 0) {
       return null;
     }
@@ -78,6 +84,7 @@ export class WorkerAIPlayer<
       playerId: this.playerId,
       stateJson: JSON.stringify(state),
       legalActionsJson: JSON.stringify(legalActions),
+      hiddenInformation: moveOptions.hiddenInformation ?? false,
       options: this.options,
     };
 
