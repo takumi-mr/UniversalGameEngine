@@ -53,6 +53,7 @@ bun run dev  # または task dev
 - **[`apps/backend`](./apps/backend/README.md)**: Bunベース。Socket.io、gRPC (Node gRPC JS) の両方を搭載。
 - **[`packages/sdk`](./packages/sdk/README.md)**: ゲーム（拡張機能）とエンジンの契約（`GameRuleset` / `GameDefinition` / `IGameEngine` など）を公開する SDK。
 - **[`extensions/*`](./extensions/README.md)**: ゲーム（拡張機能）。1 ゲーム = 1 パッケージで、ルール・画面・文言・AI 変換を持つ。ルールにはバージョン（semver）があり、部屋とリプレイに記録される。
+- **[`examples/connect-four`](./examples/connect-four/README.md)**: 公開版の SDK（`@takumi-mr/uge-sdk`）とビルダー（`uge-ext`）だけで作った四目並べの拡張機能のサンプル。ワークスペースの外の作者と同じ作り方で、`.ugex` を管理画面からアップロードして動かす。
 - **[`packages/extension-host`](./packages/extension-host/installed.ts)**: インストール済みの拡張機能の一覧と、ホストのレジストリへの登録。
 - **[`packages/shared`](./packages/shared/README.md)**: コアエンジン（ゲームは持たない）と AI プレイヤー。
 - **[`apps/ml`](./apps/ml/README.md)**: Python (PyTorch)。gRPC の `Reset`/`Step` を使った強化学習クライアントと Google Colab ノートブック。
