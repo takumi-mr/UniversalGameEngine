@@ -1,6 +1,6 @@
 # sounds/mahjong/
 
-リーチ麻雀（`mahjong` / `mahjong_match` 共通。`src/sound/profiles/createMahjongSoundProfile.ts`）。
+リーチ麻雀（`mahjong` / `mahjong_match` 共通。`extensions/mahjong/ui/sound/createMahjongSoundProfile.ts`）。
 
 | ファイル       | キー       | 鳴るタイミング                   |
 | -------------- | ---------- | -------------------------------- |

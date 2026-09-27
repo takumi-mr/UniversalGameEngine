@@ -1,0 +1,45 @@
+{
+  "hanafuda": {
+    "name": "Hanafuda (Koi-Koi)",
+    "description": "A traditional Japanese card game: match the flowers of each season to form yaku.",
+    "rules": "Match cards from your hand and the deck with field cards of the same month to capture them and form yaku (scoring sets). Once you have a yaku, choose \"Koi-Koi\" to keep going for more, or \"Stop\" to take the win.",
+    "tabs": {
+      "summary": {
+        "label": "About",
+        "title": "Match the months!",
+        "content": "Hanafuda uses 48 cards showing flowers for the 12 months of the year. Capture field cards by matching them with cards of the same month."
+      },
+      "turn": {
+        "label": "Your turn",
+        "title": "Play, draw, capture!",
+        "content": "1. Play a card from your hand; if a field card has the same month, capture both.\n2. Flip the top card of the deck and capture a matching field card the same way.\n3. If two field cards match, you choose which one to take."
+      },
+      "koikoi": {
+        "label": "Koi-Koi",
+        "title": "Stop or Koi-Koi?",
+        "content": "When your captures form a yaku, choose \"Stop\" to win the round now, or \"Koi-Koi\" to continue for a bigger score. But if your opponent forms a yaku after you call Koi-Koi, they win the round!"
+      }
+    },
+    "ui": {
+      "yaku_made": "You made a yaku!",
+      "current_score": "Current score:",
+      "stop": "Stop (take the win)",
+      "koikoi": "Koi-Koi (keep going)",
+      "choose_title": "Choose a card to capture",
+      "choose_subtitle": "Two field cards match this month",
+      "opponent_captured": "Opponent's captures ({count}) / Score: {score}",
+      "my_captured": "Your captures ({count}) / Score: {score}",
+      "deck": "Deck",
+      "opponent_turn": "Opponent's turn",
+      "play_hand": "Play a card from your hand",
+      "draw_deck": "Flip a card from the deck",
+      "card_month": "Mo. {month}",
+      "card_types": {
+        "a": "Bright",
+        "b": "Animal",
+        "c": "Ribbon",
+        "d": "Chaff"
+      }
+    }
+  }
+}

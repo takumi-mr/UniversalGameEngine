@@ -287,6 +287,8 @@ export class HybridGameRepository<TState extends BaseGameState> implements IGame
         $setOnInsert: {
           record: {
             gameId,
+            ...(chunk.gameType !== undefined && { gameType: chunk.gameType }),
+            ...(chunk.rulesVersion !== undefined && { rulesVersion: chunk.rulesVersion }),
             initialState: chunk.initialState,
             actions: [],
             serverSeedHash: chunk.serverSeedHash,

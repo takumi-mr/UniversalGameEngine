@@ -1,6 +1,6 @@
 # 麻雀牌の 3D モデル
 
-`apps/frontend/src/three/MahjongUI.ts` がこのディレクトリから牌モデル（glTF バイナリ）を読み込む。
+`extensions/mahjong/ui/three/MahjongUI.ts` がこのディレクトリから牌モデル（glTF バイナリ）を読み込む。
 ファイルが無い牌は、牌面を Canvas で手続き描画した箱で代用される（`mahjongTileTexture.ts`）。
 
 ## ファイル名
@@ -14,7 +14,7 @@
 | `0m.glb` `0p.glb` `0s.glb` | 赤五（萬・筒・索）                     |
 | `back.glb`                 | 裏面（他家の手牌・未公開のドラ表示牌） |
 
-牌の名前は `packages/shared/rules/mahjong/MahjongTiles.ts` の表記（`"1m"`, `"7z"`, `"0p"` …）と同じ。
+牌の名前は `extensions/mahjong/rules/MahjongTiles.ts` の表記（`"1m"`, `"7z"`, `"0p"` …）と同じ。
 
 ## モデルの規約
 

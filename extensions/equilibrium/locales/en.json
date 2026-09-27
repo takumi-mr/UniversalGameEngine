@@ -1,0 +1,166 @@
+{
+  "equilibrium": {
+    "name": "Equilibrium",
+    "description": "AI-designed psychological warfare.",
+    "rules": "A strategic board game designed by AI. Read your opponent's mind to break the balance.",
+    "tabs": {
+      "summary": {
+        "label": "What is it?",
+        "title": "A Battle of Souls and Minds!",
+        "content": "Equilibrium is a strategic card game designed by an AI. Use your HP and Soul Points (SP) wisely to reach your goal before your opponents do!"
+      },
+      "goals": {
+        "label": "How to Win",
+        "title": "Five Ways to Victory!",
+        "content": "You win instantly if you achieve any ONE of these goals:\n1. [Annihilator] Reduce opponent's HP to 0!\n2. [Collector] Have 8 or more cards on your board!\n3. [Pacifist] Everyone survives until turn 15!\n4. [Soul Hoarder] Accumulate 25 or more Soul Points!\n5. [Sudden Death] Defeat an opponent with your own attack! (a Goal card found in auctions)\nAfter turn 30, the player with the most HP (then SP) wins."
+      },
+      "phases": {
+        "label": "Game Flow",
+        "title": "Two Phases Every Turn!",
+        "content": "1. [Auction] Everyone submits a sealed bid of Soul Points at the same time. The highest UNIQUE bid takes every card in the pool! If the top bids tie, nobody wins and the pool carries over to the next auction. If nobody bids, everyone loses 1 HP.\n2. [Main] Use cards from your hand by spending SP. You can attack, defend, or even 'Bluff' to trick your opponents!"
+      },
+      "cards": {
+        "label": "Card Types",
+        "title": "Master the 5 Card Types!",
+        "content": "💥 [Attack] Reduces opponent's HP!\n🛡️ [Defense] Restores your own HP!\n🔮 [Trick] Special effects like discarding opponent's cards!\n🎯 [Goal] Change your secret victory condition!\n⚖️ [Syphon] Steal Soul Points from your opponent!"
+      }
+    },
+    "ui": {
+      "turn": "Turn {turn} / {max}",
+      "phase_AUCTION": "Soul Auction",
+      "phase_MAIN": "Main Phase",
+      "acting": "Acting: {names}",
+      "you": "You",
+      "spectating": "Spectating",
+      "hp": "HP",
+      "sp": "SP",
+      "hand_count": "{n} in hand",
+      "board": "Board",
+      "board_empty": "No cards on board",
+      "exposed": "Shown card",
+      "peeked_goal": "Peeked goal",
+      "status_bid": "Bid in",
+      "status_passed": "Passed",
+      "status_thinking": "Thinking",
+      "status_acting": "Acting",
+      "status_done": "Turn done",
+      "status_waiting": "Waiting",
+      "status_dead": "Defeated",
+      "auction_title": "Auction ({n} cards as one lot)",
+      "auction_empty": "The pool is empty",
+      "auction_hint": "Sealed bids. Only the unique highest bid wins; tied amounts are void (the pool carries over). If nobody bids, everyone loses 1 HP.",
+      "bid_place": "Bid 👻 {n}",
+      "bid_pass": "Pass",
+      "bid_done": "You bid 👻 {n} (sealed)",
+      "bid_waiting": "Waiting for the other bids",
+      "bid_passed": "You passed. Waiting for the others",
+      "last_played": "Last card played",
+      "main_waiting": "{name} is taking a turn",
+      "my_goal": "Your secret goal",
+      "goal_none": "No goal",
+      "goal_progress_Annihilator": "{n} opponents left",
+      "goal_progress_Collector": "Board {n} / {max}",
+      "goal_progress_Pacifist": "Turn {n} / {max} (fails if anyone is defeated)",
+      "goal_progress_Soul_Hoarder": "SP {n} / {max}",
+      "goal_progress_Sudden_Death": "Defeated {n} / {max}",
+      "my_hand": "Your hand",
+      "hand_empty": "Your hand is empty",
+      "play": "Play",
+      "set_goal": "Set as goal",
+      "cost": "Cost {n}",
+      "needs_target": "Choose target",
+      "choose_target": "Choose a target for “{card}”",
+      "target_this": "🎯 Target",
+      "cancel": "Cancel",
+      "sacrifice": "🩸 Sacrifice (HP -2 / SP +1)",
+      "bluff": "🎭 Bluff (1 SP)",
+      "end_turn": "End turn",
+      "bluff_title": "Choose a fake card to show the others",
+      "bluff_hint": "The first card of your hand will look like this card to everyone else.",
+      "my_bluff": "Showing bluff: {card}",
+      "log_title": "Events",
+      "log_empty": "Nothing has happened yet",
+      "winner": "🏆 {names} wins",
+      "draw": "Draw (everyone was defeated)"
+    },
+    "types": {
+      "ATTACK": "Attack",
+      "DEFENSE": "Defense",
+      "TRICK": "Trick",
+      "GOAL": "Goal",
+      "SYPHON": "Syphon"
+    },
+    "cards": {
+      "Strike": {
+        "name": "Strike",
+        "desc": "Deal {value} damage to a target"
+      },
+      "Guard": {
+        "name": "Guard",
+        "desc": "Gain {value} HP"
+      },
+      "Peep": {
+        "name": "Peep",
+        "desc": "See a target's secret goal (until they change it)"
+      },
+      "Hellfire": {
+        "name": "Hellfire",
+        "desc": "Deal {value} damage to a target"
+      },
+      "Aegis_Shield": {
+        "name": "Aegis Shield",
+        "desc": "Gain {value} HP"
+      },
+      "Mind_Control": {
+        "name": "Mind Control",
+        "desc": "Steal a random card from a target's hand"
+      },
+      "Soul_Drain": {
+        "name": "Soul Drain",
+        "desc": "Drain up to {value} SP from a target"
+      },
+      "Echo_Whisper": {
+        "name": "Echo Whisper",
+        "desc": "Copy the effect of the last card played"
+      },
+      "Corruption": {
+        "name": "Corruption",
+        "desc": "A target discards half of their hand at random"
+      },
+      "Annihilator": {
+        "name": "Annihilator",
+        "desc": "Be the last one standing"
+      },
+      "Collector": {
+        "name": "Collector",
+        "desc": "Have {value} cards on your board"
+      },
+      "Pacifist": {
+        "name": "Pacifist",
+        "desc": "Reach turn {value} with nobody defeated"
+      },
+      "Soul_Hoarder": {
+        "name": "Soul Hoarder",
+        "desc": "Hold {value} or more SP"
+      },
+      "Sudden_Death": {
+        "name": "Sudden Death",
+        "desc": "Defeat an opponent with your own attack"
+      }
+    },
+    "log": {
+      "ROUND_START": "── Turn {turn} begins ──",
+      "AUCTION_WON": "{player} won {cards} cards for 👻 {amount}",
+      "AUCTION_TIED": "No unique highest bid; the pool carries over",
+      "AUCTION_EMPTY": "Nobody bid; everyone loses 1 HP",
+      "PLAY": "{player} played {card}",
+      "PLAY_TARGET": "{player} played {card} on {target}",
+      "ECHO": " (copying {card})",
+      "ALTER_GOAL": "{player} swapped their secret goal",
+      "BLUFF": "{player} revealed a card",
+      "SACRIFICE": "{player} made a sacrifice (HP -2 / SP +1)",
+      "DEFEATED": "{player} was defeated",
+      "DEFEATED_BY": "{player} was defeated by {by}"
+    }
+  }
+}

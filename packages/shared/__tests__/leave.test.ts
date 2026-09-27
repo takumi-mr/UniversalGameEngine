@@ -4,11 +4,11 @@
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine, type InternalGameState } from "@engine/shared/UniversalEngine";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
-import { OthelloRuleset } from "@engine/shared/rules/OthelloRuleset";
-import { ShogiRuleset } from "@engine/shared/rules/ShogiRuleset";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
-import { RubiksRuleset } from "@engine/shared/rules/RubicCubeRuleset";
-import { CyberStrikeRuleset, BOT_ID } from "@engine/shared/rules/CyberStrikeRuleset";
+import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
+import { ShogiRuleset } from "@engine/ext-shogi/rules/ShogiRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
+import { RubiksRuleset } from "@engine/ext-rubiks-cube/rules/RubicCubeRuleset";
+import { CyberStrikeRuleset, BOT_ID } from "@engine/ext-cyber-strike/rules/CyberStrikeRuleset";
 
 describe("UniversalEngine builtin LEAVE", () => {
   it("開始前の LEAVE は席を空け、着席していない人・クライアント由来は拒否する", () => {

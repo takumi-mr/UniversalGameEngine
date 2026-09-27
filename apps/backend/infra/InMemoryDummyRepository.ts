@@ -165,6 +165,8 @@ export class InMemoryDummyRepository<
       entry = {
         record: {
           gameId,
+          ...(chunk.gameType !== undefined && { gameType: chunk.gameType }),
+          ...(chunk.rulesVersion !== undefined && { rulesVersion: chunk.rulesVersion }),
           initialState: chunk.initialState,
           actions: [],
           serverSeedHash: chunk.serverSeedHash,

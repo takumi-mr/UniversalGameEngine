@@ -4,7 +4,7 @@ import { userRepo } from "@engine/backend/auth/userStore";
 import { InMemoryUserRepository } from "@engine/backend/auth/InMemoryUserRepository";
 import { createSession, sessions, repo } from "@engine/backend/store/sessionStore";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 
 import { setIoInstance } from "@engine/backend/network/io";
 import type { Server } from "socket.io";

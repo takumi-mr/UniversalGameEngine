@@ -7,8 +7,8 @@ import { sessions, repo, createSession } from "@engine/backend/store/sessionStor
 import { setIoInstance } from "@engine/backend/socket/roomManager";
 import { JWT_SECRET } from "@engine/backend/config";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { TicTacToeRuleset } from "@engine/shared/rules/TicTacToeRuleset";
-import { OthelloRuleset } from "@engine/shared/rules/OthelloRuleset";
+import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
+import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
 import type { Server } from "socket.io";
 
 // Mock Socket.IO Server（fetchSockets はクラスタ全体のソケットを返す想定）

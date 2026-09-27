@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { DaifugoRuleset, type Card, type DaifugoState } from "@engine/shared/rules/DaifugoRuleset";
-import { DaifugoDeterminizer } from "@engine/shared/ai/Determinizer/DaifugoDeterminizer";
+import {
+  DaifugoRuleset,
+  type Card,
+  type DaifugoState,
+} from "@engine/ext-daifugo/rules/DaifugoRuleset";
+import { DaifugoDeterminizer } from "@engine/ext-daifugo/ai/DaifugoDeterminizer";
 import { InformationSetMCTSPlayer } from "@engine/shared/ai/AIPlayer/ISMCTSPlayer";
 
 const AI = "ai";

@@ -31,5 +31,5 @@ class AITensorAdapterRegistry {
 }
 
 // シングルトンとしてエクスポート
-// 組み込みアダプタの登録は ./TensorAdapter/index.ts で行う
+// 登録は @engine/extension-host が、拡張機能の GameDefinition.tensorAdapter から行う
 export const aiTensorRegistry = new AITensorAdapterRegistry();

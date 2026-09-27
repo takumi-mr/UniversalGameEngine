@@ -10,7 +10,7 @@ import {
   CaveDiveRuleset,
   type CaveDiveAction,
   type CaveDiveState,
-} from "@engine/shared/rules/CaveDiveRuleset";
+} from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
 import type { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import type { Server } from "socket.io";
 

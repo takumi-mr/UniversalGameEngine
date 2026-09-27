@@ -2,20 +2,20 @@
 // 手札・山札・正解などの秘匿情報が Secret<T> で包まれ、getMaskedState で他人・観戦者から隠れることを検証する。
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { UnoRuleset, type UnoState, type UnoAction } from "@engine/shared/rules/UnoRuleset";
+import { UnoRuleset, type UnoState, type UnoAction } from "@engine/ext-uno/rules/UnoRuleset";
 import {
   HighLowRuleset,
   type HighLowState,
   type HighLowAction,
-} from "@engine/shared/rules/HighLowRuleset";
+} from "@engine/ext-high-low/rules/HighLowRuleset";
 import {
   WordleRuleset,
   evaluateGuess,
   type WordleState,
   type WordleAction,
-} from "@engine/shared/rules/WordleRuleset";
-import type { PokemonPocketState } from "@engine/shared/rules/PokemonPocket/PokemonPocketRuleset";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+} from "@engine/ext-wordle/rules/WordleRuleset";
+import type { PokemonPocketState } from "@engine/ext-pokemon-pocket/rules/PokemonPocketRuleset";
+import { gameRegistry } from "@engine/extension-host";
 import type { Masked } from "@engine/sdk";
 
 const seeded = { clientSeed: "hidden-info", serverSeed: "hidden-info-server" };

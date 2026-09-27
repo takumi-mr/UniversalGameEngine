@@ -3,16 +3,19 @@
 // アクション自体に秘密を持つゲームは maskAction で閲覧者ごとに隠すことを検証する。
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { gameRegistry } from "@engine/shared/GameRegistry";
-import { OthelloRuleset, type OthelloAction } from "@engine/shared/rules/OthelloRuleset";
-import { WerewolfRuleset, type WerewolfAction } from "@engine/shared/rules/WerewolfRuleset";
-import { CaveDiveRuleset, type CaveDiveAction } from "@engine/shared/rules/CaveDiveRuleset";
+import { gameRegistry } from "@engine/extension-host";
+import { OthelloRuleset, type OthelloAction } from "@engine/ext-othello/rules/OthelloRuleset";
+import { WerewolfRuleset, type WerewolfAction } from "@engine/ext-werewolf/rules/WerewolfRuleset";
+import { CaveDiveRuleset, type CaveDiveAction } from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
 import {
   EquilibriumRuleset,
   type EquilibriumAction,
   type EquilibriumState,
-} from "@engine/shared/rules/EquilibriumRuleset";
-import { DecathlonRuleset, type DecathlonAction } from "@engine/shared/rules/DecathlonRuleset";
+} from "@engine/ext-equilibrium/rules/EquilibriumRuleset";
+import {
+  DecathlonRuleset,
+  type DecathlonAction,
+} from "@engine/ext-decathlon/rules/DecathlonRuleset";
 
 describe("UniversalEngine.getMaskedAction", () => {
   it("maskAction を持たないルールセットではアクションをそのまま返すこと", () => {

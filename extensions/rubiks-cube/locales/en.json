@@ -1,0 +1,24 @@
+{
+  "rubiks_cube": {
+    "name": "Rubik's Cube",
+    "description": "3D logic puzzle.",
+    "rules": "Solve the 3D puzzle by aligning all colors on each face.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Solve the Cube!",
+        "content": "This is a classic 3D puzzle. Your goal is to scramble the cube and then get all the colors back to their original faces!"
+      },
+      "goal": {
+        "label": "Goal",
+        "title": "Match the Colors!",
+        "content": "Try to get each of the 6 faces to be one solid color. Start by solving one side first!"
+      },
+      "move": {
+        "label": "Controls",
+        "title": "Rotate and Solve!",
+        "content": "Click and drag on the cube to rotate a layer. Drag outside the cube to rotate your view. Can you solve it?"
+      }
+    }
+  }
+}

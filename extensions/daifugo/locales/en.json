@@ -1,0 +1,24 @@
+{
+  "daifugo": {
+    "name": "Daifugo",
+    "description": "Popular Japanese card game.",
+    "rules": "A card game where the goal is to get rid of all your cards. Ranks range from Daifugo (Grand Millionaire) to Daihinmin (Extreme Needy).",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Discard Quickly!",
+        "content": "In Daifugo, players take turns playing cards. The first person to run out of cards becomes the 'Daifugo' (the Grand Millionaire)!"
+      },
+      "ranks": {
+        "label": "Strength",
+        "title": "Card Power Levels!",
+        "content": "In this game, '2' is the strongest and '3' is the weakest.\n(Strong) 2 > A > K > Q ... > 4 > 3 (Weak)\n*The Joker is special and stronger than any card!"
+      },
+      "special": {
+        "label": "Wild Rules",
+        "title": "Revolutionize the Game!",
+        "content": "1. [8-Stop] Playing an '8' ends the round immediately and it's your turn again!\n2. [Revolution] If someone plays 4 cards of the same number, the strength flips! '3' becomes the strongest card!"
+      }
+    }
+  }
+}

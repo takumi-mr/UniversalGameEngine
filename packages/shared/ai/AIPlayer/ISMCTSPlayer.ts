@@ -1,6 +1,5 @@
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/sdk";
+import type { BaseGameState, BaseGameAction, GameRuleset, IAIStateDeterminizer } from "@engine/sdk";
 import type { IAIPlayer, AIDiagnosticValue } from "@engine/shared/ai/IAIPlayer";
-import type { IAIStateDeterminizer } from "@engine/shared/ai/IAIStateDeterminizer";
 import type { MCTSOptions } from "@engine/shared/ai/AIPlayer/MCTSPlayer";
 
 export interface ISMCTSOptions<TState extends BaseGameState = BaseGameState> extends MCTSOptions {

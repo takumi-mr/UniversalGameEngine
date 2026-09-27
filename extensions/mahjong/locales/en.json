@@ -1,0 +1,81 @@
+{
+  "mahjong": {
+    "name": "Mahjong",
+    "description": "Authentic 4-player Mahjong experience.",
+    "rules": "A traditional game where 4 players draw and discard tiles to complete a winning hand.",
+    "waiting_players": "Waiting for Players",
+    "empty_slot": "Empty Slot",
+    "round": "{wind} {round}",
+    "dora": "Dora",
+    "remaining_tiles": "Left",
+    "finished": "Game Over",
+    "honba": "{n} honba",
+    "riichi_sticks": "Riichi sticks: {n}",
+    "remaining": "{n} left",
+    "dealer": "Dealer",
+    "riichi": "Riichi",
+    "select_riichi_tile": "Choose the tile to declare riichi with",
+    "discarded": "{player} discarded {tile}",
+    "cancel": "Cancel",
+    "result": {
+      "win": "Win",
+      "exhaustive_draw": "Exhaustive draw",
+      "abortive_draw": "Abortive draw",
+      "tsumo": "Tsumo",
+      "ron": "Ron ({from})",
+      "han_fu": "{han} han {fu} fu",
+      "yakuman": "Yakuman",
+      "points": "{ten} pts",
+      "tenpai": "Tenpai",
+      "noten": "Noten",
+      "close": "Close"
+    },
+    "winds": {
+      "EAST": "East",
+      "SOUTH": "South",
+      "WEST": "West",
+      "NORTH": "North"
+    },
+    "actions": {
+      "DISCARD": "Discard",
+      "CHI": "Chii",
+      "PON": "Pon",
+      "KAN": "Kan",
+      "RON": "Ron",
+      "TSUMO": "Tsumo",
+      "PASS": "Pass",
+      "RIICHI": "Riichi",
+      "ANKAN": "Closed Kan",
+      "KAKAN": "Added Kan",
+      "KYUUSHU_KYUUHAI": "Nine Terminals",
+      "START": "Start Game"
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Match Tiles with 4 Players!",
+        "content": "Use 'Man', 'Pin', 'Sou', and 'Honor' tiles to complete a winning hand. 4 players take turns drawing and discarding tiles."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Aim for a Winning Hand!",
+        "content": "1. A basic winning hand consists of 4 sets (melds) of 3 tiles and 1 pair (eye), totaling 14 tiles.\n2. You can call 'Pon' or 'Chii' on other players' discards, but be careful as it may limit your possible hands."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Build Hands for Points!",
+        "content": "The player with the most points at the end wins! Aim for high-scoring hands to secure victory."
+      }
+    }
+  },
+  "mahjong_match": {
+    "name": "Riichi Mahjong Match",
+    "description": "Riichi mahjong match with East-only and half-game modes.",
+    "rules": "Hands are played in order, tracking the dealer, honba and renchan. The match ends when someone goes below zero or the dealer loses the final hand.",
+    "modes": {
+      "TONPU": "East only",
+      "HANCHAN": "Half game"
+    },
+    "final": "Match finished"
+  }
+}

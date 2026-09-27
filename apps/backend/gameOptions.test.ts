@@ -4,7 +4,7 @@
 import { describe, it, expect } from "bun:test";
 import { registeredBotIdOf, sanitizeCreateOptions } from "@engine/backend/gameOptions";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+import { gameRegistry } from "@engine/extension-host";
 
 describe("sanitizeCreateOptions", () => {
   it("エンジンのシード・ハッシュ設定はクライアントから受け取らないこと", () => {

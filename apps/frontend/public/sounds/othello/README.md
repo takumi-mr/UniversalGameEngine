@@ -1,6 +1,6 @@
 # sounds/othello/
 
-オセロ（`othello` / `othello_3d` 共通。`src/sound/profiles/createOthelloSoundProfile.ts`）。
+オセロ（`othello` / `othello_3d` 共通。`extensions/othello/ui/sound/createOthelloSoundProfile.ts`）。
 
 | ファイル       | キー       | 鳴るタイミング                      |
 | -------------- | ---------- | ----------------------------------- |

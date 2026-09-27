@@ -1,6 +1,9 @@
 // packages/shared/ai/MCTSPlayer.test.ts
 import { describe, expect, it } from "bun:test";
-import { TicTacToeRuleset, type TicTacToeState } from "@engine/shared/rules/TicTacToeRuleset";
+import {
+  TicTacToeRuleset,
+  type TicTacToeState,
+} from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import { MCTSPlayer } from "@engine/shared/ai/AIPlayer/MCTSPlayer";
 
 describe("MCTSPlayer", () => {

@@ -1,0 +1,17 @@
+{
+  // 厳しさは ../../tsconfig.base.json に統一。
+  // フロントとバックエンドの両方から使われるので lib に DOM を含める。
+  // パッケージ内の import も `@engine/extension-host/*`。実行時は root の node_modules の workspace symlink で解決する。
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": ["bun"],
+    "paths": {
+      "@engine/sdk": ["../sdk/index.ts"],
+      "@engine/sdk/*": ["../sdk/*"],
+      "@engine/extension-host": ["./index.ts"],
+      "@engine/extension-host/*": ["./*"]
+    }
+  },
+  "include": ["."]
+}

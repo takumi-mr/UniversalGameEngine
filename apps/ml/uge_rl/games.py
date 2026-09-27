@@ -1,7 +1,7 @@
 """ゲームごとの観測エンコーディング定義。
 
 サーバーの IAITensorAdapter が返す 1 次元テンソルを、ニューラルネット向けの形に整える。
-新しいゲームを学習させるときは packages/shared/ai/TensorAdapter/ にアダプタを追加した上で、ここに GameSpec を足す。
+新しいゲームを学習させるときは拡張機能（extensions/<name>/ai/）にアダプタを追加して GameDefinition.tensorAdapter に付けた上で、ここに GameSpec を足す。
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def _othello_from_obs_dim(obs_dim: int) -> GameSpec:
 
 
 # ---------------------------------------------------------------------- 将棋
-# ShogiTensorAdapter（packages/shared/ai/TensorAdapter/ShogiTensorAdapter.ts）の契約:
+# ShogiTensorAdapter（extensions/shogi/ai/ShogiTensorAdapter.ts）の契約:
 #   obs[0:81]  自分視点の盤面（後手は 180 度回転）。自分の駒 = +駒種 (1..14)、相手の駒 = -駒種、空 = 0
 #   obs[81:88] 自分の持ち駒の枚数（歩 香 桂 銀 金 角 飛）
 #   obs[88:95] 相手の持ち駒の枚数
@@ -105,7 +105,7 @@ def _shogi_from_obs_dim(game_type: str) -> Callable[[int], GameSpec]:
 
 
 # ---------------------------------------------------------------------- チェス
-# ChessTensorAdapter（packages/shared/ai/TensorAdapter/ChessTensorAdapter.ts）の契約:
+# ChessTensorAdapter（extensions/chess/ai/ChessTensorAdapter.ts）の契約:
 #   obs[0:64]  自分視点の盤面（黒は上下反転）。自分の駒 = +駒種 (1..6: P N B R Q K)、相手の駒 = -駒種、空 = 0
 #   obs[64:68] キャスリング権（自分 K / 自分 Q / 相手 K / 相手 Q、0 or 1）
 #   obs[68]    アンパッサンの対象マス（自分視点の index。なければ -1）
@@ -171,7 +171,7 @@ def _chess_from_obs_dim(game_type: str) -> Callable[[int], GameSpec]:
 
 
 # ---------------------------------------------------------------------- 囲碁
-# GoTensorAdapter（packages/shared/ai/TensorAdapter/GoTensorAdapter.ts）の契約（N = size × size。size は観測次元から求める）:
+# GoTensorAdapter（extensions/go/ai/GoTensorAdapter.ts）の契約（N = size × size。size は観測次元から求める）:
 #   obs[0:N]    現在の盤面。自分の石 = +1、相手の石 = -1、空 = 0（白番のプレイヤーから見ると符号反転。回転はしない）
 #   obs[N:2N]   直前に石が置かれる前の盤面（同じ符号規約。開始直後は全 0）。コウの禁止点や最後の着手位置が分かる
 #   obs[2N]     連続パス数（0 or 1。1 なら自分がパスすると終局）

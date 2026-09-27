@@ -14,17 +14,16 @@ import {
 } from "@engine/backend/store/sessionStore";
 import { setIoInstance } from "@engine/backend/network/io";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { EngineReplayData } from "@engine/sdk";
+import type { EngineReplayData, BaseGameAction, BaseGameState, GameRecord } from "@engine/sdk";
 import {
   TicTacToeRuleset,
   type TicTacToeAction,
   type TicTacToeState,
-} from "@engine/shared/rules/TicTacToeRuleset";
+} from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
-import { CaveDiveRuleset, type CaveDiveAction } from "@engine/shared/rules/CaveDiveRuleset";
-import { SpeedRuleset } from "@engine/shared/rules/SpeedRuleset";
-import { TowerOfHanoiRuleset } from "@engine/shared/rules/TowerOfHanoiRuleset";
-import type { BaseGameAction, BaseGameState, GameRecord } from "@engine/sdk";
+import { CaveDiveRuleset, type CaveDiveAction } from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
+import { SpeedRuleset } from "@engine/ext-speed/rules/SpeedRuleset";
+import { TowerOfHanoiRuleset } from "@engine/ext-tower-of-hanoi/rules/TowerOfHanoiRuleset";
 import type { Server } from "socket.io";
 
 // このインスタンスに接続しているソケット（テストごとに差し替える）
@@ -146,6 +145,29 @@ describe("sessionStore", () => {
 
   it("ensureSession は存在しないゲームには null を返す", async () => {
     expect(await ensureSession("missing")).toBeNull();
+  });
+
+  it("部屋にはルールのバージョンを記録し、メジャーが違う部屋は復元しない", async () => {
+    const { server } = createSession("gv", newTicTacToe(), "tictactoe");
+    await server.commit();
+    const saved = (await repo.loadSession("gv"))!;
+    expect(saved.rulesVersion).toBe("1.0.0");
+
+    // 互換（同じメジャー）なら復元できる
+    sessions.clear();
+    await repo.saveSession("gv", { ...saved, rulesVersion: "1.3.0" });
+    expect((await ensureSession("gv"))?.server.rulesVersion).toBe("1.3.0");
+
+    // メジャーが違う（今のルールでは状態・履歴を再現できない）なら復元しない
+    sessions.clear();
+    await repo.saveSession("gv", { ...saved, rulesVersion: "2.0.0" });
+    expect(await ensureSession("gv")).toBeNull();
+
+    // バージョンを記録する前の部屋は 1.0.0 とみなす
+    sessions.clear();
+    const { rulesVersion: _v, ...legacy } = saved;
+    await repo.saveSession("gv", legacy);
+    expect((await ensureSession("gv"))?.server.rulesVersion).toBe("1.0.0");
   });
 
   it("withSession は同じゲームへの同時アクセスを直列化する", async () => {

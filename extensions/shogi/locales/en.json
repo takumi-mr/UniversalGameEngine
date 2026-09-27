@@ -1,0 +1,59 @@
+{
+  "shogi": {
+    "name": "Shogi",
+    "description": "Traditional Japanese chess.",
+    "rules": "A traditional Japanese board game where you can use captured pieces as your own. Checkmate the opponent's King to win.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Capture the King!",
+        "content": "Shogi is like Japanese Chess. Protect your King while trying to capture the opponent's King. The coolest part is that you can use pieces you capture as your own!"
+      },
+      "pieces": {
+        "label": "Pieces",
+        "title": "Master the Moves!",
+        "content": "🚶 [Pawn] Moves 1 space forward.\n🏇 [Knight] Jumps forward-diagonally.\n🏯 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n👑 [King] Moves 1 space in any of the 8 directions."
+      },
+      "rules": {
+        "label": "Special Rules",
+        "title": "Promotion and Drops!",
+        "content": "1. [Promotion] When a piece enters the opponent's territory, it can become much stronger!\n2. [Drops] You can place any piece you've captured back onto the board as your own piece on your turn."
+      }
+    }
+  },
+  "shogi_3d": {
+    "name": "3D Shogi",
+    "description": "Shogi on a 3D board. Rotate the camera to view from any angle.",
+    "rules": "A traditional Japanese board game where you can use captured pieces as your own. Checkmate the opponent's King to win.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Capture the King!",
+        "content": "Shogi is like Japanese Chess. Protect your King while trying to capture the opponent's King. The coolest part is that you can use pieces you capture as your own!"
+      },
+      "pieces": {
+        "label": "Pieces",
+        "title": "Master the Moves!",
+        "content": "🚶 [Pawn] Moves 1 space forward.\n🏇 [Knight] Jumps forward-diagonally.\n🏯 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n👑 [King] Moves 1 space in any of the 8 directions."
+      },
+      "rules": {
+        "label": "Special Rules",
+        "title": "Promotion and Drops!",
+        "content": "1. [Promotion] When a piece enters the opponent's territory, it can become much stronger!\n2. [Drops] You can place any piece you've captured back onto the board as your own piece on your turn."
+      },
+      "camera": {
+        "label": "Camera",
+        "title": "Look all around!",
+        "content": "🖱️ Right-drag to rotate the board and scroll to zoom. Click a piece to select it, then click a square to move."
+      }
+    },
+    "ui": {
+      "turn": "Turn:",
+      "sente": "Sente (Black)",
+      "gote": "Gote (White)",
+      "promote_question": "Promote this piece?",
+      "promote": "Promote",
+      "no_promote": "Don't promote"
+    }
+  }
+}

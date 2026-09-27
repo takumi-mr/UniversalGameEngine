@@ -1,0 +1,46 @@
+{
+  "othello": {
+    "name": "Othello",
+    "description": "3D Reversi game.",
+    "rules": "Players take turns placing their colors on the board. Trapped opponent's colors are flipped. The player with more pieces wins.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Trap and Flip!",
+        "content": "In Othello, you play as Black or White. Your goal is to 'trap' your opponent's pieces between your own. When you do, they flip to your color!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Where can I move?",
+        "content": "1. You can only place a piece where it traps at least one opponent piece.\n2. All trapped pieces are flipped to your color.\n3. If you can't move, you must 'Pass'.\n4. The game ends when the board is full or no one can move."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Most Pieces Wins!",
+        "content": "At the end, count the pieces. If you have more pieces than your opponent, you win! Getting every piece on the board is called a 'Perfect Game'."
+      }
+    }
+  },
+  "othello_3d": {
+    "name": "3D Othello",
+    "description": "3D Reversi in 26 directions!",
+    "rules": "Similar to Othello but in a 3D grid. You can flip pieces in 26 directions including the Z-axis.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Flip in 3D!",
+        "content": "This is Othello but in a 3D cube! You have to think about up, down, and all around to trap your opponent's pieces."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "26 Directions!",
+        "content": "1. Place your piece to trap at least one opponent piece.\n2. In 3D, you can trap pieces vertically, horizontally, diagonally, and even through the layers! There are 26 directions in total!"
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Look Behind!",
+        "content": "The player with the most pieces at the end wins! Rotate the camera to find any hidden pieces in the cube."
+      }
+    }
+  }
+}

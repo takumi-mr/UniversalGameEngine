@@ -1,0 +1,15 @@
+{
+  "name": "@engine/ext-the-game-of-life",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Universal Game Engine の拡張機能: The Game of Life",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "peerDependencies": {
+    "@engine/sdk": "workspace:*"
+  }
+}

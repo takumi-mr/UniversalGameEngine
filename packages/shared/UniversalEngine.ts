@@ -12,13 +12,13 @@ import {
   type DispatchOptions,
   type EngineReplayData,
   type ClientActionResult,
+  validateClientAction,
 } from "@engine/sdk";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { sha256, generateRandomSeed } from "@engine/shared/utils/crypto";
 import { combineClientSeed } from "@engine/shared/utils/combineClientSeed";
 import { calculateStateHash } from "@engine/shared/utils/hash";
 import { type CloneStrategy, StructuredCloneStrategy } from "@engine/shared/utils/CloneStrategy";
-import { validateClientAction } from "@engine/shared/utils/validateClientAction";
 
 /** エンジンが状態に追加する内部フィールド（サーバーシード）。テストで参照する場合はこの型にキャストする */
 export interface InternalGameState extends BaseGameState {
@@ -221,7 +221,8 @@ export class UniversalEngine<
    */
   public computeHash(): string {
     const hash = calculateStateHash(this.state);
-    this.state.hash = hash;
+    // 状態は凍結されていることがある（reduce の戻り値）ので、書き換えずに作り直す
+    this.state = { ...this.state, hash };
     this.stateHashes.push(hash);
     return hash;
   }
@@ -484,7 +485,8 @@ export class UniversalEngine<
     }
 
     // 3.5 状態のバージョンをインクリメント
-    this.state.version = (this.state.version ?? 0) + 1;
+    //     reduce が受け取った（凍結済みの）状態をそのまま返すこともある（変化なしの手）ので、書き換えずに作り直す
+    this.state = { ...this.state, version: (this.state.version ?? 0) + 1 };
 
     // 3.6 状態のハッシュを計算して記録
     const interval = this.engineOptions.hashInterval ?? 1;

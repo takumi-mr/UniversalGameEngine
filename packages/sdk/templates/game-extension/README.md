@@ -37,11 +37,11 @@ Vue の実行時コード（`useGameSession` など）を引き込まないた�
   `send` は `playerId` を付け、観戦者なら何もしません。
 - **リプレイ**: 同じコンポーネントが観戦者視点で使われます。崩れるなら `ui.replay: false`。
 - **効果音**: 開始・自分の手番・勝敗はホストが共通で鳴らします。`sound.ts` にはゲーム固有の音だけを書きます。
-- **ルール**: [packages/shared/rules/README.md](../../../shared/rules/README.md) のベストプラクティス（純粋関数、`requireRng`、`Secret<T>`、`actionSchema`）に従います。
+- **ルール**: [extensions/README.md](../../../../extensions/README.md) のベストプラクティス（純粋関数、`requireRng`、`Secret<T>`、`actionSchema`）に従います。
 
-## 現状
+## インストール
 
-`tensorAdapter` は定義に付けられますが、gRPC の強化学習・外部ボットが使うのはまだ `packages/shared/ai/TensorAdapter/index.ts` で `aiTensorRegistry` に登録したアダプタだけです（ルール管理の仕組みを入れるときに、定義の `tensorAdapter` を登録するようにする）。
+1. このディレクトリを `extensions/<name>/` にコピーし、`package.json` を作る（`"name": "@engine/ext-<name>"`、`main: "index.ts"`。既存の `extensions/tictactoe/package.json` が参考になる）。相対 import は `@engine/ext-<name>/...` に直す。
+2. `packages/extension-host/installed.ts` に import を足し、ルートと `packages/extension-host` の package.json に `"@engine/ext-<name>": "workspace:*"` を足して `bun install`。
 
-拡張機能の形でのゲームの登録（バックエンドがルールを管理し、フロントから登録する）はまだありません。
-この雛形は型検査・lint・テストの対象で、`apps/frontend/src/games/extensionTemplate.test.ts` がホストとして盤面をマウントできることを確認しています。
+雛形そのものはインストールされていません（型検査・lint・テストの対象で、`apps/frontend/src/games/extensionTemplate.test.ts` がホストとして盤面をマウントできることを確認しています）。

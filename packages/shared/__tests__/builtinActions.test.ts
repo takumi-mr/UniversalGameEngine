@@ -4,9 +4,9 @@
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine, type InternalGameState } from "@engine/shared/UniversalEngine";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
-import { OthelloRuleset } from "@engine/shared/rules/OthelloRuleset";
-import { HighLowRuleset } from "@engine/shared/rules/HighLowRuleset";
-import { gameRegistry } from "@engine/shared/GameRegistry";
+import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
+import { HighLowRuleset } from "@engine/ext-high-low/rules/HighLowRuleset";
+import { gameRegistry } from "@engine/extension-host";
 
 describe("UniversalEngine builtin JOIN / START", () => {
   it("JOIN は空席に順番に着席させ、重複・満席は拒否すること", () => {

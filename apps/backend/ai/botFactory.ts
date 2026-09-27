@@ -5,8 +5,8 @@ import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { RandomPlayer } from "@engine/shared/ai/AIPlayer/RandomPlayer";
-import { aiTensorRegistry } from "@engine/shared/ai/AITensorAdapterRegistry";
-import "@engine/shared/ai/TensorAdapter";
+import { aiTensorRegistry } from "@engine/extension-host";
+import "@engine/extension-host";
 import { WorkerAIPlayer } from "@engine/backend/ai/WorkerAIPlayer";
 import { notifyBotTurn } from "@engine/backend/network/StreamManager";
 

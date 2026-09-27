@@ -28,6 +28,11 @@ export interface SessionRecord<TState extends BaseGameState> {
   replay?: EngineReplayData<TState, BaseGameAction>;
   /** 終局時のレーティング更新が完了済みか */
   isRatingProcessed?: boolean;
+  /**
+   * 部屋を作ったときのルールのバージョン（GameDefinition.version）。
+   * 復元時に今のルールとメジャーが違えば復元しない。無ければ LEGACY_RULES_VERSION
+   */
+  rulesVersion?: string;
 }
 
 /**
@@ -38,6 +43,9 @@ export interface SessionRecord<TState extends BaseGameState> {
 export interface GameRecordChunk<TState extends BaseGameState, TAction extends BaseGameAction> {
   /** 記録がまだ無いときの作成用（既にあれば無視される） */
   initialState: TState;
+  /** 記録がまだ無いときの作成用: ゲームタイプとルールのバージョン */
+  gameType?: string;
+  rulesVersion?: string;
   serverSeedHash: string;
   clientSeed: string;
   /** actions[0] を適用する前の version（= 記録済みの末尾と一致するはず） */

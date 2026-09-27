@@ -1,0 +1,46 @@
+{
+  "cave_dive": {
+    "name": "Dig or Dash",
+    "description": "Push your luck: everyone secretly decides at once whether to keep digging or get out.",
+    "rules": "Each time a card is turned over in the cave, everyone secretly and simultaneously chooses to stay or leave. Treasure is split among those still inside (leftovers stay on the path); a second copy of the same trap collapses the cave and everyone still inside loses that round's haul. If exactly one player leaves, they also scoop the leftovers on the path. Highest total after 5 rounds wins. Once per game your torch lets you peek at the next card (everyone sees that you peeked).",
+    "ui": {
+      "round": "Round",
+      "deck": "Deck",
+      "leftover": "On the path",
+      "collapse_risk": "Collapse risk",
+      "trap_armed": "Next = collapse",
+      "path": "Cave path (this round)",
+      "final_results": "Final results",
+      "you": "You",
+      "torch": "Torch",
+      "bank": "Banked",
+      "stash": "Carrying",
+      "status_camp": "At camp",
+      "status_decided": "Decided",
+      "status_thinking": "Thinking",
+      "status_peeking": "Peeking",
+      "last_left": "Last: left",
+      "last_stayed": "Last: stayed",
+      "spectating": "Spectating",
+      "peek_result": "Your torch shows the next card:",
+      "peek_deadly": "It collapses!",
+      "prompt": "What will you do? (revealed once everyone decides)",
+      "stay": "Keep digging",
+      "stay_sub": "Go to the next card",
+      "leave": "Get out",
+      "leave_sub": "Bank your {n}",
+      "leave_bonus": "+{n} from the path if alone",
+      "use_torch": "Peek with your torch (once per game)",
+      "chosen": "You chose \"{choice}\"",
+      "waiting_others": "Waiting for {n} more",
+      "in_camp": "Waiting at camp (banked {n}) until the round ends"
+    },
+    "traps": {
+      "SNAKE": "Snake",
+      "SPIDER": "Spider",
+      "ROCKFALL": "Rockfall",
+      "FLOOD": "Flood",
+      "FIRE": "Fire"
+    }
+  }
+}

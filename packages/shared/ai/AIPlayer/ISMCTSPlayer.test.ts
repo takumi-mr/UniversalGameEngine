@@ -4,8 +4,8 @@ import {
   secretDeck,
   type Card,
   type HighLowState,
-} from "@engine/shared/rules/HighLowRuleset";
-import { HighLowDeterminizer } from "@engine/shared/ai/Determinizer/HighLowDeterminizer";
+} from "@engine/ext-high-low/rules/HighLowRuleset";
+import { HighLowDeterminizer } from "@engine/ext-high-low/ai/HighLowDeterminizer";
 import { InformationSetMCTSPlayer } from "@engine/shared/ai/AIPlayer/ISMCTSPlayer";
 
 // 山札の中身は AI から見えない前提なので、枚数だけ合わせたダミーで埋める（実際の山札はルールセット外から見えない Secret）

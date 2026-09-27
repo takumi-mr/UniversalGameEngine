@@ -8,6 +8,8 @@
     // apps と packages を 1 つのプログラムで検査するため、接頭辞はワークスペース間で重複させない。
     // 各ワークスペース内の import も自分のエイリアスを使う（相対パスは使わない）。
     // 実行時の解決はここではなく:
+    //   - 拡張機能（`@engine/ext-*`）は paths を置かず、node_modules の workspace symlink で解決する
+    //     （接頭辞の途中にパッケージ名が入るので paths の 1 つの `*` では表せない）
     //   - `@engine/*` … root package.json の devDependencies（workspace:*）が張る node_modules の symlink。
     //     Bun は baseUrl 無しの paths を cwd 基準で解決してしまうため、paths には頼らない
     //   - `@/`        … apps/frontend の vite.config.ts / vitest.config.ts の resolve.alias
@@ -17,9 +19,16 @@
       "@engine/sdk": ["./packages/sdk/index.ts"],
       "@engine/sdk/*": ["./packages/sdk/*"],
       "@engine/shared/*": ["./packages/shared/*"],
-      "@engine/input-prediction": ["./packages/input-prediction/index.ts"],
-      "@engine/input-prediction/*": ["./packages/input-prediction/*"]
+      "@engine/extension-host": ["./packages/extension-host/index.ts"],
+      "@engine/extension-host/*": ["./packages/extension-host/*"]
     }
   },
-  "include": ["apps/**/*.ts", "apps/**/*.vue", "packages/**/*.ts", "packages/**/*.vue"]
+  "include": [
+    "apps/**/*.ts",
+    "apps/**/*.vue",
+    "packages/**/*.ts",
+    "packages/**/*.vue",
+    "extensions/**/*.ts",
+    "extensions/**/*.vue"
+  ]
 }

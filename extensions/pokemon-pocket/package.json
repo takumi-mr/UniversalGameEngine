@@ -1,0 +1,15 @@
+{
+  "name": "@engine/ext-pokemon-pocket",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Universal Game Engine の拡張機能: Pokémon TCG Pocket",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "peerDependencies": {
+    "@engine/sdk": "workspace:*"
+  }
+}

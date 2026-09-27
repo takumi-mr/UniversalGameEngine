@@ -118,26 +118,65 @@ export default [
       ],
     },
   },
-  // 6. ルールセット本体はエンジンとの契約を @engine/sdk からだけ受け取る（エンジン実装・レジストリに依存しない）
+  // 6. 拡張機能（extensions/*）は SDK とホストが提供する共有依存だけに依存する（エンジン実装・サーバー・ホストの画面を import しない）。
+  //    ローカルでエンジンが要るとき（クライアント側予測）は、ホストが useGameHost().createLocalEngine で渡す。
+  //    テスト（*.test.ts / *.vitest.ts）はホストの中で動くので、エンジン（@engine/shared）やホストの部品を使ってよい
   {
-    files: ["packages/shared/rules/**/*.ts"],
-    ignores: ["**/__tests__/**", "**/*.test.ts"],
+    files: ["extensions/**/*.{ts,vue}"],
+    ignores: ["**/*.test.ts", "**/*.vitest.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: ["@engine/shared", "@engine/backend", "@engine/extension-host"],
+          patterns: [
+            {
+              // gitignore と同じ解釈で、除外したディレクトリの下は ! で戻せないので、禁止するものを列挙する
+              group: ["@engine/shared/*", "@engine/backend/*", "@engine/extension-host/*", "@/*"],
+              message:
+                "拡張機能は @engine/sdk（と共有依存）だけに依存する。エンジン実装・サーバー・ホストの画面は import しない",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // 7. ホスト（アプリ・エンジン）は特定のゲームに依存しない。ゲームはレジストリ（@engine/extension-host）経由で扱う。
+  //    テストは具体的なゲームを使ってよい
+  {
+    files: ["packages/shared/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/__tests__/**"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              group: [
-                "@engine/shared/UniversalEngine",
-                "@engine/shared/GameRegistry",
-                "@engine/shared/ReplayEngine",
-                "@engine/shared/PredictiveEngine",
-                "@engine/backend/*",
-                "@/*",
-              ],
+              group: ["@engine/ext-*", "@engine/extension-host", "@engine/extension-host/*"],
+              message: "エンジンは特定のゲーム・インストール済みの拡張機能に依存しない",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["apps/**/*.{ts,vue}"],
+    ignores: ["**/*.test.ts", "**/__tests__/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@engine/ext-*"],
               message:
-                "ルールセットはエンジン実装に依存しない。エンジンとの契約は @engine/sdk から import する",
+                "ホストは特定のゲームを import しない。ゲームは @engine/extension-host の gameRegistry から引く",
+            },
+            {
+              group: ["@engine/shared/GameRegistry"],
+              message:
+                "gameRegistry は @engine/extension-host から import する（インストール済みの拡張機能が登録された状態で渡る）",
             },
           ],
         },
