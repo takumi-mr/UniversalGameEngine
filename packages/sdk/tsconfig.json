@@ -1,0 +1,16 @@
+{
+  // 厳しさは ../../tsconfig.base.json に統一。
+  // ルールセットはフロント（ブラウザ）とバックエンド（Bun）の両方で動くので lib に DOM を含める。
+  // パッケージ内の import も `@engine/sdk/*`。実行時は root の node_modules/@engine/sdk（workspace symlink）で
+  // 解決されるので cwd に依存しない。paths はエディタ用の明示。
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": ["bun"],
+    "paths": {
+      "@engine/sdk": ["./index.ts"],
+      "@engine/sdk/*": ["./*"]
+    }
+  },
+  "include": ["."]
+}

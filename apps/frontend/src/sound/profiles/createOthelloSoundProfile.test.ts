@@ -3,7 +3,7 @@ import { OthelloRuleset, type OthelloAction } from "@engine/shared/rules/Othello
 import { withTestRng } from "@engine/shared/testing/withTestRng";
 import othelloSound from "@/games/othello/sound";
 import { countFlipped } from "@/sound/profiles/createOthelloSoundProfile";
-import { normalizeCues, type SoundContext } from "@/sound/types";
+import { normalizeCues, type SoundContext } from "@engine/sdk/ui";
 
 const rules = withTestRng(OthelloRuleset);
 const ctx: SoundContext = { myPlayerId: "black", mode: "live" };

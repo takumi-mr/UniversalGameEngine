@@ -3,7 +3,7 @@
 import { describe, it, expect } from "bun:test";
 import "@engine/shared/GameRegistry"; // サブゲームのリゾルバを登録する
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameAction } from "@engine/sdk";
 import { MetaGameRuleset } from "@engine/shared/rules/MetaGameRuleset";
 import { MahjongMatchRuleset } from "@engine/shared/rules/mahjong/MahjongMatchRuleset";
 

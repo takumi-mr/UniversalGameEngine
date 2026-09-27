@@ -1,5 +1,5 @@
 // packages/shared/network/GenericGameServer.ts
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 /**

@@ -1,4 +1,4 @@
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 
 /**
  * 状態配信（state-update の第 2 引数 / state-patch の追加フィールド）に同梱される付随情報。

@@ -3,7 +3,7 @@ import {
   DaifugoRuleset as RealDaifugoRuleset,
   type DaifugoState,
 } from "@engine/shared/rules/DaifugoRuleset";
-import { createSecret } from "@engine/shared/GameRules";
+import { createSecret } from "@engine/sdk";
 import { assertDeterministic } from "@engine/shared/testing/assertDeterministic";
 import { withTestRng } from "@engine/shared/testing/withTestRng";
 

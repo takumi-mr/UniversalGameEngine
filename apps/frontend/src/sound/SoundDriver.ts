@@ -8,7 +8,7 @@
 // - 音源が無い / デコードできない場合は src ごとに 1 回だけ警告して無音にする（ゲームは止めない）
 //
 // AudioContext が無い環境（jsdom、SSR）では全メソッドが no-op になる。
-import type { BgmDef, SoundAssetDef } from "@/sound/types";
+import type { BgmDef, SoundAssetDef } from "@engine/sdk/ui";
 
 export interface SoundVolumes {
   master: number;

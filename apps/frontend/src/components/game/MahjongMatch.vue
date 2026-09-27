@@ -44,7 +44,7 @@ import {
   type MahjongMatchState,
 } from "@engine/shared/rules/mahjong/MahjongMatchRuleset";
 import type { MahjongAction, MahjongState } from "@engine/shared/rules/mahjong/MahjongRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 import MahjongTable from "@/components/game/MahjongTable.vue";
 import { rewrapForRules } from "@/utils/mahjong";
 

@@ -10,7 +10,7 @@ import {
   type DecathlonAction,
 } from "@engine/shared/rules/DecathlonRuleset";
 import type { TicTacToeAction } from "@engine/shared/rules/TicTacToeRuleset";
-import type { Masked } from "@engine/shared/GameRules";
+import type { Masked } from "@engine/sdk";
 
 type Engine = UniversalEngine<DecathlonState, DecathlonAction>;
 const S = (e: Engine) => e.getState();

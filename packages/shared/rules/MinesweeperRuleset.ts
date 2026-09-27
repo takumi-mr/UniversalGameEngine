@@ -1,8 +1,13 @@
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import type { BaseGameState, BaseGameAction, GameRuleset, Secret } from "@engine/shared/GameRules";
-import { createSecret } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import {
+  requireRng,
+  type BaseGameState,
+  type BaseGameAction,
+  type GameRuleset,
+  type Secret,
+  createSecret,
+  type IGameRNG,
+} from "@engine/sdk";
 
 // --- Types ---
 

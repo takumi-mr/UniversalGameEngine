@@ -4,7 +4,8 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { sessions, repo, createSession, withSession } from "@engine/backend/store/sessionStore";
 import { sweepDeadlines } from "@engine/backend/store/deadlineSweeper";
 import { setIoInstance } from "@engine/backend/network/io";
-import { UniversalEngine, type EngineReplayData } from "@engine/shared/UniversalEngine";
+import { UniversalEngine } from "@engine/shared/UniversalEngine";
+import type { EngineReplayData } from "@engine/sdk";
 import {
   CaveDiveRuleset,
   type CaveDiveAction,

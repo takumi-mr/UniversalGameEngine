@@ -1,5 +1,5 @@
 // packages/shared/ai/IAIPlayer.ts
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 
 /**
  * すべてのAI・探索ソルバーが実装すべき共通インターフェース

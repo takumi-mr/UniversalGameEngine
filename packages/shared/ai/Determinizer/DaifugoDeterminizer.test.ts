@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createSecret } from "@engine/shared/GameRules";
+import { createSecret } from "@engine/sdk";
 import { buildFullDeck, type Card, type DaifugoState } from "@engine/shared/rules/DaifugoRuleset";
 import { DaifugoDeterminizer } from "@engine/shared/ai/Determinizer/DaifugoDeterminizer";
 

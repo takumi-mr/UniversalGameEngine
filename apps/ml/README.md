@@ -220,7 +220,7 @@ for res in children:
 
 ## 別のゲームを学習させるには
 
-1. `packages/shared/ai/TensorAdapter/` に `IAITensorAdapter` を実装し、`TensorAdapter/index.ts` で登録する
+1. `packages/shared/ai/TensorAdapter/` に `IAITensorAdapter`（`@engine/sdk`）を実装し、`TensorAdapter/index.ts` で登録する
 2. `uge_rl/games.py` に `GameSpec`（観測 → NN 入力の整形、行動数）を追加する（未登録ゲームは 1 次元ベクトル + MLP、行動数 = 観測次元で動く）
 3. `python -m uge_rl.train --game <game_type>`（学習したモデルは `uge_rl.serve` でそのまま対局相手になる）
 

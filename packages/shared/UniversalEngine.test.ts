@@ -5,7 +5,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   createSecret,
-} from "@engine/shared/GameRules";
+} from "@engine/sdk";
 
 // Mock types
 interface MockState extends BaseGameState {

@@ -16,7 +16,7 @@ import {
 } from "@engine/shared/rules/WordleRuleset";
 import type { PokemonPocketState } from "@engine/shared/rules/PokemonPocket/PokemonPocketRuleset";
 import { gameRegistry } from "@engine/shared/GameRegistry";
-import type { Masked } from "@engine/shared/GameRules";
+import type { Masked } from "@engine/sdk";
 
 const seeded = { clientSeed: "hidden-info", serverSeed: "hidden-info-server" };
 

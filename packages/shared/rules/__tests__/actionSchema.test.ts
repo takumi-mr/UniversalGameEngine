@@ -6,7 +6,7 @@
 import { describe, it, expect } from "bun:test";
 import { gameRegistry } from "@engine/shared/GameRegistry";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameAction } from "@engine/sdk";
 import { resolveActionSchema } from "@engine/shared/utils/validateClientAction";
 
 /** サーバーが付与する項目を落とす（クライアントから届く形にする）。メタ系の subAction も同様に落とす */

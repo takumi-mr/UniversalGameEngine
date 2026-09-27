@@ -7,7 +7,7 @@ import type {
   SessionRecord,
   GameRecordChunk,
 } from "@engine/shared/stores/repository";
-import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/sdk";
 
 // Redis のキー設計
 //   game:session:{gameId}  セッション本体（SessionRecord の JSON、TTL 24h）

@@ -1,3 +1,6 @@
+// packages/sdk/GameRules.ts
+import type { IGameRNG } from "@engine/sdk/IGameRNG";
+
 // --- 1. エンジンが要求する「ルールの文法（契約）」 ---
 // エンジンが状態を扱うための最低限の約束
 export interface BaseGameState {
@@ -120,8 +123,6 @@ export function createSecret<T>(value: T, visibleTo: string[], maskedValue?: unk
 export function isSecret(obj: unknown): obj is Secret<unknown> {
   return !!(obj && typeof obj === "object" && (obj as Record<string, unknown>).__isSecret === true);
 }
-
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 
 export interface GameRuleset<
   TState extends BaseGameState,

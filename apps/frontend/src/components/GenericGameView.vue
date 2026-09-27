@@ -148,7 +148,7 @@ import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
 import { getGameCatalogEntry, getGameComponent } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 
 // この画面はゲーム種別を問わず動くので、エンジン共通の型で扱う。
 // 具体的な State / Action 型は各盤面コンポーネント側が持つ。

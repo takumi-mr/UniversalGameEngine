@@ -40,7 +40,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import type { MancalaState, MancalaAction } from "@engine/shared/rules/MancalaRuleset";
 import { MancalaRuleset } from "@engine/shared/rules/MancalaRuleset";
 import { MancalaUI } from "@/three/MancalaUI";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: MancalaState;

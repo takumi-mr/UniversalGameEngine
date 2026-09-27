@@ -13,6 +13,8 @@ export default defineConfig(() => {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
+      // @engine/sdk/ui（packages/sdk）と拡張機能が同じ Vue の実体を使うように（リアクティビティが別インスタンスに分かれない）
+      dedupe: ["vue"],
     },
     plugins: [
       vue(), // Electronモードの時だけプラグインを有効化

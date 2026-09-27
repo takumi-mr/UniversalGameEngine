@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { BaseGameState, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { BaseGameState, GameRuleset, IGameRNG } from "@engine/sdk";
 import {
   LogicCircuitEngine,
   type LogicBlockType,

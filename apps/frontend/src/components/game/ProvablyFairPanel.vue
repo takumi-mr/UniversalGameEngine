@@ -49,7 +49,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { BaseGameState, BaseGameAction, GameRecord } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction, GameRecord } from "@engine/sdk";
 import { sha256 } from "@engine/shared/utils/crypto";
 import { API_BASE_URL } from "@/config";
 

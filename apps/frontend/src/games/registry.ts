@@ -1,6 +1,6 @@
 import { defineAsyncComponent, type Component } from "vue";
 import { gameRegistry } from "@engine/shared/GameRegistry";
-import type { GameCategory, GameUIDefinition } from "@/games/types";
+import type { GameCategory, GameUIDefinition } from "@engine/sdk/ui";
 
 // `src/games/<type>/index.ts` を自動収集する。ゲーム追加時にこのファイルを触る必要はない。
 const modules = import.meta.glob<{ default: GameUIDefinition }>("./*/index.ts", { eager: true });

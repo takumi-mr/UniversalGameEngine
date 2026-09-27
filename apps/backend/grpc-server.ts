@@ -18,7 +18,7 @@ import { aiTensorRegistry } from "@engine/shared/ai/AITensorAdapterRegistry";
 // 組み込みテンソルアダプタ（othello 等）を aiTensorRegistry に登録する
 import "@engine/shared/ai/TensorAdapter";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { AnyRuleset } from "@engine/shared/rules/subGameResolver";
 import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { encodeBotTurn } from "@engine/backend/ai/botFactory";

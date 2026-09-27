@@ -332,7 +332,7 @@ import {
   type EquilibriumState,
   type PlayerState,
 } from "@engine/shared/rules/EquilibriumRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 import { revealed } from "@/utils/revealed";
 
 const props = defineProps<{

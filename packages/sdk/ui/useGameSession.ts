@@ -1,11 +1,13 @@
+// packages/sdk/ui/useGameSession.ts
 import { computed, type ComputedRef } from "vue";
-import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
+import type { GameBoardProps } from "@engine/sdk/ui/GameUI";
 
-/** 盤面コンポーネントが GenericGameView / GenericReplayView から受け取る共通 props */
-export interface GameSessionProps<S extends BaseGameState> {
-  state: S;
-  myPlayerId?: string;
-}
+/** useGameSession が読む props（GameBoardProps のうち state と myPlayerId） */
+export type GameSessionProps<S extends BaseGameState> = Pick<
+  GameBoardProps<S>,
+  "state" | "myPlayerId"
+>;
 
 /**
  * playerId は send が付与するので、呼び出し側は省略できる。

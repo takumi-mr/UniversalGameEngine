@@ -72,7 +72,7 @@ bun run build:electron # Electron デスクトップアプリのパッケージ�
 ルールセット・エンジンには一切手を入れず、フロント側だけで「サーバーが適用したアクション + 状態差分 → 効果音」を解決します。
 
 ```
-src/games/<type>/sound.ts   defineSoundProfile({ se, bgm, onAction, onStateChange, bgmFor })
+src/games/<type>/sound.ts   defineSoundProfile({ se, bgm, onAction, onStateChange, bgmFor })（型と定義は @engine/sdk/ui）
         │ defineGameUI({ sound: () => import("@/games/<type>/sound") })
         ▼
 src/sound/useGameSound.ts   画面のライフサイクルでプロファイルをロード、状態更新ごとに評価、BGM 切替

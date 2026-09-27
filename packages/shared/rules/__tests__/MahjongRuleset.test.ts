@@ -10,7 +10,7 @@ import {
 import { withTestRng } from "@engine/shared/testing/withTestRng";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { MahjongHandEvaluator } from "@engine/shared/rules/mahjong/MahjongHandEvaluator";
-import { createSecret } from "@engine/shared/GameRules";
+import { createSecret } from "@engine/sdk";
 
 // ルールセットを直接呼ぶテストなので、固定シードの RNG を補う
 const MahjongRuleset = withTestRng(RealMahjongRuleset);

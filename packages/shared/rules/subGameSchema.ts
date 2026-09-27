@@ -4,7 +4,7 @@
 // サブゲームのルールセット（の actionSchema）へ委譲するための部品。サブゲームは状態（subGames）で決まるので、
 // メタ系の actionSchema は `(state) => schema` の形で書き、その中でこれを使う。
 import { z } from "zod";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import { resolveSubGame } from "@engine/shared/rules/subGameResolver";
 import { validateClientAction } from "@engine/shared/utils/validateClientAction";
 

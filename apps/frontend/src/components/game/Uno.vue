@@ -89,7 +89,7 @@
 import { ref, computed, defineComponent, h } from "vue";
 import { UnoRuleset } from "@engine/shared/rules/UnoRuleset";
 import type { UnoState, UnoAction } from "@engine/shared/rules/UnoRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 import { revealed } from "@/utils/revealed";
 
 const props = defineProps<{

@@ -55,6 +55,95 @@ export default [
       "no-undef": "off",
     },
   },
+  // 5. SDK（@engine/sdk）は拡張機能としてのゲームが依存する契約なので、エンジン実装・サーバー・クライアントに依存しない。
+  //    コア（ui/ と templates/ 以外）はバックエンドでも動くよう Vue にも依存しない
+  {
+    files: ["packages/sdk/**/*.ts"],
+    ignores: ["packages/sdk/ui/**", "packages/sdk/templates/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@engine/*",
+                "!@engine/sdk",
+                "!@engine/sdk/*",
+                "@/*",
+                ".*",
+                "vue",
+                "@engine/sdk/ui*",
+              ],
+              message:
+                "@engine/sdk のコアは他のワークスペース・Vue・@engine/sdk/ui に依存しない（SDK 内は @engine/sdk/* で import する）",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // 5b. SDK の UI 層（@engine/sdk/ui）は Vue だけを追加で使える
+  {
+    files: ["packages/sdk/ui/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@engine/*", "!@engine/sdk", "!@engine/sdk/*", "@/*", ".*"],
+              message: "@engine/sdk/ui は @engine/sdk と Vue 以外に依存しない",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // 5c. 拡張機能の雛形は SDK だけに依存する（独立したパッケージになる想定なので、自分のファイルは相対 import）
+  {
+    files: ["packages/sdk/templates/**/*.{ts,vue}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@engine/*", "!@engine/sdk", "!@engine/sdk/*", "@/*"],
+              message:
+                "拡張機能は @engine/sdk だけに依存する（エンジン実装・ホストの UI を import しない）",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // 6. ルールセット本体はエンジンとの契約を @engine/sdk からだけ受け取る（エンジン実装・レジストリに依存しない）
+  {
+    files: ["packages/shared/rules/**/*.ts"],
+    ignores: ["**/__tests__/**", "**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@engine/shared/UniversalEngine",
+                "@engine/shared/GameRegistry",
+                "@engine/shared/ReplayEngine",
+                "@engine/shared/PredictiveEngine",
+                "@engine/backend/*",
+                "@/*",
+              ],
+              message:
+                "ルールセットはエンジン実装に依存しない。エンジンとの契約は @engine/sdk から import する",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Prettierと衝突するESLintのルールを無効化
   eslintConfigPrettier,
 ];

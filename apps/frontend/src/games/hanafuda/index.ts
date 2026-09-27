@@ -1,4 +1,4 @@
-import { defineGameUI } from "@/games/types";
+import { defineGameUI } from "@engine/sdk/ui";
 
 export default defineGameUI({
   type: "hanafuda",

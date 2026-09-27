@@ -1,7 +1,7 @@
 // packages/shared/ai/LLMPlayer.test.ts
 import { describe, it, expect } from "bun:test";
 import { LLMPlayer, type LLMService } from "@engine/shared/ai/AIPlayer/LLMPLayer";
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 
 describe("LLMPlayer", () => {
   const dummyState: BaseGameState = {

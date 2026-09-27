@@ -14,10 +14,12 @@
     "paths": {
       "@/*": ["./apps/frontend/src/*"],
       "@engine/backend/*": ["./apps/backend/*"],
+      "@engine/sdk": ["./packages/sdk/index.ts"],
+      "@engine/sdk/*": ["./packages/sdk/*"],
       "@engine/shared/*": ["./packages/shared/*"],
       "@engine/input-prediction": ["./packages/input-prediction/index.ts"],
       "@engine/input-prediction/*": ["./packages/input-prediction/*"]
     }
   },
-  "include": ["apps/**/*.ts", "apps/**/*.vue", "packages/**/*.ts"]
+  "include": ["apps/**/*.ts", "apps/**/*.vue", "packages/**/*.ts", "packages/**/*.vue"]
 }

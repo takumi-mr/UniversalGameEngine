@@ -39,7 +39,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import type { OthelloState, OthelloAction } from "@engine/shared/rules/OthelloRuleset";
 import { OthelloRuleset } from "@engine/shared/rules/OthelloRuleset";
 import { OthelloUI } from "@/three/OthelloUI";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: OthelloState;

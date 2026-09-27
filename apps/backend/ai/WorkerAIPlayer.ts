@@ -5,7 +5,7 @@
 // これにより AI 思考中にメインスレッドのイベントループがブロックされなくなる。
 import { Worker } from "worker_threads";
 import path from "path";
-import type { BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
+import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 import type { IAIPlayer, AIDiagnosticValue } from "@engine/shared/ai/IAIPlayer";
 import type { WorkerRequest, WorkerResponse } from "@engine/backend/ai/ai-worker";
 

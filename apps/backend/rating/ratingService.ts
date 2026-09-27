@@ -1,5 +1,5 @@
 // apps/backend/rating/ratingService.ts
-import type { BaseGameState, GameResult } from "@engine/shared/GameRules";
+import type { BaseGameState, GameResult } from "@engine/sdk";
 import { userRepo } from "@engine/backend/auth/userStore";
 import type { UserRecord } from "@engine/backend/auth/types";
 import { ratingStrategyRegistry } from "@engine/backend/rating/strategies/registry";

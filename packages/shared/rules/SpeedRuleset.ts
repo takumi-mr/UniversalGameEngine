@@ -1,8 +1,13 @@
 import { z } from "zod";
-import { requireRng } from "@engine/shared/utils/requireRng";
-import { createSecret, type Secret } from "@engine/shared/GameRules";
-import type { BaseGameState, BaseGameAction, GameRuleset } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import {
+  requireRng,
+  createSecret,
+  type Secret,
+  type BaseGameState,
+  type BaseGameAction,
+  type GameRuleset,
+  type IGameRNG,
+} from "@engine/sdk";
 
 export type Card = string; // e.g., 'AS', '2H', 'TD', 'KC'
 

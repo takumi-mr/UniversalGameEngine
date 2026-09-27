@@ -63,12 +63,7 @@ import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
 import { gameRegistry } from "@engine/shared/GameRegistry";
-import type {
-  GameRecord,
-  GameRuleset,
-  BaseGameState,
-  BaseGameAction,
-} from "@engine/shared/GameRules";
+import type { GameRecord, GameRuleset, BaseGameState, BaseGameAction } from "@engine/sdk";
 
 const props = defineProps<{
   gameType: string;

@@ -1,7 +1,7 @@
 // apps/backend/ai/botFactory.ts
 import type { BotSpec } from "@engine/shared/stores/repository";
 import type { IAIPlayer } from "@engine/shared/ai/IAIPlayer";
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { RandomPlayer } from "@engine/shared/ai/AIPlayer/RandomPlayer";

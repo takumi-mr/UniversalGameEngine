@@ -67,7 +67,7 @@ mock.module("mongodb", () => ({
 
 // ※モックの設定が終わった後にテスト対象をインポートします
 import { HybridGameRepository } from "@engine/backend/infra/HybridGameRepository";
-import type { BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameState } from "@engine/sdk";
 
 // --- 2. テストの記述 ---
 

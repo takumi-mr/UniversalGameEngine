@@ -48,8 +48,7 @@
 <script setup lang="ts">
 import { ChessRuleset } from "@engine/shared/rules/ChessRuleset";
 import type { ChessState, ChessAction } from "@engine/shared/rules/ChessRuleset";
-import { useGameSession } from "@/composables/useGameSession";
-import { useSelectAndMove } from "@/composables/useSelectAndMove";
+import { useGameSession, useSelectAndMove } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: ChessState;

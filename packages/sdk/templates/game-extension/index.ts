@@ -1,0 +1,24 @@
+// 拡張機能のエントリ。ルール（GameDefinition）と画面（ui）を 1 つにまとめて default export する。
+// バックエンドはルールだけを使い、ui の component / sound は遅延ロードなので Vue を実行しない。
+import { defineGameExtension } from "@engine/sdk/ui/GameUI";
+import { NimRuleset } from "./rules";
+import { NimTensorAdapter } from "./tensorAdapter";
+
+export default defineGameExtension({
+  // 小文字スネークケース。部屋・リプレイ・AI アダプタのキーになる
+  type: "nim_template",
+  name: "Nim",
+  ruleset: NimRuleset,
+  minPlayers: 2,
+  maxPlayers: 2,
+  description: "山から交互に石を取り、最後の 1 個を取った人が勝ち。",
+  emoji: "🪨",
+  rules: "自分の番に 1〜3 個の石を取ります。最後の石を取った人の勝ちです。",
+  // 強化学習・外部ボットの対象にしないなら省略する
+  tensorAdapter: NimTensorAdapter,
+  ui: {
+    category: "Puzzles",
+    component: () => import("./Board.vue"),
+    sound: () => import("./sound"),
+  },
+});

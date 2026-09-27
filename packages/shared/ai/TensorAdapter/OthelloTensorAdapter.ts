@@ -1,5 +1,5 @@
 // packages/shared/ai/TensorAdapter/OthelloTensorAdapter.ts
-import type { IAITensorAdapter } from "@engine/shared/ai/IAITensorAdapter";
+import type { IAITensorAdapter } from "@engine/sdk";
 import { OthelloRuleset } from "@engine/shared/rules/OthelloRuleset";
 import type { OthelloState, OthelloAction, PlayerColor } from "@engine/shared/rules/OthelloRuleset";
 

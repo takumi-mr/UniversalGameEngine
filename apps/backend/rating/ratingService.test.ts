@@ -5,7 +5,7 @@ import { InMemoryUserRepository } from "@engine/backend/auth/InMemoryUserReposit
 import { processSessionRatings } from "./ratingService";
 import { ratingStrategyRegistry } from "./strategies/registry";
 import { GlickoRatingStrategy } from "./strategies/GlickoRatingStrategy";
-import type { BaseGameState, GameResult } from "@engine/shared/GameRules";
+import type { BaseGameState, GameResult } from "@engine/sdk";
 
 describe("ratingService", () => {
   const inMemory = userRepo as InMemoryUserRepository;

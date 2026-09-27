@@ -7,7 +7,7 @@ import { mount, flushPromises } from "@vue/test-utils";
 import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
 import i18n from "@/i18n";
 import { sha256 } from "@engine/shared/utils/crypto";
-import type { BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameState } from "@engine/sdk";
 
 function mountPanel(state: BaseGameState) {
   return mount(ProvablyFairPanel, {

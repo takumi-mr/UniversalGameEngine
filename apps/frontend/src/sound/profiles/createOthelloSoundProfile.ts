@@ -2,8 +2,8 @@
 //
 // オセロ（2D / 3D）共通のサウンド定義。どちらの状態も scores（色 → 枚数）と currentTurn を持つので、
 // 着手アクションの後に「枚数がどう変わったか」で置く音・裏返す音・パスを決める。
-import type { BaseGameAction, BaseGameState } from "@engine/shared/GameRules";
-import type { GameSoundProfile, SoundCue } from "@/sound/types";
+import type { BaseGameAction, BaseGameState } from "@engine/sdk";
+import type { GameSoundProfile, SoundCue } from "@engine/sdk/ui";
 
 /** OthelloState / Othello3D の GameState に共通する、音の判定に必要な部分 */
 export interface OthelloLikeState extends BaseGameState {

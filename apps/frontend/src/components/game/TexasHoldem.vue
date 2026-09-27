@@ -147,7 +147,7 @@
 import { ref, computed, defineComponent, h, watch } from "vue";
 import { TexasHoldemRuleset } from "@engine/shared/rules/TexasHoldemRuleset";
 import type { TexasHoldemState, TexasHoldemAction } from "@engine/shared/rules/TexasHoldemRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: TexasHoldemState;

@@ -8,7 +8,9 @@
     "lib": ["ESNext", "DOM"],
     "types": ["bun"],
     "paths": {
-      "@engine/shared/*": ["./*"]
+      "@engine/shared/*": ["./*"],
+      "@engine/sdk": ["../sdk/index.ts"],
+      "@engine/sdk/*": ["../sdk/*"]
     }
   },
   "include": ["."]

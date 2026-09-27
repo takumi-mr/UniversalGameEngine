@@ -78,12 +78,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from "vue";
-import type {
-  GameRecord,
-  GameRuleset,
-  BaseGameState,
-  BaseGameAction,
-} from "@engine/shared/GameRules";
+import type { GameRecord, GameRuleset, BaseGameState, BaseGameAction } from "@engine/sdk";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { deepFreeze } from "@engine/shared/utils/freeze";
 import type { ReplayStepEvent } from "@/components/replayEvents";

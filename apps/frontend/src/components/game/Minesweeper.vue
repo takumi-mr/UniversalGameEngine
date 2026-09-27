@@ -61,7 +61,7 @@
 import { computed } from "vue";
 import { MinesweeperRuleset } from "@engine/shared/rules/MinesweeperRuleset";
 import type { MinesweeperState, MinesweeperAction } from "@engine/shared/rules/MinesweeperRuleset";
-import { useGameSession } from "@/composables/useGameSession";
+import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: MinesweeperState;

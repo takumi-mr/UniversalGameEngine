@@ -10,7 +10,8 @@ import type {
   BaseGameAction,
   BaseGameState,
   GameRuleset,
-} from "@engine/shared/GameRules";
+  ClientActionResult,
+} from "@engine/sdk";
 
 /** アクション 1 件の JSON サイズ上限（バイト） */
 export const CLIENT_ACTION_MAX_BYTES = 16 * 1024;
@@ -23,19 +24,6 @@ export const CLIENT_ACTION_TYPE_MAX_LENGTH = 64;
 const SERVER_ASSIGNED_KEYS: ReadonlySet<string> = new Set(["playerId", "timestamp"]);
 /** プロトタイプ汚染に使われるキー。値に関わらず拒否する */
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
-
-export type ClientActionRejection =
-  | "NOT_OBJECT"
-  | "INVALID_TYPE"
-  | "FORBIDDEN_KEY"
-  | "INVALID_VALUE"
-  | "TOO_DEEP"
-  | "TOO_LARGE"
-  | "SCHEMA";
-
-export type ClientActionResult<TAction extends BaseGameAction> =
-  | { ok: true; action: TAction }
-  | { ok: false; reason: ClientActionRejection; message: string };
 
 type StructuralRejection = "FORBIDDEN_KEY" | "INVALID_VALUE" | "TOO_DEEP";
 

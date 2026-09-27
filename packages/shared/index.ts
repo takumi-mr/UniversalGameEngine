@@ -1,5 +1,5 @@
 // packages/shared/index.ts
-export * from "@engine/shared/GameRules";
+export * from "@engine/sdk";
 export * from "@engine/shared/UniversalEngine";
 export * from "@engine/shared/PredictiveEngine";
 export * from "@engine/shared/GameRegistry";

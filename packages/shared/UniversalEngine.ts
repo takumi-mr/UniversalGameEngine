@@ -1,23 +1,24 @@
 import { deepFreeze } from "@engine/shared/utils/freeze";
-import { isSecret } from "@engine/shared/GameRules";
-import type {
-  BaseGameState,
-  BaseGameAction,
-  BuiltinAction,
-  GameRuleset,
-  GameRecord,
-  GameResult,
-} from "@engine/shared/GameRules";
+import {
+  isSecret,
+  type BaseGameState,
+  type BaseGameAction,
+  type BuiltinAction,
+  type GameRuleset,
+  type GameRecord,
+  type GameResult,
+  type IGameRNG,
+  type IGameEngine,
+  type DispatchOptions,
+  type EngineReplayData,
+  type ClientActionResult,
+} from "@engine/sdk";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { sha256, generateRandomSeed } from "@engine/shared/utils/crypto";
 import { combineClientSeed } from "@engine/shared/utils/combineClientSeed";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
 import { calculateStateHash } from "@engine/shared/utils/hash";
 import { type CloneStrategy, StructuredCloneStrategy } from "@engine/shared/utils/CloneStrategy";
-import {
-  validateClientAction,
-  type ClientActionResult,
-} from "@engine/shared/utils/validateClientAction";
+import { validateClientAction } from "@engine/shared/utils/validateClientAction";
 
 /** エンジンが状態に追加する内部フィールド（サーバーシード）。テストで参照する場合はこの型にキャストする */
 export interface InternalGameState extends BaseGameState {
@@ -48,35 +49,12 @@ export const ENGINE_RESERVED_OPTION_KEYS = [
   "maxHistorySize",
 ] as const;
 
-export interface DispatchOptions {
-  /**
-   * 組み込みアクション（JOIN の着席・START のフォールバック・TIMEOUT・LEAVE）を有効にするか。既定 true。
-   * クライアントから届いたアクションは false で dispatch し、ルールセットの isValidAction が
-   * 受け付けるものだけを適用する（着席していない相手を勝手に開始させる・途中参加する等を防ぐ）。
-   * サーバー内部の着席・自動開始・締切処理だけが true で呼ぶ。
-   */
-  builtin?: boolean;
-}
-
-/**
- * リプレイ（GameRecord）を組み立てるためにエンジンが内部に持つ情報。
- * state と一緒に永続化しておけば、別インスタンスで loadState したエンジンでも
- * 完全な GameRecord を出力できる。
- */
-export interface EngineReplayData<TState extends BaseGameState, TAction extends BaseGameAction> {
-  initialState: TState;
-  history: TAction[];
-  stateHashes: string[];
-  snapshotState?: TState;
-  snapshotVersion: number;
-}
-
 // --- 2. 汎用エンジン本体 ---
 export class UniversalEngine<
   TState extends BaseGameState,
   TAction extends BaseGameAction,
   TOptions = Record<string, unknown> & UniversalEngineOptions,
-> {
+> implements IGameEngine<TState, TAction> {
   private state: TState & InternalGameState;
   private rules: GameRuleset<TState, TAction, TOptions>;
   public history: TAction[] = [];

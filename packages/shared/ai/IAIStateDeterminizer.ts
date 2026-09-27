@@ -1,4 +1,4 @@
-import type { BaseGameState } from "@engine/shared/GameRules";
+import type { BaseGameState } from "@engine/sdk";
 
 /**
  * 不完全情報ゲームにおける「情報集合（Information Set）」から、

@@ -1,7 +1,6 @@
 // packages/shared/rules/Othello3DRuleset.ts
 import { z } from "zod";
-import type { GameRuleset, BaseGameState, BaseGameAction } from "@engine/shared/GameRules";
-import type { IGameRNG } from "@engine/shared/utils/IGameRNG";
+import type { GameRuleset, BaseGameState, BaseGameAction, IGameRNG } from "@engine/sdk";
 
 export type PlayerColor = 1 | -1; // 1: 黒, -1: 白
 

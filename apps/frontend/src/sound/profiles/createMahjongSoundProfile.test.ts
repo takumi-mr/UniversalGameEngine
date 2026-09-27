@@ -4,7 +4,7 @@ import type { MahjongMatchState } from "@engine/shared/rules/mahjong/MahjongMatc
 import mahjongSound from "@/games/mahjong/sound";
 import mahjongMatchSound from "@/games/mahjong_match/sound";
 import { mahjongActionCues } from "@/sound/profiles/createMahjongSoundProfile";
-import { normalizeCues, type SoundContext } from "@/sound/types";
+import { normalizeCues, type SoundContext } from "@engine/sdk/ui";
 
 const ctx: SoundContext = { myPlayerId: "p1", mode: "live" };
 const keysOf = (cues: ReturnType<typeof mahjongActionCues>) =>
