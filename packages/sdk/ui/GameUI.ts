@@ -30,6 +30,13 @@ export interface GameBoardEmits<A extends BaseGameAction> {
   (e: "action", action: A): void;
 }
 
+/**
+ * ゲーム選択画面などに出す画像。URL（`https://...`・ホストの `public/` からの `/images/...`・data URI）か、
+ * 画像ファイルの遅延ロード（`() => import("./assets/icon.png")`。default export が URL）。
+ * 遅延ロードならバンドルでは data URI のチャンクになり、使う画面で初めて読む（バックエンドは読まない）
+ */
+export type GameImage = string | (() => Promise<{ default: string }>);
+
 /** 盤面の遅延ロード。モジュールの default export が GameBoard */
 export type GameBoardLoader = () => Promise<{ default: AnyGameBoard }>;
 
@@ -65,6 +72,16 @@ export interface GameUIDefinition {
   /** GameDefinition の type と一致させる */
   type: string;
   category: GameCategory;
+  /**
+   * アイコン画像 (オプショナル)。ゲーム選択画面・部屋一覧などで GameDefinition.emoji の代わりに出す。
+   * 正方形・透過 PNG / SVG を推奨。読み込めなければ emoji を出す
+   */
+  icon?: GameImage;
+  /**
+   * 背景画像 (オプショナル)。ゲーム選択画面のカード（サムネイル）の背景に敷く。
+   * 横長（16:9 程度）を推奨。上に名前・説明を重ねるので、ホストが暗いグラデーションをかける
+   */
+  background?: GameImage;
   /**
    * 対局画面・リプレイ画面で使う盤面（遅延ロード。default export が GameBoard）。
    * Vue のコンポーネントなら `vueBoard(() => import("./ui/MyBoard.vue"))`、

@@ -4,7 +4,7 @@
     <v-app-bar flat border="none" color="surface">
       <v-btn icon="mdi-arrow-left" variant="text" @click="back" />
       <v-app-bar-title class="font-weight-bold">
-        {{ gameEmoji }} {{ translatedGameName }}
+        <GameIcon :type="gameType" /> {{ translatedGameName }}
         <template v-if="!mobile">{{ $t("common.rooms") }}</template>
       </v-app-bar-title>
 
@@ -382,6 +382,7 @@ import GameHelpDialog from "@/components/game/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import GameIcon from "@/components/GameIcon.vue";
 import { useAuthStore } from "@/store/auth";
 import { useRoomStore } from "@/store/room";
 import { botSlotValue, isBotSlot, useBotStore } from "@/store/bots";

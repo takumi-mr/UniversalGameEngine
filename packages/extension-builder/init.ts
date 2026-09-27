@@ -9,7 +9,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.0";
+export const BUILDER_VERSION = "0.1.1";
 
 /** 作ったプロジェクトが使う依存の範囲（ホストが提供するものはホストに合わせる） */
 export const PROJECT_DEPENDENCY_RANGES = {
@@ -20,7 +20,19 @@ export const PROJECT_DEPENDENCY_RANGES = {
 } as const;
 
 /** 雛形のうち、作るプロジェクトに入れるファイル（テストは bun:test 前提なので入れない。README は作り直す） */
-export const TEMPLATE_FILES = ["index.ts", "rules.ts", "Board.vue", "sound.ts", "tensorAdapter.ts"];
+export const TEMPLATE_FILES = [
+  "index.ts",
+  "rules.ts",
+  "Board.vue",
+  "sound.ts",
+  "tensorAdapter.ts",
+  "icon.svg",
+];
+
+/** 画像の import（ui.icon / ui.background の `() => import("./icon.png")`）の型。ビルド（Vite）では URL になる */
+export const ASSET_MODULE_DECLARATIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"]
+  .map((ext) => `declare module "*.${ext}" {\n  const src: string;\n  export default src;\n}\n`)
+  .join("\n");
 
 /** 雛形のゲームの type */
 const TEMPLATE_TYPE = "nim_template";
@@ -162,6 +174,7 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     null,
     2,
   )}\n`;
+  files["src/assets.d.ts"] = ASSET_MODULE_DECLARATIONS;
   files[".npmrc"] =
     "@takumi-mr:registry=https://npm.pkg.github.com\n" +
     "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}\n";

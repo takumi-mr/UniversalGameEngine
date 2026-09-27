@@ -123,6 +123,15 @@ describe("buildExtension（SDK の雛形）", () => {
       expect(code).not.toContain("nim-board");
     }
   });
+
+  it("画像の遅延ロード（ui.icon）はバンドルの中で data URI になる（ホストの静的ファイルに頼らない）", async () => {
+    const { extensions } = await loadBuilt(outDir, "browser");
+    const icon = (extensions[0] as AnyGameExtension).ui?.icon;
+    if (typeof icon !== "function") throw new Error("ui.icon should be a lazy loader");
+    expect((await icon()).default).toStartWith("data:image/svg+xml");
+    // エントリには埋め込まない（ゲーム一覧を読むだけで全ゲームの画像を読まないように）
+    expect(await readFile(join(outDir, "index.js"), "utf8")).not.toContain("data:image/svg+xml");
+  });
 });
 
 describe("buildExtension（Node の組み込みを使う拡張機能）", () => {

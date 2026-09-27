@@ -4,7 +4,7 @@
     <v-app-bar flat border="none" color="surface" density="compact">
       <v-btn icon="mdi-chevron-left" variant="text" @click="back" />
       <v-app-bar-title class="text-subtitle-1 font-weight-bold">
-        {{ gameInfo?.emoji }} {{ $t(`games.${gameType}.name`) }} — Room:
+        <GameIcon :type="gameType" /> {{ $t(`games.${gameType}.name`) }} — Room:
         {{ roomId }}
       </v-app-bar-title>
       <v-spacer />
@@ -75,6 +75,7 @@ import GameHelpDialog from "@/components/game/GameHelpDialog.vue";
 import GameHelpTabs from "@/components/game/GameHelpTabs.vue";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import SoundMenu from "@/components/SoundMenu.vue";
+import GameIcon from "@/components/GameIcon.vue";
 import { getGameCatalogEntry } from "@/games/registry";
 
 import { useAuthStore } from "@/store/auth";

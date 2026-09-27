@@ -27,6 +27,9 @@ extensions/<name>/
 - **ビルド済みのバンドルとして配る**: `bun run ext:build extensions/<name>` でホストが実行時に読み込めるバンドルになる
   （[packages/extension-builder/README.md](../packages/extension-builder/README.md)）。バックエンドも読み込むので、**エントリ（index.ts）のトップレベルで Vue・three を import しない**
   （盤面は `vueBoard(() => import(...))` の中へ）。SDK は公開エントリ（`@engine/sdk`・`@engine/sdk/ui`・`@engine/sdk/ui/GameUI` など）だけから import する。
+- **画像（任意）**: `ui.icon`（アイコン。ゲーム選択画面・部屋一覧などで `emoji` の代わりに出る）と `ui.background`（ゲーム選択画面のカードの背景）。
+  `() => import("./assets/icon.png")` の遅延ロードで書く（バンドルでは data URI のチャンクになり、画面を出すときに読む。バックエンドは読まない）か、URL の文字列。
+  指定しなければ・読み込めなければ `emoji` を出す。アイコンは正方形、背景は横長（16:9 程度）がよい。
 - **新しく作るとき**は [packages/sdk/templates/game-extension/](../packages/sdk/templates/game-extension/README.md) の雛形をコピーする。
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
 - **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・契約（version / 文言 / 作成時オプション）を検証する。

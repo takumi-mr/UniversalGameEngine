@@ -98,7 +98,7 @@
               <v-card class="active-game-card rounded-xl pa-4" variant="outlined">
                 <div class="d-flex align-center mb-3">
                   <div class="text-h4 mr-3">
-                    {{ getGameEmoji(room.type) }}
+                    <GameIcon :type="room.type" />
                   </div>
                   <div>
                     <div class="text-subtitle-1 font-weight-bold">
@@ -150,20 +150,26 @@
               <v-card
                 v-bind="props"
                 :elevation="isHovering ? 12 : 2"
-                :class="{ 'on-hover': isHovering }"
+                :class="{ 'on-hover': isHovering, 'has-background': !!game.background }"
                 class="rounded-xl overflow-hidden game-card h-100"
                 @click="onGameSelected(game.type)"
               >
-                <div class="pa-3 pa-sm-6 d-flex flex-column align-center text-center fill-height">
+                <GameCardBackground v-if="game.background" :image="game.background" />
+                <div
+                  class="pa-3 pa-sm-6 d-flex flex-column align-center text-center fill-height game-card-body"
+                >
                   <div class="text-h3 text-sm-h1 mb-2 mb-sm-4">
-                    {{ game.emoji }}
+                    <GameIcon :type="game.type" />
                   </div>
                   <v-card-title
                     class="text-subtitle-1 text-sm-h5 font-weight-bold pa-0 mb-1 mb-sm-2 game-title"
                   >
                     {{ $t("games." + game.type + ".name") }}
                   </v-card-title>
-                  <v-card-text class="text-body-2 text-medium-emphasis pa-0 game-desc">
+                  <v-card-text
+                    :class="game.background ? 'game-desc-on-image' : 'text-medium-emphasis'"
+                    class="text-body-2 pa-0 game-desc"
+                  >
                     {{ $t("games." + game.type + ".description") }}
                   </v-card-text>
                 </div>
@@ -179,11 +185,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { getGameCatalog, getGameCatalogEntry } from "@/games/registry";
+import { getGameCatalog } from "@/games/registry";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import GameIcon from "@/components/GameIcon.vue";
+import GameCardBackground from "@/components/GameCardBackground.vue";
 
 import { useAuthStore } from "@/store/auth";
 import { API_BASE_URL } from "@/config";
@@ -235,11 +243,6 @@ onMounted(() => {
   // 別のタブ・別の管理者がインストール・無効化した拡張機能に追いつく
   void refreshRemoteExtensions();
 });
-
-const getGameEmoji = (type: string) => {
-  const game = getGameCatalogEntry(type.toLowerCase());
-  return game?.emoji || "🎮";
-};
 
 const onGameSelected = (type: string, roomId?: string) => {
   if (roomId) {
@@ -296,6 +299,26 @@ const logout = () => {
   transform: translateY(-8px);
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(var(--v-theme-primary), 0.5);
+}
+
+/* 背景画像のあるカード: 画像の上に文字を重ねる（画像が読めないときも読めるよう暗い地にする） */
+.game-card.has-background {
+  position: relative;
+  background: #1f2430;
+  color: #fff;
+}
+
+.game-card.has-background.on-hover :deep(.game-card-bg img) {
+  transform: scale(1.05);
+}
+
+.game-card-body {
+  position: relative;
+  z-index: 1;
+}
+
+.game-desc-on-image {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .game-title {
