@@ -1,0 +1,31 @@
+{
+  // 公開用のビルド（bun run --cwd packages/sdk build → dist/）。型検査・エディタ用の tsconfig.json とは別。
+  // 厳しさは base を引き継ぎ、出力のための項目だけを上書きする。
+  // パッケージ内の import（@engine/sdk/...）は paths で解決し、出力後に scripts/build.ts が相対パスに書き換える
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "target": "ES2022",
+    "outDir": "./dist",
+    "rootDir": ".",
+    "lib": ["ESNext", "DOM"],
+    "types": [],
+    "paths": {
+      "@engine/sdk": ["./index.ts"],
+      "@engine/sdk/*": ["./*"]
+    }
+  },
+  "include": ["./**/*.ts"],
+  "exclude": [
+    "./dist",
+    "./node_modules",
+    "./scripts",
+    "./templates",
+    "./**/*.test.ts",
+    "./**/__tests__/**"
+  ]
+}

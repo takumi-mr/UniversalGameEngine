@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Universal Game Engine のゲーム拡張 SDK: ルールセット（GameRuleset）とエンジンの契約（実行時依存なし）、ゲーム画面の契約（@engine/sdk/ui、Vue / Three.js は optional peer）",
+  "license": "MIT",
   "type": "module",
   "main": "index.ts",
   "types": "index.ts",
@@ -12,10 +13,14 @@
     "./prediction": "./prediction/index.ts",
     "./*": "./*.ts"
   },
+  "scripts": {
+    "build": "bun scripts/build.ts"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/three": "^0.183.1",
     "three": "^0.183.2",
+    "typescript": "~5.9.3",
     "vue": "^3.5.30",
     "zod": "^4.6.5"
   },

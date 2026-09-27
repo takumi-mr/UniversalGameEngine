@@ -16,3 +16,7 @@ k8s/**/secret.yaml
 installed-extensions/
 # 拡張機能のビルド出力
 extensions/*/dist/
+
+# SDK の公開用のビルド（bun run sdk:build）
+packages/sdk/dist/
+packages/sdk/.build-test/

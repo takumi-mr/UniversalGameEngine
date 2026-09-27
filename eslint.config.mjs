@@ -16,6 +16,9 @@ export default [
       "**/.venv/**",
       // ビルド済みの拡張機能（bun run ext:build の出力）
       "installed-extensions/**",
+      // SDK の公開用のビルドの出力（bun run sdk:build とそのテスト）
+      "packages/sdk/dist/**",
+      "packages/sdk/.build-test/**",
     ],
   },
 
