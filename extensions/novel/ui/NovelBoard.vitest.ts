@@ -117,4 +117,27 @@ describe("NovelBoard.vue", () => {
     await wrapper.find(".restart-btn").trigger("click");
     expect(wrapper.emitted("action")).toEqual([[{ type: "RESTART", playerId: me }]]);
   });
+
+  it("言語トグルボタンをクリックすると SET_LOCALE アクションが emit される", async () => {
+    const state = NovelRuleset.getInitialState({ players: { "1": me } });
+    const wrapper = mountAs(state);
+
+    const langBtn = wrapper.find(".lang-btn");
+    expect(langBtn.exists()).toBe(true);
+    expect(langBtn.text()).toContain("EN");
+
+    await langBtn.trigger("click");
+    expect(wrapper.emitted("action")).toEqual([
+      [{ type: "SET_LOCALE", locale: "en", playerId: me }],
+    ]);
+  });
+
+  it("locale が en の場合、話者や章名が英語で描画される", () => {
+    const state = NovelRuleset.getInitialState({ players: { "1": me }, initialLocale: "en" });
+    const wrapper = mountAs(state);
+
+    expect(wrapper.find(".speaker-name").text()).toBe("Reina Kamishiro");
+    expect(wrapper.find(".chapter-badge").text()).toContain("Chapter 1");
+    expect(wrapper.find(".lang-btn").text()).toContain("JA");
+  });
 });

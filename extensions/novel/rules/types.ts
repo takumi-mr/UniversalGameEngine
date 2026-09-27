@@ -35,6 +35,15 @@ export type BgmTrackType =
   | "melancholy_piano"
   | "digital_singularity";
 
+export type SupportedLocale = "ja" | "en";
+export type LocalizedString = string | { ja: string; en: string };
+
+export function resolveLocaleText(val?: LocalizedString, locale: SupportedLocale = "ja"): string {
+  if (!val) return "";
+  if (typeof val === "string") return val;
+  return val[locale] || val.ja || val.en || "";
+}
+
 export interface WaveformMinigameState {
   type: "waveform";
   targetFreq: number;
@@ -61,31 +70,33 @@ export interface CircuitMinigameState {
 
 export type ActiveMinigame = WaveformMinigameState | CircuitMinigameState;
 
+export interface EnhancedScenarioChoice {
+  text: LocalizedString;
+  next: string;
+  sanityChange?: number;
+  syncChange?: number;
+  actions?: Array<
+    | { type: "set"; flag: string; value: string | number | boolean | null }
+    | { type: "add"; flag: string; value: number }
+  >;
+}
+
 export interface EnhancedScenarioNode {
   type: "text" | "choice" | "condition" | "end" | "minigame";
-  speaker?: string;
-  text?: string;
+  speaker?: LocalizedString;
+  text?: LocalizedString;
   next?: string;
-  chapter?: string;
+  chapter?: LocalizedString;
   effect?: VisualEffectType;
   se?: SoundCueType;
   bgm?: BgmTrackType;
   characterImg?: string;
   characterEmotion?: "neutral" | "shocked" | "sad" | "glitched" | "terrified" | "tender";
-  choices?: {
-    text: string;
-    next: string;
-    sanityChange?: number;
-    syncChange?: number;
-    actions?: Array<
-      | { type: "set"; flag: string; value: string | number | boolean | null }
-      | { type: "add"; flag: string; value: number }
-    >;
-  }[];
+  choices?: EnhancedScenarioChoice[];
   if?: string;
   then?: string;
   else?: string;
-  message?: string;
+  message?: LocalizedString;
   endingId?: "BAD_END" | "NORMAL_END" | "TRUE_END" | "SECRET_END";
   minigameType?: "waveform" | "circuit";
   onSuccessNode?: string;
@@ -94,8 +105,8 @@ export interface EnhancedScenarioNode {
 
 export interface ScenarioLogItem {
   id: string;
-  speaker?: string;
-  text: string;
+  speaker?: LocalizedString;
+  text: LocalizedString;
 }
 
 export interface NovelState extends BaseGameState {
@@ -105,9 +116,10 @@ export interface NovelState extends BaseGameState {
   log: ScenarioLogItem[];
   sanity: number;
   syncRate: number;
-  chapter: string;
+  chapter: LocalizedString;
   activeMinigame: ActiveMinigame | null;
   endingId: string | null;
+  locale: SupportedLocale;
 }
 
 export type NovelAction =
@@ -122,4 +134,5 @@ export type NovelAction =
   | { type: "WAVEFORM_SUBMIT"; playerId?: string }
   | { type: "CIRCUIT_ROTATE"; index: number; playerId?: string }
   | { type: "CIRCUIT_SUBMIT"; playerId?: string }
+  | { type: "SET_LOCALE"; locale: SupportedLocale; playerId?: string }
   | { type: "RESTART"; playerId?: string };

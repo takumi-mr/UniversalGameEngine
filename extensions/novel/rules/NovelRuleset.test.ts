@@ -1,7 +1,7 @@
 // extensions/novel/rules/NovelRuleset.test.ts
 import { describe, it, expect } from "bun:test";
 import { NovelRuleset, checkCircuitConnected } from "./NovelRuleset";
-import type { EnhancedScenarioNode } from "./types";
+import { resolveLocaleText, type EnhancedScenarioNode } from "./types";
 
 const testScenario: Record<string, EnhancedScenarioNode> = {
   start: {
@@ -92,7 +92,8 @@ describe("NovelRuleset", () => {
     let state = NovelRuleset.getInitialState({ players: { "1": "reina" } });
 
     expect(state.currentNodeId).toBe("start");
-    expect(state.chapter).toBe("Chapter 1: 亡霊のコミット");
+    expect(resolveLocaleText(state.chapter, "ja")).toBe("Chapter 1: 亡霊のコミット");
+    expect(resolveLocaleText(state.chapter, "en")).toBe("Chapter 1: Ghost Commit");
     expect(state.sanity).toBe(80);
     expect(state.syncRate).toBe(20);
 
@@ -100,6 +101,31 @@ describe("NovelRuleset", () => {
     state = NovelRuleset.reduce(state, { type: "NEXT", playerId: "reina" });
     expect(state.currentNodeId).toBe("c1_01");
     expect(state.log.length).toBeGreaterThan(1);
+  });
+
+  it("多言語対応: 日本語と英語でテキストを取得でき、SET_LOCALE アクションで切り替えられる", () => {
+    let state = NovelRuleset.getInitialState({
+      initialLocale: "ja",
+      players: { "1": "reina" },
+    });
+    expect(state.locale).toBe("ja");
+
+    const node = state.scenario[state.currentNodeId];
+    expect(resolveLocaleText(node.speaker, "ja")).toBe("神代 玲奈");
+    expect(resolveLocaleText(node.speaker, "en")).toBe("Reina Kamishiro");
+    expect(resolveLocaleText(node.text, "en")).toContain("2:34 AM");
+
+    // 英語へ切り替え
+    state = NovelRuleset.reduce(state, { type: "SET_LOCALE", locale: "en", playerId: "reina" });
+    expect(state.locale).toBe("en");
+
+    // 終局時メッセージの英語切り替え
+    const endState = NovelRuleset.getInitialState({
+      startNodeId: "ending_true_final",
+      initialLocale: "en",
+      players: { "1": "reina" },
+    });
+    expect(endState.message).toContain("Symbiosis Protocol");
   });
 
   it("波形同期ミニゲームが動作し、チューニングと提出ができる", () => {
@@ -111,7 +137,6 @@ describe("NovelRuleset", () => {
     expect(state.activeMinigame).not.toBeNull();
     expect(state.activeMinigame?.type).toBe("waveform");
 
-    // チューニング操作
     state = NovelRuleset.reduce(state, {
       type: "WAVEFORM_TUNE",
       param: "freq",
@@ -122,31 +147,26 @@ describe("NovelRuleset", () => {
       expect(state.activeMinigame.currentFreq).toBe(2);
     }
 
-    // 提出
     state = NovelRuleset.reduce(state, {
       type: "WAVEFORM_SUBMIT",
       playerId: "reina",
     });
     expect(state.activeMinigame).toBeNull();
-    // 成功または失敗ノードへ遷移
     expect(["c2_waveform_success", "c2_waveform_fail"]).toContain(state.currentNodeId);
   });
 
   it("サーキット判定ロジックが正しく連結を評価できる", () => {
-    // 完全に繋がった4x4のダミーグリッド
-    // 0(右/下) -> 1(左/右) -> 2(左/右) -> 3(左/下) -> 7(上/下) -> 11(上/下) -> 15(上/左)
     const connectedGrid = new Array(16).fill(0);
-    connectedGrid[0] = 6; // 右+下
-    connectedGrid[1] = 10; // 左+右
-    connectedGrid[2] = 10; // 左+右
-    connectedGrid[3] = 12; // 左+下
-    connectedGrid[7] = 5; // 上+下
-    connectedGrid[11] = 5; // 上+下
-    connectedGrid[15] = 9; // 上+左
+    connectedGrid[0] = 6;
+    connectedGrid[1] = 10;
+    connectedGrid[2] = 10;
+    connectedGrid[3] = 12;
+    connectedGrid[7] = 5;
+    connectedGrid[11] = 5;
+    connectedGrid[15] = 9;
 
     expect(checkCircuitConnected(connectedGrid, 4)).toBe(true);
 
-    // 途切れているグリッド
     const brokenGrid = new Array(16).fill(0);
     expect(checkCircuitConnected(brokenGrid, 4)).toBe(false);
   });
@@ -160,10 +180,14 @@ describe("NovelRuleset", () => {
       typeof NovelRuleset.actionSchema === "function"
         ? NovelRuleset.actionSchema(state)
         : NovelRuleset.actionSchema;
+
     for (const a of legalActions) {
       expect(NovelRuleset.isValidAction(state, a)).toBe(true);
       const parsed = schema?.safeParse(a);
       expect(parsed?.success).toBe(true);
     }
+
+    // SET_LOCALE もスキーマを通る
+    expect(schema?.safeParse({ type: "SET_LOCALE", locale: "en" })?.success).toBe(true);
   });
 });

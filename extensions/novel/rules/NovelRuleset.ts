@@ -7,7 +7,9 @@ import type {
   EnhancedScenarioNode,
   WaveformMinigameState,
   CircuitMinigameState,
+  SupportedLocale,
 } from "./types";
+import { resolveLocaleText } from "./types";
 import { cradleScenario } from "./scenarioData";
 
 export interface NovelOptions {
@@ -17,11 +19,11 @@ export interface NovelOptions {
   initialFlags?: Record<string, string | number | boolean | null>;
   initialSanity?: number;
   initialSyncRate?: number;
+  initialLocale?: SupportedLocale;
   players?: Record<string, string | null>;
 }
 
 // 4x4サーキット用の初期配置 (ビットフラグ: 1=上, 2=右, 4=下, 8=左)
-// 0: Start(左から入る=8, 右へ=2), 15: Goal(左から入る=8, 右へ抜ける=2)
 const DEFAULT_CIRCUIT_GRID = [6, 12, 10, 6, 5, 3, 9, 5, 10, 6, 12, 10, 3, 9, 3, 10];
 
 function createDefaultWaveform(): WaveformMinigameState {
@@ -54,7 +56,6 @@ function createDefaultCircuit(): CircuitMinigameState {
 
 // サーキットのセルを90度時計回りに回転
 function rotateCircuitCell(val: number): number {
-  // 1(上) -> 2(右), 2(右) -> 4(下), 4(下) -> 8(左), 8(左) -> 1(上)
   let rotated = 0;
   if (val & 1) rotated |= 2;
   if (val & 2) rotated |= 4;
@@ -70,7 +71,6 @@ export function checkCircuitConnected(grid: number[], size: number = 4): boolean
   visited.add(0);
 
   const startVal = grid[0];
-  // スタートは左(8)または上(1)から入れる、かつ右か下に繋がっている必要
   if (!(startVal & 2 || startVal & 4)) return false;
 
   while (queue.length > 0) {
@@ -148,6 +148,7 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
   getInitialState: (options?: NovelOptions, _rng?: IGameRNG): NovelState => {
     const scenario = options?.scenario || cradleScenario;
     const startNodeId = options?.startNodeId || "start";
+    const locale: SupportedLocale = options?.initialLocale || "ja";
     const initialFlags = options?.initialFlags || {
       strength: 5,
       c1_attitude: "rational",
@@ -155,8 +156,8 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
       minato_trust: 0,
     };
     const startNode = scenario[startNodeId];
-
     const isEnd = startNode?.type === "end";
+
     return {
       status: isEnd ? "FINISHED" : "PLAYING",
       currentNodeId: startNodeId,
@@ -178,11 +179,12 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
               : null
           : null,
       endingId: isEnd ? startNode?.endingId || null : null,
+      locale,
       players: options?.players || { "1": "player1" },
       activePlayers: Object.values(options?.players || { "1": "player1" }).filter(
         Boolean,
       ) as string[],
-      message: isEnd ? startNode?.message || "Finished" : "Game Started",
+      message: isEnd ? resolveLocaleText(startNode?.message, locale) : "Game Started",
     };
   },
 
@@ -199,10 +201,15 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
     z.object({ type: z.literal("WAVEFORM_SUBMIT") }),
     z.object({ type: z.literal("CIRCUIT_ROTATE"), index: z.number().int().min(0).max(15) }),
     z.object({ type: z.literal("CIRCUIT_SUBMIT") }),
+    z.object({ type: z.literal("SET_LOCALE"), locale: z.enum(["ja", "en"]) }),
     z.object({ type: z.literal("RESTART") }),
   ]),
 
   isValidAction: (state, action) => {
+    if (action.type === "SET_LOCALE") {
+      return ["ja", "en"].includes(action.locale);
+    }
+
     if (state.status === "FINISHED") {
       return action.type === "RESTART";
     }
@@ -232,7 +239,6 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
     }
 
     if (node.type === "minigame") {
-      // ミニゲームノードに入った直後のNEXTまたは即時操作
       if (action.type === "NEXT") return true;
     }
 
@@ -255,9 +261,19 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
   reduce: (state, action, _rng?: IGameRNG): NovelState => {
     const nextState = structuredClone(state);
 
+    if (action.type === "SET_LOCALE") {
+      nextState.locale = action.locale;
+      const curr = nextState.scenario[nextState.currentNodeId];
+      if (curr && curr.type === "end") {
+        nextState.message = resolveLocaleText(curr.message, nextState.locale);
+      }
+      return nextState;
+    }
+
     if (action.type === "RESTART") {
       return NovelRuleset.getInitialState({
         scenario: state.scenario,
+        initialLocale: state.locale,
         players: state.players,
       });
     }
@@ -436,7 +452,6 @@ function advanceToNode(state: NovelState, targetNodeId: string): NovelState {
   let currId = targetNodeId;
   let currNode = state.scenario[currId];
 
-  // 条件ノードの自動解決ループ
   while (currNode && currNode.type === "condition") {
     const passed = evaluateCondition(currNode.if || "true", state);
     currId = passed ? currNode.then || "end" : currNode.else || "end";
@@ -448,7 +463,7 @@ function advanceToNode(state: NovelState, targetNodeId: string): NovelState {
   if (!currNode || currNode.type === "end") {
     state.status = "FINISHED";
     state.endingId = currNode?.endingId || null;
-    state.message = currNode?.message || "物語の幕が降りました。";
+    state.message = resolveLocaleText(currNode?.message, state.locale) || "The End";
     return state;
   }
 
@@ -464,7 +479,6 @@ function advanceToNode(state: NovelState, targetNodeId: string): NovelState {
     });
   }
 
-  // もしミニゲームノードに直接到達した場合、ミニゲーム状態を初期化
   if (currNode.type === "minigame") {
     if (currNode.minigameType === "waveform") {
       state.activeMinigame = createDefaultWaveform();

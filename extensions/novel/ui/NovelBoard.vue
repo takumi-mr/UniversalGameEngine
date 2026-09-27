@@ -10,12 +10,12 @@
     <!-- 上部 HUD / ステータスバー -->
     <header class="hud-header">
       <div class="hud-left">
-        <span class="chapter-badge">{{ state.chapter || "EVE Protocol" }}</span>
+        <span class="chapter-badge">{{ chapterText }}</span>
         <span class="location-badge">NEXUS MIND // LAB-03</span>
       </div>
 
       <div class="hud-center">
-        <!-- 理性ゲージ -->
+        <!-- 正気度ゲージ -->
         <div class="meter-group">
           <div class="meter-label">
             <span>SANITY</span>
@@ -45,6 +45,9 @@
       </div>
 
       <div class="hud-right">
+        <button class="hud-btn lang-btn" title="Toggle Language (JA / EN)" @click="toggleLocale">
+          🌐 {{ currentLocale === "ja" ? "EN" : "JA" }}
+        </button>
         <button class="hud-btn" :class="{ active: isAuto }" @click="toggleAuto">AUTO</button>
         <button class="hud-btn" @click="showBacklog = true">LOG</button>
         <button class="hud-btn" @click="handleRestart">RESTART</button>
@@ -65,20 +68,20 @@
         <div class="minigame-card">
           <div class="card-header">
             <h3><span class="blink-dot"></span> NEURAL RESONANCE TUNER</h3>
-            <span class="subtitle">シナプス波形同調シーケンス</span>
+            <span class="subtitle">{{ t.waveSubtitle }}</span>
           </div>
 
           <div class="oscillator-screen">
             <canvas ref="waveformCanvas" width="480" height="180" class="waveform-canvas"></canvas>
             <div class="osc-legend">
-              <span class="legend-target">-- 目標波形 (湊)</span>
-              <span class="legend-current">── 現在の波形 (玲奈)</span>
+              <span class="legend-target">-- {{ t.targetWave }}</span>
+              <span class="legend-current">── {{ t.currentWave }}</span>
             </div>
           </div>
 
           <div class="tuner-controls">
             <div class="control-row">
-              <span class="control-title">周波数 (FREQ)</span>
+              <span class="control-title">{{ t.freq }} (FREQ)</span>
               <div class="btn-stepper">
                 <button
                   :disabled="waveformState.currentFreq <= 1"
@@ -94,7 +97,7 @@
             </div>
 
             <div class="control-row">
-              <span class="control-title">振幅 (AMP)</span>
+              <span class="control-title">{{ t.amp }} (AMP)</span>
               <div class="btn-stepper">
                 <button :disabled="waveformState.currentAmp <= 1" @click="tuneWaveform('amp', -1)">
                   -
@@ -107,7 +110,7 @@
             </div>
 
             <div class="control-row">
-              <span class="control-title">位相 (PHASE)</span>
+              <span class="control-title">{{ t.phase }} (PHASE)</span>
               <div class="btn-stepper">
                 <button @click="tuneWaveform('phase', -1)">◀</button>
                 <span class="val-display">{{ waveformState.currentPhase * 45 }}°</span>
@@ -117,11 +120,11 @@
           </div>
 
           <div class="sync-score-panel">
-            <span class="score-label">共鳴同調率:</span>
+            <span class="score-label">{{ t.syncLabel }}</span>
             <span class="score-number" :class="{ ready: waveformState.syncScore >= 80 }">
               {{ waveformState.syncScore }}%
             </span>
-            <span class="target-hint">（目標: 80% 以上）</span>
+            <span class="target-hint">{{ t.targetHint }}</span>
           </div>
 
           <button
@@ -129,7 +132,7 @@
             :class="{ highlight: waveformState.syncScore >= 80 }"
             @click="submitWaveform"
           >
-            同調パルス送信 [EXECUTE]
+            {{ t.submitWave }}
           </button>
         </div>
       </div>
@@ -139,7 +142,7 @@
         <div class="minigame-card circuit-card">
           <div class="card-header">
             <h3><span class="blink-dot"></span> FIREWALL BYPASS ROUTER</h3>
-            <span class="subtitle">バイパス通信経路確立 (クリックでセル回転)</span>
+            <span class="subtitle">{{ t.circuitSubtitle }}</span>
           </div>
 
           <div class="circuit-grid">
@@ -203,9 +206,9 @@
           </div>
 
           <div class="circuit-footer">
-            <span class="moves-indicator">残り操作回数: {{ circuitState.movesLeft }}</span>
+            <span class="moves-indicator">{{ t.movesLeft }}: {{ circuitState.movesLeft }}</span>
             <button class="submit-action-btn" @click="submitCircuit">
-              バイパス開通テスト [CONNECT]
+              {{ t.submitCircuit }}
             </button>
           </div>
         </div>
@@ -221,7 +224,7 @@
           @click="selectChoice(idx)"
         >
           <span class="choice-num">0{{ Number(idx) + 1 }}</span>
-          <span class="choice-text">{{ choice.text }}</span>
+          <span class="choice-text">{{ resolveLocaleText(choice.text, currentLocale) }}</span>
         </button>
       </div>
     </main>
@@ -229,8 +232,8 @@
     <!-- メインテキストダイアログウィンドウ -->
     <footer class="dialogue-box" @click="handleAdvanceClick">
       <div class="speaker-tag" :class="speakerType">
-        <span class="speaker-icon">◆</span>
-        <span class="speaker-name">{{ currentNode?.speaker || "SYSTEM" }}</span>
+        <span class="speaker-icon">◀</span>
+        <span class="speaker-name">{{ speakerText }}</span>
       </div>
 
       <div class="dialogue-content">
@@ -242,7 +245,7 @@
 
       <div class="dialogue-nav">
         <span v-if="isTypingComplete && isTextNode" class="click-hint">
-          CLICK OR PRESS SPACE TO ADVANCE ▼
+          {{ t.clickToAdvance }}
         </span>
       </div>
     </footer>
@@ -251,13 +254,15 @@
     <div v-if="showBacklog" class="modal-backdrop" @click="showBacklog = false">
       <div class="modal-content" @click.stop>
         <div class="modal-header">
-          <h3>LOG ARCHIVE // 記録ログ</h3>
+          <h3>LOG ARCHIVE // {{ t.logArchive }}</h3>
           <button class="close-btn" @click="showBacklog = false">✕</button>
         </div>
         <div class="backlog-scroll">
           <div v-for="(item, idx) in state.log" :key="idx" class="log-entry">
-            <span class="log-speaker">{{ item.speaker || "SYSTEM" }}</span>
-            <p class="log-text">{{ item.text }}</p>
+            <span class="log-speaker">{{
+              resolveLocaleText(item.speaker, currentLocale) || "SYSTEM"
+            }}</span>
+            <p class="log-text">{{ resolveLocaleText(item.text, currentLocale) }}</p>
           </div>
         </div>
       </div>
@@ -271,14 +276,14 @@
           <h2>{{ state.endingId || "GAME FINISHED" }}</h2>
         </div>
         <div class="ending-message">
-          <p>{{ state.message }}</p>
+          <p>{{ endingMessageText }}</p>
         </div>
         <div class="ending-stats">
-          <div class="stat-pill">最終理性: {{ state.sanity }}%</div>
-          <div class="stat-pill">最終同期率: {{ state.syncRate }}%</div>
+          <div class="stat-pill">{{ t.finalSanity }}: {{ state.sanity }}%</div>
+          <div class="stat-pill">{{ t.finalSync }}: {{ state.syncRate }}%</div>
         </div>
         <button class="restart-btn" @click="handleRestart">
-          最初から再起動する [REBOOT SYSTEM]
+          {{ t.rebootSystem }}
         </button>
       </div>
     </div>
@@ -292,7 +297,9 @@ import type {
   NovelAction,
   WaveformMinigameState,
   CircuitMinigameState,
+  SupportedLocale,
 } from "../rules/types";
+import { resolveLocaleText } from "../rules/types";
 
 const props = defineProps<{
   state: NovelState;
@@ -328,8 +335,69 @@ function clearAutoTimer() {
 const waveformCanvas = ref<HTMLCanvasElement | null>(null);
 let animFrameId: number | null = null;
 
+const currentLocale = computed<SupportedLocale>(() => props.state.locale || "ja");
+
+const uiTexts = {
+  ja: {
+    waveSubtitle: "シナプス波形同調シーケンス",
+    targetWave: "目標波形 (湊)",
+    currentWave: "現在の波形 (玲奈)",
+    freq: "周波数",
+    amp: "振幅",
+    phase: "位相",
+    syncLabel: "共鳴同調率",
+    targetHint: "※目標: 80% 以上！",
+    submitWave: "同調パルス送信 [EXECUTE]",
+    circuitSubtitle: "バイパス通信経路確立 (クリックでセル回転)",
+    movesLeft: "残り操作回数",
+    submitCircuit: "バイパス開通テスト [CONNECT]",
+    clickToAdvance: "CLICK OR PRESS SPACE TO ADVANCE ▼",
+    logArchive: "記録ログ",
+    finalSanity: "最終正気度",
+    finalSync: "最終同期率",
+    rebootSystem: "最初から再起動 [REBOOT SYSTEM]",
+  },
+  en: {
+    waveSubtitle: "Synapse Resonance Calibration Sequence",
+    targetWave: "Target Waveform (Minato)",
+    currentWave: "Current Waveform (Reina)",
+    freq: "Frequency",
+    amp: "Amplitude",
+    phase: "Phase",
+    syncLabel: "Resonance Sync",
+    targetHint: "*Target: 80% or higher!",
+    submitWave: "Transmit Pulse [EXECUTE]",
+    circuitSubtitle: "Firewall Bypass Route (Click to rotate cells)",
+    movesLeft: "Remaining Moves",
+    submitCircuit: "Test Bypass Connection [CONNECT]",
+    clickToAdvance: "CLICK OR PRESS SPACE TO ADVANCE ▼",
+    logArchive: "System Logs",
+    finalSanity: "Final Sanity",
+    finalSync: "Final Sync Rate",
+    rebootSystem: "Reboot System [REBOOT SYSTEM]",
+  },
+};
+
+const t = computed(() => uiTexts[currentLocale.value] || uiTexts.ja);
+
+const chapterText = computed(() => {
+  return resolveLocaleText(props.state.chapter, currentLocale.value) || "EVE Protocol";
+});
+
 const currentNode = computed(() => {
   return props.state.scenario[props.state.currentNodeId];
+});
+
+const speakerText = computed(() => {
+  return resolveLocaleText(currentNode.value?.speaker, currentLocale.value) || "SYSTEM";
+});
+
+const fullNodeText = computed(() => {
+  return resolveLocaleText(currentNode.value?.text, currentLocale.value) || "";
+});
+
+const endingMessageText = computed(() => {
+  return resolveLocaleText(props.state.message, currentLocale.value) || "";
 });
 
 const isTextNode = computed(() => currentNode.value?.type === "text");
@@ -365,12 +433,25 @@ const currentEffectClass = computed(() => {
 });
 
 const speakerType = computed(() => {
-  const s = currentNode.value?.speaker || "";
-  if (s.includes("玲奈")) return "spk-reina";
-  if (s.includes("湊")) return "spk-minato";
-  if (s.includes("KERBEROS") || s.includes("システム") || s.includes("警報")) return "spk-system";
+  const s = speakerText.value || "";
+  if (s.includes("玲奈") || s.includes("Reina")) return "spk-reina";
+  if (s.includes("湊") || s.includes("Minato")) return "spk-minato";
+  if (
+    s.includes("KERBEROS") ||
+    s.includes("システム") ||
+    s.includes("SYSTEM") ||
+    s.includes("警報") ||
+    s.includes("ALERT")
+  ) {
+    return "spk-system";
+  }
   return "spk-other";
 });
+
+function toggleLocale() {
+  const nextLocale: SupportedLocale = currentLocale.value === "ja" ? "en" : "ja";
+  emit("action", { type: "SET_LOCALE", locale: nextLocale, playerId: props.myPlayerId });
+}
 
 function startTyping(fullText: string) {
   clearTypeTimer();
@@ -401,11 +482,10 @@ function startTyping(fullText: string) {
 }
 
 watch(
-  () => [props.state.currentNodeId, currentNode.value?.text],
+  () => [props.state.currentNodeId, fullNodeText.value],
   () => {
     clearAutoTimer();
-    const text = currentNode.value?.text || "";
-    startTyping(text);
+    startTyping(fullNodeText.value);
   },
   { immediate: true },
 );
@@ -424,7 +504,7 @@ function handleAdvanceClick() {
 
   if (!isTypingComplete.value) {
     clearTypeTimer();
-    displayedText.value = currentNode.value?.text || "";
+    displayedText.value = fullNodeText.value;
     isTypingComplete.value = true;
     return;
   }
