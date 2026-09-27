@@ -1,6 +1,10 @@
-import { defineAsyncComponent, type Component } from "vue";
 import { gameRegistry, installedExtensions } from "@engine/extension-host";
-import { getExtensionUI, type GameCategory, type GameUIDefinition } from "@engine/sdk/ui";
+import {
+  getExtensionUI,
+  type AnyGameBoard,
+  type GameCategory,
+  type GameUIDefinition,
+} from "@engine/sdk/ui";
 
 // インストール済みの拡張機能（extensions/*）の画面定義を集める。ゲーム追加時にこのファイルを触る必要はない。
 // ルール（GameDefinition）と同じ拡張機能から取るので、画面だけ・ルールだけのずれは起きない。
@@ -55,26 +59,32 @@ export function getGameCatalogEntry(type: string): GameCatalogEntry | undefined 
   return gameCatalog.find((g) => g.type === type);
 }
 
-// defineAsyncComponent は呼ぶたびに別コンポーネントになるので、type ごとにキャッシュする
-const componentCache = new Map<string, Component>();
+// 盤面の読み込みは type ごとに 1 回だけにする（同じ盤面を対局・リプレイで使い回す）
+const boardCache = new Map<string, Promise<AnyGameBoard>>();
 
-/** 対局画面用の盤面コンポーネント。定義がなければ null（Raw State 表示にフォールバック） */
-export function getGameComponent(type: string): Component | null {
-  const loader = gameUiRegistry[type]?.component;
-  if (!loader) return null;
-  let c = componentCache.get(type);
-  if (!c) {
-    c = defineAsyncComponent(loader);
-    componentCache.set(type, c);
-  }
-  return c;
+/** 盤面を持つか（持たなければ Raw State 表示にフォールバック） */
+export function hasGameBoard(type: string): boolean {
+  return !!gameUiRegistry[type]?.board;
 }
 
-/** リプレイ画面用の盤面コンポーネント。replay: false のゲームは null */
-export function getReplayComponent(type: string): Component | null {
+/** リプレイ画面でも盤面を使うか（replay: false のゲームは JSON 表示） */
+export function hasReplayBoard(type: string): boolean {
   const ui = gameUiRegistry[type];
-  if (!ui || ui.replay === false) return null;
-  return getGameComponent(type);
+  return !!ui?.board && ui.replay !== false;
+}
+
+/** 盤面を読み込む。盤面を持たないゲームは null */
+export function loadGameBoard(type: string): Promise<AnyGameBoard> | null {
+  const loader = gameUiRegistry[type]?.board;
+  if (!loader) return null;
+  let board = boardCache.get(type);
+  if (!board) {
+    board = loader().then((m) => m.default);
+    // 読み込みに失敗したら次に開いたときに読み直せるようにする
+    board.catch(() => boardCache.delete(type));
+    boardCache.set(type, board);
+  }
+  return board;
 }
 
 /**

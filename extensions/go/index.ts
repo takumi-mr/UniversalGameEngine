@@ -1,7 +1,7 @@
 // @engine/ext-go のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption, numberOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { GoRuleset } from "@engine/ext-go/rules/GoRuleset";
 import { GoTensorAdapter } from "@engine/ext-go/ai/GoTensorAdapter";
 import ja from "@engine/ext-go/locales/ja.json";
@@ -21,7 +21,7 @@ const goExtension = defineGameExtension({
   createOptions: { size: integerOption(5, 19), komi: numberOption(0, 100) },
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-go/ui/Go.vue"),
+    board: vueBoard(() => import("@engine/ext-go/ui/Go.vue")),
     messages: { ja: ja.go, en: en.go },
   },
 });

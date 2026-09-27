@@ -1,10 +1,11 @@
 // SDK の拡張機能の雛形（packages/sdk/templates/game-extension）を、ホストが扱えることの確認。
-// 拡張機能から画面の定義を取り出し、盤面コンポーネントを GameBoardProps でマウントして action を受け取る。
-import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
-import { getExtensionUI } from "@engine/sdk/ui";
+// 拡張機能から画面の定義を取り出し、盤面をホストと同じ契約（GameBoard の mount / update / unmount）で載せて action を受け取る。
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+import { getExtensionUI, type AnyGameBoard, type MountedBoard } from "@engine/sdk/ui";
 import extension from "@engine/sdk/templates/game-extension/index";
 import type { NimState } from "@engine/sdk/templates/game-extension/rules";
+import { gameHost } from "@/gameHost";
 
 const state = (over: Partial<NimState> = {}): NimState => ({
   ...extension.ruleset.getInitialState({ stones: 2 }),
@@ -14,6 +15,28 @@ const state = (over: Partial<NimState> = {}): NimState => ({
   ...over,
 });
 
+async function loadBoard(): Promise<AnyGameBoard> {
+  return (await getExtensionUI(extension)!.board!()).default;
+}
+
+let mounted: MountedBoard<NimState> | null = null;
+let el: HTMLElement;
+
+async function mountBoard(props: { state: NimState; myPlayerId?: string }) {
+  el = document.createElement("div");
+  document.body.appendChild(el);
+  const send = vi.fn();
+  const board = await loadBoard();
+  mounted = board.mount(el, { props, send, host: gameHost, integrations: {} });
+  return { send };
+}
+
+afterEach(() => {
+  mounted?.unmount();
+  mounted = null;
+  el?.remove();
+});
+
 describe("拡張機能の雛形", () => {
   it("ui から GameUIDefinition を取り出せる", () => {
     const ui = getExtensionUI(extension);
@@ -21,26 +44,33 @@ describe("拡張機能の雛形", () => {
     expect(ui?.category).toBe("Puzzles");
   });
 
-  it("盤面は合法手だけを押せて、押すと action を発行する", async () => {
-    const { default: Board } = await getExtensionUI(extension)!.component!();
-    const wrapper = mount(Board, { props: { state: state(), myPlayerId: "alice", gameId: "g1" } });
-    const buttons = wrapper.findAll("button");
+  it("盤面は合法手だけを押せて、押すと ctx.send にアクションが届く", async () => {
+    const { send } = await mountBoard({ state: state(), myPlayerId: "alice" });
+    const buttons = [...el.querySelectorAll("button")];
     // 残り 2 個なので「3 個取る」は押せない
-    expect(buttons.map((b) => b.attributes("disabled") === undefined)).toEqual([
-      true,
-      true,
-      false,
-      true,
-    ]);
-    await buttons[1]!.trigger("click");
-    expect(wrapper.emitted("action")).toEqual([[{ type: "TAKE", count: 2, playerId: "alice" }]]);
+    expect(buttons.map((b) => !b.disabled)).toEqual([true, true, false, true]);
+    buttons[1]!.click();
+    expect(send).toHaveBeenCalledWith({ type: "TAKE", count: 2, playerId: "alice" });
   });
 
-  it("観戦者には操作ボタンを出さない", async () => {
-    const { default: Board } = await getExtensionUI(extension)!.component!();
-    const wrapper = mount(Board, { props: { state: state(), myPlayerId: "SPECTATOR" } });
-    expect(wrapper.findAll("button")).toHaveLength(0);
-    expect(wrapper.text()).toContain("観戦中");
+  it("update で渡した props に追従する", async () => {
+    await mountBoard({ state: state(), myPlayerId: "alice" });
+    expect(el.textContent).toContain("あなたの番です");
+    mounted!.update({ state: state({ activePlayers: ["bob"] }), myPlayerId: "alice" });
+    await nextTick();
+    expect(el.textContent).toContain("相手の番です");
+    mounted!.update({ state: state(), myPlayerId: "SPECTATOR" });
+    await nextTick();
+    expect(el.querySelectorAll("button")).toHaveLength(0);
+    expect(el.textContent).toContain("観戦中");
+  });
+
+  it("unmount で盤面を片付ける", async () => {
+    await mountBoard({ state: state(), myPlayerId: "alice" });
+    expect(el.children.length).toBeGreaterThan(0);
+    mounted!.unmount();
+    mounted = null;
+    expect(el.innerHTML).toBe("");
   });
 
   it("効果音の定義を読み込める", async () => {

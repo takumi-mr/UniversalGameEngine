@@ -1,34 +1,48 @@
 // packages/sdk/ui/GameUI.ts
 //
-// ゲームの画面（盤面コンポーネント・効果音）の契約と、ルールと画面をまとめた拡張機能の定義。
-// Vue は型としてだけ参照するので、このファイルはバックエンド（Vue なし）から import しても動く。
-import type { Component } from "vue";
+// ゲームの画面（盤面・効果音・文言）の定義と、ルールと画面をまとめた拡張機能の定義。
+// Vue は型としてだけ参照し、実行時には読まない（vueBoard は Vue 部分を遅延ロードする）ので、
+// このファイルはバックエンド（Vue なし）から import しても動く。
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import type { GameDefinition } from "@engine/sdk/GameDefinition";
+import type { Component } from "vue";
+import type { AnyGameBoard } from "@engine/sdk/ui/board";
 import type { GameSoundProfile } from "@engine/sdk/ui/sound";
+
+export type {
+  AnyGameBoard,
+  BoardContext,
+  GameBoard,
+  GameBoardProps,
+  GameHost,
+  MountedBoard,
+} from "@engine/sdk/ui/board";
+export { defineGameBoard } from "@engine/sdk/ui/board";
 
 /** ゲーム選択画面のカテゴリ */
 export type GameCategory = "Board Games" | "Card Games" | "Puzzles" | "Special";
 
 /**
- * ホスト（対局画面・リプレイ画面）が盤面コンポーネントに渡す props。
- * 盤面コンポーネントは `defineProps<GameBoardProps<MyState>>()` で受け取り、
- * アクションは `action` イベント（{@link GameBoardEmits}）で返す。
+ * Vue の盤面コンポーネントが発行するイベント。`defineEmits<GameBoardEmits<MyAction>>()`。
+ * defineVueBoard が `ctx.send` につなぐ
  */
-export interface GameBoardProps<S extends BaseGameState> {
-  /** 閲覧者視点でマスク済みの状態（Secret は展開済み。`revealed()` で読む） */
-  state: S;
-  /** 自分の ID。観戦者・リプレイでは "SPECTATOR" か未指定 */
-  myPlayerId?: string;
-  /** 部屋 ID（リプレイでは記録 ID か "replay"） */
-  gameId?: string;
-  /** サーバー時刻とのずれ（ms）。サーバー時刻 = Date.now() - clockSkew。締切・リアルタイム系で使う */
-  clockSkew?: number;
-}
-
-/** 盤面コンポーネントが発行するイベント。`defineEmits<GameBoardEmits<MyAction>>()` */
 export interface GameBoardEmits<A extends BaseGameAction> {
   (e: "action", action: A): void;
+}
+
+/** 盤面の遅延ロード。モジュールの default export が GameBoard */
+export type GameBoardLoader = () => Promise<{ default: AnyGameBoard }>;
+
+/**
+ * Vue の盤面コンポーネントの遅延ロードを、盤面（GameBoard）の遅延ロードにする。
+ * `ui: { board: vueBoard(() => import("./ui/MyBoard.vue")) }`。
+ * Vue と SDK の Vue 部分は呼ばれたとき（画面を出すとき）に初めて読むので、バックエンドがエントリを読んでも Vue は実行されない
+ */
+export function vueBoard(loader: () => Promise<{ default: Component }>): GameBoardLoader {
+  return async () => {
+    const { loadVueBoard } = await import("@engine/sdk/ui/vueBoard");
+    return loadVueBoard(loader);
+  };
 }
 
 /**
@@ -52,13 +66,15 @@ export interface GameUIDefinition {
   type: string;
   category: GameCategory;
   /**
-   * 対局画面・リプレイ画面で使う盤面コンポーネント（遅延ロード）。
+   * 対局画面・リプレイ画面で使う盤面（遅延ロード。default export が GameBoard）。
+   * Vue のコンポーネントなら `vueBoard(() => import("./ui/MyBoard.vue"))`、
+   * フレームワークを使わないなら `() => import("./ui/board")`（`defineGameBoard({ mount })` を default export）。
    * 未指定なら Raw State（JSON）表示にフォールバックする。
    */
-  component?: () => Promise<{ default: Component }>;
+  board?: GameBoardLoader;
   /**
-   * リプレイ画面でも component を使うか。既定は component があれば true。
-   * リプレイ（観戦者視点・アクション不可）で崩れるコンポーネントは false にする。
+   * リプレイ画面でも board を使うか。既定は board があれば true。
+   * リプレイ（観戦者視点・アクション不可）で崩れる盤面は false にする。
    */
   replay?: boolean;
   /**
@@ -86,7 +102,7 @@ export function defineGameUI(def: GameUIDefinition): GameUIDefinition {
 /**
  * 拡張機能としてのゲーム: ルール（GameDefinition）と画面（ui）を 1 つにまとめたもの。
  * GameDefinition としてそのままゲームレジストリに登録でき、画面は {@link getExtensionUI} で取り出す。
- * ui の component / sound は遅延ロードなので、バックエンドがこの定義を読み込んでも Vue は実行されない。
+ * ui の board / sound は遅延ロードなので、バックエンドがこの定義を読み込んでも Vue は実行されない。
  */
 export interface GameExtension<
   TState extends BaseGameState,

@@ -1,6 +1,6 @@
 // @engine/ext-daifugo のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { DaifugoRuleset } from "@engine/ext-daifugo/rules/DaifugoRuleset";
 import ja from "@engine/ext-daifugo/locales/ja.json";
 import en from "@engine/ext-daifugo/locales/en.json";
@@ -21,7 +21,7 @@ const daifugoExtension = defineGameExtension({
   determinizer: new DaifugoDeterminizer(),
   ui: {
     category: "Card Games",
-    component: () => import("@engine/ext-daifugo/ui/Daifugo.vue"),
+    board: vueBoard(() => import("@engine/ext-daifugo/ui/Daifugo.vue")),
     messages: { ja: ja.daifugo, en: en.daifugo },
   },
 });

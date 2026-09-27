@@ -1,6 +1,6 @@
 // 拡張機能のエントリ。ルール（GameDefinition）と画面（ui）を 1 つにまとめて default export する。
-// バックエンドはルールだけを使い、ui の component / sound は遅延ロードなので Vue を実行しない。
-import { defineGameExtension } from "@engine/sdk/ui/GameUI";
+// バックエンドはルールだけを使い、ui の board / sound は遅延ロードなので Vue を実行しない。
+import { defineGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { NimRuleset } from "./rules";
 import { NimTensorAdapter } from "./tensorAdapter";
 
@@ -20,7 +20,7 @@ export default defineGameExtension({
   tensorAdapter: NimTensorAdapter,
   ui: {
     category: "Puzzles",
-    component: () => import("./Board.vue"),
+    board: vueBoard(() => import("./Board.vue")),
     sound: () => import("./sound"),
   },
 });

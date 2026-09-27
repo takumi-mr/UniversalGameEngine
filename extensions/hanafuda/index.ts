@@ -1,6 +1,6 @@
 // @engine/ext-hanafuda のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { HanafudaRuleset } from "@engine/ext-hanafuda/rules/HanafudaRuleset";
 import ja from "@engine/ext-hanafuda/locales/ja.json";
 import en from "@engine/ext-hanafuda/locales/en.json";
@@ -18,7 +18,7 @@ const hanafudaExtension = defineGameExtension({
     "場札と手札の同じ月の札を合わせ、役を作ります。役ができたら「こいこい」でさらに高みを目指すか、「勝負」で終わらせるかを選びます。",
   ui: {
     category: "Card Games",
-    component: () => import("@engine/ext-hanafuda/ui/Hanafuda.vue"),
+    board: vueBoard(() => import("@engine/ext-hanafuda/ui/Hanafuda.vue")),
     messages: { ja: ja.hanafuda, en: en.hanafuda },
   },
 });

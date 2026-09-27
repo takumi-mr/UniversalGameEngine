@@ -5,7 +5,7 @@ Vue 3 + Vite + TypeScript をベースとした、インタラクティブで高
 ## 🏗️ ディレクトリ構造
 
 - `/src/components`: UI 基盤部品（対局・リプレイの枠、ヘルプ、Provably Fair パネルなど）。各ゲームの盤面コンポーネント・Three.js の UI クラス・効果音・文言は拡張機能（`extensions/<name>/ui`・`locales`）にある。
-- `/src/games/registry.ts`: インストール済みの拡張機能（`@engine/extension-host`）の画面定義から、ゲーム選択画面の一覧・盤面コンポーネント・部屋作成前のフック（`prepareCreateOptions`）を引く。ゲームの文言は `src/i18n` が拡張機能の `ui.messages` を `games.<type>` の下に取り込む。
+- `/src/games/registry.ts`: インストール済みの拡張機能（`@engine/extension-host`）の画面定義から、ゲーム選択画面の一覧・盤面（`ui.board`。`src/components/game/GameBoardHost.vue` が `mount(el, ctx)` で載せる）・部屋作成前のフック（`prepareCreateOptions`）を引く。ゲームの文言は `src/i18n` が拡張機能の `ui.messages` を `games.<type>` の下に取り込む。
 - Three.js の盤面は `@engine/sdk/ui/three/BaseThreeUI`（scene / camera / renderer / OrbitControls / リサイズ / 描画ループ / 破棄の共通化）を継承する。
 - `/public/assets/games/<game>/models`: glTF（`.glb`）の駒・牌モデル。無ければ各 UI クラスがプレースホルダで代用する（麻雀は `mahjong/models/README.md` に規約あり）。
 - `/src/sound`: 効果音・BGM（Web Audio）。ゲームごとの定義は拡張機能の `ui/sound/<type>.ts`、音源は `/public/sounds/<game>/`（下記「サウンド」）。

@@ -1,6 +1,6 @@
 // @engine/ext-mancala のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { MancalaRuleset } from "@engine/ext-mancala/rules/MancalaRuleset";
 import ja from "@engine/ext-mancala/locales/ja.json";
 import en from "@engine/ext-mancala/locales/en.json";
@@ -18,7 +18,7 @@ const mancalaExtension = defineGameExtension({
     "自分の陣地の穴から石を選んで、時計回りに一つずつ置いていきます。最後に自分のストアに多くの石がある人の勝ちです。",
   ui: {
     category: "Board Games",
-    component: () => import("@engine/ext-mancala/ui/Mancala.vue"),
+    board: vueBoard(() => import("@engine/ext-mancala/ui/Mancala.vue")),
     messages: { ja: ja.mancala, en: en.mancala },
   },
 });

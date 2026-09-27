@@ -34,7 +34,7 @@ function mountGame(state: CyberStrikeState) {
   return mount(CyberStrike, {
     props: { state, gameId: "g1", myPlayerId: ME, clockSkew: 0 },
     attachTo: document.body,
-    // ローカルのエンジンはホストが渡す（実アプリは main.ts の provideGameHost）
+    // ローカルのエンジンはホストが渡す（実アプリは GameBoardHost → defineVueBoard が provide する）
     global: { provide: { [GAME_HOST_KEY]: gameHost } },
   });
 }

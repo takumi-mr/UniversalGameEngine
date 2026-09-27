@@ -1,7 +1,7 @@
 // @engine/ext-minesweeper のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { MinesweeperRuleset } from "@engine/ext-minesweeper/rules/MinesweeperRuleset";
 import ja from "@engine/ext-minesweeper/locales/ja.json";
 import en from "@engine/ext-minesweeper/locales/en.json";
@@ -34,7 +34,7 @@ const minesweeperExtension = defineGameExtension({
   },
   ui: {
     category: "Puzzles",
-    component: () => import("@engine/ext-minesweeper/ui/Minesweeper.vue"),
+    board: vueBoard(() => import("@engine/ext-minesweeper/ui/Minesweeper.vue")),
     messages: { ja: ja.minesweeper, en: en.minesweeper },
   },
 });

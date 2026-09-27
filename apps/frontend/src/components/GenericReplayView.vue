@@ -35,9 +35,9 @@
           @step="onReplayStep"
         >
           <template #default="{ state }">
-            <component
-              :is="gameComponent"
-              v-if="gameComponent"
+            <GameBoardHost
+              v-if="hasBoard"
+              :game-type="gameType"
               :state="state"
               :game-id="recordId ?? 'replay'"
               my-player-id="SPECTATOR"
@@ -58,7 +58,8 @@ import { ref, computed, onMounted } from "vue";
 import ReplayViewer from "@/components/ReplayViewer.vue";
 import SoundMenu from "@/components/SoundMenu.vue";
 import type { ReplayStepEvent } from "@/components/replayEvents";
-import { getReplayComponent } from "@/games/registry";
+import GameBoardHost from "@/components/game/GameBoardHost.vue";
+import { hasReplayBoard } from "@/games/registry";
 import { useGameSound } from "@/sound/useGameSound";
 import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
@@ -89,8 +90,8 @@ const ruleset = ref<GameRuleset<BaseGameState, BaseGameAction> | null>(null);
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const fileInput = ref<HTMLInputElement | null>(null);
 
-// 盤面コンポーネントは拡張機能の画面定義（ui.component）から引く（replay: false のゲームは JSON 表示）
-const gameComponent = computed(() => getReplayComponent(props.gameType));
+// 盤面は拡張機能の画面定義（ui.board）から GameBoardHost が読み込む（replay: false のゲームは JSON 表示）
+const hasBoard = computed(() => hasReplayBoard(props.gameType));
 
 // 効果音: 1 手ずつ進んだときだけ鳴らす（シークで飛んだときは鳴らさない）。BGM はリプレイでは流さない
 const replayState = ref<BaseGameState | null>(null);
