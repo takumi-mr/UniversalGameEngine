@@ -11,3 +11,8 @@ models/*.pt
 
 # kubernetes secrets
 k8s/**/secret.yaml
+
+# ビルド済みの拡張機能（uge-ext build の出力）の置き場所。apps/backend/config.ts の EXTENSIONS_DIR
+installed-extensions/
+# 拡張機能のビルド出力
+extensions/*/dist/

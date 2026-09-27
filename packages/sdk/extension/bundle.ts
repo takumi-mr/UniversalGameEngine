@@ -1,0 +1,180 @@
+// packages/sdk/extension/bundle.ts
+//
+// ビルド済みの拡張機能（バンドル）とホストの契約。ビルダー（@engine/extension-builder）が作り、ホストが実行時に読み込む。
+//
+// バンドルの中身:
+//   manifest.json   ExtensionManifest
+//   index.js        ブラウザ向けのエントリ（ESM）。拡張機能の index.ts と同じく AnyGameExtension[] を default export する。
+//                   盤面・効果音は遅延チャンク（chunks/*.js）
+//   *.css           画面のスタイル（manifest.styles。ホストが画面を出す前に読み込む）
+//   server/index.js サーバー向けのエントリ（Node 向けに解決し、盤面は空）。ルールはサーバーが正本として動かすので、
+//                   ブラウザ向けに置き換えられた依存（Node の組み込みなど）では動かさない
+//
+// 共有モジュール: SDK・Vue などホストと同じ実体でなければ壊れるもの（SDK の GAME_HOST_KEY やサブゲームの解決、
+// Vue のリアクティビティ）はバンドルに含めず、ホストが提供する。ビルダーは `import ... from "vue"` を
+// `await globalThis.__UGE_SHARED__.import("vue")` に書き換えるので、ホスト（ブラウザ・Bun）は読み込む前に
+// {@link SharedModuleRegistry} を置いておく。
+// このファイルは実行時の依存を持たない（バックエンド・フロント・ビルダーのどれからも読む）。
+
+/** SDK のバージョン。バンドルは作ったときの SDK のバージョンを manifest.sdk に持ち、ホストは {@link isSdkCompatible} で照合する */
+export const SDK_VERSION = "0.1.0";
+
+/** manifest の形式のバージョン。形式を変えたら上げる */
+export const BUNDLE_FORMAT = 1;
+
+/** バンドルがホストから受け取るモジュールを引く窓口を置く globalThis のキー */
+export const SHARED_MODULES_GLOBAL = "__UGE_SHARED__";
+
+/** globalThis.__UGE_SHARED__ の形 */
+export interface SharedModuleRegistry {
+  import(id: string): Promise<unknown>;
+}
+
+/**
+ * ホストが提供する（バンドルに含めない）モジュール。これ以外の import はバンドルに含める。
+ * SDK は公開しているエントリだけ（それ以外の @engine/sdk/... を import するとビルドが失敗する）。
+ * どのホストがどれを提供するかは実行環境しだい（バックエンドは Vue・three を提供しないので、
+ * それらはエントリから直接 import せず、盤面の遅延チャンクの中だけで使う）
+ */
+export const SHARED_MODULE_IDS = [
+  "@engine/sdk",
+  "@engine/sdk/extension/bundle",
+  "@engine/sdk/helpers/ScenarioEngine",
+  "@engine/sdk/prediction",
+  "@engine/sdk/ui",
+  "@engine/sdk/ui/GameUI",
+  "@engine/sdk/ui/board",
+  "@engine/sdk/ui/vueBoard",
+  "@engine/sdk/ui/three/BaseThreeUI",
+  "vue",
+  "vue-i18n",
+  "vuetify",
+  "three",
+  "zod",
+] as const;
+
+export type SharedModuleId = (typeof SHARED_MODULE_IDS)[number];
+
+const SHARED_MODULE_SET: ReadonlySet<string> = new Set(SHARED_MODULE_IDS);
+
+export function isSharedModuleId(id: string): id is SharedModuleId {
+  return SHARED_MODULE_SET.has(id);
+}
+
+/** バンドルに入っているゲーム（manifest に載せ、読み込んだエントリの中身と照合する） */
+export interface ManifestGame {
+  type: string;
+  /** ルールのバージョン（GameDefinition.version） */
+  version: string;
+  name: string;
+}
+
+export interface ExtensionManifest {
+  format: typeof BUNDLE_FORMAT;
+  /** 拡張機能の ID（package.json の name） */
+  id: string;
+  /** 拡張機能のバージョン（package.json の version） */
+  version: string;
+  /** ビルドに使った SDK のバージョン */
+  sdk: string;
+  /** ブラウザ向けのエントリ（バンドルのルートからの相対パス） */
+  entry: string;
+  /** サーバー（バックエンド・AI ワーカー）向けのエントリ */
+  serverEntry: string;
+  /** 画面を出す前に読み込むスタイル（相対パス） */
+  styles: string[];
+  games: ManifestGame[];
+  /** バンドル内の全ファイルの SHA-256（hex）。改ざん検知・署名の土台 */
+  files: Record<string, string>;
+}
+
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+].*)?$/;
+
+function parseSemver(v: string): [number, number, number] | null {
+  const m = SEMVER.exec(v);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/**
+ * バンドルを作った SDK（bundleSdk）で、このホストの SDK（hostSdk）が動かせるか。
+ * メジャーが同じ（0.x はマイナーまで同じ）で、ホストの方が新しいか同じ（バンドルが後から足された API を使っているかもしれないため）
+ */
+export function isSdkCompatible(bundleSdk: string, hostSdk: string = SDK_VERSION): boolean {
+  const b = parseSemver(bundleSdk);
+  const h = parseSemver(hostSdk);
+  if (!b || !h) return false;
+  if (b[0] !== h[0]) return false;
+  if (b[0] === 0 && b[1] !== h[1]) return false;
+  for (let i = 0; i < 3; i++) {
+    if (h[i]! !== b[i]!) return h[i]! > b[i]!;
+  }
+  return true;
+}
+
+/** バンドル内の相対パスとして安全か（絶対パス・親ディレクトリ・URL を拒否する） */
+export function isSafeBundlePath(path: string): boolean {
+  if (path.length === 0 || path.length > 256) return false;
+  if (path.startsWith("/") || path.includes("\\") || path.includes(":")) return false;
+  return path.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** manifest.json を検査して ExtensionManifest にする。不正なら理由つきで例外 */
+export function parseExtensionManifest(value: unknown): ExtensionManifest {
+  const fail = (msg: string): never => {
+    throw new Error(`[manifest] ${msg}`);
+  };
+  if (!isRecord(value)) return fail("must be an object");
+  if (value.format !== BUNDLE_FORMAT) return fail(`unsupported format ${String(value.format)}`);
+  const str = (key: string): string => {
+    const v = value[key];
+    if (typeof v !== "string" || v.length === 0) return fail(`"${key}" must be a string`);
+    return v;
+  };
+  const id = str("id");
+  const version = str("version");
+  if (!parseSemver(version)) fail(`"version" must be semver: ${version}`);
+  const sdk = str("sdk");
+  if (!parseSemver(sdk)) fail(`"sdk" must be semver: ${sdk}`);
+  const entry = str("entry");
+  if (!isSafeBundlePath(entry)) fail(`"entry" is not a safe relative path: ${entry}`);
+  const serverEntry = str("serverEntry");
+  if (!isSafeBundlePath(serverEntry))
+    fail(`"serverEntry" is not a safe relative path: ${serverEntry}`);
+
+  const styles = value.styles ?? [];
+  if (!Array.isArray(styles) || !styles.every((s) => typeof s === "string" && isSafeBundlePath(s)))
+    fail(`"styles" must be safe relative paths`);
+
+  if (!Array.isArray(value.games) || value.games.length === 0)
+    fail(`"games" must be a non-empty array`);
+  const games = (value.games as unknown[]).map((g, i): ManifestGame => {
+    if (!isRecord(g)) return fail(`games[${i}] must be an object`);
+    const { type, version: rulesVersion, name } = g;
+    if (typeof type !== "string" || typeof rulesVersion !== "string" || typeof name !== "string")
+      return fail(`games[${i}] must have type / version / name`);
+    return { type, version: rulesVersion, name };
+  });
+
+  const files = value.files ?? {};
+  if (!isRecord(files)) return fail(`"files" must be an object`);
+  for (const [path, hash] of Object.entries(files)) {
+    if (!isSafeBundlePath(path)) fail(`files: unsafe path ${path}`);
+    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash))
+      fail(`files: ${path} must have a sha256 hex`);
+  }
+
+  return {
+    format: BUNDLE_FORMAT,
+    id,
+    version,
+    sdk,
+    entry,
+    serverEntry,
+    styles: styles as string[],
+    games,
+    files: files as Record<string, string>,
+  };
+}

@@ -3,6 +3,7 @@
 // メインスレッドから渡されたゲーム状態・合法手を受け取り AI 計算を行い結果を返す。
 import { parentPort } from "worker_threads";
 import { gameRegistry } from "@engine/extension-host";
+import { loadInstalledBundles } from "@engine/backend/extensions/installedBundles";
 import { createSearchPlayer } from "@engine/shared/ai/createSearchPlayer";
 import type { BaseGameAction } from "@engine/shared";
 
@@ -58,10 +59,14 @@ function warnNoDeterminizer(gameType: string): void {
   );
 }
 
+// Worker はメインスレッドとレジストリを共有しないので、ビルド済みの拡張機能もここで読み込む
+const bundlesLoaded = loadInstalledBundles();
+
 parentPort.on("message", async (req: WorkerRequest) => {
   const { requestId, aiType, gameType, playerId, stateJson, legalActionsJson, options } = req;
 
   try {
+    await bundlesLoaded;
     const def = gameRegistry.getDefinition(gameType);
     if (!def) {
       const res: WorkerResponse = {

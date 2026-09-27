@@ -16,7 +16,8 @@
     "test:ml": "task ml:test",
     "lint": "eslint .",
     "format": "bun x prettier --write .",
-    "type-check": "vue-tsc --noEmit"
+    "type-check": "vue-tsc --noEmit",
+    "ext:build": "bun packages/extension-builder/cli.ts build"
   },
   "simple-git-hooks": {
     "pre-commit": "bun x lint-staged"
@@ -67,6 +68,7 @@
     "@engine/ext-uno": "workspace:*",
     "@engine/ext-werewolf": "workspace:*",
     "@engine/ext-wordle": "workspace:*",
+    "@engine/extension-builder": "workspace:*",
     "@engine/extension-host": "workspace:*",
     "@engine/sdk": "workspace:*",
     "@engine/shared": "workspace:*",

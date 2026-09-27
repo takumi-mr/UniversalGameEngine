@@ -167,7 +167,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { gameCatalog, getGameCatalogEntry } from "@/games/registry";
+import { getGameCatalog, getGameCatalogEntry } from "@/games/registry";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
@@ -192,13 +192,14 @@ const joinedRooms = ref<RoomSummary[]>([]);
 const leavingId = ref<string | null>(null);
 
 const categories = computed(() => {
-  const cats = new Set(gameCatalog.map((g) => g.category));
+  const cats = new Set(getGameCatalog().map((g) => g.category));
   return Array.from(cats).sort();
 });
 
 const filteredGames = computed(() => {
-  if (selectedCategory.value === "All") return gameCatalog;
-  return gameCatalog.filter((g) => g.category === selectedCategory.value);
+  const catalog = getGameCatalog();
+  if (selectedCategory.value === "All") return catalog;
+  return catalog.filter((g) => g.category === selectedCategory.value);
 });
 
 const fetchJoinedRooms = async () => {

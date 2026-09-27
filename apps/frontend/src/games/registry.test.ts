@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { gameRegistry } from "@engine/extension-host";
 import {
-  gameCatalog,
-  gameUiRegistry,
+  getGameCatalog,
+  listGameUIs,
   hasGameBoard,
   hasReplayBoard,
   loadGameBoard,
@@ -10,8 +10,8 @@ import {
 import { gameMessagesFor } from "@/i18n";
 
 // インストール済みの拡張機能から作った画面定義が、ゲームレジストリ・文言とずれていないことを保証する。
-describe("gameUiRegistry", () => {
-  const types = Object.keys(gameUiRegistry);
+describe("listGameUIs", () => {
+  const types = Object.keys(listGameUIs());
 
   it("定義が 1 つ以上ある", () => {
     expect(types.length).toBeGreaterThan(0);
@@ -31,9 +31,10 @@ describe("gameUiRegistry", () => {
   });
 });
 
-describe("gameCatalog", () => {
+describe("getGameCatalog", () => {
+  const gameCatalog = getGameCatalog();
   it("UI 定義があるゲームだけを含み、メタ情報は GameRegistry 由来", () => {
-    expect(gameCatalog.map((g) => g.type).sort()).toEqual(Object.keys(gameUiRegistry).sort());
+    expect(gameCatalog.map((g) => g.type).sort()).toEqual(Object.keys(listGameUIs()).sort());
     for (const g of gameCatalog) {
       const def = gameRegistry.getDefinition(g.type)!;
       expect(g.emoji).toBe(def.emoji);

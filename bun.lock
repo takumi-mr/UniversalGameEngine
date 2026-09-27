@@ -41,6 +41,7 @@
         "@engine/ext-uno": "workspace:*",
         "@engine/ext-werewolf": "workspace:*",
         "@engine/ext-wordle": "workspace:*",
+        "@engine/extension-builder": "workspace:*",
         "@engine/extension-host": "workspace:*",
         "@engine/sdk": "workspace:*",
         "@engine/shared": "workspace:*",
@@ -534,6 +535,25 @@
         "vue": "^3.5.30",
       },
     },
+    "packages/extension-builder": {
+      "name": "@engine/extension-builder",
+      "version": "0.1.0",
+      "bin": {
+        "uge-ext": "cli.ts",
+      },
+      "dependencies": {
+        "@engine/extension-host": "workspace:*",
+        "@engine/sdk": "workspace:*",
+        "@vitejs/plugin-vue": "^6.0.5",
+        "es-module-lexer": "^2.3.2",
+        "vite": "^8.0.0",
+        "vue": "^3.5.30",
+      },
+      "devDependencies": {
+        "@engine/shared": "workspace:*",
+        "@types/bun": "latest",
+      },
+    },
     "packages/extension-host": {
       "name": "@engine/extension-host",
       "version": "0.1.0",
@@ -568,6 +588,7 @@
         "@engine/ext-wordle": "workspace:*",
         "@engine/sdk": "workspace:*",
         "@engine/shared": "workspace:*",
+        "zod": "^4.6.5",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -716,6 +737,8 @@
     "@engine/ext-werewolf": ["@engine/ext-werewolf@workspace:extensions/werewolf"],
 
     "@engine/ext-wordle": ["@engine/ext-wordle@workspace:extensions/wordle"],
+
+    "@engine/extension-builder": ["@engine/extension-builder@workspace:packages/extension-builder"],
 
     "@engine/extension-host": ["@engine/extension-host@workspace:packages/extension-host"],
 
@@ -2151,6 +2174,8 @@
 
     "@engine/backend/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
+    "@engine/extension-builder/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
+
     "@engine/extension-host/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
     "@engine/sdk/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
@@ -2316,6 +2341,8 @@
     "@electron/universal/minimatch/brace-expansion": ["brace-expansion@2.0.2", "", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-Jt0vHyM+jmUBqojB7E1NIYadt0vI0Qxjxd2TErW94wDz+E2LAm5vKMXXwg6ZZBTHPuUlDgQHKXvjGBdfcF1ZDQ=="],
 
     "@engine/backend/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
+
+    "@engine/extension-builder/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
     "@engine/extension-host/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
