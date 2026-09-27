@@ -35,6 +35,7 @@ import {
   clearRoomCleanup,
 } from "@engine/backend/socket/roomManager";
 import { streamManager } from "@engine/backend/network/StreamManager";
+import { ensureGameType, isGameTypeCreatable } from "@engine/backend/extensions/installedBundles";
 
 const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
 
@@ -254,9 +255,11 @@ const gameServiceHandlers: GameServiceHandlers = {
       });
     }
 
+    // 別のインスタンスでインストールされたばかりのゲームならストアに追いつく
+    await ensureGameType(rawGameType.toLowerCase());
     const def = gameRegistry.getDefinition(rawGameType.toLowerCase());
 
-    if (!def)
+    if (!def || !isGameTypeCreatable(def.type))
       return callback({
         code: grpc.status.NOT_FOUND,
         message: `Unknown game type: ${rawGameType}`,

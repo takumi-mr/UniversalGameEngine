@@ -2,8 +2,9 @@
 // Worker スレッド本体。このファイルは Worker として起動され、
 // メインスレッドから渡されたゲーム状態・合法手を受け取り AI 計算を行い結果を返す。
 import { parentPort } from "worker_threads";
-import { gameRegistry } from "@engine/extension-host";
-import { loadInstalledBundles } from "@engine/backend/extensions/installedBundles";
+import { EXTENSIONS_DIR } from "@engine/backend/config";
+import { loadBundlesFromDir, readBundleAt } from "@engine/backend/extensions/bundleLoader";
+import { gameRegistry, registerExtensions } from "@engine/extension-host";
 import { createSearchPlayer } from "@engine/shared/ai/createSearchPlayer";
 import type { BaseGameAction } from "@engine/shared";
 
@@ -25,6 +26,11 @@ export interface WorkerRequest {
    * true なら見えない部分を決定化で埋めて読む（決定化の無いゲームは合法手からランダム）
    */
   hiddenInformation?: boolean;
+  /**
+   * gameType が管理画面からインストールした拡張機能のゲームなら、その展開先のディレクトリ。
+   * Worker はストアに触らないので、知らないゲームはここから読み込む
+   */
+  bundleRoot?: string;
   /** AI オプション（深さ上限, イテレーション数 等） */
   options?: {
     maxDepth?: number;
@@ -60,13 +66,27 @@ function warnNoDeterminizer(gameType: string): void {
 }
 
 // Worker はメインスレッドとレジストリを共有しないので、ビルド済みの拡張機能もここで読み込む
-const bundlesLoaded = loadInstalledBundles();
+// EXTENSIONS_DIR に手で置いたものは起動時に、管理画面からインストールしたものは要求に付いてきた bundleRoot から読む
+const bundlesLoaded = loadBundlesFromDir(EXTENSIONS_DIR);
+const loadedRoots = new Map<string, Promise<void>>();
+
+/** 管理画面からインストールした拡張機能を（ディレクトリごとに 1 回だけ）読み込んで登録する */
+function loadBundleRoot(root: string): Promise<void> {
+  let loading = loadedRoots.get(root);
+  if (!loading) {
+    loading = readBundleAt(root).then(({ extensions }) => registerExtensions(extensions));
+    loadedRoots.set(root, loading);
+  }
+  return loading;
+}
 
 parentPort.on("message", async (req: WorkerRequest) => {
   const { requestId, aiType, gameType, playerId, stateJson, legalActionsJson, options } = req;
 
   try {
     await bundlesLoaded;
+    if (!gameRegistry.getDefinition(gameType) && req.bundleRoot)
+      await loadBundleRoot(req.bundleRoot);
     const def = gameRegistry.getDefinition(gameType);
     if (!def) {
       const res: WorkerResponse = {

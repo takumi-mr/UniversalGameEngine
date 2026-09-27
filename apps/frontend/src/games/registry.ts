@@ -67,6 +67,14 @@ onExtensionRegistered(() => {
   snapshot.value = buildSnapshot();
 });
 
+// 無効にされた拡張機能のゲーム（読み込んだコードは取り除けないので、一覧から隠すだけ。既存の部屋は開ける）
+const hiddenTypes = shallowRef<ReadonlySet<string>>(new Set());
+
+/** ゲーム一覧から隠すゲームを置き換える（remoteExtensions がサーバーの一覧に合わせて呼ぶ） */
+export function setHiddenGameTypes(types: Iterable<string>): void {
+  hiddenTypes.value = new Set(types);
+}
+
 /** type → フロント定義。ui を持たない（ルールだけの）拡張機能は含まない */
 export function listGameUIs(): Readonly<Record<string, GameUIDefinition>> {
   return snapshot.value.ui;
@@ -76,13 +84,16 @@ export function getGameUI(type: string): GameUIDefinition | undefined {
   return snapshot.value.ui[type];
 }
 
-/** 画面定義を持つゲームの一覧（ゲーム選択画面・ルーム画面） */
+/** 画面定義を持つゲームの一覧（ゲーム選択画面）。無効にされた拡張機能のゲームは含まない */
 export function getGameCatalog(): readonly GameCatalogEntry[] {
-  return snapshot.value.catalog;
+  const hidden = hiddenTypes.value;
+  const catalog = snapshot.value.catalog;
+  return hidden.size === 0 ? catalog : catalog.filter((g) => !hidden.has(g.type));
 }
 
+/** ゲームのメタ情報（隠したゲームも引ける。既存の部屋・リプレイを開くため） */
 export function getGameCatalogEntry(type: string): GameCatalogEntry | undefined {
-  return getGameCatalog().find((g) => g.type === type);
+  return snapshot.value.catalog.find((g) => g.type === type);
 }
 
 // 盤面の読み込みは type ごとに 1 回だけにする（同じ盤面を対局・リプレイで使い回す）

@@ -8,6 +8,7 @@ import path from "path";
 import type { BaseGameState, BaseGameAction } from "@engine/sdk";
 import type { IAIPlayer, AIDiagnosticValue, AIMoveOptions } from "@engine/shared/ai/IAIPlayer";
 import type { WorkerRequest, WorkerResponse } from "@engine/backend/ai/ai-worker";
+import { findBundleByGameType } from "@engine/backend/extensions/installedBundles";
 
 // ai-worker.ts のパスを解決する
 // bun run dev では TypeScript ファイルをそのまま実行できるため .ts 拡張子を使用する
@@ -85,6 +86,7 @@ export class WorkerAIPlayer<
       stateJson: JSON.stringify(state),
       legalActionsJson: JSON.stringify(legalActions),
       hiddenInformation: moveOptions.hiddenInformation ?? false,
+      bundleRoot: findBundleByGameType(this.gameType)?.root,
       options: this.options,
     };
 

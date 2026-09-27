@@ -5,6 +5,9 @@ import RoomListView from "@/views/RoomListView.vue";
 import GameView from "@/views/GameView.vue";
 import ReplayView from "@/views/ReplayView.vue";
 import BotsView from "@/views/BotsView.vue";
+import AdminExtensionsView from "@/views/AdminExtensionsView.vue";
+import { gameRegistry } from "@engine/extension-host";
+import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 
 const routes = [
   {
@@ -37,6 +40,11 @@ const routes = [
     component: BotsView,
   },
   {
+    path: "/admin/extensions",
+    name: "AdminExtensions",
+    component: AdminExtensionsView,
+  },
+  {
     path: "/replay/:gameType/:recordId?",
     name: "ReplayPage",
     component: ReplayView,
@@ -57,6 +65,15 @@ router.beforeEach((to, _from, next) => {
     next({ name: "Selection" });
   } else {
     next();
+  }
+});
+
+// 知らないゲームの画面（管理画面でインストールされたばかりのゲームの部屋の URL など）を開くときは、
+// サーバーの拡張機能の一覧を読み直してから画面を出す
+router.beforeEach(async (to) => {
+  const gameType = to.params.gameType;
+  if (typeof gameType === "string" && !gameRegistry.getDefinition(gameType)) {
+    await refreshRemoteExtensions();
   }
 });
 

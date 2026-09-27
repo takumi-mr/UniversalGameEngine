@@ -27,6 +27,7 @@ import { useInMemoryStore, REDIS_URL, MONGO_URL, REPLAY_FLUSH_SIZE } from "@engi
 import { createBotPlayer } from "@engine/backend/ai/botFactory";
 import { fetchLocalSockets, publishClusterEvent, getIoInstance } from "@engine/backend/network/io";
 import { processSessionRatings } from "@engine/backend/rating/ratingService";
+import { ensureGameType } from "@engine/backend/extensions/installedBundles";
 
 export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-/g, "_");
 
@@ -559,6 +560,8 @@ export async function ensureSession(gameId: string): Promise<GameSession | null>
   if (!saved || !saved.type) return null;
 
   const type = normalizeGameType(saved.type);
+  // 別のインスタンスでインストールされた拡張機能のゲームなら、ストアから読み込んでから復元する
+  await ensureGameType(type);
   const def = gameRegistry.getDefinition(type);
   if (!def) {
     console.warn(`[ensureSession] Unknown game type '${saved.type}' for game ${gameId}`);
