@@ -99,6 +99,12 @@ export const BOT_OFFLINE_GRACE_MS = Math.max(0, Number(process.env.BOT_OFFLINE_G
 /** 1 ユーザーが登録できるボットの上限 */
 export const BOTS_PER_USER_LIMIT = Math.max(1, Number(process.env.BOTS_PER_USER_LIMIT) || 20);
 
+/**
+ * 探索系 AI（minimax / mcts）の 1 手あたりの思考時間の上限（ms）。
+ * 反復回数・深さの上限より先にこれに達したら、それまでの探索結果で指す
+ */
+export const AI_THINK_TIME_MS = Math.max(50, Number(process.env.AI_THINK_TIME_MS) || 2000);
+
 /** 部屋作成時にクライアントから受け取る options（JSON）のサイズ上限（バイト） */
 export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(
   1,

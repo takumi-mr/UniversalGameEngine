@@ -1,4 +1,4 @@
-import { type IAIStateDeterminizer, isSecret } from "@engine/sdk";
+import { type IAIStateDeterminizer, type IGameRNG, isSecret } from "@engine/sdk";
 import {
   secretDeck,
   type Card,
@@ -16,7 +16,8 @@ function isSameCard(a: Card | null, b: Card): boolean {
  * 山札の中身は見えないので、「場に出ているカード以外」から山札と同じ枚数をランダムに引き直す
  */
 export class HighLowDeterminizer implements IAIStateDeterminizer<HighLowState> {
-  determinize(maskedState: HighLowState, _viewpointPlayerId: string): HighLowState {
+  determinize(maskedState: HighLowState, _viewpointPlayerId: string, rng?: IGameRNG): HighLowState {
+    const random = () => rng?.nextFloat() ?? Math.random();
     const unseen: Card[] = [];
     for (const suit of SUITS) {
       for (let rank = 1; rank <= 13; rank++) {
@@ -28,7 +29,7 @@ export class HighLowDeterminizer implements IAIStateDeterminizer<HighLowState> {
     }
 
     for (let i = unseen.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
     }
 

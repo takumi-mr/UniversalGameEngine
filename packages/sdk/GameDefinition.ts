@@ -3,6 +3,7 @@
 // エンジンに追加するゲーム（拡張機能）の定義。ルールセット本体と、ロビーに出すための最小限のメタデータを持つ。
 // ホスト（バックエンドのゲームレジストリ）はこの形でゲームを受け取って登録する。
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
+import type { IAIStateDeterminizer } from "@engine/sdk/IAIStateDeterminizer";
 import type { IAITensorAdapter } from "@engine/sdk/IAITensorAdapter";
 import type { CreateOptionsSchema } from "@engine/sdk/options";
 
@@ -29,6 +30,12 @@ export interface GameDefinition<TState extends BaseGameState, TAction extends Ba
    * encodeLegalActions の各 ID は decodeAction で getLegalActions の手と 1 対 1 に戻ること。
    */
   tensorAdapter?: IAITensorAdapter<TState, TAction>;
+  /**
+   * 隠された情報（Secret）を埋める決定化 (オプショナル)。相手の手札・山札など、プレイヤーから見えない情報がある
+   * ゲームで探索系 AI（mcts / minimax）を正しく（見えない情報を覗かずに）指させるときに書く。
+   * 無いゲームでは、隠れた情報がある局面の探索系 AI は合法手からランダムに指す
+   */
+  determinizer?: IAIStateDeterminizer<TState>;
   /**
    * 部屋作成時にクライアントが指定できる options (オプショナル)。キーごとの検証関数で、
    * ここに無いキー・検証を通らない値はホストが捨てる（`options.ts` の integerOption など）。

@@ -1,4 +1,10 @@
-import { createSecret, isSecret, type Secret, type IAIStateDeterminizer } from "@engine/sdk";
+import {
+  createSecret,
+  isSecret,
+  type IAIStateDeterminizer,
+  type IGameRNG,
+  type Secret,
+} from "@engine/sdk";
 import {
   buildFullDeck,
   type Card,
@@ -24,7 +30,8 @@ function removeOnce(deck: Card[], cards: Card[]): void {
  * 「自分の手札」と「既に場に出たカード」以外の全カードを、相手の手札枚数に合わせてランダムに配り直す
  */
 export class DaifugoDeterminizer implements IAIStateDeterminizer<DaifugoState> {
-  determinize(maskedState: DaifugoState, viewpointPlayerId: string): DaifugoState {
+  determinize(maskedState: DaifugoState, viewpointPlayerId: string, rng?: IGameRNG): DaifugoState {
+    const random = () => rng?.nextFloat() ?? Math.random();
     const hands = maskedState.hands as Record<string, MaybeMaskedHand>;
     const ownHand = handCards(hands[viewpointPlayerId]);
 
@@ -33,7 +40,7 @@ export class DaifugoDeterminizer implements IAIStateDeterminizer<DaifugoState> {
     removeOnce(unseen, maskedState.playedCards);
 
     for (let i = unseen.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
     }
 

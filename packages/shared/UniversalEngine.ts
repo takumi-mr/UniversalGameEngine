@@ -274,6 +274,24 @@ export class UniversalEngine<
   }
 
   /**
+   * playerId から見えない情報（閲覧権限の無い Secret）が今の状態にあるか。
+   * false なら getMaskedState(playerId) と getState() の情報量は同じ（AI に完全な状態を渡してよい）
+   */
+  public hasHiddenInformationFor(playerId: string): boolean {
+    if (this.rules.maskState) return true;
+    const visit = (obj: unknown): boolean => {
+      if (obj === null || typeof obj !== "object") return false;
+      if (isSecret(obj)) {
+        const visible = obj.visibleTo.includes("*") || obj.visibleTo.includes(playerId);
+        return !visible || visit(obj.value);
+      }
+      if (Array.isArray(obj)) return obj.some(visit);
+      return Object.values(obj as Record<string, unknown>).some(visit);
+    };
+    return visit(this.state);
+  }
+
+  /**
    * 配信メタとして閲覧者へ渡すアクションを返す。
    * ルールセットが maskAction を持たなければそのまま、行動した本人にもそのまま。
    * null はそのアクションを配信しないことを表す

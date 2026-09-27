@@ -18,17 +18,15 @@ export interface IAIPlayer<TState extends BaseGameState, TAction extends BaseGam
   /**
    * 現在の状態と合法手のリストを受け取り、次に実行するアクションを決定する。
    * 探索（MCTSやMiniMaxなど）で時間がかかることを想定し、非同期(Promise)とする。
-   * @param state 現在のゲーム状態（可能ならAI視点でマスクされた状態）
+   * @param state 現在のゲーム状態。AI から見えない情報があるときは AI 視点でマスクされた状態
+   *   （engine.getMaskedState。options.hiddenInformation が true）、無ければ完全な状態
    * @param legalActions 現在のAIが実行可能なアクションの完全なリスト
    * @returns 決定したアクション。打てる手がない場合は null。
    */
   computeNextMove(
     state: TState,
     legalActions: TAction[],
-    options?: {
-      timeLimitMs?: number;
-      iterationLimit?: number;
-    },
+    options?: AIMoveOptions,
   ): Promise<TAction | null>;
 
   observeAction?(action: TAction, newState: TState): void;
@@ -43,6 +41,16 @@ export interface IAIPlayer<TState extends BaseGameState, TAction extends BaseGam
     value: number;
     policy: Map<string, number>;
   }>;
+}
+
+export interface AIMoveOptions {
+  timeLimitMs?: number;
+  iterationLimit?: number;
+  /**
+   * state が AI 視点でマスクされた状態か（AI から見えない情報がある）。
+   * true のとき、探索系 AI は見えない部分を決定化で埋めてから読む（ルールの reduce はマスク済みの状態では動かない）
+   */
+  hiddenInformation?: boolean;
 }
 
 /**
