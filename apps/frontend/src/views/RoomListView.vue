@@ -437,7 +437,7 @@ const slotOptions = computed(() => [
 const createError = ref("");
 
 const gameInfo = computed(() => getGameCatalogEntry(gameType.value));
-// 乱数を使わないゲーム（オセロ等）はシードで展開が変わらないので入力欄を出さない
+// 乱数を使わないゲーム（リバーシ等）はシードで展開が変わらないので入力欄を出さない
 const usesRng = computed(() => gameInfo.value?.usesRng ?? true);
 const gameEmoji = computed(() => gameInfo.value?.emoji || "🎮");
 const customMinPlayers = computed(() => gameInfo.value?.minPlayers ?? 2);

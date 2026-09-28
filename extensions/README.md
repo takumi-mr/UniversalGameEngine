@@ -34,6 +34,23 @@ extensions/<name>/
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
 - **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・契約（version / 文言 / 作成時オプション）を検証する。
 
+## 登録商標のあるゲーム
+
+名前やルールに第三者の登録商標があるゲームは、このリポジトリ（組み込み）には入れない。別リポジトリ **`takumi-mr/uge-trademarked-games`**（非公開）で、
+公開版の SDK（`@takumi-mr/uge-sdk`）とビルダー（`uge-ext`）だけに依存する拡張機能として管理し、`uge-ext build --pack` で作った `.ugex` を
+管理画面（`/admin/extensions`）からインストールする（書き方は [examples/connect-four/](../examples/connect-four/README.md) と同じ）。
+
+| ゲーム（type）                         | 移した先                                            |
+| -------------------------------------- | --------------------------------------------------- |
+| UNO（`uno`）                           | `uge-trademarked-games/extensions/uno`              |
+| Pokémon TCG Pocket（`pokemon_pocket`） | `uge-trademarked-games/extensions/pokemon-pocket`   |
+| The Game of Life（`the_game_of_life`） | `uge-trademarked-games/extensions/the-game-of-life` |
+| Rubik's Cube（`rubiks_cube`）          | `uge-trademarked-games/extensions/rubiks-cube`      |
+| Wordle（`wordle`）                     | `uge-trademarked-games/extensions/wordle`           |
+
+`type` とルールのバージョンは組み込みだったときのままなので、インストールすれば作成済みの部屋・リプレイも動く。
+オセロ（Othello は登録商標）は一般名の **リバーシ**（`reversi` / `reversi_3d`、`@engine/ext-reversi`）としてこのリポジトリに残している。
+
 ---
 
 # ルールの実装ガイド

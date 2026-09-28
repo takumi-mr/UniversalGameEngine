@@ -4,17 +4,17 @@ import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import {
-  OthelloRuleset,
-  type OthelloAction,
-  type OthelloState,
-} from "@engine/ext-othello/rules/OthelloRuleset";
+  ReversiRuleset,
+  type ReversiAction,
+  type ReversiState,
+} from "@engine/ext-reversi/rules/ReversiRuleset";
 import { withTestRng } from "@engine/shared/testing/withTestRng";
 import { soundDriver } from "@/sound/SoundDriver";
 import { useGameSound } from "@/sound/useGameSound";
 
-const rules = withTestRng(OthelloRuleset);
+const rules = withTestRng(ReversiRuleset);
 
-function started(): OthelloState {
+function started(): ReversiState {
   const state = rules.getInitialState();
   state.status = "PLAYING";
   state.players = { 1: "black", [-1]: "white" };
@@ -29,7 +29,7 @@ function mountWith(state: Ref<BaseGameState | null>, lastAction: Ref<BaseGameAct
   const Host = defineComponent({
     setup() {
       ready = useGameSound({
-        gameType: "othello",
+        gameType: "reversi",
         state,
         lastAction,
         myPlayerId: () => "white",
@@ -82,7 +82,7 @@ describe("useGameSound", () => {
     );
 
     // 黒が着手 → 白（自分）の手番: place / flip（ゲーム固有）+ my_turn（共通）
-    const action: OthelloAction = { type: "PLACE_PIECE", x: 2, y: 3, color: 1, playerId: "black" };
+    const action: ReversiAction = { type: "PLACE_PIECE", x: 2, y: 3, color: 1, playerId: "black" };
     const s1 = { ...rules.reduce(s0, action), version: 4 };
     lastAction.value = action;
     state.value = s1;

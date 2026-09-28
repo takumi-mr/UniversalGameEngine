@@ -8,7 +8,7 @@ import { gameRegistry } from "@engine/extension-host";
 
 describe("sanitizeCreateOptions", () => {
   it("エンジンのシード・ハッシュ設定はクライアントから受け取らないこと", () => {
-    const options = sanitizeCreateOptions("othello", {
+    const options = sanitizeCreateOptions("reversi", {
       serverSeed: "known-seed",
       clientSeed: "my-client-seed",
       autoHash: false,
@@ -18,7 +18,7 @@ describe("sanitizeCreateOptions", () => {
     expect(options).toEqual({ clientSeed: "my-client-seed" });
 
     // serverSeed を渡しても、エンジンはランダムなシードで動く（serverSeedHash が指定値のハッシュにならない）
-    const def = gameRegistry.getDefinition("othello")!;
+    const def = gameRegistry.getDefinition("reversi")!;
     const a = new UniversalEngine(def.ruleset, options);
     const b = new UniversalEngine(def.ruleset, options);
     expect(a.getState().prngConfig?.clientSeed).toBe("my-client-seed");
@@ -36,30 +36,30 @@ describe("sanitizeCreateOptions", () => {
         mode: "TONPU",
       }),
     ).toEqual({ akaDora: true, mode: "TONPU" });
-    expect(sanitizeCreateOptions("uno", { players: ["a", "b"] })).toEqual({});
+    expect(sanitizeCreateOptions("texas_holdem", { players: ["a", "b"] })).toEqual({});
     expect(sanitizeCreateOptions("speed", { playerIds: ["a", "b"] })).toEqual({});
   });
 
   it("サーバーが解釈する共通キー（playersConfig / addAi）は種別を検査して通すこと", () => {
     expect(
-      sanitizeCreateOptions("othello", { playersConfig: ["human", "minimax"], addAi: "random" }),
+      sanitizeCreateOptions("reversi", { playersConfig: ["human", "minimax"], addAi: "random" }),
     ).toEqual({ playersConfig: ["human", "minimax"], addAi: "random" });
     // 未知のボット種別・型違いは捨てる
-    expect(sanitizeCreateOptions("othello", { playersConfig: ["human", "llm"] })).toEqual({});
-    expect(sanitizeCreateOptions("othello", { addAi: "evil" })).toEqual({});
-    expect(sanitizeCreateOptions("othello", { playersConfig: "human" })).toEqual({});
+    expect(sanitizeCreateOptions("reversi", { playersConfig: ["human", "llm"] })).toEqual({});
+    expect(sanitizeCreateOptions("reversi", { addAi: "evil" })).toEqual({});
+    expect(sanitizeCreateOptions("reversi", { playersConfig: "human" })).toEqual({});
   });
 
   it("playersConfig は登録済みボット `bot:<uuid>` を書式だけ検査して通すこと", () => {
     const id = "11111111-1111-4111-8111-111111111111";
-    expect(sanitizeCreateOptions("othello", { playersConfig: ["human", `bot:${id}`] })).toEqual({
+    expect(sanitizeCreateOptions("reversi", { playersConfig: ["human", `bot:${id}`] })).toEqual({
       playersConfig: ["human", `bot:${id}`],
     });
     expect(registeredBotIdOf(`bot:${id}`)).toBe(id);
     expect(registeredBotIdOf("bot:not-a-uuid")).toBeNull();
     expect(registeredBotIdOf("grpc_bot")).toBeNull();
     expect(
-      sanitizeCreateOptions("othello", { playersConfig: ["human", "bot:not-a-uuid"] }),
+      sanitizeCreateOptions("reversi", { playersConfig: ["human", "bot:not-a-uuid"] }),
     ).toEqual({});
   });
 
@@ -67,9 +67,9 @@ describe("sanitizeCreateOptions", () => {
     expect(sanitizeCreateOptions("go", { size: 19, komi: 6.5 })).toEqual({ size: 19, komi: 6.5 });
     expect(sanitizeCreateOptions("go", { size: 100000 })).toEqual({});
     expect(sanitizeCreateOptions("go", { size: 9.5, komi: Infinity })).toEqual({});
-    expect(sanitizeCreateOptions("othello", { size: 8 })).toEqual({ size: 8 });
-    expect(sanitizeCreateOptions("othello", { size: 1000 })).toEqual({});
-    expect(sanitizeCreateOptions("othello_3d", { size: 1000 })).toEqual({});
+    expect(sanitizeCreateOptions("reversi", { size: 8 })).toEqual({ size: 8 });
+    expect(sanitizeCreateOptions("reversi", { size: 1000 })).toEqual({});
+    expect(sanitizeCreateOptions("reversi_3d", { size: 1000 })).toEqual({});
     expect(sanitizeCreateOptions("tower_of_hanoi", { diskCount: 64 })).toEqual({});
   });
 
@@ -99,15 +99,15 @@ describe("sanitizeCreateOptions", () => {
   });
 
   it("そのゲームで公開していないキーは、他のゲームの公開キーでも捨てること", () => {
-    expect(sanitizeCreateOptions("othello", { initialBoard: [], akaDora: true, size: 8 })).toEqual({
+    expect(sanitizeCreateOptions("reversi", { initialBoard: [], akaDora: true, size: 8 })).toEqual({
       size: 8,
     });
   });
 
   it("オブジェクト以外の options は空として扱うこと", () => {
-    expect(sanitizeCreateOptions("othello", undefined)).toEqual({});
-    expect(sanitizeCreateOptions("othello", null)).toEqual({});
-    expect(sanitizeCreateOptions("othello", "serverSeed=x")).toEqual({});
-    expect(sanitizeCreateOptions("othello", [1, 2])).toEqual({});
+    expect(sanitizeCreateOptions("reversi", undefined)).toEqual({});
+    expect(sanitizeCreateOptions("reversi", null)).toEqual({});
+    expect(sanitizeCreateOptions("reversi", "serverSeed=x")).toEqual({});
+    expect(sanitizeCreateOptions("reversi", [1, 2])).toEqual({});
   });
 });

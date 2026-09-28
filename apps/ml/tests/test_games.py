@@ -238,8 +238,8 @@ def test_go_networks_forward() -> None:
     assert q.shape == (2, 82)
 
 
-def test_othello_spec_still_square() -> None:
-    spec = get_game_spec("othello", 64)
+def test_reversi_spec_still_square() -> None:
+    spec = get_game_spec("reversi", 64)
     assert spec.obs_shape == (2, 8, 8) and spec.n_actions == 64
     with pytest.raises(ValueError):
-        get_game_spec("othello", 65)
+        get_game_spec("reversi", 65)

@@ -1,7 +1,7 @@
 """自己対戦 DQN の学習ループ。
 
     # 事前に RL_MODE=true でバックエンドを起動しておく（task rl）
-    python -m uge_rl.train --game othello --episodes 2000 --out models/othello_dqn.pt
+    python -m uge_rl.train --game reversi --episodes 2000 --out models/reversi_dqn.pt
 
 学習の流れ:
   Reset → 手番プレイヤーの観測で行動を選ぶ → Step → 遷移をバッファに積む → 勾配更新 → ... → 終局
@@ -141,10 +141,10 @@ def build_agent(env: GrpcGameEnv, cfg: DQNConfig, device: str | None, resume: st
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--game", default="othello")
+    p.add_argument("--game", default="reversi")
     p.add_argument("--address", default="localhost:50051")
     p.add_argument("--episodes", type=int, default=2000)
-    p.add_argument("--out", default="models/othello_dqn.pt")
+    p.add_argument("--out", default="models/reversi_dqn.pt")
     p.add_argument("--resume", default=None, help="既存チェックポイントから学習を再開")
     p.add_argument("--device", default=None, help="cuda / cpu（省略時は自動）")
     p.add_argument("--seed", type=int, default=0)

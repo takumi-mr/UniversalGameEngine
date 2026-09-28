@@ -12,7 +12,7 @@ describe("GameRegistry", () => {
   test("インストール済みの拡張機能が登録されている", () => {
     const types = gameRegistry.getAllDefinitions().map((d) => d.type);
     expect(types).toContain("tictactoe");
-    expect(types).toContain("othello");
+    expect(types).toContain("reversi");
     expect(types).toContain("shogi");
   });
 

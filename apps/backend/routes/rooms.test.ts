@@ -8,7 +8,7 @@ import { setIoInstance } from "@engine/backend/socket/roomManager";
 import { JWT_SECRET } from "@engine/backend/config";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
-import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
+import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import type { Server } from "socket.io";
 
 // Mock Socket.IO Server（fetchSockets はクラスタ全体のソケットを返す想定）
@@ -41,15 +41,15 @@ describe("Rooms Routes", () => {
     createSession("room1", engine1, "tictactoe");
     await sessions.get("room1")!.server.commit();
 
-    const engine2 = new UniversalEngine(OthelloRuleset, {});
+    const engine2 = new UniversalEngine(ReversiRuleset, {});
     engine2.dispatch({ type: "JOIN", playerId: "user3" });
-    createSession("room2", engine2, "othello");
+    createSession("room2", engine2, "reversi");
     await sessions.get("room2")!.server.commit();
 
     // gRPC ボットが着席した部屋（外部ボットはこの bots から自分の席を見つける）
-    const engine3 = new UniversalEngine(OthelloRuleset, {});
+    const engine3 = new UniversalEngine(ReversiRuleset, {});
     engine3.dispatch({ type: "JOIN", playerId: "bot_1_abc", slot: "-1" });
-    createSession("room3", engine3, "othello");
+    createSession("room3", engine3, "reversi");
     sessions
       .get("room3")!
       .server.addBot({ playerId: "bot_1_abc", aiType: "grpc_bot", name: "grpc_bot 1" });
@@ -66,7 +66,7 @@ describe("Rooms Routes", () => {
     expect(response.body.rooms).toEqual(
       expect.arrayContaining([
         { id: "room1", type: "tictactoe", playerCount: 2, bots: [] },
-        { id: "room2", type: "othello", playerCount: 1, bots: [] },
+        { id: "room2", type: "reversi", playerCount: 1, bots: [] },
       ]),
     );
   });
@@ -99,28 +99,28 @@ describe("Rooms Routes", () => {
   test("GET / と GET /:gameType はトークンなし・無効なトークンでは 401（RL_MODE 以外）", () =>
     withRlMode("false", async () => {
       expect((await request(app).get("/")).status).toBe(401);
-      expect((await request(app).get("/othello")).status).toBe(401);
+      expect((await request(app).get("/reversi")).status).toBe(401);
       expect((await request(app).get("/").set("Authorization", "Bearer nope")).status).toBe(401);
     }));
 
   test("RL_MODE ではトークンなしでも部屋一覧を返す（ローカルのボット配信用）", () =>
     withRlMode("true", async () => {
       expect((await request(app).get("/")).status).toBe(200);
-      expect((await request(app).get("/othello")).status).toBe(200);
+      expect((await request(app).get("/reversi")).status).toBe(200);
       // 無効なトークンは RL_MODE でも通さない
       expect((await request(app).get("/").set("Authorization", "Bearer nope")).status).toBe(401);
     }));
 
   test("GET /:gameType should filter rooms by type and include seated bots", async () => {
-    const response = await request(app).get("/othello").set("Authorization", authed());
+    const response = await request(app).get("/reversi").set("Authorization", authed());
     expect(response.status).toBe(200);
     expect(response.body.rooms).toHaveLength(2);
     expect(response.body.rooms).toEqual(
       expect.arrayContaining([
-        { id: "room2", type: "othello", playerCount: 1, bots: [] },
+        { id: "room2", type: "reversi", playerCount: 1, bots: [] },
         {
           id: "room3",
-          type: "othello",
+          type: "reversi",
           playerCount: 0,
           bots: [{ playerId: "bot_1_abc", aiType: "grpc_bot", name: "grpc_bot 1" }],
         },

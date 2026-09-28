@@ -23,16 +23,16 @@ describe("Ratings Routes", () => {
     await userRepo.createUser({ username: "charlie", passwordHash: "pass3" });
 
     // レートを設定
-    await userRepo.updateRating("alice", "othello", { newRating: 1600, outcome: "win" });
-    await userRepo.updateRating("bob", "othello", { newRating: 1550, outcome: "win" });
-    await userRepo.updateRating("charlie", "othello", { newRating: 1450, outcome: "loss" });
+    await userRepo.updateRating("alice", "reversi", { newRating: 1600, outcome: "win" });
+    await userRepo.updateRating("bob", "reversi", { newRating: 1550, outcome: "win" });
+    await userRepo.updateRating("charlie", "reversi", { newRating: 1450, outcome: "loss" });
 
     await userRepo.updateRating("alice", "chess", { newRating: 1700, outcome: "win" });
   });
 
   describe("GET /ratings/:gameType/leaderboard", () => {
     it("指定ゲームのリーダーボードがレート降順で取得できること", async () => {
-      const res = await request(app).get("/ratings/othello/leaderboard");
+      const res = await request(app).get("/ratings/reversi/leaderboard");
       expect(res.status).toBe(200);
       expect(res.body.length).toBe(3);
       expect(res.body[0].username).toBe("alice");
@@ -44,7 +44,7 @@ describe("Ratings Routes", () => {
     });
 
     it("limit パラメータが正しく適用されること", async () => {
-      const res = await request(app).get("/ratings/othello/leaderboard?limit=2");
+      const res = await request(app).get("/ratings/reversi/leaderboard?limit=2");
       expect(res.status).toBe(200);
       expect(res.body.length).toBe(2);
       expect(res.body[0].username).toBe("alice");
@@ -62,14 +62,14 @@ describe("Ratings Routes", () => {
     it("存在するユーザーの全ゲームレーティングを取得できること", async () => {
       const res = await request(app).get("/ratings/user/alice");
       expect(res.status).toBe(200);
-      expect(res.body.othello.rating).toBe(1600);
+      expect(res.body.reversi.rating).toBe(1600);
       expect(res.body.chess.rating).toBe(1700);
     });
 
     it("大文字小文字を区別せずユーザーを特定できること", async () => {
       const res = await request(app).get("/ratings/user/ALICE");
       expect(res.status).toBe(200);
-      expect(res.body.othello.rating).toBe(1600);
+      expect(res.body.reversi.rating).toBe(1600);
     });
 
     it("存在しないユーザーの場合は 404 を返すこと", async () => {
@@ -85,7 +85,7 @@ describe("Ratings Routes", () => {
       const res = await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`);
       expect(res.status).toBe(200);
       expect(res.body.userId).toBe("alice");
-      expect(res.body.ratings.othello.rating).toBe(1600);
+      expect(res.body.ratings.reversi.rating).toBe(1600);
       expect(res.body.ratings.chess.rating).toBe(1700);
     });
   });

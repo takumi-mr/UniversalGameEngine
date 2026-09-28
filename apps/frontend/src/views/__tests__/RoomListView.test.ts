@@ -1,5 +1,5 @@
 // 部屋作成の seed 入力: 乱数を使うゲームはクイック作成でも seed を聞いてから作り、
-// 使わないゲーム（オセロ等）は聞かずにすぐ作る
+// 使わないゲーム（リバーシ等）は聞かずにすぐ作る
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -86,22 +86,25 @@ describe("RoomListView の部屋作成", () => {
   });
 
   it("Quick AI Match も seed を聞き、空なら seed を提出しない", async () => {
-    const wrapper = mountView("uno");
+    const wrapper = mountView("texas_holdem");
     await clickCreateItem(wrapper, "create-ai");
     (document.querySelector("[data-testid=create-confirm]") as HTMLElement).click();
     await flushPromises();
 
-    expect(createGame).toHaveBeenCalledWith({ type: "UNO", gameOptions: { addAi: "random" } });
-    expect(push).toHaveBeenCalledWith("/game/uno/room-1");
+    expect(createGame).toHaveBeenCalledWith({
+      type: "TEXAS_HOLDEM",
+      gameOptions: { addAi: "random" },
+    });
+    expect(push).toHaveBeenCalledWith("/game/texas_holdem/room-1");
     wrapper.unmount();
   });
 
   it("乱数を使わないゲームは seed を聞かずにすぐ作る", async () => {
-    const wrapper = mountView("othello");
+    const wrapper = mountView("reversi");
     await clickCreateItem(wrapper, "create-human");
 
     expect(document.querySelector("[data-testid=create-seed-input]")).toBeNull();
-    expect(createGame).toHaveBeenCalledWith({ type: "OTHELLO", gameOptions: {} });
+    expect(createGame).toHaveBeenCalledWith({ type: "REVERSI", gameOptions: {} });
     wrapper.unmount();
   });
 });

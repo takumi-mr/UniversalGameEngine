@@ -1,7 +1,7 @@
 """AlphaZero 風の自己対戦学習ループ（探索は gRPC Simulate / BatchSimulate）。
 
     # 事前に RL_MODE=true でバックエンドを起動しておく（task rl）
-    python -m uge_rl.train_az --game othello --iterations 30 --out models/othello_az.pt
+    python -m uge_rl.train_az --game reversi --iterations 30 --out models/reversi_az.pt
 
 1 イテレーション = 自己対戦 games_per_iter 局（MCTS の訪問回数分布を教師に記録）
                  → train_steps_per_iter 回の勾配更新（policy: 交差エントロピー, value: MSE）
@@ -86,10 +86,10 @@ def train(
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--game", default="othello")
+    p.add_argument("--game", default="reversi")
     p.add_argument("--address", default="localhost:50051")
     p.add_argument("--iterations", type=int, default=30)
-    p.add_argument("--out", default="models/othello_az.pt")
+    p.add_argument("--out", default="models/reversi_az.pt")
     p.add_argument("--resume", default=None)
     p.add_argument("--device", default=None)
     p.add_argument("--seed", type=int, default=0)

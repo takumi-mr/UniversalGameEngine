@@ -4,13 +4,13 @@
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine, type InternalGameState } from "@engine/shared/UniversalEngine";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
-import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
+import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { HighLowRuleset } from "@engine/ext-high-low/rules/HighLowRuleset";
 import { gameRegistry } from "@engine/extension-host";
 
 describe("UniversalEngine builtin JOIN / START", () => {
   it("JOIN は空席に順番に着席させ、重複・満席は拒否すること", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     expect(engine.dispatch({ type: "JOIN", playerId: "A" })).toBe(true);
     expect(engine.dispatch({ type: "JOIN", playerId: "A" })).toBe(false); // 既に着席
     expect(engine.dispatch({ type: "JOIN", playerId: "B" })).toBe(true);
@@ -24,7 +24,7 @@ describe("UniversalEngine builtin JOIN / START", () => {
   });
 
   it("JOIN は slot 指定で特定の席に着席でき、埋まっている席は拒否すること", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     expect(engine.dispatch({ type: "JOIN", playerId: "white", slot: "-1" })).toBe(true);
     expect(engine.dispatch({ type: "JOIN", playerId: "other", slot: "-1" })).toBe(false);
     expect(engine.dispatch({ type: "JOIN", playerId: "black" })).toBe(true);
@@ -32,7 +32,7 @@ describe("UniversalEngine builtin JOIN / START", () => {
   });
 
   it("START はルールセットが START を持たないゲームを PLAYING にし、手番を設定すること", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     engine.dispatch({ type: "JOIN", playerId: "A" });
     engine.dispatch({ type: "JOIN", playerId: "B" });
 
@@ -59,7 +59,7 @@ describe("UniversalEngine builtin JOIN / START", () => {
   });
 
   it("着席・開始を含む対局が GameRecord からハッシュ一致で完全に再現できること", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     engine.dispatch({ type: "JOIN", playerId: "A" });
     engine.dispatch({ type: "JOIN", playerId: "B" });
     engine.dispatch({ type: "START", playerId: "A" });
@@ -78,7 +78,7 @@ describe("UniversalEngine builtin JOIN / START", () => {
     ]);
 
     // シードは状態に記録されているので、そこから再現できる
-    const replay = new ReplayEngine(OthelloRuleset, {
+    const replay = new ReplayEngine(ReversiRuleset, {
       ...record,
       finalServerSeed: (engine.getState() as InternalGameState).prngSecret,
     });
@@ -89,12 +89,12 @@ describe("UniversalEngine builtin JOIN / START", () => {
   it("builtin: false では JOIN / START のフォールバック / TIMEOUT を適用しないこと", () => {
     // クライアント由来のアクションはこのモードで dispatch される。
     // ルールセットが受け付けない組み込みアクションで、着席・開始・時間切れを起こせてはならない
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     expect(engine.dispatch({ type: "JOIN", playerId: "A" }, { builtin: false })).toBe(false);
     expect(engine.getState().players).toEqual({ 1: null, [-1]: null });
 
     engine.dispatch({ type: "JOIN", playerId: "A" });
-    // 1 人しか居ない部屋を開始させられない（Othello は START を持たないのでフォールバックが唯一の経路）
+    // 1 人しか居ない部屋を開始させられない（Reversi は START を持たないのでフォールバックが唯一の経路）
     expect(engine.dispatch({ type: "START", playerId: "A" }, { builtin: false })).toBe(false);
     expect(engine.getState().status).toBe("WAITING");
 
