@@ -41,7 +41,7 @@ describe("useBotStore", () => {
     const fetchMock = mockFetch(
       { status: 200, body: { bots: [bot()] } },
       { status: 200, body: { bots: [bot({ online: true })] } },
-      { status: 200, body: { gameTypes: ["othello", "shogi"] } },
+      { status: 200, body: { gameTypes: ["reversi", "shogi"] } },
     );
     const store = useBotStore();
     await store.fetchMine();
@@ -50,7 +50,7 @@ describe("useBotStore", () => {
 
     expect(store.mine).toHaveLength(1);
     expect(store.available[0]!.online).toBe(true);
-    expect(store.playableGameTypes).toEqual(["othello", "shogi"]);
+    expect(store.playableGameTypes).toEqual(["reversi", "shogi"]);
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     expect(calls.map((c) => c[0])).toEqual([
       `${API_BASE_URL}/bots/mine`,

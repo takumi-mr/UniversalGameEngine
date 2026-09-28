@@ -4,15 +4,15 @@
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine, type InternalGameState } from "@engine/shared/UniversalEngine";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
-import { OthelloRuleset } from "@engine/ext-othello/rules/OthelloRuleset";
+import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { ShogiRuleset } from "@engine/ext-shogi/rules/ShogiRuleset";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
-import { RubiksRuleset } from "@engine/ext-rubiks-cube/rules/RubicCubeRuleset";
+import { HakoiriMusumeRuleset } from "@engine/ext-hakoiri-musume/rules/HakoiriMusumeRuleset";
 import { CyberStrikeRuleset, BOT_ID } from "@engine/ext-cyber-strike/rules/CyberStrikeRuleset";
 
 describe("UniversalEngine builtin LEAVE", () => {
   it("開始前の LEAVE は席を空け、着席していない人・クライアント由来は拒否する", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     engine.dispatch({ type: "JOIN", playerId: "A" });
     engine.dispatch({ type: "JOIN", playerId: "B" });
 
@@ -66,7 +66,7 @@ describe("UniversalEngine builtin LEAVE", () => {
   });
 
   it("LEAVE を含む対局が GameRecord から再現できる", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     engine.dispatch({ type: "JOIN", playerId: "A" });
     engine.dispatch({ type: "JOIN", playerId: "B" });
     engine.dispatch({ type: "START", playerId: "A" });
@@ -82,7 +82,7 @@ describe("UniversalEngine builtin LEAVE", () => {
       "PLACE_PIECE",
       "LEAVE",
     ]);
-    const replay = new ReplayEngine(OthelloRuleset, {
+    const replay = new ReplayEngine(ReversiRuleset, {
       ...record,
       finalServerSeed: (engine.getState() as InternalGameState).prngSecret,
     });
@@ -94,7 +94,7 @@ describe("UniversalEngine builtin LEAVE", () => {
 describe("UniversalEngine JOIN during PLAYING", () => {
   it("誰かが着席済みの対局中の空席には座れない（途中参加の禁止）", () => {
     // 2 人ゲームで片方だけ着席したまま無理やり開始した状況（空席がある PLAYING）
-    const engine = new UniversalEngine(OthelloRuleset, {});
+    const engine = new UniversalEngine(ReversiRuleset, {});
     engine.dispatch({ type: "JOIN", playerId: "A" });
     engine.dispatch({ type: "START", playerId: "A" });
     expect(engine.getState().status).toBe("PLAYING");
@@ -107,7 +107,7 @@ describe("UniversalEngine JOIN during PLAYING", () => {
   });
 
   it("初期状態から PLAYING で誰も座っていないパズルには最初の 1 人が座れる", () => {
-    const engine = new UniversalEngine(RubiksRuleset, {});
+    const engine = new UniversalEngine(HakoiriMusumeRuleset, {});
     expect(engine.getState().status).toBe("PLAYING");
     expect(engine.dispatch({ type: "JOIN", playerId: "solo" })).toBe(true);
     expect(engine.getState().players).toEqual({ 1: "solo" });

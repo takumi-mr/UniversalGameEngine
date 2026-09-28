@@ -4,7 +4,7 @@
 import { describe, it, expect } from "bun:test";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { gameRegistry } from "@engine/extension-host";
-import { OthelloRuleset, type OthelloAction } from "@engine/ext-othello/rules/OthelloRuleset";
+import { ReversiRuleset, type ReversiAction } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { WerewolfRuleset, type WerewolfAction } from "@engine/ext-werewolf/rules/WerewolfRuleset";
 import { CaveDiveRuleset, type CaveDiveAction } from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
 import {
@@ -19,8 +19,8 @@ import {
 
 describe("UniversalEngine.getMaskedAction", () => {
   it("maskAction を持たないルールセットではアクションをそのまま返すこと", () => {
-    const engine = new UniversalEngine(OthelloRuleset, {});
-    const action: OthelloAction = { type: "PLACE_PIECE", x: 2, y: 3, playerId: "A" };
+    const engine = new UniversalEngine(ReversiRuleset, {});
+    const action: ReversiAction = { type: "PLACE_PIECE", x: 2, y: 3, playerId: "A" };
     expect(engine.getMaskedAction(action, "B")).toBe(action);
     expect(engine.getMaskedAction(action, "SPECTATOR")).toBe(action);
   });
@@ -120,19 +120,19 @@ describe("maskAction per ruleset", () => {
       subGameId: "b1",
     });
 
-    // 秘密を持たない種目（Othello）はそのまま
-    const othello = {
+    // 秘密を持たない種目（Reversi）はそのまま
+    const reversi = {
       ...base,
-      currentGame: "othello",
-      subGames: { b1: { type: "othello", state: OthelloRuleset.getInitialState({}) } },
+      currentGame: "reversi",
+      subGames: { b1: { type: "reversi", state: ReversiRuleset.getInitialState({}) } },
     };
     const move: DecathlonAction = {
       type: "SUBGAME_ACTION",
       playerId: "a",
       subGameId: "b1",
-      subAction: { type: "PLACE_PIECE", x: 2, y: 3, playerId: "a" } as OthelloAction,
+      subAction: { type: "PLACE_PIECE", x: 2, y: 3, playerId: "a" } as ReversiAction,
     };
-    expect(DecathlonRuleset.maskAction!(othello, move, "b")).toEqual(move);
+    expect(DecathlonRuleset.maskAction!(reversi, move, "b")).toEqual(move);
   });
 
   it("秘密を持つアクションのあるゲームは maskAction を実装していること", () => {

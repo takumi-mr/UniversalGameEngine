@@ -2,7 +2,7 @@
 
 Universal Game Engine の gRPC RL API（`Reset` / `Step`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
 **DQN**（Double DQN + 合法手マスク）と **AlphaZero 風**（Policy/Value ネット + MCTS、探索は gRPC `BatchSimulate`）の 2 方式を実装しており、
-対応ゲームは **オセロ**、**将棋**（`shogi` / `shogi_3d`）、**チェス**（`chess` / `chess_3d`）、**囲碁**（`go`、9 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
+対応ゲームは **リバーシ**、**将棋**（`shogi` / `shogi_3d`）、**チェス**（`chess` / `chess_3d`）、**囲碁**（`go`、9 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
 
 ```
 apps/ml/
@@ -23,8 +23,8 @@ apps/ml/
 ├── proto/             # game.proto から生成した Python スタブ（コミット済み）
 ├── scripts/gen_proto.py            # proto から Python スタブを再生成
 ├── scripts/bench_simulate.py       # Simulate / BatchSimulate のスループット計測
-├── notebooks/othello_dqn_colab.ipynb        # Google Colab 用ノートブック (オセロ DQN)
-├── notebooks/othello_alphazero_colab.ipynb  # Google Colab 用ノートブック (オセロ AlphaZero)
+├── notebooks/reversi_dqn_colab.ipynb        # Google Colab 用ノートブック (リバーシ DQN)
+├── notebooks/reversi_alphazero_colab.ipynb  # Google Colab 用ノートブック (リバーシ AlphaZero)
 ├── notebooks/shogi_dqn_colab.ipynb          # Google Colab 用ノートブック (将棋 DQN)
 ├── notebooks/shogi_alphazero_colab.ipynb    # Google Colab 用ノートブック (将棋 AlphaZero)
 ├── notebooks/chess_dqn_colab.ipynb          # Google Colab 用ノートブック (チェス DQN)
@@ -36,7 +36,7 @@ apps/ml/
 
 ## Google Colab で学習する（推奨）
 
-[notebooks/othello_dqn_colab.ipynb](./notebooks/othello_dqn_colab.ipynb)（オセロ DQN）、[notebooks/othello_alphazero_colab.ipynb](./notebooks/othello_alphazero_colab.ipynb)（オセロ AlphaZero）、[notebooks/shogi_dqn_colab.ipynb](./notebooks/shogi_dqn_colab.ipynb)（将棋 DQN）、[notebooks/shogi_alphazero_colab.ipynb](./notebooks/shogi_alphazero_colab.ipynb)（将棋 AlphaZero）、[notebooks/chess_dqn_colab.ipynb](./notebooks/chess_dqn_colab.ipynb)（チェス DQN）、[notebooks/chess_alphazero_colab.ipynb](./notebooks/chess_alphazero_colab.ipynb)（チェス AlphaZero）、[notebooks/go_dqn_colab.ipynb](./notebooks/go_dqn_colab.ipynb)（囲碁 DQN）、[notebooks/go_alphazero_colab.ipynb](./notebooks/go_alphazero_colab.ipynb)（囲碁 AlphaZero）を Colab で開き、上から順に実行してください。
+[notebooks/reversi_dqn_colab.ipynb](./notebooks/reversi_dqn_colab.ipynb)（リバーシ DQN）、[notebooks/reversi_alphazero_colab.ipynb](./notebooks/reversi_alphazero_colab.ipynb)（リバーシ AlphaZero）、[notebooks/shogi_dqn_colab.ipynb](./notebooks/shogi_dqn_colab.ipynb)（将棋 DQN）、[notebooks/shogi_alphazero_colab.ipynb](./notebooks/shogi_alphazero_colab.ipynb)（将棋 AlphaZero）、[notebooks/chess_dqn_colab.ipynb](./notebooks/chess_dqn_colab.ipynb)（チェス DQN）、[notebooks/chess_alphazero_colab.ipynb](./notebooks/chess_alphazero_colab.ipynb)（チェス AlphaZero）、[notebooks/go_dqn_colab.ipynb](./notebooks/go_dqn_colab.ipynb)（囲碁 DQN）、[notebooks/go_alphazero_colab.ipynb](./notebooks/go_alphazero_colab.ipynb)（囲碁 AlphaZero）を Colab で開き、上から順に実行してください。
 ノートブックが Colab 内で Bun とバックエンドを起動し、学習済みモデルを **Google Drive** (`MyDrive/UniversalGameEngine/models/`) に保存します。
 
 ## ローカルで学習する
@@ -50,11 +50,11 @@ cd apps/ml
 python -m venv .venv && .venv/Scripts/activate   # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3a. DQN の学習（models/othello_dqn.pt と models/othello_dqn.json が保存される）
-python -m uge_rl.train --game othello --episodes 2000 --out ../../models/othello_dqn.pt
+# 3a. DQN の学習（models/reversi_dqn.pt と models/reversi_dqn.json が保存される）
+python -m uge_rl.train --game reversi --episodes 2000 --out ../../models/reversi_dqn.pt
 
 # 3b. AlphaZero の学習（1 イテレーション = 自己対戦 N 局 + 勾配更新）
-python -m uge_rl.train_az --game othello --iterations 30 --games-per-iter 20 --simulations 100 --out ../../models/othello_az.pt
+python -m uge_rl.train_az --game reversi --iterations 30 --games-per-iter 20 --simulations 100 --out ../../models/reversi_az.pt
 
 # 3c. 将棋の DQN（task ml:train-shogi と同じ。1 局が長いので --max-moves で引き分け打ち切り）
 python -m uge_rl.train --game shogi --episodes 3000 --max-moves 256 --eps-decay-steps 200000 --out ../../models/shogi_dqn.pt
@@ -71,7 +71,7 @@ python -m uge_rl.train --game go --episodes 3000 --max-moves 200 --eps-decay-ste
 python -m uge_rl.train_az --game go --iterations 30 --games-per-iter 10 --simulations 100 --max-moves 200 --dirichlet-alpha 0.15 --out ../../models/go_az.pt
 
 # 4. 評価（どちらの形式でも同じコマンド。format を見て復元する）
-python -m uge_rl.evaluate --checkpoint ../../models/othello_az.pt --games 100
+python -m uge_rl.evaluate --checkpoint ../../models/reversi_az.pt --games 100
 
 # 5. MCTS の単体テスト（サーバー不要。CI と同じコマンド。pip install pytest が必要。pytest なしなら python -m tests.test_mcts）
 python -m pytest tests -q
@@ -82,7 +82,7 @@ python -m pytest tests -q
 | オプション                      | 既定値                  | 説明                                                         |
 | ------------------------------- | ----------------------- | ------------------------------------------------------------ |
 | `--episodes`                    | 2000                    | 自己対戦のエピソード数                                       |
-| `--out`                         | `models/othello_dqn.pt` | 保存先                                                       |
+| `--out`                         | `models/reversi_dqn.pt` | 保存先                                                       |
 | `--resume PATH`                 | –                       | チェックポイントから再開                                     |
 | `--train-every`                 | 4                       | 環境ステップ何回ごとに勾配更新するか（CPU では大きめが速い） |
 | `--eval-every` / `--eval-games` | 200 / 20                | 対ランダム評価の頻度と対局数                                 |
@@ -156,7 +156,7 @@ DQN のチェックポイントは常に探索なし（Q 値の argmax）です�
 
 ```python
 from uge_rl.checkpoint import load_checkpoint
-agent, meta = load_checkpoint("models/othello_dqn.pt")
+agent, meta = load_checkpoint("models/reversi_dqn.pt")
 action_id = agent.greedy(obs, legal_action_ids)   # obs: サーバーの state_tensor
 ```
 

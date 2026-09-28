@@ -16,7 +16,7 @@ import {
 } from "@engine/backend/store/sessionStore";
 import { gameRegistry } from "@engine/extension-host";
 import { aiTensorRegistry } from "@engine/extension-host";
-// 組み込みテンソルアダプタ（othello 等）を aiTensorRegistry に登録する
+// 組み込みテンソルアダプタ（reversi 等）を aiTensorRegistry に登録する
 import "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import type { BaseGameAction, BaseGameState, AnyRuleset } from "@engine/sdk";

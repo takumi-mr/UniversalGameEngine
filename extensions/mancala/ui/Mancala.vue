@@ -101,7 +101,7 @@ watch(
   flex-direction: column;
 }
 
-/* ヘッダー情報（オセロのリアル版を参考に） */
+/* ヘッダー情報（リバーシのリアル版を参考に） */
 .header-info {
   display: flex;
   justify-content: center;

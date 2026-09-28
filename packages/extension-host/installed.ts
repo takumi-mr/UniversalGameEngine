@@ -18,19 +18,14 @@ import mahjong from "@engine/ext-mahjong";
 import mancala from "@engine/ext-mancala";
 import minesweeper from "@engine/ext-minesweeper";
 import novel from "@engine/ext-novel";
-import othello from "@engine/ext-othello";
-import pokemonPocket from "@engine/ext-pokemon-pocket";
-import rubiksCube from "@engine/ext-rubiks-cube";
+import reversi from "@engine/ext-reversi";
 import shogi from "@engine/ext-shogi";
 import speed from "@engine/ext-speed";
 import sudoku from "@engine/ext-sudoku";
 import texasHoldem from "@engine/ext-texas-holdem";
-import theGameOfLife from "@engine/ext-the-game-of-life";
 import tictactoe from "@engine/ext-tictactoe";
 import towerOfHanoi from "@engine/ext-tower-of-hanoi";
-import uno from "@engine/ext-uno";
 import werewolf from "@engine/ext-werewolf";
-import wordle from "@engine/ext-wordle";
 
 export const installedExtensions: readonly AnyGameExtension[] = [
   ...caveDive,
@@ -48,17 +43,12 @@ export const installedExtensions: readonly AnyGameExtension[] = [
   ...mancala,
   ...minesweeper,
   ...novel,
-  ...othello,
-  ...pokemonPocket,
-  ...rubiksCube,
+  ...reversi,
   ...shogi,
   ...speed,
   ...sudoku,
   ...texasHoldem,
-  ...theGameOfLife,
   ...tictactoe,
   ...towerOfHanoi,
-  ...uno,
   ...werewolf,
-  ...wordle,
 ];

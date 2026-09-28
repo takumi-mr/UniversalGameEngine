@@ -92,7 +92,7 @@ describe("Ruleset Determinism (no Math.random, seed auto-recording)", () => {
   }
 
   it("シード未指定で作ったエンジンは、状態に記録されたシードから同じ展開を再現できること", () => {
-    const def = gameRegistry.getDefinition("texas_holdem") ?? gameRegistry.getDefinition("uno");
+    const def = gameRegistry.getDefinition("texas_holdem");
     if (!def) throw new Error("no random game registered");
     const playerIds = ["p1", "p2"];
     const e1 = new UniversalEngine(def.ruleset, { players: playerIds, playerIds });
@@ -142,6 +142,6 @@ describe("usesRng: false の宣言", () => {
   }
 
   it("検出の前提: 乱数を使うゲームでは呼び出しが数えられる", () => {
-    expect(countRngCalls(gameRegistry.getDefinition("uno")!)).toBeGreaterThan(0);
+    expect(countRngCalls(gameRegistry.getDefinition("texas_holdem")!)).toBeGreaterThan(0);
   });
 });

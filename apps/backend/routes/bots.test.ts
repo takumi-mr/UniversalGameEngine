@@ -42,7 +42,7 @@ describe("Bots Routes", () => {
   test("GET /bots/game-types はテンソルアダプタのあるゲームだけ返す", async () => {
     const res = await request(app).get("/bots/game-types").set(as("alice"));
     expect(res.status).toBe(200);
-    expect(res.body.gameTypes).toEqual(expect.arrayContaining(["othello", "shogi", "chess", "go"]));
+    expect(res.body.gameTypes).toEqual(expect.arrayContaining(["reversi", "shogi", "chess", "go"]));
     expect(res.body.gameTypes).not.toContain("tictactoe");
   });
 

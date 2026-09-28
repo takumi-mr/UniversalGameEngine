@@ -1,6 +1,6 @@
 """学習済みエージェントをランダムプレイヤーと対戦させて勝率を測る。
 
-    python -m uge_rl.evaluate --checkpoint models/othello_dqn.pt --games 100
+    python -m uge_rl.evaluate --checkpoint models/reversi_dqn.pt --games 100
 """
 
 from __future__ import annotations

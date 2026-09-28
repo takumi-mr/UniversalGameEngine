@@ -55,19 +55,19 @@ function declareAll(engine: Engine, decl: Record<string, "BOLD" | "SAFE">) {
 
 describe("DecathlonRuleset", () => {
   it("START で開幕し、最初の種目は選択者と 3 候補が提示される", () => {
-    const engine = started(["a", "b", "c"], { gamePool: ["tictactoe", "othello", "mancala"] });
+    const engine = started(["a", "b", "c"], { gamePool: ["tictactoe", "reversi", "mancala"] });
     const s = S(engine);
     expect(s.status).toBe("PLAYING");
     expect(s.phase).toBe("PICK");
     expect(s.scores).toEqual({ a: 0, b: 0, c: 0 });
     expect(["a", "b", "c"]).toContain(s.pickerId!);
     expect(s.activePlayers).toEqual([pickerOf(s)]);
-    expect([...s.offeredGames].sort()).toEqual(["mancala", "othello", "tictactoe"]);
+    expect([...s.offeredGames].sort()).toEqual(["mancala", "reversi", "tictactoe"]);
     expect(s.interludeText).toContain("開幕");
     // 選択者以外は選べない。候補外も選べない
     const other = s.playerIds.find((p) => p !== s.pickerId)!;
     expect(engine.dispatch({ type: "PICK", playerId: other, gameType: "tictactoe" })).toBe(false);
-    expect(engine.dispatch({ type: "PICK", playerId: s.pickerId!, gameType: "uno" })).toBe(false);
+    expect(engine.dispatch({ type: "PICK", playerId: s.pickerId!, gameType: "chess" })).toBe(false);
     expect(engine.getLegalActions(s.pickerId!).length).toBe(3);
   });
 

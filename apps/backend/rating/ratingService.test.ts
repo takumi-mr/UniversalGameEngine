@@ -27,7 +27,7 @@ describe("ratingService", () => {
         winnerIds: ["alice"],
       };
 
-      const changes = await processSessionRatings("othello", state, result);
+      const changes = await processSessionRatings("reversi", state, result);
       expect(changes.length).toBe(2);
 
       const aliceChange = changes.find((c) => c.playerId === "alice")!;
@@ -37,7 +37,7 @@ describe("ratingService", () => {
 
       // DB の値を確認
       const aliceRatings = await userRepo.getRatings("alice");
-      expect(aliceRatings["othello"]).toEqual({
+      expect(aliceRatings["reversi"]).toEqual({
         rating: 1516,
         gamesPlayed: 1,
         wins: 1,
@@ -47,7 +47,7 @@ describe("ratingService", () => {
       });
 
       const bobRatings = await userRepo.getRatings("bob");
-      expect(bobRatings["othello"]).toEqual({
+      expect(bobRatings["reversi"]).toEqual({
         rating: 1484,
         gamesPlayed: 1,
         wins: 0,
@@ -69,14 +69,14 @@ describe("ratingService", () => {
         winnerIds: [], // 引き分け
       };
 
-      const changes = await processSessionRatings("othello", state, result);
+      const changes = await processSessionRatings("reversi", state, result);
       expect(changes.length).toBe(2);
       expect(changes[0]!.delta).toBe(0);
       expect(changes[1]!.delta).toBe(0);
 
       const aliceRatings = await userRepo.getRatings("alice");
-      expect(aliceRatings["othello"]!.draws).toBe(1);
-      expect(aliceRatings["othello"]!.rating).toBe(1500);
+      expect(aliceRatings["reversi"]!.draws).toBe(1);
+      expect(aliceRatings["reversi"]!.rating).toBe(1500);
     })();
   });
 
@@ -91,11 +91,11 @@ describe("ratingService", () => {
         winnerIds: ["alice"],
       };
 
-      const changes = await processSessionRatings("othello", state, result);
+      const changes = await processSessionRatings("reversi", state, result);
       expect(changes).toEqual([]);
 
       const aliceRatings = await userRepo.getRatings("alice");
-      expect(aliceRatings["othello"]).toBeUndefined();
+      expect(aliceRatings["reversi"]).toBeUndefined();
     })();
   });
 
@@ -110,11 +110,11 @@ describe("ratingService", () => {
         winnerIds: ["alice"],
       };
 
-      const changes = await processSessionRatings("othello", state, result);
+      const changes = await processSessionRatings("reversi", state, result);
       expect(changes).toEqual([]);
 
       const aliceRatings = await userRepo.getRatings("alice");
-      expect(aliceRatings["othello"]).toBeUndefined();
+      expect(aliceRatings["reversi"]).toBeUndefined();
     })();
   });
 
@@ -129,7 +129,7 @@ describe("ratingService", () => {
         winnerIds: ["alice"],
       };
 
-      const changes = await processSessionRatings("othello", state, result);
+      const changes = await processSessionRatings("reversi", state, result);
       expect(changes).toEqual([]);
     })();
   });
@@ -160,7 +160,7 @@ describe("ratingService", () => {
         isFinished: false,
       };
 
-      const changes = await processSessionRatings("othello", state, result);
+      const changes = await processSessionRatings("reversi", state, result);
       expect(changes).toEqual([]);
     })();
   });

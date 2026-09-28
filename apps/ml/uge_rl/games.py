@@ -23,8 +23,8 @@ class GameSpec:
     description: str = ""
 
 
-# ---------------------------------------------------------------------- オセロ
-def _othello_planes(obs: np.ndarray) -> np.ndarray:
+# ---------------------------------------------------------------------- リバーシ
+def _reversi_planes(obs: np.ndarray) -> np.ndarray:
     """64 要素の {-1,0,1} → (2, 8, 8) の {自分の石, 相手の石} プレーン。"""
     size = int(math.isqrt(obs.shape[-1]))
     board = obs.reshape(*obs.shape[:-1], size, size)
@@ -33,21 +33,21 @@ def _othello_planes(obs: np.ndarray) -> np.ndarray:
     return np.stack([own, opp], axis=-3)
 
 
-def make_othello_spec(size: int = 8) -> GameSpec:
+def make_reversi_spec(size: int = 8) -> GameSpec:
     return GameSpec(
-        game_type="othello",
+        game_type="reversi",
         obs_shape=(2, size, size),
         n_actions=size * size,
-        encode=_othello_planes,
-        description=f"Othello {size}x{size}: obs=自分=+1/相手=-1 の盤面, action=y*size+x",
+        encode=_reversi_planes,
+        description=f"Reversi {size}x{size}: obs=自分=+1/相手=-1 の盤面, action=y*size+x",
     )
 
 
-def _othello_from_obs_dim(obs_dim: int) -> GameSpec:
+def _reversi_from_obs_dim(obs_dim: int) -> GameSpec:
     size = int(math.isqrt(obs_dim))
     if size * size != obs_dim:
-        raise ValueError(f"othello: obs_dim={obs_dim} is not a square board")
-    return make_othello_spec(size)
+        raise ValueError(f"reversi: obs_dim={obs_dim} is not a square board")
+    return make_reversi_spec(size)
 
 
 # ---------------------------------------------------------------------- 将棋
@@ -237,7 +237,7 @@ def _go_from_obs_dim(obs_dim: int) -> GameSpec:
 # ---------------------------------------------------------------------- レジストリ
 # game_type → (obs_dim → GameSpec)。サーバーが返す観測次元でアダプタとの整合を確認する
 _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
-    "othello": _othello_from_obs_dim,
+    "reversi": _reversi_from_obs_dim,
     "shogi": _shogi_from_obs_dim("shogi"),
     "shogi_3d": _shogi_from_obs_dim("shogi_3d"),
     "chess": _chess_from_obs_dim("chess"),

@@ -71,7 +71,7 @@ bun test                # bun:test（ルートからは `bun run test`）
 | `POST /bots/:id/token`                        | トークン再発行（古いものは即無効。所有者のみ）                                                                                          |
 | `DELETE /bots/:id`                            | 削除（所有者のみ）                                                                                                                      |
 
-- **gameTypes はテンソルアダプタのあるゲームだけ**（othello / shogi / chess / go 系）。gRPC ボットは観測テンソル / 行動 ID で指すので、アダプタのないゲームには手番が届かない。
+- **gameTypes はテンソルアダプタのあるゲームだけ**（reversi / shogi / chess / go 系）。gRPC ボットは観測テンソル / 行動 ID で指すので、アダプタのないゲームには手番が届かない。
 - **ボットトークンは gRPC のボット用 RPC 専用**（`ServeBot` / `WaitForTurn` / `SubmitTurn`）。`CreateGame` 等のユーザー用 RPC に使うと `PERMISSION_DENIED`。`authenticate` は `ugeb_` で始まるトークンをボットとして引き、それ以外を JWT として検証する（`Principal { userId, botId? }`）。
 - **`ServeBot`（サーバーストリーム）**: ボットトークンで開くと、そのボットが着席している**全部屋**の手番が `BotTurn { game_id, game_type, player_id, state_tensor, legal_action_ids, state_json }` で届く（部屋一覧のポーリング不要）。接続時点で既に手番の部屋があれば改めて送る。指すのは従来どおり `SubmitTurn`。
 - **オンライン状態**: `ServeBot` が生きている間、ストリームを持つインスタンスが Redis の `bot:online:{botId}`（TTL `BOT_PRESENCE_TTL_MS`、既定 30 秒）を `BOT_PRESENCE_REFRESH_MS` ごとに延長する（`bots/presence.ts`）。インスタンスごと落ちても TTL で消える。gRPC サーバーの keepalive（30 秒）で黙って消えたクライアントも `cancelled` になる。

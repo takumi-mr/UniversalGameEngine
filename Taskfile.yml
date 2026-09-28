@@ -52,10 +52,10 @@ tasks:
       - bun run apps/backend/server.ts
 
   ml:train:
-    desc: Train the Othello DQN against a running RL-mode backend (see apps/ml/README.md)
+    desc: Train the Reversi DQN against a running RL-mode backend (see apps/ml/README.md)
     dir: apps/ml
     cmds:
-      - python -m uge_rl.train --game othello --out ../../models/othello_dqn.pt {{.CLI_ARGS}}
+      - python -m uge_rl.train --game reversi --out ../../models/reversi_dqn.pt {{.CLI_ARGS}}
 
   ml:train-shogi:
     desc: Train the Shogi DQN against a running RL-mode backend (games are cut off as draws at --max-moves)
@@ -76,10 +76,10 @@ tasks:
       - python -m uge_rl.train --game go --max-moves 200 --eps-decay-steps 200000 --out ../../models/go_dqn.pt {{.CLI_ARGS}}
 
   ml:train-az:
-    desc: Train the Othello AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
+    desc: Train the Reversi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
     dir: apps/ml
     cmds:
-      - python -m uge_rl.train_az --game othello --out ../../models/othello_az.pt {{.CLI_ARGS}}
+      - python -m uge_rl.train_az --game reversi --out ../../models/reversi_az.pt {{.CLI_ARGS}}
 
   ml:train-az-shogi:
     desc: Train the Shogi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
@@ -103,7 +103,7 @@ tasks:
     desc: Evaluate a trained model vs random player (pass --checkpoint to choose the model)
     dir: apps/ml
     cmds:
-      - python -m uge_rl.evaluate --checkpoint ../../models/othello_dqn.pt {{.CLI_ARGS}}
+      - python -m uge_rl.evaluate --checkpoint ../../models/reversi_dqn.pt {{.CLI_ARGS}}
 
   ml:serve:
     desc: Play a trained model as the "gRPC External" opponent in real rooms (pass --checkpoint; needs a running backend, task rl for MCTS)

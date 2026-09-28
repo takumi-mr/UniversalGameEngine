@@ -56,7 +56,9 @@ describe("createSearchPlayer", () => {
     expect(createSearchPlayer(def("daifugo"), "minimax", "p1", true).kind).toBe("pimc-minimax");
   });
   it("決定化が無ければ覗かずにランダムに指す", () => {
-    expect(createSearchPlayer(def("uno"), "mcts", "p1", true).kind).toBe("random-no-determinizer");
+    expect(createSearchPlayer(def("texas_holdem"), "mcts", "p1", true).kind).toBe(
+      "random-no-determinizer",
+    );
   });
 });
 

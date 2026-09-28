@@ -29,7 +29,7 @@ export interface ProcessRatingOptions {
 /**
  * ゲーム終局時に参加プレイヤーのレーティングを計算・更新する。
  *
- * @param gameType 正規化されたゲーム種別（例: "othello", "chess"）
+ * @param gameType 正規化されたゲーム種別（例: "reversi", "chess"）
  * @param state 終局時のゲーム状態
  * @param result 勝敗結果
  * @param options 設定オプション

@@ -20,7 +20,7 @@ import type { BatchSimulateResponse__Output } from "@engine/shared/network/gener
 import type { WaitForTurnResponse__Output } from "@engine/shared/network/generated/universal_game_engine/WaitForTurnResponse";
 import type { SubmitTurnRequest } from "@engine/shared/network/generated/universal_game_engine/SubmitTurnRequest";
 import type { CommonResponse__Output } from "@engine/shared/network/generated/universal_game_engine/CommonResponse";
-import type { OthelloState } from "@engine/ext-othello/rules/OthelloRuleset";
+import type { ReversiState } from "@engine/ext-reversi/rules/ReversiRuleset";
 import type { ShogiState } from "@engine/ext-shogi/rules/ShogiRuleset";
 import { ShogiRuleset } from "@engine/ext-shogi/rules/ShogiRuleset";
 import type { ChessState } from "@engine/ext-chess/rules/ChessRuleset";
@@ -135,7 +135,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("Reset は全員を着席させ、初期観測と合法手を返すこと", async () => {
-    const { gameId } = await createGame({ gameType: "othello", optionsJson: "{}" });
+    const { gameId } = await createGame({ gameType: "reversi", optionsJson: "{}" });
     const res = await reset({ gameId, playerIds: ["black", "white"] });
 
     expect(res.activePlayers).toEqual(["black"]);
@@ -148,7 +148,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("playerIds 省略時は player_1, player_2 が自動生成されること", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const res = await reset({ gameId });
     expect(res.activePlayers).toEqual(["player_1"]);
   });
@@ -159,7 +159,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("不正な手は INVALID_ARGUMENT を返すこと", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     await reset({ gameId });
     // 中央 (3,3)=27 は既に石があるので不正
     expect(await grpcErrorCode(step({ gameId, playerId: "player_1", actionId: 27 }))).toBe(
@@ -172,7 +172,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("ランダム自己対戦で終局まで Step でき、観測は次の手番視点で返ること", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const obs = await reset({ gameId, playerIds: ["A", "B"] });
     let legal: number[] = obs.initialLegalActionIds;
     let active: string[] = obs.activePlayers;
@@ -206,7 +206,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
 
     expect(legal).toEqual([]);
     expect([1, -1, 0.5]).toContain(lastReward);
-    const state = sessions.get(gameId)!.server.engine.getState() as OthelloState;
+    const state = sessions.get(gameId)!.server.engine.getState() as ReversiState;
     expect(state.status).toBe("FINISHED");
     // 最終報酬が最終手番プレイヤーの勝敗と一致すること
     const { 1: b, [-1]: w } = state.scores;
@@ -218,7 +218,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("Reset を繰り返しても同じセッションで再学習できること", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const first = await reset({ gameId });
     await step({ gameId, playerId: "player_1", actionId: first.initialLegalActionIds[0] });
     const second = await reset({ gameId });
@@ -226,13 +226,13 @@ describe("gRPC RL loop (Reset/Step)", () => {
     expect(second.activePlayers).toEqual(["player_1"]);
   });
   it("Reset / Step は state_json を返し、Simulate の親局面として使えること", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const root = await reset({ gameId, playerIds: ["A", "B"] });
     expect(root.stateJson.length).toBeGreaterThan(0);
     expect(JSON.parse(root.stateJson).status).toBe("PLAYING");
 
     const res = await simulate({
-      gameType: "othello",
+      gameType: "reversi",
       stateJson: root.stateJson,
       playerId: "A",
       actionId: 19,
@@ -247,24 +247,24 @@ describe("gRPC RL loop (Reset/Step)", () => {
     expect(JSON.parse(res.stateJson).board[2][3]).toBe(1);
 
     // Simulate はセッションの実局面を変更しない
-    const live = sessions.get(gameId)!.server.engine.getState() as OthelloState;
+    const live = sessions.get(gameId)!.server.engine.getState() as ReversiState;
     expect(live.board[2][3]).toBe(0);
     expect(live.version).toBe(JSON.parse(root.stateJson).version);
   });
 
   it("Simulate は不正な手・未知のゲームを error フィールドで返すこと", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const root = await reset({ gameId, playerIds: ["A", "B"] });
 
     const bad = await simulate({
-      gameType: "othello",
+      gameType: "reversi",
       stateJson: root.stateJson,
       playerId: "A",
       actionId: 27,
     });
     expect(bad.error).toContain("Invalid action");
     const wrongTurn = await simulate({
-      gameType: "othello",
+      gameType: "reversi",
       stateJson: root.stateJson,
       playerId: "B",
       actionId: 19,
@@ -278,7 +278,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
     });
     expect(unknown.error).toContain("Unknown game type");
     const broken = await simulate({
-      gameType: "othello",
+      gameType: "reversi",
       stateJson: "{",
       playerId: "A",
       actionId: 19,
@@ -287,12 +287,12 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("BatchSimulate は全ての合法手を独立に展開し、順序どおり返すこと", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const root = await reset({ gameId, playerIds: ["A", "B"] });
     const ids: number[] = [...root.initialLegalActionIds, 27]; // 末尾は不正な手
     const res = await batchSimulate({
       items: ids.map((actionId) => ({
-        gameType: "othello",
+        gameType: "reversi",
         stateJson: root.stateJson,
         playerId: "A",
         actionId,
@@ -310,7 +310,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("Simulate を連鎖させて終局まで到達でき、Step と同じ報酬規則であること", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const root = await reset({ gameId, playerIds: ["A", "B"] });
     let stateJson: string = root.stateJson;
     let legal: number[] = root.initialLegalActionIds;
@@ -320,7 +320,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
     let lastReward = 0;
     while (!finished) {
       const res = await simulate({
-        gameType: "othello",
+        gameType: "reversi",
         stateJson,
         playerId: active[0]!,
         actionId: legal[Math.floor(Math.random() * legal.length)]!,
@@ -642,7 +642,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
       });
 
     // ボットトークンはユーザー用 RPC に使えない。ServeBot はボットトークンでしか開けない
-    expect(await grpcErrorCode(createGame({ gameType: "othello" }, botMd))).toBe(
+    expect(await grpcErrorCode(createGame({ gameType: "reversi" }, botMd))).toBe(
       grpc.status.PERMISSION_DENIED,
     );
     expect(await streamError(client.ServeBot({}, authFor("alice")))).toBe(
@@ -719,7 +719,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("RL_MODE でなければ Reset / Step / Simulate / BatchSimulate は PERMISSION_DENIED になること", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     const root = await reset({ gameId });
     process.env.RL_MODE = "false";
     try {
@@ -730,7 +730,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
       expect(
         await grpcErrorCode(
           simulate({
-            gameType: "othello",
+            gameType: "reversi",
             stateJson: root.stateJson,
             playerId: "player_1",
             actionId: 19,
@@ -739,7 +739,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
       ).toBe(grpc.status.PERMISSION_DENIED);
       expect(await grpcErrorCode(batchSimulate({ items: [] }))).toBe(grpc.status.PERMISSION_DENIED);
       // 通常の RPC はログイン済みなら影響を受けない
-      const created = await createGame({ gameType: "othello" }, authFor("alice"));
+      const created = await createGame({ gameType: "reversi" }, authFor("alice"));
       expect(created.gameId).toBeTruthy();
     } finally {
       process.env.RL_MODE = "true";
@@ -758,7 +758,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
         `Bearer ${jwt.sign({ userId: "alice" }, JWT_SECRET, { expiresIn: -1 })}`,
       );
       for (const md of [new grpc.Metadata(), bad, expired]) {
-        expect(await grpcErrorCode(createGame({ gameType: "othello" }, md))).toBe(
+        expect(await grpcErrorCode(createGame({ gameType: "reversi" }, md))).toBe(
           grpc.status.UNAUTHENTICATED,
         );
         expect(
@@ -786,7 +786,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
       process.env.RL_MODE = "true";
     }
     // RL_MODE ではトークンなしでも通る（学習ループ用）
-    expect((await createGame({ gameType: "othello" })).gameId).toBeTruthy();
+    expect((await createGame({ gameType: "reversi" })).gameId).toBeTruthy();
   });
 
   it("SendChat の private はプレイヤーだけが送れ、プレイヤーのストリームにしか届かないこと", async () => {
@@ -838,13 +838,13 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("CreateGame は推測できない UUID の game_id を返すこと", async () => {
-    const { gameId } = await createGame({ gameType: "othello" });
+    const { gameId } = await createGame({ gameType: "reversi" });
     expect(gameId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it("CreateGame は巨大な options_json を INVALID_ARGUMENT で拒否すること", async () => {
     const huge = JSON.stringify({ clientSeed: "x".repeat(CREATE_GAME_OPTIONS_MAX_BYTES + 1) });
-    expect(await grpcErrorCode(createGame({ gameType: "othello", optionsJson: huge }))).toBe(
+    expect(await grpcErrorCode(createGame({ gameType: "reversi", optionsJson: huge }))).toBe(
       grpc.status.INVALID_ARGUMENT,
     );
   });
@@ -854,9 +854,9 @@ describe("gRPC RL loop (Reset/Step)", () => {
     createGameLimiter.clear();
     try {
       for (let i = 0; i < CREATE_GAME_RATE_LIMIT; i++) {
-        expect((await createGame({ gameType: "othello" }, authFor("alice"))).gameId).toBeTruthy();
+        expect((await createGame({ gameType: "reversi" }, authFor("alice"))).gameId).toBeTruthy();
       }
-      expect(await grpcErrorCode(createGame({ gameType: "othello" }, authFor("alice")))).toBe(
+      expect(await grpcErrorCode(createGame({ gameType: "reversi" }, authFor("alice")))).toBe(
         grpc.status.RESOURCE_EXHAUSTED,
       );
     } finally {

@@ -8,7 +8,7 @@ import type { IAITensorAdapter } from "@engine/sdk/IAITensorAdapter";
 import type { CreateOptionsSchema } from "@engine/sdk/options";
 
 export interface GameDefinition<TState extends BaseGameState, TAction extends BaseGameAction> {
-  /** ゲームの識別子。小文字スネークケース（例 `othello_3d`）。部屋・リプレイ・AI アダプタのキーになる */
+  /** ゲームの識別子。小文字スネークケース（例 `reversi_3d`）。部屋・リプレイ・AI アダプタのキーになる */
   type: string;
   /**
    * ルールのバージョン（semver）。ホストは部屋とリプレイ記録に作成時のバージョンを残し、

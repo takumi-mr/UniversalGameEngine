@@ -147,7 +147,7 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
       await this.connect("");
     }
 
-    const gameType = options?.type ?? "othello-3d";
+    const gameType = options?.type ?? "reversi-3d";
     const gameOptions = options?.gameOptions ?? options?.options;
 
     return new Promise((resolve, reject) => {

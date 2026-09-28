@@ -263,33 +263,33 @@ describe("HybridGameRepository", () => {
   describe("saveSession / loadSession", () => {
     it("セッション本体と一覧インデックスを 1 つの MULTI で書き込むこと", async () => {
       const state: GameState = { status: "PLAYING", score: 1, turn: 1 };
-      await repo.saveSession("g1", { type: "othello", state, bots: [] });
+      await repo.saveSession("g1", { type: "reversi", state, bots: [] });
 
       const calls = (mockMultiExec as ExecMock).calls!;
       expect(calls[0]).toEqual([
         "set",
         "game:session:g1",
-        JSON.stringify({ type: "othello", state, bots: [] }),
+        JSON.stringify({ type: "reversi", state, bots: [] }),
         "EX",
         86400,
       ]);
-      expect(calls[1]).toEqual(["hset", "game:sessions", "g1", "othello"]);
+      expect(calls[1]).toEqual(["hset", "game:sessions", "g1", "reversi"]);
       expect(mockMongoUpdateOne).not.toHaveBeenCalled();
     });
 
     it("終局時は MongoDB にも type 付きで保存すること", async () => {
       const state: GameState = { status: "FINISHED", score: 1, turn: 9 };
-      await repo.saveSession("g1", { type: "othello", state }, true);
+      await repo.saveSession("g1", { type: "reversi", state }, true);
       expect(mockMongoUpdateOne).toHaveBeenCalledWith(
         { _id: "g1" },
-        { $set: expect.objectContaining({ state, type: "othello" }) },
+        { $set: expect.objectContaining({ state, type: "reversi" }) },
         { upsert: true },
       );
     });
 
     it("loadSession は Redis のレコードをそのまま返すこと", async () => {
       const record = {
-        type: "othello",
+        type: "reversi",
         state: { status: "PLAYING", score: 0, turn: 0 } as GameState,
         bots: [],
       };
@@ -300,14 +300,14 @@ describe("HybridGameRepository", () => {
 
   describe("listSessions", () => {
     it("本体が消えているインデックスは除外し、インデックスからも削除すること", async () => {
-      mockRedisHgetall.mockResolvedValueOnce({ alive: "othello", gone: "chess" });
+      mockRedisHgetall.mockResolvedValueOnce({ alive: "reversi", gone: "chess" });
       mockPipelineExec.mockResolvedValueOnce([
         [null, 1],
         [null, 0],
       ]);
 
       const result = await repo.listSessions();
-      expect(result).toEqual([{ gameId: "alive", type: "othello" }]);
+      expect(result).toEqual([{ gameId: "alive", type: "reversi" }]);
       expect(mockRedisHdel).toHaveBeenCalledWith("game:sessions", "gone");
     });
   });

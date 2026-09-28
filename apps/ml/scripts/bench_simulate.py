@@ -50,7 +50,7 @@ def bench_batch(env: GrpcGameEnv, n: int, batch: int) -> float:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--address", default="localhost:50051")
-    p.add_argument("--game", default="othello")
+    p.add_argument("--game", default="reversi")
     p.add_argument("--n", type=int, default=3000)
     p.add_argument("--batches", default="16,64,256")
     args = p.parse_args()

@@ -48,7 +48,7 @@ describe("bots/service", () => {
     expect(record!.tokenHash).not.toContain(token);
     expect(JSON.stringify(bot)).not.toContain("tokenHash");
     // 既定は private
-    const { bot: priv } = await registerBot("alice", { name: "p", gameTypes: ["othello"] });
+    const { bot: priv } = await registerBot("alice", { name: "p", gameTypes: ["reversi"] });
     expect(priv.visibility).toBe("private");
   });
 

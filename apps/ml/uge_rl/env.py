@@ -52,7 +52,7 @@ class GrpcGameEnv:
     def __init__(
         self,
         address: str = "localhost:50051",
-        game_type: str = "othello",
+        game_type: str = "reversi",
         options: dict | None = None,
         player_ids: Sequence[str] = ("player_1", "player_2"),
         draw_reward: float = 0.0,
