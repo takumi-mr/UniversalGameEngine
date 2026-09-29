@@ -68,6 +68,11 @@ const getRankLabel = (rank: number) => {
 };
 
 // --- 4. ルールセット本体 ---
+export const HighLowActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("GUESS"), choice: z.enum(["HIGH", "LOW"]) }),
+  z.object({ type: z.literal("START") }),
+]);
+
 export const HighLowRuleset: GameRuleset<HighLowState, HighLowAction> = {
   getInitialState: (_options?: unknown, _rng?: IGameRNG) => {
     return {
@@ -84,10 +89,7 @@ export const HighLowRuleset: GameRuleset<HighLowState, HighLowAction> = {
     };
   },
 
-  actionSchema: z.discriminatedUnion("type", [
-    z.object({ type: z.literal("GUESS"), choice: z.enum(["HIGH", "LOW"]) }),
-    z.object({ type: z.literal("START") }),
-  ]),
+  actionSchema: HighLowActionSchema,
 
   isValidAction: (state, action) => {
     if (action.type === "START") {

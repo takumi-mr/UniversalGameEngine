@@ -2,7 +2,7 @@
   "name": "@engine/ext-texas-holdem",
   "version": "1.0.0",
   "private": true,
-  "description": "Universal Game Engine の拡張機能: Texas Hold'em",
+  "description": "Universal Game Engine の拡張機能: Texas Hold'em / Texas Hold'em Tournament",
   "type": "module",
   "main": "index.ts",
   "types": "index.ts",
