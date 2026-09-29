@@ -60,7 +60,7 @@ describe("Ruleset actionSchema", () => {
           const legal = engine.getLegalActions(pid);
           for (const action of legal) {
             seen++;
-            // 手を列挙できないゲーム（Wordle の GUESS）は手番検出のために不完全な手を返すので、
+            // 手を列挙できないゲーム（自由入力の手を持つもの）は手番検出のために不完全な手を返すので、
             // ルールセット自身が合法と認める手だけを検証する
             if (!def.ruleset.isValidAction(engine.getState(), action)) continue;
             const input = clientShape(action);

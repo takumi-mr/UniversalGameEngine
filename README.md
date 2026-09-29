@@ -82,9 +82,6 @@ bun run dev  # または task dev
 |                    | 2048               | ✅ 実装済み | スライドパズル。盤面 3〜8 マス   |
 |                    | 麻雀               | ✅ 実装済み |                                  |
 
-登録商標のあるゲーム（UNO / ポケモンTCG Pocket / 人生ゲーム（The Game of Life）/ ルービックキューブ / Wordle）はこのリポジトリから分離し、
-別リポジトリ `takumi-mr/uge-trademarked-games` で管理しています。ビルドした `.ugex` を管理画面（`/admin/extensions`）からインストールすると使えます（[extensions/README.md](./extensions/README.md#登録商標のあるゲーム)）。
-
 ---
 
 ## 🏗️ アーキテクチャ概要 (Architecture Overview)
