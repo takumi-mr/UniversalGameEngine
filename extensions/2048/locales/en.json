@@ -1,0 +1,40 @@
+{
+  "game_2048": {
+    "name": "2048",
+    "description": "A sliding puzzle: push the tiles in one direction and merge equal numbers. Make 2048 to clear it.",
+    "rules": "Use the arrow keys, swipes or the buttons to slide every tile in one direction. Two equal tiles that collide merge into their sum, which is added to your score. After every move a new 2 or 4 appears. Make the target tile (2048 by default) to clear; the game ends when no move is possible.",
+    "tabs": {
+      "summary": {
+        "label": "Summary",
+        "title": "Merge numbers to grow them!",
+        "content": "Slide all the tiles in one direction. When two tiles with the same number touch, they merge into one tile worth twice as much!"
+      },
+      "rules": {
+        "label": "How to play",
+        "title": "Slide up, down, left or right",
+        "content": "1. Use the arrow keys (or WASD), or swipe on a phone.\n2. Equal tiles merge, and the merged number is added to your score.\n3. After every move a new 2 or 4 appears on an empty square."
+      },
+      "win": {
+        "label": "Clearing",
+        "title": "Make 2048!",
+        "content": "Make the target tile to clear the puzzle. Keep going for a higher score, or press \"Finish here\" to lock in the win. The game ends when you can't move anymore."
+      }
+    },
+    "ui": {
+      "score": "Score",
+      "moves": "Moves",
+      "best": "Best tile",
+      "target": "Target {target}",
+      "reached": "🎉 {target} reached! You can keep going",
+      "end": "Finish here",
+      "clear": "Cleared!",
+      "gameOver": "Game over",
+      "hint": "Arrow keys / WASD / swipe",
+      "spectating": "Spectating",
+      "up": "Up",
+      "down": "Down",
+      "left": "Left",
+      "right": "Right"
+    }
+  }
+}
