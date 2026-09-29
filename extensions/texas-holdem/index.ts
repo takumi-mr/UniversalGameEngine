@@ -1,13 +1,16 @@
 // @engine/ext-texas-holdem のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
+import { integerOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { TexasHoldemRuleset } from "@engine/ext-texas-holdem/rules/TexasHoldemRuleset";
+import { TexasHoldemMatchRuleset } from "@engine/ext-texas-holdem/rules/TexasHoldemMatchRuleset";
 import ja from "@engine/ext-texas-holdem/locales/ja.json";
 import en from "@engine/ext-texas-holdem/locales/en.json";
 
 const texasHoldemExtension = defineGameExtension({
   type: "texas_holdem",
-  version: "1.0.0",
+  // 1.1.0: 開始時のチップを人ごとに渡せるようにした（トーナメントの持ち越し用）
+  version: "1.1.0",
   name: "Texas Hold'em",
   ruleset: TexasHoldemRuleset,
   minPlayers: 2,
@@ -22,5 +25,32 @@ const texasHoldemExtension = defineGameExtension({
   },
 });
 
+// 1 ハンドをチップを持ち越して繰り返し、最後の 1 人（またはハンド数の上限でのチップリーダー）が勝ち
+const texasHoldemMatchExtension = defineGameExtension({
+  type: "texas_holdem_match",
+  version: "1.0.0",
+  name: "Texas Hold'em Tournament",
+  ruleset: TexasHoldemMatchRuleset,
+  minPlayers: 2,
+  maxPlayers: 6,
+  description: "チップを持ち越して何ハンドも戦うテキサスホールデムのトーナメント。",
+  emoji: "🏆",
+  rules: "チップが無くなった人は脱落し、最後まで残った人が優勝します。",
+  createOptions: {
+    initialChips: integerOption(100, 100_000),
+    bigBlind: integerOption(2, 10_000),
+    blindIncreaseEvery: integerOption(0, 100),
+    maxHands: integerOption(0, 1_000),
+  },
+  ui: {
+    category: "Card Games",
+    board: vueBoard(() => import("@engine/ext-texas-holdem/ui/TexasHoldemMatch.vue")),
+    messages: { ja: ja.texas_holdem_match, en: en.texas_holdem_match },
+  },
+});
+
 // 型ごとに State / Action が異なるゲームを 1 つの配列に入れるため、ここで型を消す
-export default [texasHoldemExtension as unknown as AnyGameExtension] satisfies AnyGameExtension[];
+export default [
+  texasHoldemExtension as unknown as AnyGameExtension,
+  texasHoldemMatchExtension as unknown as AnyGameExtension,
+] satisfies AnyGameExtension[];

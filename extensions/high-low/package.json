@@ -2,7 +2,7 @@
   "name": "@engine/ext-high-low",
   "version": "1.0.0",
   "private": true,
-  "description": "Universal Game Engine の拡張機能: High-Low Card",
+  "description": "Universal Game Engine の拡張機能: High-Low Card / High-Low Match",
   "type": "module",
   "main": "index.ts",
   "types": "index.ts",

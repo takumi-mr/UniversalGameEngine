@@ -20,5 +20,33 @@
         "content": "If the current card is a '2', the next card is very likely to be 'High'! Think about what cards haven't appeared yet."
       }
     }
+  },
+  "high_low_match": {
+    "name": "High-Low Match",
+    "description": "Play High-Low game after game. First to win the set number of games takes the match.",
+    "rules": "Each game is first to 5 points (or the higher score when the deck runs out). The first player to win 2 games (best of 3) wins the match. The first guesser alternates each game, and drawn games don't count.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Play Many Games, Crown One Winner!",
+        "content": "Keep playing High-Low game after game. Each game you win earns a ★. Collect the required number of ★ first to win the match!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "How a Match Works",
+        "content": "1. A game is won by the first to 5 points (or the higher score when the deck runs out).\n2. The next game starts right away, and the first guesser switches every game.\n3. Tied games are draws and give nobody a ★."
+      }
+    },
+    "hud": {
+      "title": "First to {target}",
+      "game": "Game {n}"
+    },
+    "gameResult": "Game {n} finished",
+    "gameWinner": "{id} wins",
+    "gameDraw": "Draw",
+    "tapToClose": "Tap to close",
+    "final": "Match over",
+    "matchWinner": "Winner: {id}",
+    "winsCount": "{n} wins"
   }
 }

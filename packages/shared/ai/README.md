@@ -49,7 +49,7 @@ Minimax / MCTS はルールセットの `getLegalActions` / `reduce` / `checkWin
   - 見えない情報なし → MCTS / Minimax
   - 見えない情報あり + ゲームが決定化（`GameDefinition.determinizer`）を持つ → `mcts` は ISMCTS、`minimax` は PIMC（[DeterminizedPlayer.ts](./AIPlayer/DeterminizedPlayer.ts): 決定化ごとに Minimax を回して多数決）
   - 見えない情報あり + 決定化なし → 覗かずに読む手段が無いので、合法手からランダム（ワーカーがゲームタイプごとに 1 回警告）
-    今決定化を持つのは大富豪と HighLow。他の隠し情報のあるゲームで探索 AI を強くするには、拡張機能に決定化を書く。
+    今決定化を持つのは大富豪と HighLow（1 ゲーム・先取戦）。他の隠し情報のあるゲームで探索 AI を強くするには、拡張機能に決定化を書く。
 - バックエンドの 1 手あたりの思考時間は `AI_THINK_TIME_MS`（既定 2000ms）です。
 
 ### [GrpcBotPlayer.ts](./AIPlayer/GrpcBotPlayer.ts)

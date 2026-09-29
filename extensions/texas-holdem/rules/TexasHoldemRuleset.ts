@@ -75,6 +75,8 @@ export interface TexasHoldemOptions {
   smallBlind?: number;
   bigBlind?: number;
   dealerIndex?: number;
+  /** 各プレイヤーの開始時のチップ（トーナメントでハンドをまたいで持ち越す。無い人は initialChips） */
+  playerChips?: Record<string, number>;
 }
 
 // --- 2. 定数 ---
@@ -335,7 +337,9 @@ function startHand(state: TexasHoldemState, rng?: IGameRNG): TexasHoldemState {
     minRaise: state.bigBlind,
     playerBets: Object.fromEntries(playerIds.map((p) => [p, 0])),
     totalBets: Object.fromEntries(playerIds.map((p) => [p, 0])),
-    playerChips: Object.fromEntries(playerIds.map((p) => [p, state.initialChips])),
+    playerChips: Object.fromEntries(
+      playerIds.map((p) => [p, state.playerChips[p] ?? state.initialChips]),
+    ),
     foldedPlayers: [],
     allInPlayers: [],
     actedPlayers: [],
@@ -352,6 +356,15 @@ function startHand(state: TexasHoldemState, rng?: IGameRNG): TexasHoldemState {
 }
 
 // --- 4. ルールセット本体 ---
+
+// JOIN はエンジンの組み込み（クライアントからは受け付けない）。amount の上限（チップ）は isValidAction
+export const TexasHoldemActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("START") }),
+  z.object({ type: z.literal("FOLD") }),
+  z.object({ type: z.literal("CHECK") }),
+  z.object({ type: z.literal("CALL") }),
+  z.object({ type: z.literal("RAISE"), amount: z.number().int().positive() }),
+]);
 
 export const TexasHoldemRuleset: GameRuleset<TexasHoldemState, TexasHoldemAction> = {
   getInitialState: (options?: TexasHoldemOptions, _rng?: IGameRNG): TexasHoldemState => {
@@ -382,7 +395,11 @@ export const TexasHoldemRuleset: GameRuleset<TexasHoldemState, TexasHoldemAction
       minRaise: bigBlind,
       playerBets: {},
       totalBets: {},
-      playerChips: {},
+      playerChips: Object.fromEntries(
+        Object.entries(opts.playerChips ?? {}).filter(
+          ([id, chips]) => playerIds.includes(id) && Number.isInteger(chips) && chips > 0,
+        ),
+      ),
       foldedPlayers: [],
       allInPlayers: [],
       actedPlayers: [],
@@ -395,14 +412,7 @@ export const TexasHoldemRuleset: GameRuleset<TexasHoldemState, TexasHoldemAction
     };
   },
 
-  // JOIN はエンジンの組み込み（クライアントからは受け付けない）。amount の上限（チップ）は isValidAction
-  actionSchema: z.discriminatedUnion("type", [
-    z.object({ type: z.literal("START") }),
-    z.object({ type: z.literal("FOLD") }),
-    z.object({ type: z.literal("CHECK") }),
-    z.object({ type: z.literal("CALL") }),
-    z.object({ type: z.literal("RAISE"), amount: z.number().int().positive() }),
-  ]),
+  actionSchema: TexasHoldemActionSchema,
 
   isValidAction: (state, action) => {
     if (action.type === "START") {

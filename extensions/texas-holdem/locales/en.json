@@ -20,5 +20,39 @@
         "content": "1. When you get cards, choose to 'Bet' chips if you feel strong.\n2. Cards appear on the table in stages. Decide to stay in or 'Fold'.\n3. The strongest hand at the end takes all the chips in the pot!"
       }
     }
+  },
+  "texas_holdem_match": {
+    "name": "Texas Hold'em Tournament",
+    "description": "Chips carry over from hand to hand. The last player standing wins.",
+    "rules": "Chips carry over to the next hand and the button moves left every hand. Players who run out of chips are eliminated; the last one left wins. Blinds double every 10 hands.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Be the Last One Standing!",
+        "content": "A tournament of many Texas Hold'em hands. Your chips carry over; run out and you're out. The last player with chips wins!"
+      },
+      "hands": {
+        "label": "Hands",
+        "title": "Master the Combos!",
+        "content": "✨ [Royal Flush] A, K, Q, J, 10 of the same suit. The best!\n🌈 [Flush] 5 cards of the same suit.\n🔢 [Straight] 5 cards in numerical order.\n👫 [One Pair] 2 cards of the same number."
+      },
+      "flow": {
+        "label": "Flow",
+        "title": "How the Tournament Works",
+        "content": "1. Each hand plays like regular Texas Hold'em.\n2. When a hand ends, the next one is dealt right away and the dealer button (D) moves to the next player.\n3. Blinds double every 10 hands, so the stakes keep rising!"
+      }
+    },
+    "hud": {
+      "hand": "Hand {n}",
+      "handOf": "Hand {n} / {max}",
+      "blinds": "Blinds {sb} / {bb}"
+    },
+    "eliminated": "Out",
+    "handResult": "Hand {n} result",
+    "wonByFold": "{id} wins (everyone folded)",
+    "wonAtShowdown": "Showdown: {ids} wins",
+    "bustedOut": "Eliminated: {ids}",
+    "tapToClose": "Tap to close",
+    "final": "Tournament over"
   }
 }
