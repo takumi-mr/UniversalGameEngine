@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@engine/backend": "workspace:*",
+    "@engine/ext-2048": "workspace:*",
     "@engine/ext-cave-dive": "workspace:*",
     "@engine/ext-chess": "workspace:*",
     "@engine/ext-cyber-strike": "workspace:*",

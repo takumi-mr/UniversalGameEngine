@@ -73,6 +73,14 @@ describe("sanitizeCreateOptions", () => {
     expect(sanitizeCreateOptions("tower_of_hanoi", { diskCount: 64 })).toEqual({});
   });
 
+  it("2048 の盤面サイズは 3〜8、目標は決まった 2 のべきだけ通すこと", () => {
+    expect(sanitizeCreateOptions("game_2048", { size: 5, target: 4096 })).toEqual({
+      size: 5,
+      target: 4096,
+    });
+    expect(sanitizeCreateOptions("game_2048", { size: 100, target: 3000 })).toEqual({});
+  });
+
   it("Minesweeper の地雷数は盤面より少ないときだけ通すこと", () => {
     expect(sanitizeCreateOptions("minesweeper", { rows: 5, cols: 5, mineCount: 24 })).toEqual({
       rows: 5,
