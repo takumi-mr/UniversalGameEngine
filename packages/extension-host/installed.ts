@@ -19,6 +19,7 @@ import mahjong from "@engine/ext-mahjong";
 import mancala from "@engine/ext-mancala";
 import minesweeper from "@engine/ext-minesweeper";
 import novel from "@engine/ext-novel";
+import oldMaid from "@engine/ext-old-maid";
 import reversi from "@engine/ext-reversi";
 import shogi from "@engine/ext-shogi";
 import speed from "@engine/ext-speed";
@@ -45,6 +46,7 @@ export const installedExtensions: readonly AnyGameExtension[] = [
   ...mancala,
   ...minesweeper,
   ...novel,
+  ...oldMaid,
   ...reversi,
   ...shogi,
   ...speed,

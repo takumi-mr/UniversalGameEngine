@@ -1,0 +1,63 @@
+{
+  "old_maid": {
+    "name": "Old Maid",
+    "description": "Draw a card from your neighbor and discard matching pairs. Whoever is left holding the Joker loses.",
+    "rules": "Deal all 53 cards (52 + one Joker) and discard any pairs of the same rank. On your turn, pick one face-down card from the next player's hand; if it makes a pair, discard it. Empty your hand to get out. The last player holding the Joker loses. The create option jiji switches to Jiji-nuki.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Don't Get Stuck with the Joker!",
+        "content": "Take turns drawing a card from the next player. When two cards of the same number match, throw them away. The one left with the Joker at the end loses!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Draw, Match, Discard",
+        "content": "1. Pairs in your starting hand are discarded automatically.\n2. On your turn, pick one card from the next player's hand.\n3. Matching pairs are discarded automatically. Empty your hand to get out!"
+      },
+      "jiji": {
+        "label": "Jiji-nuki",
+        "title": "Which One Is the Old Maid?",
+        "content": "Jiji-nuki uses no Joker. One card is secretly removed at the start, so the last card of that rank can never be paired. Nobody knows which one it is until the end!"
+      }
+    },
+    "ui": {
+      "babanuki": "Old Maid",
+      "jijinuki": "Jiji-nuki",
+      "cards": "{n} cards",
+      "out": "Out",
+      "yourTurn": "Draw a card from {name}",
+      "waiting": "{name}'s turn",
+      "spectating": "Spectating",
+      "drawFrom": "{from} → {drawer}",
+      "paired": "Matched and discarded {cards}",
+      "noPair": "No match",
+      "discards": "{n} discarded",
+      "jijiHidden": "Removed card (revealed at the end)",
+      "jijiRevealed": "Removed card",
+      "yourHand": "Your hand",
+      "result": "Result",
+      "loser": "{name} is the Old Maid!",
+      "youLose": "You are the Old Maid...",
+      "youWin": "You got out! You win",
+      "place": "#{n}",
+      "finishedOrder": "Finishing order"
+    }
+  },
+  "old_maid_jiji": {
+    "name": "Jiji-nuki",
+    "description": "An Old Maid variant without a Joker: one card is secretly removed, and the last card of its rank becomes the Old Maid.",
+    "rules": "Remove one card face down from a 52-card deck and deal the rest. Then play like Old Maid: draw one card from the next player and discard matching pairs. Whoever is left holding the last unmatched card (the same rank as the removed card) loses. Nobody knows which rank it is until the end.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Which One Is the Old Maid?",
+        "content": "One card is secretly removed at the start. The last card of that number can never be matched. Whoever holds it at the end loses!"
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Draw, Match, Discard",
+        "content": "1. Pairs in your starting hand are discarded automatically.\n2. On your turn, pick one card from the next player's hand.\n3. Matching pairs are discarded automatically. Empty your hand to get out!"
+      }
+    }
+  }
+}
