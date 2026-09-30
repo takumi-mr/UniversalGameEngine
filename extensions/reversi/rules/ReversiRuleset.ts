@@ -261,6 +261,19 @@ export const ReversiRuleset: GameRuleset<ReversiState, ReversiAction, ReversiOpt
     return { isFinished: false, message: state.message };
   },
 
+  // 拒否の理由: 手番・着席はエンジンの共通の理由に任せ、置く場所の問題だけ説明する
+  explainInvalidAction: (state, action) => {
+    if (action.type !== "PLACE_PIECE" || state.status !== "PLAYING") return undefined;
+    const color = state.currentTurn;
+    if (action.color !== color || colorOf(state, action.playerId) !== color) return undefined;
+    const { x, y } = action;
+    if (x === undefined || y === undefined || x < 0 || y < 0) return undefined;
+    if (x >= state.size || y >= state.size) return { code: "OUT_OF_BOARD" };
+    if (state.board[y][x] !== 0) return { code: "OCCUPIED" };
+    if (getFlips(state.board, x, y, color, state.size).length === 0) return { code: "NO_FLIP" };
+    return undefined;
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING") return [];
     const color = state.currentTurn;

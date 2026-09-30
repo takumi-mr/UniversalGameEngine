@@ -115,6 +115,14 @@ export const TicTacToeRuleset: GameRuleset<TicTacToeState, TicTacToeAction> = {
     activePlayers: [],
   }),
 
+  // 拒否の理由: 手番・着席はエンジンの共通の理由に任せ、埋まったマスだけ説明する
+  explainInvalidAction: (state, action) => {
+    if (action.type === "PLACE" && action.index !== undefined && state.board[action.index] !== 0) {
+      return { code: "OCCUPIED" };
+    }
+    return undefined;
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING") return [];
 

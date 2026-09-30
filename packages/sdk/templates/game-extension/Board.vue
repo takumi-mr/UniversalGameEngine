@@ -22,6 +22,7 @@
         :key="n"
         type="button"
         :disabled="!can((a) => a.type === 'TAKE' && a.count === n)"
+        :class="{ 'nim-hint': isHint((a) => a.type === 'TAKE' && a.count === n) }"
         @click="send({ type: 'TAKE', count: n })"
       >
         {{ n }} 個取る
@@ -45,7 +46,12 @@ import { MAX_TAKE, NimRuleset, type NimAction, type NimState } from "./rules";
 const props = defineProps<GameBoardProps<NimState>>();
 const emit = defineEmits<GameBoardEmits<NimAction>>();
 
-const { isPlayer, isPlaying, isMyTurn, can, send } = useGameSession(props, emit, NimRuleset);
+// isHint: ホストが渡したおすすめの手（ヒント・ヘルプの図解）か
+const { isPlayer, isPlaying, isMyTurn, can, send, isHint } = useGameSession(
+  props,
+  emit,
+  NimRuleset,
+);
 </script>
 
 <style scoped>
@@ -86,5 +92,9 @@ const { isPlayer, isPlaying, isMyTurn, can, send } = useGameSession(props, emit,
 .nim-actions button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+.nim-actions button.nim-hint {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.4);
 }
 </style>

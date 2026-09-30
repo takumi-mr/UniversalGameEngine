@@ -41,6 +41,24 @@
       "youWin": "You got out! You win",
       "place": "#{n}",
       "finishedOrder": "Finishing order"
+    },
+    "glossary": {
+      "baba": {
+        "term": "Old Maid (Joker)",
+        "body": "The single Joker in the deck. It can never be paired, so whoever holds it at the end loses."
+      },
+      "jiji": {
+        "term": "Jiji",
+        "body": "In Jiji-nuki, the card of the same rank as the one secretly removed at the start. It can never be paired; nobody knows which card it is until the end."
+      },
+      "pair": {
+        "term": "Pair",
+        "body": "Two cards of the same number (suits may differ). Pairs are discarded automatically."
+      }
+    },
+    "roomRules": {
+      "babanuki": "This room plays **Old Maid**: whoever ends up holding the Joker ([[baba]]) loses.",
+      "jijinuki": "This room plays **Jiji-nuki**: no Joker; one card is secretly removed, and whoever ends up holding its unpaired partner ([[jiji]]) loses."
     }
   },
   "old_maid_jiji": {
@@ -58,6 +76,24 @@
         "title": "Draw, Match, Discard",
         "content": "1. Pairs in your starting hand are discarded automatically.\n2. On your turn, pick one card from the next player's hand.\n3. Matching pairs are discarded automatically. Empty your hand to get out!"
       }
+    },
+    "glossary": {
+      "baba": {
+        "term": "Old Maid (Joker)",
+        "body": "The single Joker in the deck. It can never be paired, so whoever holds it at the end loses."
+      },
+      "jiji": {
+        "term": "Jiji",
+        "body": "In Jiji-nuki, the card of the same rank as the one secretly removed at the start. It can never be paired; nobody knows which card it is until the end."
+      },
+      "pair": {
+        "term": "Pair",
+        "body": "Two cards of the same number (suits may differ). Pairs are discarded automatically."
+      }
+    },
+    "roomRules": {
+      "babanuki": "This room plays **Old Maid**: whoever ends up holding the Joker ([[baba]]) loses.",
+      "jijinuki": "This room plays **Jiji-nuki**: no Joker; one card is secretly removed, and whoever ends up holding its unpaired partner ([[jiji]]) loses."
     }
   }
 }

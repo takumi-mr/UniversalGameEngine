@@ -185,6 +185,24 @@ export interface GameRuleset<
 
   // 特定のプレイヤーが現在実行可能な合法手の完全なリストを返す関数（AI用）
   getLegalActions: (state: TState, playerId: string) => TAction[];
+
+  /**
+   * isValidAction が拒否した手の理由を返す (オプショナル)。サーバーは拒否したときにこれを呼び、
+   * 手を送ったプレイヤーだけに理由を返す（画面は `games.<type>.rejections.<code>` の文言で出す）。
+   * 理由が分からなければ undefined（ホストの汎用の文言になる）。
+   * state はマスク前の状態なので、理由・params に手を送った本人から見えない情報（相手の手札など）を含めない。
+   * 純粋関数であること
+   */
+  explainInvalidAction?: (state: TState, action: TAction) => ActionRejection | undefined;
+}
+
+/**
+ * 手を拒否した理由。code は文言のキー（`games.<type>.rejections.<code>`）、
+ * params は文言に埋め込む値（`{count}` など）
+ */
+export interface ActionRejection {
+  code: string;
+  params?: Record<string, string | number>;
 }
 
 /**

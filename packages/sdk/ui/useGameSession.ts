@@ -7,7 +7,7 @@ import type { GameBoardProps } from "@engine/sdk/ui/GameUI";
 export type GameSessionProps<S extends BaseGameState> = Pick<
   GameBoardProps<S>,
   "state" | "myPlayerId"
->;
+> & { hint?: BaseGameAction };
 
 /**
  * playerId は send が付与するので、呼び出し側は省略できる。
@@ -39,6 +39,10 @@ export interface GameSession<A extends BaseGameAction> {
    * （麻雀の割り込みやリアルタイム系のように、手番概念に乗らないアクションもあるため）。
    */
   send: (action: OutgoingAction<A>) => void;
+  /** ホストが渡したおすすめの手（props.hint。ヒント・ヘルプ）。無ければ undefined */
+  hint: ComputedRef<A | undefined>;
+  /** おすすめの手が条件を満たすか。「このマスを光らせるか」の判定に使う */
+  isHint: (pred: (action: A) => boolean) => boolean;
 }
 
 /**
@@ -84,5 +88,9 @@ export function useGameSession<S extends BaseGameState, A extends BaseGameAction
     emit("action", { ...action, playerId: myId() } as unknown as A);
   };
 
-  return { isPlayer, isPlaying, isMyTurn, myRole, legalActions, can, send };
+  // props.hint は型を消して届く（盤面の Action 型かどうかはホストが保証する: ヒントはこのゲームのルールセットの合法手）
+  const hint = computed(() => props.hint as A | undefined);
+  const isHint = (pred: (action: A) => boolean) => !!hint.value && pred(hint.value);
+
+  return { isPlayer, isPlaying, isMyTurn, myRole, legalActions, can, send, hint, isHint };
 }

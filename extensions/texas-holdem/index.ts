@@ -1,7 +1,12 @@
 // @engine/ext-texas-holdem のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption } from "@engine/sdk";
-import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
+import {
+  defineGameExtension,
+  type AnyGameExtension,
+  type HelpRoomRule,
+  vueBoard,
+} from "@engine/sdk/ui/GameUI";
 import { TexasHoldemRuleset } from "@engine/ext-texas-holdem/rules/TexasHoldemRuleset";
 import { TexasHoldemMatchRuleset } from "@engine/ext-texas-holdem/rules/TexasHoldemMatchRuleset";
 import ja from "@engine/ext-texas-holdem/locales/ja.json";
@@ -46,6 +51,21 @@ const texasHoldemMatchExtension = defineGameExtension({
     category: "Card Games",
     board: vueBoard(() => import("@engine/ext-texas-holdem/ui/TexasHoldemMatch.vue")),
     messages: { ja: ja.texas_holdem_match, en: en.texas_holdem_match },
+    help: {
+      // 部屋ごとのチップ・ブラインド・打ち切りのハンド数
+      roomRules: ({ settings, smallBlind, bigBlind }): HelpRoomRule[] => [
+        { key: "chips", params: { chips: settings.initialChips } },
+        settings.blindIncreaseEvery > 0
+          ? {
+              key: "blinds",
+              params: { sb: smallBlind, bb: bigBlind, every: settings.blindIncreaseEvery },
+            }
+          : { key: "blinds_fixed", params: { sb: smallBlind, bb: bigBlind } },
+        settings.maxHands > 0
+          ? { key: "hands", params: { hands: settings.maxHands } }
+          : { key: "hands_unlimited" },
+      ],
+    },
   },
 });
 

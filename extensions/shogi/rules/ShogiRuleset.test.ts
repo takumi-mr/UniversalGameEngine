@@ -555,3 +555,41 @@ describe("ShogiRuleset: 対局", () => {
     expect(steps).toBeGreaterThan(50);
   });
 });
+
+describe("ShogiRuleset: 拒否の理由（explainInvalidAction）", () => {
+  const explain = (state: ShogiState, action: ShogiAction) =>
+    ShogiRuleset.explainInvalidAction!(state, action);
+
+  test("二歩・持っていない駒・埋まったマス", () => {
+    const state = position(
+      { [I(4, 8)]: 8, [I(4, 0)]: -8, [I(2, 6)]: 1, [I(3, 6)]: 1 },
+      { hands: { 1: { 1: 1 } } },
+    );
+    expect(explain(state, drop(1, I(2, 4)))).toEqual({ code: "NIFU" });
+    expect(explain(state, drop(7, I(0, 4)))).toEqual({ code: "NOT_IN_HAND" });
+    expect(explain(state, drop(1, I(3, 6)))).toEqual({ code: "OCCUPIED" });
+    expect(ShogiRuleset.isValidAction(state, drop(1, I(0, 4)))).toBe(true);
+    expect(explain(state, drop(1, I(0, 4)))).toBeUndefined();
+  });
+
+  test("王手放置・動けない場所・相手の駒・行き所のない駒", () => {
+    // 先手玉に後手の飛車が王手
+    const state = position({
+      [I(4, 8)]: 8,
+      [I(4, 0)]: -7,
+      [I(0, 8)]: 1,
+      [I(8, 0)]: -8,
+      [I(0, 1)]: 1,
+    });
+    expect(explain(state, move(I(0, 8), I(0, 7)))).toEqual({ code: "KING_IN_CHECK" });
+    expect(explain(state, move(I(4, 8), I(4, 6)))).toEqual({ code: "CANNOT_REACH" });
+    expect(explain(state, move(I(4, 0), I(4, 1)))).toEqual({ code: "NOT_YOUR_PIECE" });
+    expect(explain(state, move(I(0, 1), I(0, 0)))).toEqual({ code: "MUST_PROMOTE" });
+  });
+
+  test("手番でない・対局していないときはエンジンの共通の理由に任せる", () => {
+    const state = position({ [I(4, 8)]: 8, [I(4, 0)]: -8, [I(0, 6)]: 1 });
+    expect(explain(state, move(I(0, 6), I(0, 5), false, P2))).toBeUndefined();
+    expect(explain({ ...state, status: "FINISHED" }, move(I(0, 6), I(0, 4)))).toBeUndefined();
+  });
+});

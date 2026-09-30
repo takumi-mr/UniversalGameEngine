@@ -47,6 +47,9 @@
     "tapToClose": "タップして閉じる",
     "final": "試合終了",
     "matchWinner": "優勝: {id}",
-    "winsCount": "{n} 勝"
+    "winsCount": "{n} 勝",
+    "roomRules": {
+      "match": "先に **★{wins}つ**（{wins}勝）した人の勝ちです。"
+    }
   }
 }

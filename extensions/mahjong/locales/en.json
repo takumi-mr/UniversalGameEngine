@@ -59,12 +59,62 @@
       "rules": {
         "label": "Rules",
         "title": "Aim for a Winning Hand!",
-        "content": "1. A basic winning hand consists of 4 sets (melds) of 3 tiles and 1 pair (eye), totaling 14 tiles.\n2. You can call 'Pon' or 'Chii' on other players' discards, but be careful as it may limit your possible hands."
+        "content": "1. A basic winning hand is four [[mentsu|melds]] and one [[jantou|pair]] — 14 tiles. You also need at least one [[yaku]]!\n2. You can call other players' discards ([[pon]], [[chii]]), but some yaku require a closed hand.\n3. Winning on your own draw is [[tsumo]]; winning on someone's discard is [[ron]]."
       },
       "win": {
         "label": "Winning",
         "title": "Build Hands for Points!",
         "content": "The player with the most points at the end wins! Aim for high-scoring hands to secure victory."
+      }
+    },
+    "glossary": {
+      "mentsu": {
+        "term": "Meld (mentsu)",
+        "body": "A set of three tiles: either three identical tiles (a triplet) or three consecutive numbers of one suit (a sequence)."
+      },
+      "jantou": {
+        "term": "Pair (jantou)",
+        "body": "The single pair of identical tiles every standard winning hand needs."
+      },
+      "tenpai": {
+        "term": "Tenpai",
+        "body": "A hand that is one tile away from winning."
+      },
+      "riichi": {
+        "term": "Riichi",
+        "body": "A declaration made when your closed (uncalled) hand is in [[tenpai]]. You pay 1000 points and can no longer change your hand."
+      },
+      "tsumo": {
+        "term": "Tsumo",
+        "body": "Winning on a tile you drew yourself."
+      },
+      "ron": {
+        "term": "Ron",
+        "body": "Winning on another player's discard."
+      },
+      "furiten": {
+        "term": "Furiten",
+        "body": "When a tile you are waiting on is among your own discards. You cannot win by [[ron]] (but you can by [[tsumo]])."
+      },
+      "pon": {
+        "term": "Pon",
+        "body": "Claiming any player's discard to complete a triplet [[mentsu|meld]]."
+      },
+      "chii": {
+        "term": "Chii",
+        "body": "Claiming the discard of the player on your left to complete a sequence [[mentsu|meld]]."
+      },
+      "kan": {
+        "term": "Kan",
+        "body": "A set of four identical tiles. Declaring one reveals an extra [[dora]] indicator."
+      },
+      "dora": {
+        "term": "Dora",
+        "body": "Bonus tiles that raise your score. The tile after the indicator is dora. Dora is not a [[yaku]], so it can't be your only reason to win."
+      },
+      "yaku": {
+        "term": "Yaku",
+        "body": "A scoring pattern or condition; you need at least one to win. Examples: [[riichi]], all simples (tanyao), value honors."
       }
     }
   },
@@ -76,6 +126,56 @@
       "TONPU": "East only",
       "HANCHAN": "Half game"
     },
-    "final": "Match finished"
+    "final": "Match finished",
+    "glossary": {
+      "mentsu": {
+        "term": "Meld (mentsu)",
+        "body": "A set of three tiles: either three identical tiles (a triplet) or three consecutive numbers of one suit (a sequence)."
+      },
+      "jantou": {
+        "term": "Pair (jantou)",
+        "body": "The single pair of identical tiles every standard winning hand needs."
+      },
+      "tenpai": {
+        "term": "Tenpai",
+        "body": "A hand that is one tile away from winning."
+      },
+      "riichi": {
+        "term": "Riichi",
+        "body": "A declaration made when your closed (uncalled) hand is in [[tenpai]]. You pay 1000 points and can no longer change your hand."
+      },
+      "tsumo": {
+        "term": "Tsumo",
+        "body": "Winning on a tile you drew yourself."
+      },
+      "ron": {
+        "term": "Ron",
+        "body": "Winning on another player's discard."
+      },
+      "furiten": {
+        "term": "Furiten",
+        "body": "When a tile you are waiting on is among your own discards. You cannot win by [[ron]] (but you can by [[tsumo]])."
+      },
+      "pon": {
+        "term": "Pon",
+        "body": "Claiming any player's discard to complete a triplet [[mentsu|meld]]."
+      },
+      "chii": {
+        "term": "Chii",
+        "body": "Claiming the discard of the player on your left to complete a sequence [[mentsu|meld]]."
+      },
+      "kan": {
+        "term": "Kan",
+        "body": "A set of four identical tiles. Declaring one reveals an extra [[dora]] indicator."
+      },
+      "dora": {
+        "term": "Dora",
+        "body": "Bonus tiles that raise your score. The tile after the indicator is dora. Dora is not a [[yaku]], so it can't be your only reason to win."
+      },
+      "yaku": {
+        "term": "Yaku",
+        "body": "A scoring pattern or condition; you need at least one to win. Examples: [[riichi]], all simples (tanyao), value honors."
+      }
+    }
   }
 }

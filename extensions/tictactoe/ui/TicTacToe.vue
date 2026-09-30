@@ -33,6 +33,7 @@
           :class="{
             'is-clickable': isClickable(index),
             'winning-cell': isWinningCell(index),
+            'is-hint': isHintCell(index),
           }"
           @click="placePiece(index)"
         >
@@ -62,10 +63,12 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: TicTacToeState;
   myPlayerId?: string;
+  /** おすすめの手（ヒント・ヘルプ）。そのマスを光らせる */
+  hint?: TicTacToeAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: TicTacToeAction): void }>();
 
-const { can, send } = useGameSession(props, emit, TicTacToeRuleset);
+const { can, send, isHint } = useGameSession(props, emit, TicTacToeRuleset);
 
 // 勝利マスのハイライト（シンプルに盤面がいっぱいかチェックするロジックなどはバックエンドにあるため、
 // 本来的にはバックエンドから勝利ラインが送られてくるのが理想。今回は暫定的に表示のみ。）
@@ -75,6 +78,9 @@ const isWinningCell = (_index: number) => {
 
 // 「空きマスか」「自分の手番か」「観戦者でないか」は合法手リストがまとめて答えてくれる
 const isClickable = (index: number): boolean => can((a) => a.type === "PLACE" && a.index === index);
+
+const isHintCell = (index: number): boolean =>
+  isHint((a) => a.type === "PLACE" && a.index === index);
 
 const placePiece = (index: number) => {
   if (!isClickable(index)) return;
@@ -195,6 +201,21 @@ const placePiece = (index: number) => {
 }
 .cell.is-clickable:active {
   transform: scale(0.95);
+}
+.cell.is-hint,
+.cell.is-hint:hover {
+  border: 3px solid rgb(var(--v-theme-warning));
+  background: rgba(var(--v-theme-warning), 0.15);
+  animation: hint-pulse 1.2s ease-in-out infinite;
+}
+@keyframes hint-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-warning), 0.5);
+  }
+  50% {
+    box-shadow: 0 0 18px 4px rgba(var(--v-theme-warning), 0.5);
+  }
 }
 
 .piece {

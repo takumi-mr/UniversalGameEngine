@@ -9,6 +9,8 @@ import {
   CREATE_GAME_RATE_LIMIT,
   CREATE_GAME_RATE_WINDOW_MS,
   CREATE_GAME_OPTIONS_MAX_BYTES,
+  HINT_RATE_LIMIT,
+  HINT_RATE_WINDOW_MS,
 } from "@engine/backend/config";
 
 export class SlidingWindowRateLimiter {
@@ -57,6 +59,9 @@ export const createGameLimiter = new SlidingWindowRateLimiter(
   CREATE_GAME_RATE_LIMIT,
   CREATE_GAME_RATE_WINDOW_MS,
 );
+
+/** ヒントのレート制限（ユーザー ID ごと）。1 回ごとに AI の探索を回すので絞る */
+export const hintLimiter = new SlidingWindowRateLimiter(HINT_RATE_LIMIT, HINT_RATE_WINDOW_MS);
 
 /** ログイン / アカウント登録のレート制限（接続元 IP ごと） */
 export const authLimiter = new SlidingWindowRateLimiter(AUTH_RATE_LIMIT, AUTH_RATE_WINDOW_MS);

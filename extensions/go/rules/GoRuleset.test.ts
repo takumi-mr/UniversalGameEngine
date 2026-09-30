@@ -221,3 +221,23 @@ describe("GoRuleset: 対局", () => {
     expect(new Set(history).size).toBe(history.length);
   });
 });
+
+describe("GoRuleset: 拒否の理由（explainInvalidAction）", () => {
+  test("埋まった点・自殺手・コウ", () => {
+    // 5 路。1,0 に黒を打つと自殺手（白に囲まれた点）
+    const state = position(["O.O..", ".O...", ".....", ".....", "....X"]);
+    const explain = (a: GoAction) => GoRuleset.explainInvalidAction!(state, a);
+    expect(explain(place(at(5, 0, 0)))).toEqual({ code: "OCCUPIED" });
+    expect(explain(place(at(5, 1, 0)))).toEqual({ code: "SUICIDE" });
+    expect(explain(place(at(5, 3, 3)))).toBeUndefined();
+    // 以前の盤面に戻る手はコウ
+    const next = GoRuleset.reduce(state, place(at(5, 3, 3)));
+    const koState = { ...state, history: [...state.history, next.board.join(",")] };
+    expect(GoRuleset.explainInvalidAction!(koState, place(at(5, 3, 3)))).toEqual({ code: "KO" });
+  });
+
+  test("手番でない側の手は共通の理由に任せる", () => {
+    const state = position(["...", "...", "..."]);
+    expect(GoRuleset.explainInvalidAction!(state, place(0, WHITE))).toBeUndefined();
+  });
+});

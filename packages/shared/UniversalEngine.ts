@@ -12,6 +12,7 @@ import {
   type DispatchOptions,
   type EngineReplayData,
   type ClientActionResult,
+  type ActionRejection,
   validateClientAction,
 } from "@engine/sdk";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
@@ -271,6 +272,14 @@ export class UniversalEngine<
     //    終局後の開示は getGameRecord().finalServerSeed で行う
     delete (maskedState as InternalGameState).prngSecret;
     return maskedState;
+  }
+
+  /**
+   * 現在の局面で action が指せない理由（ルールセットの explainInvalidAction）。
+   * ルールセットが理由を持たなければ undefined
+   */
+  public explainInvalidAction(action: TAction): ActionRejection | undefined {
+    return this.rules.explainInvalidAction?.(this.state, action);
   }
 
   /**

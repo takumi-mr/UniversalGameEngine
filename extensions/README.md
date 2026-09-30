@@ -14,7 +14,8 @@ extensions/<name>/
 ├── rules/         ルールセット（GameRuleset）とそのテスト（*.test.ts、bun:test）
 ├── ui/            盤面（Vue なら vueBoard で包む。GameBoard の mount で直接書いてもよい）・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
 テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
-└── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, ... } }）
+├── help.ts        ヘルプの図解・チュートリアル（任意。ui.help。例: extensions/tictactoe/help.ts）
+└── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, glossary, tutorials, roomRules, rejections, ... } }）
 ```
 
 - **依存してよいもの**: `@engine/sdk`（`@engine/sdk/ui`）と、ホストが提供する共有依存（vue / vue-i18n / vuetify / three）、自分のパッケージ。
@@ -32,7 +33,30 @@ extensions/<name>/
   指定しなければ・読み込めなければ `emoji` を出す。アイコンは正方形、背景は横長（16:9 程度）がよい。
 - **新しく作るとき**は [packages/sdk/templates/game-extension/](../packages/sdk/templates/game-extension/README.md) の雛形をコピーする。
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
-- **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・契約（version / 文言 / 作成時オプション）を検証する。
+- **ヘルプ**: 下の「ヘルプの書き方」。
+- **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・契約（version / 文言 / 作成時オプション）・ヘルプ（`help.test.ts`）を検証する。
+
+## ヘルプの書き方
+
+対局画面・部屋一覧の「？」で開くヘルプは、文言（`locales/*.json`）とコード（`ui.help`、契約は `@engine/sdk/ui/help`）から作られる。
+どれも任意だが、書けばそのまま出る。例は `extensions/tictactoe/`（図解・チュートリアル・ヒント・用語集・拒否の理由がそろっている）と `extensions/reversi/`。
+
+| 何を                      | 文言（`games.<type>.` の下）                                               | コード                                                    |
+| ------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 章（タブ）                | `tabs.<key>.{label,title,content}`（content は Markdown）                  | `ui.help.icons.<key>`（アイコン。無ければキー名から推測） |
+| 図解（盤面つき）          | 本文に `::board <id>` と書く                                               | `ui.help.diagrams.<id> = { setup, viewer?, hint? }`       |
+| 操作できるチュートリアル  | `tutorials.<id>.{title, intro?, done?, steps.<stepId>}`                    | `ui.help.tutorials.<id> = { setup, steps: [...] }`        |
+| 用語集                    | `glossary.<id>.{term, reading?, body}`。本文から `[[id]]` / `[[id\|表示]]` | —                                                         |
+| この部屋のルール          | `roomRules.<key>`（`{name}` に params を埋め込む）                         | `ui.help.roomRules(state) => [{ key, params? }]`          |
+| 手を拒否した理由          | `rejections.<code>`                                                        | ルールセットの `explainInvalidAction(state, action)`      |
+| 対局中のヒント（AI の手） | —                                                                          | `ui.help.hints: true` + 盤面が `props.hint` を描く        |
+
+- **本文は Markdown のサブセット**（`@engine/sdk/ui/helpMarkdown`）: 見出し・段落・箇条書き・番号・表・`>` の補足・`**太字**`・`` `コード` ``・http(s) のリンク・画像。HTML は解釈しない（文字として出る）。vue-i18n の構文（`|` の複数形・`@:`）も通さないので、`t()` ではなくホストのヘルプが生の文字列を読む。
+- **局面**（図解・チュートリアル）は `setup(ctx)` で作る。`ctx.start(options?)` が全員を着席させて開始した状態（固定シード）を返すので、それを書き換える。閲覧者（あなた）は最初の席の `"you"`（`HELP_VIEWER_ID`）、ほかの席は `"cpu1"`, `"cpu2"`, …（`helpSeatId(i)`）。盤面には閲覧者の視点でマスクした状態が渡る。
+- **チュートリアル**のステップは `{ id, expect?(action, state), reply?(state) => actions, hint? }`。`expect` の無いステップは説明だけ（「次へ」で進む）。盤面から届いた手はルールセットで検証してから `expect` と照らし、合っていれば適用して `reply`（相手の応手）まで進める。
+- **ヒント**は人間の相手がいない対局（AI・ボット・1 人用）でだけ出る。サーバーの MCTS が、そのプレイヤーから見える情報だけで考える（`apps/backend/help/hints.ts`）。盤面は `useGameSession` の `hint` / `isHint(pred)` で「光らせるマス」を決める。
+- **拒否の理由**は手を送った本人にだけ返るが、state はマスク前なので、理由・params に本人から見えない情報（相手の手札など）を入れない。手番・着席・形の不正はホストの共通の文言になるので、ルールセットは「その手そのものの問題」（埋まったマス・二歩など）だけ説明すればよい。
+- `help.test.ts`（と `uge-ext check`）が、en と各ロケールで章・用語・部屋のルールがそろっているか、`::board` / `[[id]]` の参照先があるか、図解のヒントが合法か、チュートリアルを最後まで通して遊べるかを確かめる。
 
 ---
 

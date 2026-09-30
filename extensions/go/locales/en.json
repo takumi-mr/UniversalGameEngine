@@ -12,13 +12,49 @@
       "rules": {
         "label": "Rules",
         "title": "Capture Stones!",
-        "content": "1. Take turns placing a stone on the intersections.\n2. If you completely surround an opponent's stone, you capture it!\n3. Once placed, stones cannot be moved."
+        "content": "1. Take turns placing a stone on the intersections.\n2. Fill all of an enemy group's [[liberty|liberties]] to capture it! A group with one liberty left is in [[atari]].\n3. Once placed, stones cannot be moved.\n4. You can't immediately recapture in a [[ko]] — the board would repeat — so play elsewhere first.\n5. If there is nothing useful left, pass. Two passes in a row end the game."
       },
       "win": {
         "label": "Winning",
         "title": "Most Space Wins!",
-        "content": "At the end, count the empty spaces inside your territory. More space means more points!"
+        "content": "At the end, whoever has more [[territory|area]] (stones plus surrounded points) wins. White, who moves second, gets [[komi]]."
       }
+    },
+    "glossary": {
+      "liberty": {
+        "term": "Liberty",
+        "body": "An empty point next to a stone or connected group. A group with no liberties is captured."
+      },
+      "atari": {
+        "term": "Atari",
+        "body": "A group with only one [[liberty]] left — it can be captured next move."
+      },
+      "ko": {
+        "term": "Ko",
+        "body": "A shape where both sides could capture one stone back and forth. A move that recreates an earlier board position is forbidden (superko)."
+      },
+      "territory": {
+        "term": "Territory / area",
+        "body": "Empty points surrounded only by your stones. This game uses area scoring: your stones on the board plus your territory."
+      },
+      "komi": {
+        "term": "Komi",
+        "body": "Points added to White's score to make up for Black moving first. Usually 6.5."
+      },
+      "suicide": {
+        "term": "Suicide",
+        "body": "A move that leaves your own stones with no [[liberty|liberties]]. Not allowed unless it captures."
+      }
+    },
+    "roomRules": {
+      "board": "The board is **{size}×{size}**.",
+      "komi": "White receives **{komi}** points of [[komi]]."
+    },
+    "rejections": {
+      "OCCUPIED": "There is already a stone there.",
+      "SUICIDE": "That move would leave your own stones without liberties (suicide).",
+      "KO": "Ko: you can't recapture immediately. Play elsewhere first.",
+      "OUT_OF_BOARD": "That point is off the board."
     }
   }
 }

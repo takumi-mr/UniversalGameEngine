@@ -12,6 +12,7 @@ import {
   LEGACY_RULES_VERSION,
   type BaseGameAction,
   type BaseGameState,
+  type ActionRejection,
 } from "@engine/sdk";
 import { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import { HybridGameRepository } from "@engine/backend/infra/HybridGameRepository";
@@ -37,6 +38,21 @@ export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-
  * ここではエンジン共通の BaseGameState / BaseGameAction として扱う。
  */
 export type SessionEngine = UniversalEngine<BaseGameState, BaseGameAction>;
+
+/**
+ * 手を拒否した理由（手を送った本人にだけ返す）。scope が "game" ならゲームの文言
+ * （`games.<type>.rejections.<code>`）、"engine" ならホスト共通の文言（`help.rejections.<code>`）
+ */
+export interface DispatchRejection extends ActionRejection {
+  scope: "game" | "engine";
+}
+
+export type DispatchResult = { ok: true } | { ok: false; rejection: DispatchRejection };
+
+const rejected = (scope: DispatchRejection["scope"], code: string): DispatchResult => ({
+  ok: false,
+  rejection: { scope, code },
+});
 export type SessionAIPlayer = IAIPlayer<BaseGameState, BaseGameAction>;
 
 /**
@@ -267,9 +283,21 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
     input: unknown,
     options: { internal?: boolean } = {},
   ): Promise<boolean> {
-    if (options.internal && !isBaseAction(input)) return false;
+    return (await this.dispatchActionWithReason(playerId, input, options)).ok;
+  }
 
-    return repo.withSessionLock(this.roomId, async () => {
+  /**
+   * dispatchAction と同じ。拒否したときは理由（手を送った本人に返すもの）も返す。
+   * ルールセットが拒否した理由は explainInvalidAction（scope: "game"）、それ以外はエンジンの共通の理由
+   */
+  public async dispatchActionWithReason(
+    playerId: string,
+    input: unknown,
+    options: { internal?: boolean } = {},
+  ): Promise<DispatchResult> {
+    if (options.internal && !isBaseAction(input)) return rejected("engine", "MALFORMED");
+
+    return repo.withSessionLock(this.roomId, async (): Promise<DispatchResult> => {
       await this.refreshFromStore();
       // スキーマは現在の状態に依存し得る（メタ系のサブゲーム委譲）ので、最新化した後に検証する
       let action: BaseGameAction;
@@ -280,14 +308,14 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
           console.warn(
             `[dispatchAction] ${this.roomId}: rejected action from unseated ${playerId}`,
           );
-          return false;
+          return rejected("engine", "NOT_SEATED");
         }
         const validated = this.engine.validateClientAction(input);
         if (!validated.ok) {
           console.warn(
             `[dispatchAction] ${this.roomId}: rejected action (${validated.reason}): ${validated.message}`,
           );
-          return false;
+          return rejected("engine", "MALFORMED");
         }
         action = validated.action;
       }
@@ -295,9 +323,30 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       action.playerId = playerId;
       action.timestamp = Date.now();
       const success = this.engine.dispatch(action, { builtin: options.internal === true });
-      if (success) await this.commit(action);
-      return success;
+      if (success) {
+        await this.commit(action);
+        return { ok: true };
+      }
+      return this.rejectionFor(action, playerId);
     });
+  }
+
+  /** dispatch が拒否した手の理由。ルールセットの説明が無ければ、手番かどうかで共通の理由にする */
+  private rejectionFor(action: BaseGameAction, playerId: string): DispatchResult {
+    let reason: ActionRejection | undefined;
+    try {
+      reason = this.engine.explainInvalidAction(action);
+    } catch (err) {
+      // 説明が失敗しても拒否そのものは変わらない
+      console.error(`[dispatchAction] ${this.roomId}: explainInvalidAction threw:`, err);
+    }
+    if (reason) return { ok: false, rejection: { scope: "game", ...reason } };
+    const state = this.engine.getState();
+    if (state.status !== "PLAYING") return rejected("engine", "NOT_PLAYING");
+    if (state.activePlayers && !state.activePlayers.includes(playerId)) {
+      return rejected("engine", "NOT_YOUR_TURN");
+    }
+    return rejected("engine", "INVALID");
   }
 
   /** @deprecated ロックと保存を伴わないので使わない。dispatchAction を使うこと */

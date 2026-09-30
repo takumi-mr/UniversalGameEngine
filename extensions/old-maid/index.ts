@@ -7,10 +7,17 @@ import {
   MAX_PLAYERS,
   OldMaidRuleset,
 } from "@engine/ext-old-maid/rules/OldMaidRuleset";
+import type { GameHelp } from "@engine/sdk/ui/GameUI";
+import type { OldMaidAction, OldMaidState } from "@engine/ext-old-maid/rules/OldMaidRuleset";
 import ja from "@engine/ext-old-maid/locales/ja.json";
 import en from "@engine/ext-old-maid/locales/en.json";
 
 const board = vueBoard(() => import("@engine/ext-old-maid/ui/OldMaid.vue"));
+
+// 部屋の種類（ババ抜き / ジジ抜き）をヘルプの「この部屋のルール」に出す
+const help: GameHelp<OldMaidState, OldMaidAction> = {
+  roomRules: (state) => [{ key: state.variant }],
+};
 
 const oldMaidExtension = defineGameExtension({
   type: "old_maid",
@@ -28,6 +35,7 @@ const oldMaidExtension = defineGameExtension({
     category: "Card Games",
     board,
     messages: { ja: ja.old_maid, en: en.old_maid },
+    help,
   },
 });
 
@@ -46,6 +54,7 @@ const jijinukiExtension = defineGameExtension({
     category: "Card Games",
     board,
     messages: { ja: ja.old_maid_jiji, en: en.old_maid_jiji },
+    help,
   },
 });
 

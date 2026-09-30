@@ -29,6 +29,8 @@ const props = defineProps<{
   myPlayerId?: string;
   gameId?: string;
   clockSkew?: number;
+  /** おすすめの手（ヒント・ヘルプの図解）。ui.help.hints の盤面が描く */
+  hint?: BaseGameAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: BaseGameAction): void }>();
 
@@ -45,6 +47,7 @@ const boardProps = (): GameBoardProps<BaseGameState> => ({
   myPlayerId: props.myPlayerId,
   gameId: props.gameId,
   clockSkew: props.clockSkew,
+  hint: props.hint,
 });
 
 function unmountBoard() {
@@ -94,7 +97,7 @@ onMounted(mountBoard);
 onBeforeUnmount(unmountBoard);
 watch(() => [props.gameType, props.rulesVersion] as const, mountBoard);
 watch(
-  () => [props.state, props.myPlayerId, props.gameId, props.clockSkew] as const,
+  () => [props.state, props.myPlayerId, props.gameId, props.clockSkew, props.hint] as const,
   () => mounted?.update(boardProps()),
 );
 </script>

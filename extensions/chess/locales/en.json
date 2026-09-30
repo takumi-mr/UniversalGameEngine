@@ -14,11 +14,56 @@
         "title": "Learn the Moves!",
         "content": "👑 [King] Moves 1 space in any direction. Most important!\n👸 [Queen] Moves any distance in any direction. Super strong!\n🏰 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n🏇 [Knight] Jumps in an 'L' shape.\n💂 [Pawn] Moves 1 space forward. Captures diagonally forward."
       },
+      "special": {
+        "label": "Special rules",
+        "title": "Special moves worth knowing",
+        "content": "- **[[castling|Castling]]**: move your King and a Rook in one turn to tuck the King away safely.\n- **[[en_passant|En passant]]**: capture a pawn that just moved two squares as if it had moved only one.\n- **[[promotion|Promotion]]**: a pawn that reaches the last rank becomes a Queen (or another piece).\n\n### Draws\n- [[stalemate|Stalemate]]: you're not in [[check]] but have no legal move\n- [[fifty_move|Fifty-move rule]]: 50 moves by each side with no pawn move or capture\n- [[threefold|Threefold repetition]]: the same position appears three times\n- Neither side has enough material to checkmate"
+      },
       "win": {
         "label": "Winning",
         "title": "Checkmate!",
-        "content": "When the opponent's King cannot escape capture, it's 'Checkmate' and you win the game!"
+        "content": "When the opponent's King cannot escape capture, it's [[checkmate]] and you win the game!"
       }
+    },
+    "glossary": {
+      "check": {
+        "term": "Check",
+        "body": "A position where the King could be captured next move. The side in check must protect its King."
+      },
+      "checkmate": {
+        "term": "Checkmate",
+        "body": "A [[check]] that cannot be escaped. The side that delivers it wins."
+      },
+      "stalemate": {
+        "term": "Stalemate",
+        "body": "The side to move is not in [[check]] but has no legal move. The game is a draw."
+      },
+      "castling": {
+        "term": "Castling",
+        "body": "Moving an unmoved King two squares toward an unmoved Rook, which jumps to the King's other side. Not allowed while in check or through attacked squares."
+      },
+      "en_passant": {
+        "term": "En passant",
+        "body": "Right after an enemy pawn advances two squares to land beside your pawn, you may capture it diagonally as if it had moved one square."
+      },
+      "promotion": {
+        "term": "Promotion",
+        "body": "Turning a pawn that reaches the last rank into a Queen, Rook, Bishop or Knight."
+      },
+      "fifty_move": {
+        "term": "Fifty-move rule",
+        "body": "If each side makes 50 moves with no pawn move and no capture, the game is a draw."
+      },
+      "threefold": {
+        "term": "Threefold repetition",
+        "body": "If the same position (same side to move and same castling rights) occurs three times, the game is a draw."
+      }
+    },
+    "rejections": {
+      "NOT_YOUR_PIECE": "That's not your piece.",
+      "CANNOT_REACH": "That piece can't move there.",
+      "KING_IN_CHECK": "That move would leave your King in check.",
+      "CHOOSE_PROMOTION": "Choose a piece to promote your pawn to."
     }
   },
   "chess_3d": {
@@ -36,10 +81,15 @@
         "title": "Learn the Moves!",
         "content": "👑 [King] Moves 1 space in any direction. Most important!\n👸 [Queen] Moves any distance in any direction. Super strong!\n🏰 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n🏇 [Knight] Jumps in an 'L' shape.\n💂 [Pawn] Moves 1 space forward. Captures diagonally forward."
       },
+      "special": {
+        "label": "Special rules",
+        "title": "Special moves worth knowing",
+        "content": "- **[[castling|Castling]]**: move your King and a Rook in one turn to tuck the King away safely.\n- **[[en_passant|En passant]]**: capture a pawn that just moved two squares as if it had moved only one.\n- **[[promotion|Promotion]]**: a pawn that reaches the last rank becomes a Queen (or another piece).\n\n### Draws\n- [[stalemate|Stalemate]]: you're not in [[check]] but have no legal move\n- [[fifty_move|Fifty-move rule]]: 50 moves by each side with no pawn move or capture\n- [[threefold|Threefold repetition]]: the same position appears three times\n- Neither side has enough material to checkmate"
+      },
       "win": {
         "label": "Winning",
         "title": "Checkmate!",
-        "content": "When the opponent's King cannot escape capture, it's 'Checkmate' and you win the game!"
+        "content": "When the opponent's King cannot escape capture, it's [[checkmate]] and you win the game!"
       },
       "camera": {
         "label": "Camera",
@@ -50,6 +100,46 @@
     "ui": {
       "promotion_title": "Choose a piece to promote to",
       "camera_hint": "Right-drag to rotate / scroll to zoom"
+    },
+    "glossary": {
+      "check": {
+        "term": "Check",
+        "body": "A position where the King could be captured next move. The side in check must protect its King."
+      },
+      "checkmate": {
+        "term": "Checkmate",
+        "body": "A [[check]] that cannot be escaped. The side that delivers it wins."
+      },
+      "stalemate": {
+        "term": "Stalemate",
+        "body": "The side to move is not in [[check]] but has no legal move. The game is a draw."
+      },
+      "castling": {
+        "term": "Castling",
+        "body": "Moving an unmoved King two squares toward an unmoved Rook, which jumps to the King's other side. Not allowed while in check or through attacked squares."
+      },
+      "en_passant": {
+        "term": "En passant",
+        "body": "Right after an enemy pawn advances two squares to land beside your pawn, you may capture it diagonally as if it had moved one square."
+      },
+      "promotion": {
+        "term": "Promotion",
+        "body": "Turning a pawn that reaches the last rank into a Queen, Rook, Bishop or Knight."
+      },
+      "fifty_move": {
+        "term": "Fifty-move rule",
+        "body": "If each side makes 50 moves with no pawn move and no capture, the game is a draw."
+      },
+      "threefold": {
+        "term": "Threefold repetition",
+        "body": "If the same position (same side to move and same castling rights) occurs three times, the game is a draw."
+      }
+    },
+    "rejections": {
+      "NOT_YOUR_PIECE": "That's not your piece.",
+      "CANNOT_REACH": "That piece can't move there.",
+      "KING_IN_CHECK": "That move would leave your King in check.",
+      "CHOOSE_PROMOTION": "Choose a piece to promote your pawn to."
     }
   }
 }

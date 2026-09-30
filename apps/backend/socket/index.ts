@@ -11,7 +11,9 @@ import {
   onRemoteStateChanged,
   normalizeGameType,
   sessionDefinition,
+  type DispatchRejection,
 } from "@engine/backend/store/sessionStore";
+import { computeHint } from "@engine/backend/help/hints";
 import { gameRegistry } from "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import {
@@ -82,6 +84,14 @@ export const setupSocketIO = (io: Server) => {
   io.on("connection", (socket) => {
     const userId = socket.data.userId;
     console.log(`User connected: ${socket.id} (User ID: ${userId})`);
+
+    /**
+     * 手を拒否したことを送った本人に知らせる。画面は scope / code から文言を選ぶ
+     * （game: `games.<type>.rejections.<code>`、engine: `help.rejections.<code>`）。message は文言が無いときの英語
+     */
+    const emitRejected = (gameId: unknown, rejection: DispatchRejection, message: string) => {
+      socket.emit("action-rejected", { gameId, ...rejection, message });
+    };
 
     // 部屋の作成リクエスト
     socket.on("request-create-game", async (payload: unknown) => {
@@ -279,6 +289,7 @@ export const setupSocketIO = (io: Server) => {
         gameId,
         gameType: result.server.gameType,
         rulesVersion: result.server.rulesVersion,
+        botPlayerIds: result.server.bots.map((b) => b.playerId),
       });
       socket.emit("state-update", result.server.engine.getMaskedState(targetId));
 
@@ -331,7 +342,7 @@ export const setupSocketIO = (io: Server) => {
     // 着手アクションの受信
     socket.on("dispatch-action", async ({ gameId, action }) => {
       if (!action || typeof action !== "object" || typeof action.type !== "string") {
-        socket.emit("error-message", "Invalid action");
+        emitRejected(gameId, { scope: "engine", code: "MALFORMED" }, "Invalid action");
         return;
       }
       const session = await ensureSession(gameId);
@@ -344,20 +355,41 @@ export const setupSocketIO = (io: Server) => {
         console.warn(
           `[Blocked] Action ${action.type} for game ${gameId} blocked - status is ${currentState.status}`,
         );
-        socket.emit("error-message", "Game is not in PLAYING status");
+        emitRejected(
+          gameId,
+          { scope: "engine", code: "NOT_PLAYING" },
+          "Game is not in PLAYING status",
+        );
         return;
       }
 
       // dispatchAction はロック → 最新化 → dispatch → 保存 → 配信 までを行う
       try {
-        const success = await session.server.dispatchAction(socket.data.userId, action);
-        if (!success) {
-          socket.emit("error-message", "Invalid move or not your turn!");
-        }
+        const result = await session.server.dispatchActionWithReason(socket.data.userId, action);
+        if (!result.ok) emitRejected(gameId, result.rejection, "Invalid move or not your turn!");
       } catch (err) {
         // ロック待ちのタイムアウトやストア障害。クライアントには再試行を促す
         console.error(`[Socket] dispatch-action failed for game ${gameId}:`, err);
         socket.emit("error-message", "Failed to apply the action. Please retry.");
+      }
+    });
+
+    // ヒント（おすすめの手）の要求。人間の相手がいない対局で、手番のプレイヤーだけ（help/hints.ts）
+    socket.on("request-hint", async (payload: unknown) => {
+      const gameId = (payload as { gameId?: unknown } | null)?.gameId;
+      if (typeof gameId !== "string") return;
+      const session = await ensureSession(gameId);
+      if (!session) return;
+      try {
+        const result = await computeHint(session, userId);
+        if (result.ok) {
+          socket.emit("hint", { gameId, version: result.version, action: result.action });
+        } else {
+          socket.emit("hint-unavailable", { gameId, code: result.code });
+        }
+      } catch (err) {
+        console.error(`[Socket] request-hint failed for game ${gameId}:`, err);
+        socket.emit("hint-unavailable", { gameId, code: "NO_MOVE" });
       }
     });
 

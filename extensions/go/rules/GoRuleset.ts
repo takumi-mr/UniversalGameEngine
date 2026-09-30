@@ -298,6 +298,20 @@ export const GoRuleset: GameRuleset<GoState, GoAction, GoOptions> = {
     };
   },
 
+  // 拒否の理由: 手番・着席はエンジンの共通の理由に任せ、打つ場所の問題（自殺手・コウ）だけ説明する
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "PLACE") return undefined;
+    if (sideOf(state, action.playerId) !== state.turn) return undefined;
+    const idx = action.index;
+    if (idx === undefined || !Number.isInteger(idx) || idx < 0) return undefined;
+    if (idx >= state.board.length) return { code: "OUT_OF_BOARD" };
+    if (state.board[idx] !== 0) return { code: "OCCUPIED" };
+    const resolved = resolvePlacement(state, idx);
+    if (!resolved) return { code: "SUICIDE" };
+    if (state.history.includes(resolved.board.join(","))) return { code: "KO" };
+    return undefined;
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING") return [];
     if (sideOf(state, playerId) !== state.turn) return [];

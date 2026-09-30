@@ -139,7 +139,45 @@
     "summary": "Summary",
     "close": "Close",
     "ok": "I got it",
-    "no_rules": "Game details are currently unavailable."
+    "no_rules": "Game details are currently unavailable.",
+    "room_rules": "This room",
+    "room_rules_title": "Rules in this room",
+    "glossary": "Glossary",
+    "glossary_search": "Search terms",
+    "glossary_other_games": "Terms from other games",
+    "glossary_empty": "No terms found.",
+    "diagram_error": "Could not show the diagram ({id}).",
+    "tutorial": {
+      "tab": "Try it",
+      "progress": "{n} / {total}",
+      "next": "Next",
+      "restart": "Restart",
+      "again": "Play again",
+      "correct": "Nice!",
+      "unexpected": "That move is legal, but try the one the lesson describes. The highlighted square is a hint.",
+      "illegal": "You can't play there.",
+      "no_move": "Read the explanation, then press \"Next\".",
+      "done_default": "That's the end of the tutorial. Go play a real game!",
+      "error": "Could not start the tutorial."
+    },
+    "hint": {
+      "button": "Hint",
+      "thinking": "Thinking…"
+    },
+    "hint_unavailable": {
+      "NOT_SUPPORTED": "Hints are not available for this game.",
+      "HUMAN_OPPONENT": "Hints are disabled in games against other people.",
+      "NOT_YOUR_TURN": "It's not your turn.",
+      "RATE_LIMITED": "Too many hints. Please wait a moment.",
+      "NO_MOVE": "Could not find a recommended move."
+    },
+    "rejections": {
+      "NOT_SEATED": "Spectators can't make moves.",
+      "MALFORMED": "That action is not accepted.",
+      "NOT_YOUR_TURN": "It's not your turn.",
+      "NOT_PLAYING": "The game hasn't started or is already over.",
+      "INVALID": "You can't make that move."
+    }
   },
   "categories": {
     "Board Games": "Board Games",

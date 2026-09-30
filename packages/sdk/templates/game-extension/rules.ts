@@ -96,6 +96,12 @@ export const NimRuleset: GameRuleset<NimState, NimAction> = {
     message: result.message,
   }),
 
+  // 拒否した手の理由（省略可）。文言は messages の rejections.<code>。手番・着席はホストの共通の理由になる
+  explainInvalidAction: (state, action) =>
+    action.type === "TAKE" && action.count > state.stones
+      ? { code: "TOO_MANY", params: { stones: state.stones } }
+      : undefined,
+
   // AI・強化学習・UI の「押せるか」判定に使う。手番の人にだけ返す
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING" || seatOf(state, playerId) !== state.turn) return [];

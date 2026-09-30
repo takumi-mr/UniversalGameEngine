@@ -58,6 +58,8 @@ export function defineVueBoard<S extends BaseGameState, A extends BaseGameAction
               myPlayerId: props.myPlayerId,
               gameId: props.gameId,
               clockSkew: props.clockSkew,
+              // hint を宣言していない盤面に属性として落ちないよう、あるときだけ渡す
+              ...(props.hint ? { hint: props.hint } : {}),
               onAction: (action: A) => ctx.send(action),
             });
         },
@@ -71,6 +73,7 @@ export function defineVueBoard<S extends BaseGameState, A extends BaseGameAction
           props.myPlayerId = next.myPlayerId;
           props.gameId = next.gameId;
           props.clockSkew = next.clockSkew;
+          props.hint = next.hint;
         },
         unmount() {
           render(null, el);

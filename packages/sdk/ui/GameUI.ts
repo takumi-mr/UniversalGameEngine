@@ -8,6 +8,7 @@ import type { GameDefinition } from "@engine/sdk/GameDefinition";
 import type { Component } from "vue";
 import type { AnyGameBoard } from "@engine/sdk/ui/board";
 import type { GameSoundProfile } from "@engine/sdk/ui/sound";
+import type { GameHelp } from "@engine/sdk/ui/help";
 
 export type {
   AnyGameBoard,
@@ -18,6 +19,16 @@ export type {
   MountedBoard,
 } from "@engine/sdk/ui/board";
 export { defineGameBoard } from "@engine/sdk/ui/board";
+export type {
+  AnyGameHelp,
+  GameHelp,
+  HelpRoomRule,
+  HelpScene,
+  HelpSceneContext,
+  HelpTutorial,
+  TutorialStep,
+} from "@engine/sdk/ui/help";
+export { HELP_VIEWER_ID, helpSeatId } from "@engine/sdk/ui/help";
 
 /** ゲーム選択画面のカテゴリ */
 export type GameCategory = "Board Games" | "Card Games" | "Puzzles" | "Special";
@@ -55,7 +66,8 @@ export function vueBoard(loader: () => Promise<{ default: Component }>): GameBoa
 /**
  * 1 つのロケールでのゲームの文言。ホストは `games.<type>` の下に取り込むので、
  * 盤面コンポーネントからは `t("games.<type>.xxx")` で読める。
- * name / description / rules はロビー・ヘルプで使う。tabs はヘルプの章立て（`tabs.<key>.{label,title,content}`）
+ * name / description / rules はロビー・ヘルプで使う。ヘルプの文言（tabs・glossary・tutorials・roomRules・
+ * rejections）の形は `@engine/sdk/ui/help` の冒頭を参照。本文は Markdown のサブセット（`@engine/sdk/ui/helpMarkdown`）
  */
 export interface GameMessages {
   name: string;
@@ -68,7 +80,10 @@ export interface GameMessages {
  * フロント側のゲーム定義。ルール・人数・説明などのメタ情報は GameDefinition が持つので、
  * ここには「画面をどう出すか」だけを書く。
  */
-export interface GameUIDefinition {
+export interface GameUIDefinition<
+  S extends BaseGameState = BaseGameState,
+  A extends BaseGameAction = BaseGameAction,
+> {
   /** GameDefinition の type と一致させる */
   type: string;
   category: GameCategory;
@@ -109,6 +124,11 @@ export interface GameUIDefinition {
    * 例: 数独の問題を生成して `initialBoard` に入れる。返した値は GameDefinition.createOptions で検証される
    */
   prepareCreateOptions?: () => Promise<Record<string, unknown> | undefined>;
+  /**
+   * ヘルプのうち、コードで書くもの (オプショナル): 図解の局面・チュートリアル・部屋ごとのルール・ヒントの対応。
+   * 文言は messages に書く（`@engine/sdk/ui/help`）
+   */
+  help?: GameHelp<S, A>;
 }
 
 /** 型推論のためのヘルパー */
@@ -125,7 +145,8 @@ export interface GameExtension<
   TState extends BaseGameState,
   TAction extends BaseGameAction,
 > extends GameDefinition<TState, TAction> {
-  ui?: Omit<GameUIDefinition, "type">;
+  // State / Action はルールセットから推論する（ヘルプの局面・手の書き方で推論が変わらないように NoInfer）
+  ui?: Omit<GameUIDefinition<NoInfer<TState>, NoInfer<TAction>>, "type">;
 }
 
 /**
@@ -144,6 +165,6 @@ export function defineGameExtension<TState extends BaseGameState, TAction extend
 /** 拡張機能から画面の定義を取り出す。ui を持たない（ルールだけの）拡張機能は undefined */
 export function getExtensionUI<TState extends BaseGameState, TAction extends BaseGameAction>(
   extension: GameExtension<TState, TAction>,
-): GameUIDefinition | undefined {
+): GameUIDefinition<TState, TAction> | undefined {
   return extension.ui ? { type: extension.type, ...extension.ui } : undefined;
 }

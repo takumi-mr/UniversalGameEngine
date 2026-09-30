@@ -12,12 +12,46 @@
       "hands": {
         "label": "Hands",
         "title": "Master the Combos!",
-        "content": "✨ [Royal Flush] A, K, Q, J, 10 of the same suit. The best!\n🌈 [Flush] 5 cards of the same suit.\n🔢 [Straight] 5 cards in numerical order.\n👫 [One Pair] 2 cards of the same number."
+        "content": "From strongest to weakest (you play the best five cards from your two hole cards and the five community cards).\n\n| | Hand | Example |\n|---|---|---|\n| 1 | ✨ Royal flush | 10 J Q K A of one suit |\n| 2 | Straight flush | Five in a row, all one suit |\n| 3 | Four of a kind | Four cards of one rank |\n| 4 | Full house | Three of a kind plus a pair |\n| 5 | 🌈 Flush | Five cards of one suit |\n| 6 | 🔢 Straight | Five in a row, mixed suits |\n| 7 | Three of a kind | Three cards of one rank |\n| 8 | Two pair | Two different pairs |\n| 9 | 👫 One pair | Two cards of one rank |\n| 10 | High card | No hand — compare your highest card |\n\n> Between equal hands, higher ranks win. Aces are high (except in the A-2-3-4-5 straight, where the ace is low)."
       },
       "flow": {
         "label": "Flow",
         "title": "Bet Your Chips!",
         "content": "1. When you get cards, choose to 'Bet' chips if you feel strong.\n2. Cards appear on the table in stages. Decide to stay in or 'Fold'.\n3. The strongest hand at the end takes all the chips in the pot!"
+      }
+    },
+    "glossary": {
+      "blind": {
+        "term": "Blinds",
+        "body": "Forced bets posted by the two players to the left of the dealer button (D) before the cards are seen: the small blind and the big blind."
+      },
+      "flop": {
+        "term": "Flop",
+        "body": "The first three community cards, dealt together."
+      },
+      "turn": {
+        "term": "Turn",
+        "body": "The fourth community card, dealt after the [[flop]]."
+      },
+      "river": {
+        "term": "River",
+        "body": "The fifth and final community card. After the last betting round comes the [[showdown]]."
+      },
+      "showdown": {
+        "term": "Showdown",
+        "body": "The remaining players reveal their hands and the best hand wins."
+      },
+      "fold": {
+        "term": "Fold",
+        "body": "Giving up the hand. Chips you already bet stay in the pot."
+      },
+      "all_in": {
+        "term": "All-in",
+        "body": "Betting all of your remaining chips."
+      },
+      "pot": {
+        "term": "Pot",
+        "body": "All the chips bet in the current hand. The winner takes it."
       }
     }
   },
@@ -34,7 +68,7 @@
       "hands": {
         "label": "Hands",
         "title": "Master the Combos!",
-        "content": "✨ [Royal Flush] A, K, Q, J, 10 of the same suit. The best!\n🌈 [Flush] 5 cards of the same suit.\n🔢 [Straight] 5 cards in numerical order.\n👫 [One Pair] 2 cards of the same number."
+        "content": "From strongest to weakest (you play the best five cards from your two hole cards and the five community cards).\n\n| | Hand | Example |\n|---|---|---|\n| 1 | ✨ Royal flush | 10 J Q K A of one suit |\n| 2 | Straight flush | Five in a row, all one suit |\n| 3 | Four of a kind | Four cards of one rank |\n| 4 | Full house | Three of a kind plus a pair |\n| 5 | 🌈 Flush | Five cards of one suit |\n| 6 | 🔢 Straight | Five in a row, mixed suits |\n| 7 | Three of a kind | Three cards of one rank |\n| 8 | Two pair | Two different pairs |\n| 9 | 👫 One pair | Two cards of one rank |\n| 10 | High card | No hand — compare your highest card |\n\n> Between equal hands, higher ranks win. Aces are high (except in the A-2-3-4-5 straight, where the ace is low)."
       },
       "flow": {
         "label": "Flow",
@@ -53,6 +87,47 @@
     "wonAtShowdown": "Showdown: {ids} wins",
     "bustedOut": "Eliminated: {ids}",
     "tapToClose": "Tap to close",
-    "final": "Tournament over"
+    "final": "Tournament over",
+    "glossary": {
+      "blind": {
+        "term": "Blinds",
+        "body": "Forced bets posted by the two players to the left of the dealer button (D) before the cards are seen: the small blind and the big blind."
+      },
+      "flop": {
+        "term": "Flop",
+        "body": "The first three community cards, dealt together."
+      },
+      "turn": {
+        "term": "Turn",
+        "body": "The fourth community card, dealt after the [[flop]]."
+      },
+      "river": {
+        "term": "River",
+        "body": "The fifth and final community card. After the last betting round comes the [[showdown]]."
+      },
+      "showdown": {
+        "term": "Showdown",
+        "body": "The remaining players reveal their hands and the best hand wins."
+      },
+      "fold": {
+        "term": "Fold",
+        "body": "Giving up the hand. Chips you already bet stay in the pot."
+      },
+      "all_in": {
+        "term": "All-in",
+        "body": "Betting all of your remaining chips."
+      },
+      "pot": {
+        "term": "Pot",
+        "body": "All the chips bet in the current hand. The winner takes it."
+      }
+    },
+    "roomRules": {
+      "chips": "Everyone starts with **{chips}** chips.",
+      "blinds": "Blinds are **{sb} / {bb}** right now and double every **{every}** hands.",
+      "blinds_fixed": "Blinds stay at **{sb} / {bb}**.",
+      "hands": "The match ends after **{hands}** hands; whoever has the most chips then wins.",
+      "hands_unlimited": "The match continues until one player has all the chips."
+    }
   }
 }

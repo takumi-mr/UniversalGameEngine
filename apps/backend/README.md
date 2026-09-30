@@ -111,6 +111,9 @@ bun test                # bun:test（ルートからは `bun run test`）
 ゲームの更新は `UniversalEngine` を通じて処理され、`/socket` 配下のハンドラーによって全プレイヤーにブロードキャストされます。
 Socket.io の接続には `auth.token` にログインで得た JWT が必要です。
 
+- **手の拒否**: `dispatch-action` を拒否すると、送った本人に `action-rejected { gameId, scope, code, params?, message }` を返す（`SocketGameServer.dispatchActionWithReason`）。`scope: "game"` はルールセットの `explainInvalidAction` の理由（画面は `games.<type>.rejections.<code>`）、`"engine"` は共通の理由（`NOT_SEATED` / `MALFORMED` / `NOT_YOUR_TURN` / `NOT_PLAYING` / `INVALID`。画面は `help.rejections.<code>`）。
+- **ヒント**: `request-hint { gameId }` → `hint { gameId, version, action }` か `hint-unavailable { gameId, code }`（`help/hints.ts`）。盤面がヒントを描けるゲーム（`ui.help.hints`）で、手番のプレイヤーに人間の相手がいないときだけ。AI には見える情報だけを渡し（`getAiView`）、Worker の MCTS で `HINT_THINK_TIME_MS`（既定 1000ms）考える。回数は `HINT_RATE_LIMIT`（1 ユーザーあたり / 分、既定 10）。`room-info` の `botPlayerIds` で、画面は人間の相手がいるかを判断してボタンを出す。
+
 ## 🧩 ステートレス構成（複数インスタンス）
 
 バックエンドは何台並べても同じ対局を扱えるように作られている（`RL_MODE` / テスト以外では常にこのモード）。

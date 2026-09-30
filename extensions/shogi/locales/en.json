@@ -12,13 +12,64 @@
       "pieces": {
         "label": "Pieces",
         "title": "Master the Moves!",
-        "content": "🚶 [Pawn] Moves 1 space forward.\n🏇 [Knight] Jumps forward-diagonally.\n🏯 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n👑 [King] Moves 1 space in any of the 8 directions."
+        "content": "| Piece | Moves | Promoted |\n|---|---|---|\n| 🚶 Pawn | 1 square forward | Tokin (moves like a Gold) |\n| 🏹 Lance | Any distance forward | Moves like a Gold |\n| 🏇 Knight | Jumps to one of the two squares 2 ahead and 1 to the side | Moves like a Gold |\n| 🥈 Silver | 3 squares forward and the 2 back diagonals | Moves like a Gold |\n| 🥇 Gold | 3 squares forward, sideways and straight back | Cannot promote |\n| 📐 Bishop | Any distance diagonally | Horse: + 1 square orthogonally |\n| 🏯 Rook | Any distance vertically or horizontally | Dragon: + 1 square diagonally |\n| 👑 King | 1 square in any direction | Cannot promote |\n\n> The Rook and Bishop are the strongest pieces — don't let them get captured!"
       },
       "rules": {
         "label": "Special Rules",
         "title": "Promotion and Drops!",
-        "content": "1. [Promotion] When a piece enters the opponent's territory, it can become much stronger!\n2. [Drops] You can place any piece you've captured back onto the board as your own piece on your turn."
+        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up!\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
+      },
+      "fouls": {
+        "label": "Illegal moves",
+        "title": "Moves you can't make",
+        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]]."
       }
+    },
+    "glossary": {
+      "promotion": {
+        "term": "Promotion",
+        "body": "Flipping a piece to make it stronger when it moves into, out of, or within the far three ranks. Gold and King cannot promote. A piece that could never move again must promote."
+      },
+      "drop": {
+        "term": "Drop",
+        "body": "Placing a captured piece onto an empty square as your own on your turn (watch out for [[nifu]] and [[uchifuzume]])."
+      },
+      "check": {
+        "term": "Check",
+        "body": "A position where the King could be captured next move. The side in check must protect its King."
+      },
+      "checkmate": {
+        "term": "Checkmate",
+        "body": "A [[check]] that cannot be escaped. The side that delivers it wins."
+      },
+      "nifu": {
+        "term": "Nifu (two pawns)",
+        "body": "The illegal move of dropping a pawn in a file that already contains one of your unpromoted pawns."
+      },
+      "uchifuzume": {
+        "term": "Uchifuzume (pawn-drop mate)",
+        "body": "The illegal move of delivering [[checkmate]] by dropping a pawn. Mating by moving a pawn is fine."
+      },
+      "sennichite": {
+        "term": "Sennichite (repetition)",
+        "body": "The same position appearing four times. The game is a draw (unless one side was giving check every move — then that side loses)."
+      },
+      "nyugyoku": {
+        "term": "Entering-king declaration",
+        "body": "A rule that lets you declare a win when your King has entered the enemy camp and you meet conditions such as a piece-point total."
+      }
+    },
+    "rejections": {
+      "NOT_YOUR_PIECE": "That's not your piece.",
+      "CANNOT_REACH": "That piece can't move there.",
+      "CANNOT_PROMOTE": "You can't promote with that move (only when moving into, out of, or within the enemy camp).",
+      "MUST_PROMOTE": "Moving there without promoting would leave the piece unable to move again. Promote it.",
+      "KING_IN_CHECK": "That move leaves your King in check.",
+      "NOT_IN_HAND": "You don't have that piece in hand.",
+      "OCCUPIED": "That square is occupied.",
+      "NIFU": "Nifu (two pawns in one file) is illegal.",
+      "DEAD_SQUARE": "A piece dropped there could never move.",
+      "UCHIFUZUME": "Uchifuzume is illegal: you can't checkmate by dropping a pawn."
     }
   },
   "shogi_3d": {
@@ -34,12 +85,17 @@
       "pieces": {
         "label": "Pieces",
         "title": "Master the Moves!",
-        "content": "🚶 [Pawn] Moves 1 space forward.\n🏇 [Knight] Jumps forward-diagonally.\n🏯 [Rook] Moves any distance vertically or horizontally.\n📐 [Bishop] Moves any distance diagonally.\n👑 [King] Moves 1 space in any of the 8 directions."
+        "content": "| Piece | Moves | Promoted |\n|---|---|---|\n| 🚶 Pawn | 1 square forward | Tokin (moves like a Gold) |\n| 🏹 Lance | Any distance forward | Moves like a Gold |\n| 🏇 Knight | Jumps to one of the two squares 2 ahead and 1 to the side | Moves like a Gold |\n| 🥈 Silver | 3 squares forward and the 2 back diagonals | Moves like a Gold |\n| 🥇 Gold | 3 squares forward, sideways and straight back | Cannot promote |\n| 📐 Bishop | Any distance diagonally | Horse: + 1 square orthogonally |\n| 🏯 Rook | Any distance vertically or horizontally | Dragon: + 1 square diagonally |\n| 👑 King | 1 square in any direction | Cannot promote |\n\n> The Rook and Bishop are the strongest pieces — don't let them get captured!"
       },
       "rules": {
         "label": "Special Rules",
         "title": "Promotion and Drops!",
-        "content": "1. [Promotion] When a piece enters the opponent's territory, it can become much stronger!\n2. [Drops] You can place any piece you've captured back onto the board as your own piece on your turn."
+        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up!\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
+      },
+      "fouls": {
+        "label": "Illegal moves",
+        "title": "Moves you can't make",
+        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]]."
       },
       "camera": {
         "label": "Camera",
@@ -54,6 +110,52 @@
       "promote_question": "Promote this piece?",
       "promote": "Promote",
       "no_promote": "Don't promote"
+    },
+    "glossary": {
+      "promotion": {
+        "term": "Promotion",
+        "body": "Flipping a piece to make it stronger when it moves into, out of, or within the far three ranks. Gold and King cannot promote. A piece that could never move again must promote."
+      },
+      "drop": {
+        "term": "Drop",
+        "body": "Placing a captured piece onto an empty square as your own on your turn (watch out for [[nifu]] and [[uchifuzume]])."
+      },
+      "check": {
+        "term": "Check",
+        "body": "A position where the King could be captured next move. The side in check must protect its King."
+      },
+      "checkmate": {
+        "term": "Checkmate",
+        "body": "A [[check]] that cannot be escaped. The side that delivers it wins."
+      },
+      "nifu": {
+        "term": "Nifu (two pawns)",
+        "body": "The illegal move of dropping a pawn in a file that already contains one of your unpromoted pawns."
+      },
+      "uchifuzume": {
+        "term": "Uchifuzume (pawn-drop mate)",
+        "body": "The illegal move of delivering [[checkmate]] by dropping a pawn. Mating by moving a pawn is fine."
+      },
+      "sennichite": {
+        "term": "Sennichite (repetition)",
+        "body": "The same position appearing four times. The game is a draw (unless one side was giving check every move — then that side loses)."
+      },
+      "nyugyoku": {
+        "term": "Entering-king declaration",
+        "body": "A rule that lets you declare a win when your King has entered the enemy camp and you meet conditions such as a piece-point total."
+      }
+    },
+    "rejections": {
+      "NOT_YOUR_PIECE": "That's not your piece.",
+      "CANNOT_REACH": "That piece can't move there.",
+      "CANNOT_PROMOTE": "You can't promote with that move (only when moving into, out of, or within the enemy camp).",
+      "MUST_PROMOTE": "Moving there without promoting would leave the piece unable to move again. Promote it.",
+      "KING_IN_CHECK": "That move leaves your King in check.",
+      "NOT_IN_HAND": "You don't have that piece in hand.",
+      "OCCUPIED": "That square is occupied.",
+      "NIFU": "Nifu (two pawns in one file) is illegal.",
+      "DEAD_SQUARE": "A piece dropped there could never move.",
+      "UCHIFUZUME": "Uchifuzume is illegal: you can't checkmate by dropping a pawn."
     }
   }
 }

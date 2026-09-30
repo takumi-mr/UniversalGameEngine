@@ -40,6 +40,9 @@ Vue の実行時コード（`useGameSession` など）を引き込まないた�
   `send` は `playerId` を付け、観戦者なら何もしません。
 - **リプレイ**: 同じ盤面が観戦者視点で使われます（`send` は何もしない）。崩れるなら `ui.replay: false`。
 - **効果音**: 開始・自分の手番・勝敗はホストが共通で鳴らします。`sound.ts` にはゲーム固有の音だけを書きます。
+- **ヘルプ**: `index.ts` の `messages`（章 `tabs`・用語集 `glossary`・チュートリアルの文言 `tutorials`・拒否の理由 `rejections`。本文は Markdown）と `help`（図解 `diagrams`・チュートリアル `tutorials`・ヒント `hints`）がヘルプになります。
+  盤面は `props.hint`（おすすめの手）を `useGameSession` の `isHint` で目立たせます。ルールの `explainInvalidAction` は、指せない手の理由を返します。
+  書き方は [extensions/README.md](../../../../extensions/README.md) の「ヘルプの書き方」。`npm run check` がチュートリアルを最後まで遊べるかまで確かめます。
 - **ルール**: [extensions/README.md](../../../../extensions/README.md) のベストプラクティス（純粋関数、`requireRng`、`Secret<T>`、`actionSchema`）に従います。
 
 ## インストール

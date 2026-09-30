@@ -162,13 +162,7 @@
     </v-main>
 
     <!-- Help Dialog -->
-    <GameHelpDialog
-      v-model="showHelp"
-      :game-name="translatedGameName"
-      :game-emoji="gameEmoji"
-      :game-rules="translatedGameRules"
-      :game-description="translatedGameDescription"
-    />
+    <GameHelpDialog v-model="showHelp" :game-type="gameType" />
 
     <!-- Join Mode Dialog -->
     <v-dialog v-model="showJoinDialog" max-width="400">
@@ -378,7 +372,7 @@ import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getGameCatalogEntry, prepareCreateOptions } from "@/games/registry";
 import { SocketIoClient } from "../../network/SocketIoClient";
-import GameHelpDialog from "@/components/game/GameHelpDialog.vue";
+import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
@@ -439,7 +433,6 @@ const createError = ref("");
 const gameInfo = computed(() => getGameCatalogEntry(gameType.value));
 // 乱数を使わないゲーム（リバーシ等）はシードで展開が変わらないので入力欄を出さない
 const usesRng = computed(() => gameInfo.value?.usesRng ?? true);
-const gameEmoji = computed(() => gameInfo.value?.emoji || "🎮");
 const customMinPlayers = computed(() => gameInfo.value?.minPlayers ?? 2);
 const customMaxPlayers = computed(() => gameInfo.value?.maxPlayers ?? 2);
 
@@ -485,7 +478,6 @@ import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 const translatedGameName = computed(() => t(`games.${gameType.value}.name`));
 const translatedGameDescription = computed(() => t(`games.${gameType.value}.description`));
-const translatedGameRules = computed(() => t(`games.${gameType.value}.rules`));
 
 const fetchRooms = () => roomStore.fetchRooms(gameType.value);
 

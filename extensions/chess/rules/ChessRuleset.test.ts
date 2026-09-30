@@ -411,3 +411,23 @@ describe("ChessRuleset: 対局", () => {
     expect(steps).toBeGreaterThan(20);
   });
 });
+
+describe("ChessRuleset: 拒否の理由（explainInvalidAction）", () => {
+  const explain = (state: ChessState, action: ChessAction) =>
+    ChessRuleset.explainInvalidAction!(state, action);
+
+  test("相手の駒・届かないマス・キングがとられる手・プロモーションの選び忘れ", () => {
+    // 白キング e1 に黒ルーク e8 がにらむ。白ビショップ e2 はピン
+    const state = position({ e1: 6, e2: 3, e8: -4, a8: -6, b7: 1 });
+    expect(explain(state, mv("e8", "e7"))).toEqual({ code: "NOT_YOUR_PIECE" });
+    expect(explain(state, mv("e1", "e3"))).toEqual({ code: "CANNOT_REACH" });
+    expect(explain(state, mv("e2", "d3"))).toEqual({ code: "KING_IN_CHECK" });
+    expect(explain(state, mv("b7", "b8"))).toEqual({ code: "CHOOSE_PROMOTION" });
+    expect(explain(state, mv("b7", "b8", W, PIECES.Q))).toBeUndefined();
+  });
+
+  test("手番でない側の手は共通の理由に任せる", () => {
+    const state = position({ e1: 6, e8: -6 });
+    expect(explain(state, mv("e8", "e7", B))).toBeUndefined();
+  });
+});
