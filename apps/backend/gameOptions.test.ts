@@ -81,6 +81,11 @@ describe("sanitizeCreateOptions", () => {
     expect(sanitizeCreateOptions("game_2048", { size: 100, target: 3000 })).toEqual({});
   });
 
+  it("ババ抜きの jiji は真偽値だけ通すこと", () => {
+    expect(sanitizeCreateOptions("old_maid", { jiji: true })).toEqual({ jiji: true });
+    expect(sanitizeCreateOptions("old_maid", { jiji: "yes" })).toEqual({});
+  });
+
   it("Minesweeper の地雷数は盤面より少ないときだけ通すこと", () => {
     expect(sanitizeCreateOptions("minesweeper", { rows: 5, cols: 5, mineCount: 24 })).toEqual({
       rows: 5,
