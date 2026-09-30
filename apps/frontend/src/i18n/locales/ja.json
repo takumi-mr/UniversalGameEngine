@@ -139,7 +139,45 @@
     "summary": "概要",
     "close": "閉じる",
     "ok": "了解しました",
-    "no_rules": "このゲームの詳細は現在準備中です。"
+    "no_rules": "このゲームの詳細は現在準備中です。",
+    "room_rules": "この部屋",
+    "room_rules_title": "この部屋のルール",
+    "glossary": "用語集",
+    "glossary_search": "用語をさがす",
+    "glossary_other_games": "ほかのゲームの用語",
+    "glossary_empty": "見つかりませんでした。",
+    "diagram_error": "図（{id}）を表示できませんでした。",
+    "tutorial": {
+      "tab": "やってみよう",
+      "progress": "{n} / {total}",
+      "next": "次へ",
+      "restart": "最初から",
+      "again": "もう一度やる",
+      "correct": "いいね！",
+      "unexpected": "その手も指せるけど、今回は説明どおりに指してみよう。光っているマスがヒントだよ。",
+      "illegal": "そこには指せないよ。",
+      "no_move": "説明を読んだら「次へ」を押してね。",
+      "done_default": "チュートリアルはおしまい！実際に遊んでみよう。",
+      "error": "チュートリアルを始められませんでした。"
+    },
+    "hint": {
+      "button": "ヒント",
+      "thinking": "考え中…"
+    },
+    "hint_unavailable": {
+      "NOT_SUPPORTED": "このゲームではヒントを出せません。",
+      "HUMAN_OPPONENT": "人間どうしの対局ではヒントを使えません。",
+      "NOT_YOUR_TURN": "あなたの手番ではありません。",
+      "RATE_LIMITED": "ヒントの使いすぎです。少し待ってからもう一度どうぞ。",
+      "NO_MOVE": "おすすめの手が見つかりませんでした。"
+    },
+    "rejections": {
+      "NOT_SEATED": "観戦中は指せません。",
+      "MALFORMED": "その操作は受け付けられません。",
+      "NOT_YOUR_TURN": "あなたの手番ではありません。",
+      "NOT_PLAYING": "対局が始まっていないか、もう終わっています。",
+      "INVALID": "その手は指せません。"
+    }
   },
   "categories": {
     "Board Games": "ボードゲーム",

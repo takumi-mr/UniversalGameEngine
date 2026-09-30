@@ -1,17 +1,20 @@
 // packages/extension-builder/check.ts
 //
 // uge-ext check: 拡張機能をビルドし、ホストがインストール時に行うのと同じ適合性テスト
-// （@engine/shared/conformance。例外・決定論・Math.random・actionSchema・マスク）を手元で走らせる。
+// （@engine/shared/conformance。例外・決定論・Math.random・actionSchema・マスク）と、
+// ヘルプの検査（文言のそろい・図解と用語の参照・チュートリアルを通して遊べるか）を手元で走らせる。
 // エンジンはビルダーに同梱しているので、作者はホストが無くても確かめられる。
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SDK_VERSION } from "@engine/sdk/extension/bundle";
+import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
 import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { installSharedModules } from "@engine/sdk/extension/sharedModules";
 import {
   runGameConformance,
   type ConformanceReport,
 } from "@engine/shared/conformance/gameConformance";
+import { runHelpConformance } from "@engine/shared/conformance/helpConformance";
 import {
   buildExtension,
   freshFileUrl,
@@ -29,7 +32,7 @@ export interface CheckResult {
 /** ビルド済みのバンドル（outDir）の全ゲームに適合性テストを走らせる */
 export async function checkBundle(outDir: string): Promise<ConformanceReport[]> {
   installSharedModules(builderSharedModules);
-  const { extensions } = await loadExtensionBundle({
+  const { extensions } = await loadExtensionBundle<AnyGameExtension>({
     manifest: JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8")),
     target: "server",
     importEntry: (path) => import(freshFileUrl(join(outDir, path))),
@@ -39,7 +42,11 @@ export async function checkBundle(outDir: string): Promise<ConformanceReport[]> 
   const log = console.log;
   console.log = () => {};
   try {
-    return extensions.map((def) => runGameConformance(def));
+    const help = extensions
+      .map((ext) => runHelpConformance(ext))
+      .filter((r) => r.checks.length > 0)
+      .map((r) => ({ ...r, type: `${r.type} (help)` }));
+    return [...extensions.map((def) => runGameConformance(def)), ...help];
   } finally {
     console.log = log;
   }

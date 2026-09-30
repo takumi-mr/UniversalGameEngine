@@ -21,6 +21,7 @@ const shogiExtension = defineGameExtension({
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-shogi/ui/Shogi.vue")),
     messages: { ja: ja.shogi, en: en.shogi },
+    help: { icons: { fouls: "mdi-alert-octagon-outline" } },
   },
 });
 
@@ -40,6 +41,7 @@ const shogi3dExtension = defineGameExtension({
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-shogi/ui/Shogi3D.vue")),
     messages: { ja: ja.shogi_3d, en: en.shogi_3d },
+    help: { icons: { fouls: "mdi-alert-octagon-outline" } },
   },
 });
 

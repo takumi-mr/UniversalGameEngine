@@ -5,6 +5,7 @@ import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sd
 import { Reversi3DRuleset } from "@engine/ext-reversi/rules/Reversi3DRuleset";
 import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { ReversiTensorAdapter } from "@engine/ext-reversi/ai/ReversiTensorAdapter";
+import { reversiHelp } from "@engine/ext-reversi/help";
 import { MIN_SIZE, MAX_SIZE } from "@engine/ext-reversi/rules/ReversiRuleset";
 import ja from "@engine/ext-reversi/locales/ja.json";
 import en from "@engine/ext-reversi/locales/en.json";
@@ -26,6 +27,7 @@ const reversiExtension = defineGameExtension({
     board: vueBoard(() => import("@engine/ext-reversi/ui/Reversi.vue")),
     sound: () => import("@engine/ext-reversi/ui/sound/reversi"),
     messages: { ja: ja.reversi, en: en.reversi },
+    help: reversiHelp,
   },
 });
 

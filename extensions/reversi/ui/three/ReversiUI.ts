@@ -30,6 +30,12 @@ export class ReversiUI extends BaseThreeUI {
     opacity: 0.3,
   });
   private matInvisible = new THREE.MeshBasicMaterial({ visible: false });
+  // おすすめの手（ヒント・ヘルプ）
+  private matHint = new THREE.MeshBasicMaterial({
+    color: 0xffc107,
+    transparent: true,
+    opacity: 0.7,
+  });
 
   // 石のジオメトリ（円柱）とマテリアル [側面, 上面(黒), 下面(白)]
   private pieceGeom = new THREE.CylinderGeometry(0.4, 0.4, 0.1, 32);
@@ -128,7 +134,11 @@ export class ReversiUI extends BaseThreeUI {
     this.scene.add(group);
   }
 
-  public renderState(state: ReversiState, legalActions: ReversiAction[] = []) {
+  public renderState(
+    state: ReversiState,
+    legalActions: ReversiAction[] = [],
+    hint?: { x?: number; y?: number },
+  ) {
     this.currentState = state;
     const validMoves = legalActions.map((a) => ({ x: a.x, y: a.y }));
 
@@ -174,7 +184,8 @@ export class ReversiUI extends BaseThreeUI {
         // --- 3. 合法手のハイライト表示 ---
         const hitBox = this.hitBoxes[y][x];
         const isValid = validMoves.some((m) => m.x === x && m.y === y);
-        hitBox.material = isValid ? this.matHighlight : this.matInvisible;
+        const isHint = hint?.x === x && hint?.y === y;
+        hitBox.material = isHint ? this.matHint : isValid ? this.matHighlight : this.matInvisible;
       }
     }
   }

@@ -47,6 +47,9 @@
     "tapToClose": "Tap to close",
     "final": "Match over",
     "matchWinner": "Winner: {id}",
-    "winsCount": "{n} wins"
+    "winsCount": "{n} wins",
+    "roomRules": {
+      "match": "The first player to win **{wins}** games (★) wins the match."
+    }
   }
 }

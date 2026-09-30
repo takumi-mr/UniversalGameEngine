@@ -572,6 +572,26 @@ export const ChessRuleset: GameRuleset<ChessState, ChessAction> = {
     return { isFinished: false };
   },
 
+  // 拒否の理由: 手番・着席はエンジンの共通の理由に任せ、指し手の問題だけ説明する
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "MOVE") return undefined;
+    if (action.from === undefined || action.to === undefined) return undefined;
+    if (sideOf(state, action.playerId) !== state.turn) return undefined;
+    const piece = state.board[action.from];
+    if (piece === 0 || Math.sign(piece) !== state.turn) return { code: "NOT_YOUR_PIECE" };
+    if (!generatePseudoMoves(state, action.from).includes(action.to)) {
+      return { code: "CANNOT_REACH" };
+    }
+    if (!isStrictlyLegal(state, action.from, action.to)) return { code: "KING_IN_CHECK" };
+    const promotionRank = state.turn === 1 ? 0 : 7;
+    const promotionChosen =
+      action.promotion !== undefined && PROMOTION_PIECES.includes(action.promotion);
+    if (Math.abs(piece) === PIECES.P && toY(action.to) === promotionRank && !promotionChosen) {
+      return { code: "CHOOSE_PROMOTION" };
+    }
+    return undefined;
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING") return [];
     if (sideOf(state, playerId) !== state.turn) return [];

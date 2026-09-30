@@ -21,6 +21,11 @@ export interface GameBoardProps<S extends BaseGameState> {
   gameId?: string;
   /** サーバー時刻とのずれ（ms）。サーバー時刻 = Date.now() - clockSkew。締切・リアルタイム系で使う */
   clockSkew?: number;
+  /**
+   * おすすめの手（ヒント・ヘルプの図解・チュートリアル）。ui.help.hints を true にした盤面は、
+   * これを目立たせて描く（マスを光らせるなど）。state が変わったら次の props で消える
+   */
+  hint?: BaseGameAction;
 }
 
 /**

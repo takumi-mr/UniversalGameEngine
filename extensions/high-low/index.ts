@@ -45,6 +45,7 @@ const highLowMatchExtension = defineGameExtension({
     category: "Card Games",
     board: vueBoard(() => import("@engine/ext-high-low/ui/HighLowMatch.vue")),
     messages: { ja: ja.high_low_match, en: en.high_low_match },
+    help: { roomRules: (state) => [{ key: "match", params: { wins: state.targetWins } }] },
   },
 });
 

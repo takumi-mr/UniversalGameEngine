@@ -108,6 +108,12 @@ export const BOTS_PER_USER_LIMIT = Math.max(1, Number(process.env.BOTS_PER_USER_
  */
 export const AI_THINK_TIME_MS = Math.max(50, Number(process.env.AI_THINK_TIME_MS) || 2000);
 
+/** ヒント（対局画面の「ヒント」ボタン）の 1 回あたりの思考時間（ms） */
+export const HINT_THINK_TIME_MS = Math.max(50, Number(process.env.HINT_THINK_TIME_MS) || 1000);
+/** ヒントを求められる回数（1 ユーザーあたり / 分） */
+export const HINT_RATE_LIMIT = Math.max(1, Number(process.env.HINT_RATE_LIMIT) || 10);
+export const HINT_RATE_WINDOW_MS = 60 * 1000;
+
 /** 部屋作成時にクライアントから受け取る options（JSON）のサイズ上限（バイト） */
 export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(
   1,

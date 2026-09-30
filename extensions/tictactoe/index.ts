@@ -2,6 +2,7 @@
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
+import { tictactoeHelp } from "@engine/ext-tictactoe/help";
 import ja from "@engine/ext-tictactoe/locales/ja.json";
 import en from "@engine/ext-tictactoe/locales/en.json";
 
@@ -19,6 +20,7 @@ const tictactoeExtension = defineGameExtension({
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-tictactoe/ui/TicTacToe.vue")),
     messages: { ja: ja.tictactoe, en: en.tictactoe },
+    help: tictactoeHelp,
   },
 });
 

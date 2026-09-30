@@ -12,13 +12,48 @@
       "rules": {
         "label": "Rules",
         "title": "Take Turns!",
-        "content": "1. On your turn, place your mark in any empty square.\n2. You cannot place your mark where someone has already played."
+        "content": "1. On your turn, place your mark in any empty square.\n2. You cannot place your mark where someone has already played.\n3. If every square is filled and nobody has three in a row, it's a [[draw]]."
       },
       "win": {
         "label": "Winning",
         "title": "Aim for a Line!",
-        "content": "You win if you get 3 of your marks in a horizontal, vertical, or diagonal row!"
+        "content": "You win if you get 3 of your marks in a horizontal, vertical, or diagonal row!\n\nIn the diagram below, an O on the highlighted square completes the diagonal.\n\n::board line"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Three tips for winning",
+        "content": "1. The **center** is part of four lines — it's the strongest square.\n2. When your opponent has a [[reach]], **block it** first!\n3. Make two threats at once — a [[fork]] — and you'll almost certainly win.\n\nBelow, X threatens the top row. Block it on the highlighted square.\n\n::board block\n\n> With perfect play from both sides, Tic Tac Toe always ends in a draw."
       }
+    },
+    "glossary": {
+      "reach": {
+        "term": "Threat",
+        "body": "A line that needs just one more mark. Your opponent must block it right away or lose."
+      },
+      "fork": {
+        "term": "Fork",
+        "body": "Making two [[reach|threats]] at once. Your opponent can only block one, so you win on the next move."
+      },
+      "draw": {
+        "term": "Draw",
+        "body": "Every square is filled and neither side has three in a row."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Your first game",
+        "steps": {
+          "intro": "You are **O** and move first; your opponent is **X**. Take turns marking one empty square at a time.",
+          "center": "Start in the **center**. Click the highlighted square!",
+          "corner": "X took an edge. Now mark the **top-left corner** — that makes a diagonal [[reach|threat]] (top-left, center, bottom-right).",
+          "fork": "X blocked in the bottom-right. Now take the **bottom-left corner**! That's two threats at once — the left column and the other diagonal: a [[fork]].",
+          "win": "X blocked the top-right, but the left column is still open. Mark the **middle of the left column** to make three in a row!"
+        },
+        "done": "You won! 🎉 Remember the plan: center → corner → fork."
+      }
+    },
+    "rejections": {
+      "OCCUPIED": "That square is already taken. Pick an empty one."
     }
   }
 }

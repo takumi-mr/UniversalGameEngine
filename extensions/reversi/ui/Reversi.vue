@@ -44,11 +44,13 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: ReversiState;
   myPlayerId?: string;
+  /** おすすめの手（ヒント・ヘルプ）。そのマスを光らせる */
+  hint?: ReversiAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: ReversiAction): void }>();
 
 // legalActions は自分の手番のときだけ入る（Three.js 側の着手候補ハイライトに使う）
-const { legalActions, send } = useGameSession(props, emit, ReversiRuleset);
+const { legalActions, send, hint } = useGameSession(props, emit, ReversiRuleset);
 
 const canvasContainer = ref<HTMLElement | null>(null);
 let threeUI: ReversiUI;
@@ -57,7 +59,7 @@ onMounted(() => {
   if (canvasContainer.value) {
     threeUI = new ReversiUI(canvasContainer.value, send);
     // 初回レンダリング
-    threeUI.renderState(props.state, legalActions.value);
+    threeUI.renderState(props.state, legalActions.value, hint.value);
   }
 });
 
@@ -67,12 +69,12 @@ onUnmounted(() => {
   }
 });
 
-// stateが更新されたらThree.js側に通知
+// state・ヒントが更新されたらThree.js側に通知
 watch(
-  () => props.state,
-  (newState) => {
+  () => [props.state, props.hint] as const,
+  ([newState]) => {
     if (threeUI) {
-      threeUI.renderState(newState, legalActions.value);
+      threeUI.renderState(newState, legalActions.value, hint.value);
     }
   },
   { deep: true },

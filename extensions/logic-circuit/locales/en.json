@@ -2,11 +2,35 @@
   "logic_circuit": {
     "name": "Logic Circuit Sandbox",
     "description": "A playground for building logic circuits freely.",
-    "rules": "Place gates such as AND, OR and NOT to see how electrical signals flow. Toggle the switches and check whether the LEDs light up."
+    "rules": "Place gates such as AND, OR and NOT to see how electrical signals flow. Toggle the switches and check whether the LEDs light up.",
+    "tabs": {
+      "summary": {
+        "label": "Overview",
+        "title": "Build your own circuit!",
+        "content": "Combine *logic gates*, the building blocks of digital circuits, to make all kinds of contraptions!"
+      },
+      "gates": {
+        "label": "Gate types",
+        "title": "What does each gate do?",
+        "content": "🔴【AND】 Outputs 1 only when every input is 1.\n🔵【OR】 Outputs 1 when at least one input is 1.\n⚪【NOT】 Turns 0 into 1 and 1 into 0!"
+      }
+    }
   },
   "logic_lab": {
     "name": "Logic Lab",
     "description": "A logic-circuit puzzle. Work your way up to building a computer!",
-    "rules": "Design a circuit that completes the target truth table. The level is cleared when every combination of switches produces the correct output."
+    "rules": "Design a circuit that completes the target truth table. The level is cleared when every combination of switches produces the correct output.",
+    "tabs": {
+      "summary": {
+        "label": "Overview",
+        "title": "Complete the mission!",
+        "content": "A puzzle where you design a *smart circuit* that takes the given inputs and produces the required outputs."
+      },
+      "levels": {
+        "label": "Step up",
+        "title": "What will you build next?",
+        "content": "You start with simple gates, but by the end you can build real circuits that calculate and remember things — all the way up to a CPU!"
+      }
+    }
   }
 }

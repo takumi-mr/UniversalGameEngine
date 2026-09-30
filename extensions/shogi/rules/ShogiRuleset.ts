@@ -494,6 +494,47 @@ export function evaluateDeclaration(
   return { success: true, points };
 }
 
+/**
+ * MOVE / DROP が指せない理由（指せるなら undefined）。isValidAction と explainInvalidAction が使う。
+ * 手番・着席の確認は呼び出し側で済ませておく
+ */
+function moveProblem(state: ShogiState, action: ShogiAction, turn: Side): string | undefined {
+  if (action.type === "MOVE") {
+    if (action.from === undefined || action.to === undefined) return "MALFORMED";
+    const pieceVal = state.board[action.from];
+    if (pieceVal === 0 || Math.sign(pieceVal) !== turn) return "NOT_YOUR_PIECE";
+
+    // 移動範囲のチェック
+    if (!generateMoves(state.board, action.from).includes(action.to)) return "CANNOT_REACH";
+
+    // 成りのバリデーション（行き所のない駒は強制成り）
+    const type = Math.abs(pieceVal);
+    const [, fromY] = toXY(action.from);
+    const [, toY] = toXY(action.to);
+    const canPromote =
+      !!PROMOTE_MAP[type] && (isPromotionZone(fromY, turn) || isPromotionZone(toY, turn));
+    if (action.promote && !canPromote) return "CANNOT_PROMOTE";
+    if (!action.promote && isDeadSquare(type, toY, turn)) return "MUST_PROMOTE";
+
+    // 王手放置・自殺手
+    return leavesKingInCheck(state, action, turn) ? "KING_IN_CHECK" : undefined;
+  }
+
+  if (action.type === "DROP") {
+    if (!action.piece || !state.hands[turn][action.piece]) return "NOT_IN_HAND";
+    if (action.to === undefined) return "MALFORMED";
+    if (state.board[action.to] !== 0) return "OCCUPIED";
+
+    const [toX, toY] = toXY(action.to);
+    if (action.piece === PIECES.FU && isNifu(state.board, toX, turn)) return "NIFU";
+    if (isDeadSquare(action.piece, toY, turn)) return "DEAD_SQUARE";
+    if (leavesKingInCheck(state, action, turn)) return "KING_IN_CHECK";
+    return isUchifuzume(state, action, turn) ? "UCHIFUZUME" : undefined;
+  }
+
+  return "MALFORMED";
+}
+
 export const ShogiRuleset: GameRuleset<ShogiState, ShogiAction> = {
   getInitialState: (_options?: unknown, _rng?: IGameRNG): ShogiState => {
     const state: ShogiState = {
@@ -537,39 +578,18 @@ export const ShogiRuleset: GameRuleset<ShogiState, ShogiAction> = {
     // 手番のプレイヤーか
     if (sideOf(state, action.playerId) !== turn) return false;
 
-    if (action.type === "MOVE") {
-      if (action.from === undefined || action.to === undefined) return false;
-      const pieceVal = state.board[action.from];
-      if (pieceVal === 0 || Math.sign(pieceVal) !== turn) return false;
+    return moveProblem(state, action, turn) === undefined;
+  },
 
-      // 移動範囲のチェック
-      if (!generateMoves(state.board, action.from).includes(action.to)) return false;
-
-      // 成りのバリデーション（行き所のない駒は強制成り）
-      const type = Math.abs(pieceVal);
-      const [, fromY] = toXY(action.from);
-      const [, toY] = toXY(action.to);
-      const canPromote =
-        !!PROMOTE_MAP[type] && (isPromotionZone(fromY, turn) || isPromotionZone(toY, turn));
-      if (action.promote && !canPromote) return false;
-      if (!action.promote && isDeadSquare(type, toY, turn)) return false;
-
-      // 王手放置・自殺手
-      return !leavesKingInCheck(state, action, turn);
+  // 拒否の理由: 手番・着席はエンジンの共通の理由に任せ、指し手の反則（二歩・打ち歩詰め・王手放置など）を説明する
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || (action.type !== "MOVE" && action.type !== "DROP")) {
+      return undefined;
     }
-
-    if (action.type === "DROP") {
-      if (!action.piece || !state.hands[turn][action.piece]) return false;
-      if (action.to === undefined || state.board[action.to] !== 0) return false;
-
-      const [toX, toY] = toXY(action.to);
-      if (action.piece === PIECES.FU && isNifu(state.board, toX, turn)) return false;
-      if (isDeadSquare(action.piece, toY, turn)) return false;
-      if (leavesKingInCheck(state, action, turn)) return false;
-      return !isUchifuzume(state, action, turn);
-    }
-
-    return false;
+    const turn = state.turn as Side;
+    if (sideOf(state, action.playerId) !== turn) return undefined;
+    const code = moveProblem(state, action, turn);
+    return code && code !== "MALFORMED" ? { code } : undefined;
   },
 
   reduce: (state, action, _rng?: IGameRNG) => {

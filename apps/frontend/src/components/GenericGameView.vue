@@ -40,6 +40,7 @@
           :game-id="roomId"
           :my-player-id="myPlayerId"
           :clock-skew="clockSkew"
+          :hint="boardHint"
           @action="onGameAction"
         />
 
@@ -90,6 +91,15 @@
         <div class="sidebar-title">Controls</div>
         <button class="back-btn" @click="goBack">← {{ $t("common.back") }}</button>
         <button class="new-game-btn" @click="createNewGame">🆕 New Game</button>
+        <button
+          v-if="canRequestHint"
+          class="hint-btn"
+          :disabled="hintLoading"
+          data-test="hint-button"
+          @click="requestHint"
+        >
+          💡 {{ hintLoading ? $t("help.hint.thinking") : $t("help.hint.button") }}
+        </button>
       </div>
 
       <!-- プレイヤーリスト -->
@@ -130,6 +140,14 @@
       </div>
     </div>
 
+    <!-- ヘルプ（この部屋の状態を渡して「この部屋のルール」を出す） -->
+    <GameHelpDialog
+      v-model="helpOpenModel"
+      :game-type="gameType"
+      :rules-version="roomRulesVersion"
+      :state="gameState"
+    />
+
     <!-- Notification Snackbar -->
     <v-snackbar v-model="showSnackbar" :color="snackbarColor" location="top" class="rounded-lg">
       {{ snackbarMsg }}
@@ -147,7 +165,10 @@ import { SocketIoClient } from "../../network/SocketIoClient";
 import ChatPanel from "@/components/ChatPanel.vue";
 import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
 import GameBoardHost from "@/components/game/GameBoardHost.vue";
-import { getGameCatalogEntry, hasGameBoard } from "@/games/registry";
+import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
+import { getGameCatalogEntry, getGameUI, hasGameBoard } from "@/games/registry";
+import { useHelpMessages } from "@/help/helpMessages";
+import { useI18n } from "vue-i18n";
 import { useGameSound } from "@/sound/useGameSound";
 import { useAuthStore } from "@/store/auth";
 import { API_BASE_URL } from "@/config";
@@ -167,9 +188,21 @@ const props = defineProps<{
   spectate?: boolean;
   // Provably Fair: 参加時に自分が提出する seed（任意）
   joinSeed?: string;
+  /** ヘルプを開いているか（v-model:help-open。開くボタンは親のアプリバーにある） */
+  helpOpen?: boolean;
 }>();
 
-const emit = defineEmits<{ (e: "back"): void }>();
+const emit = defineEmits<{
+  (e: "back"): void;
+  (e: "update:helpOpen", value: boolean): void;
+}>();
+
+const { t, te } = useI18n();
+const { text: helpText } = useHelpMessages();
+const helpOpenModel = computed({
+  get: () => props.helpOpen ?? false,
+  set: (value) => emit("update:helpOpen", value),
+});
 
 const roomId = ref(props.roomId);
 const errorMsg = ref("");
@@ -180,6 +213,11 @@ const lastAction = ref<GameAction | null>(null);
 const clockSkew = ref(0);
 // 部屋のルールの版（拡張機能を更新した後の古い部屋でも、その版の盤面を出す）
 const roomRulesVersion = ref<string | undefined>(undefined);
+// AI・ボットの席（人間の相手がいない対局でだけヒントを出せる）
+const botPlayerIds = ref<string[]>([]);
+// ヒント（考えた局面の version ごと。局面が進んだら盤面に渡さない）
+const hint = ref<{ version: number; action: GameAction } | null>(null);
+const hintLoading = ref(false);
 // 締切カウントダウン（サーバー時計との差を補正）
 const now = ref(Date.now());
 let clockTimer: ReturnType<typeof setInterval> | null = null;
@@ -256,6 +294,33 @@ const isPlayer = computed(() => {
   return Object.values(gameState.value.players).includes(myPlayerId.value);
 });
 
+// ヒント: 盤面がヒントを描けるゲーム（ui.help.hints）で、自分の手番で、人間の相手がいないとき
+const canRequestHint = computed(() => {
+  if (!getGameUI(props.gameType, roomRulesVersion.value)?.help?.hints || !isMyTurn.value) {
+    return false;
+  }
+  const bots = new Set(botPlayerIds.value);
+  return Object.values(gameState.value?.players ?? {}).every(
+    (id) => id === null || id === myPlayerId.value || bots.has(id),
+  );
+});
+const boardHint = computed(() =>
+  hint.value && hint.value.version === (gameState.value?.version ?? 0)
+    ? hint.value.action
+    : undefined,
+);
+
+function requestHint() {
+  hintLoading.value = true;
+  client.requestHint();
+}
+
+function notify(message: string, color: string) {
+  snackbarMsg.value = message;
+  snackbarColor.value = color;
+  showSnackbar.value = true;
+}
+
 const currentPlayersList = computed(() => {
   if (!gameState.value?.players) return [];
   return Object.values(gameState.value.players).filter(Boolean) as string[];
@@ -307,6 +372,28 @@ onMounted(() => {
   // 部屋を作ったときのルールの版（state-update より先に届く）。盤面はその版のものを出す
   client.onRoomInfo = (info) => {
     roomRulesVersion.value = info.rulesVersion;
+    botPlayerIds.value = info.botPlayerIds ?? [];
+  };
+
+  // 自分の手が拒否された理由（ゲームの文言 → ホスト共通の文言 → サーバーの英語の順）
+  client.onActionRejected = (event) => {
+    const reason =
+      event.scope === "game"
+        ? helpText(props.gameType, `rejections.${event.code}`, event.params)
+        : undefined;
+    const common = `help.rejections.${event.scope === "engine" ? event.code : "INVALID"}`;
+    notify(reason ?? (te(common) ? t(common) : event.message), "warning");
+  };
+
+  client.onHint = (event) => {
+    hintLoading.value = false;
+    if (event.gameId !== props.roomId) return;
+    hint.value = { version: event.version, action: event.action };
+  };
+  client.onHintUnavailable = (event) => {
+    hintLoading.value = false;
+    if (event.gameId !== props.roomId) return;
+    notify(t(`help.hint_unavailable.${event.code}`), "info");
   };
 
   client.connect(props.roomId, {
@@ -555,7 +642,8 @@ function onSendChat({
 }
 
 .back-btn,
-.new-game-btn {
+.new-game-btn,
+.hint-btn {
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
@@ -584,6 +672,19 @@ function onSendChat({
   opacity: 0.9;
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(var(--v-theme-primary), 0.4);
+}
+.hint-btn {
+  background: rgba(var(--v-theme-warning), 0.15);
+  color: rgb(var(--v-theme-on-surface));
+  border: 1px solid rgba(var(--v-theme-warning), 0.5);
+}
+.hint-btn:hover:not(:disabled) {
+  background: rgba(var(--v-theme-warning), 0.25);
+  transform: translateY(-1px);
+}
+.hint-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 .player-row {

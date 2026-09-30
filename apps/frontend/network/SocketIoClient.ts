@@ -17,6 +17,27 @@ export interface RoomInfo {
   gameType: string;
   /** 部屋を作ったときのルールのバージョン */
   rulesVersion: string;
+  /** AI・ボットの席の ID（ヒントを出せるか = 人間の相手がいないかの判定に使う） */
+  botPlayerIds?: string[];
+}
+
+/**
+ * 手を拒否した理由（サーバーの action-rejected）。scope が "game" なら `games.<type>.rejections.<code>`、
+ * "engine" なら `help.rejections.<code>` の文言で出す。message は文言が無いときの英語
+ */
+export interface ActionRejectedEvent {
+  gameId?: string;
+  scope: "game" | "engine";
+  code: string;
+  params?: Record<string, string | number>;
+  message: string;
+}
+
+/** ヒント（サーバーの hint）。version はヒントを考えた局面の state.version */
+export interface HintEvent<TAction> {
+  gameId: string;
+  version: number;
+  action: TAction;
 }
 
 export class SocketIoClient<TState extends BaseGameState, TAction> implements INetworkClient<
@@ -36,6 +57,12 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
   public onChatMessage: (chat: ChatMessage) => void = () => {};
   /** 部屋に入ったときに届く部屋の情報（ルールの版）。state-update より先に届く */
   public onRoomInfo: (info: RoomInfo) => void = () => {};
+  /** 自分の手が拒否された（理由つき） */
+  public onActionRejected: (event: ActionRejectedEvent) => void = () => {};
+  /** 求めたヒントが届いた */
+  public onHint: (event: HintEvent<TAction>) => void = () => {};
+  /** ヒントを出せなかった（code は `help.hint_unavailable.<code>`） */
+  public onHintUnavailable: (event: { gameId: string; code: string }) => void = () => {};
   /** クライアント時計 − サーバー時計（ms）。turnDeadline のカウントダウン補正用 */
   public clockSkew = 0;
 
@@ -130,6 +157,18 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
       this.onError(msg);
     });
 
+    this.socket.on("action-rejected", (event: ActionRejectedEvent) => {
+      this.onActionRejected(event);
+    });
+
+    this.socket.on("hint", (event: HintEvent<TAction>) => {
+      this.onHint(event);
+    });
+
+    this.socket.on("hint-unavailable", (event: { gameId: string; code: string }) => {
+      this.onHintUnavailable(event);
+    });
+
     this.socket.on("metadata-update", (meta: GameMetadata) => {
       this.onMetadataUpdate(meta);
     });
@@ -219,6 +258,12 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
       this.gameId = null;
       this.joinOptions = undefined;
     }
+  }
+
+  /** 手番のおすすめの手を求める（届くと onHint / onHintUnavailable） */
+  public requestHint(): void {
+    if (!this.gameId) return;
+    this.socket.emit("request-hint", { gameId: this.gameId });
   }
 
   public sendAction(action: TAction): void {

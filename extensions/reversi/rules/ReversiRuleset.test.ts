@@ -224,3 +224,18 @@ describe("ReversiRuleset: 対局", () => {
     expect(replay.getState().board).toEqual(fin.board);
   });
 });
+
+describe("ReversiRuleset: 拒否の理由（explainInvalidAction）", () => {
+  const state = position(["....", ".OX.", ".XO.", "...."]);
+  const explain = (a: ReversiAction) => ReversiRuleset.explainInvalidAction!(state, a);
+
+  test("埋まったマス・はさめないマス", () => {
+    expect(explain(place(1, 1))).toEqual({ code: "OCCUPIED" });
+    expect(explain(place(0, 0))).toEqual({ code: "NO_FLIP" });
+    expect(explain(place(1, 0))).toBeUndefined();
+  });
+
+  test("手番でない側の手は共通の理由に任せる", () => {
+    expect(explain(place(0, 0, -1))).toBeUndefined();
+  });
+});

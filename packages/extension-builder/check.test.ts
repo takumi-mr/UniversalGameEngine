@@ -20,7 +20,8 @@ describe("checkExtension", () => {
   it("雛形は全部通る", async () => {
     const result = await checkExtension({ root: TEMPLATE, outDir: join(tmp, "template") });
     expect(result.ok).toBe(true);
-    expect(result.reports.map((r) => r.type)).toEqual(["nim_template"]);
+    // ゲームの適合性テストと、ヘルプの検査（雛形は図解・チュートリアルを持つ）
+    expect(result.reports.map((r) => r.type)).toEqual(["nim_template", "nim_template (help)"]);
     expect(formatReports(result.reports)).toContain("✅ nim_template");
   }, 60_000);
 

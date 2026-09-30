@@ -41,6 +41,7 @@
     <v-main class="fill-height">
       <!-- Main Game View -->
       <GenericGameView
+        v-model:help-open="showHelp"
         :game-type="gameType"
         :game-emoji="gameInfo?.emoji ?? '🎮'"
         :game-name="gameInfo?.name ?? gameType"
@@ -51,19 +52,6 @@
         @back="back"
       />
     </v-main>
-
-    <!-- Help Dialog -->
-    <GameHelpDialog
-      v-model="showHelp"
-      :game-name="$t(`games.${gameType}.name`)"
-      :game-emoji="gameInfo?.emoji ?? '🎮'"
-      :game-rules="$t(`games.${gameType}.rules`)"
-      :game-description="$t(`games.${gameType}.description`)"
-    >
-      <template #custom>
-        <GameHelpTabs :game-type="gameType" />
-      </template>
-    </GameHelpDialog>
   </v-app>
 </template>
 
@@ -71,8 +59,6 @@
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import GenericGameView from "@/components/GenericGameView.vue";
-import GameHelpDialog from "@/components/game/GameHelpDialog.vue";
-import GameHelpTabs from "@/components/game/GameHelpTabs.vue";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import SoundMenu from "@/components/SoundMenu.vue";
 import GameIcon from "@/components/GameIcon.vue";

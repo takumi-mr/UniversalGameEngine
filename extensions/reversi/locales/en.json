@@ -12,13 +12,60 @@
       "rules": {
         "label": "Rules",
         "title": "Where can I move?",
-        "content": "1. You can only place a piece where it traps at least one opponent piece.\n2. All trapped pieces are flipped to your color.\n3. If you can't move, you must 'Pass'.\n4. The game ends when the board is full or no one can move."
+        "content": "1. You can only place a piece where it traps at least one opponent piece.\n2. All trapped pieces are flipped to your color — horizontally, vertically or diagonally.\n3. If you can't move, you must [[pass]].\n4. The game ends when the board is full or no one can move.\n\nBelow is the starting position. A black piece on the highlighted square traps one white piece and flips it.\n\n::board flip"
       },
       "win": {
         "label": "Winning",
         "title": "Most Pieces Wins!",
         "content": "At the end, count the pieces. If you have more pieces than your opponent, you win! Getting every piece on the board is called a 'Perfect Game'."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Tips for getting stronger",
+        "content": "- **[[corner|Corners]] are the best squares.** A piece there can never be flipped.\n- Playing next to a corner early (an [[x_square]]) often hands the corner to your opponent.\n- Having more [[mobility|moves available]] matters more than having more pieces. Early on, fewer pieces can be better!\n\nBelow, a black piece on the highlighted corner traps the white piece on the diagonal.\n\n::board corner\n\n> Pieces that can never be flipped again — like ones connected to a corner along an edge — are called [[stable|stable discs]]."
       }
+    },
+    "glossary": {
+      "corner": {
+        "term": "Corner",
+        "body": "The four corner squares. A piece there can never be trapped, so it stays your color for the rest of the game."
+      },
+      "x_square": {
+        "term": "X-square",
+        "body": "The square diagonally next to a corner. Playing there often lets your opponent take the [[corner]]."
+      },
+      "stable": {
+        "term": "Stable disc",
+        "body": "A piece that can never be flipped again, such as pieces connected to a [[corner]] along an edge."
+      },
+      "mobility": {
+        "term": "Mobility",
+        "body": "The number of moves you can make. More mobility means more choices and usually a better position."
+      },
+      "pass": {
+        "term": "Pass",
+        "body": "When you have no legal move, your turn is skipped. When neither player can move, the game ends."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Your first game",
+        "steps": {
+          "intro": "You play **Black** and move first. Two black and two white pieces start in the center.",
+          "first": "The blue squares are where you can move. **Place a piece on any of them** (yellow is recommended). The white piece you trap turns black!",
+          "second": "White has replied. Pick one of the blue squares again and place another piece.",
+          "end": "That's the rhythm: take turns placing pieces. If you have no move, you [[pass]]. Whoever has more pieces at the end wins!"
+        },
+        "done": "That's it! Check the Tips page to see why [[corner|corners]] are so strong."
+      }
+    },
+    "roomRules": {
+      "size": "The board is **{size}×{size}**."
+    },
+    "rejections": {
+      "OCCUPIED": "There is already a piece on that square.",
+      "NO_FLIP": "That move doesn't trap any of your opponent's pieces. Pick a highlighted square.",
+      "OUT_OF_BOARD": "That square is off the board."
     }
   },
   "reversi_3d": {
