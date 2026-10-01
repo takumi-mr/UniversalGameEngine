@@ -9,6 +9,12 @@ import {
   type GameRuleset,
   type IGameRNG,
 } from "@engine/sdk";
+import {
+  evaluateYaku,
+  finalScore,
+  yakuTotal,
+  type YakuId,
+} from "@engine/ext-hanafuda/rules/HanafudaYaku";
 
 // --- 1. 型定義 ---
 
@@ -28,8 +34,13 @@ export interface HanafudaState extends BaseGameState {
   pendingCard?: Card;
   matchingOptions?: Card[];
 
+  /** 取った札でできている役の合計（倍づけの前） */
   yakuScores: Record<string, number>;
+  /** 取った札でできている役 */
+  yaku: Record<string, YakuId[]>;
   koikoiCount: Record<string, number>;
+  /** 勝負してあがったときの結果（倍づけ後の点） */
+  result?: { winnerId: string; score: number };
 }
 
 export type HanafudaActionType =
@@ -83,25 +94,15 @@ const createDeck = (rng?: IGameRNG): Card[] => {
   return deck;
 };
 
-// 【外部委譲用】役判定モック
-const calculateYakuMock = (capturedCards: Card[]): { score: number; yakuNames: string[] } => {
-  let score = 0;
-  const yakuNames: string[] = [];
-  const kasuCount = capturedCards.filter((c) => c.includes("d")).length;
-  if (kasuCount >= 10) {
-    score += 1 + (kasuCount - 10);
-    yakuNames.push(`カス(${kasuCount}枚)`);
-  }
-  return { score, yakuNames };
-};
-
 // ターン交代 or 役チェックの進行処理
 const proceedToNextTurnOrYakuCheck = (state: HanafudaState, playerId: string): HanafudaState => {
-  const yakuResult = calculateYakuMock(state.captured[playerId]);
+  const yaku = evaluateYaku(state.captured[playerId]);
+  const score = yakuTotal(yaku);
 
-  // 役が増えた場合はこいこい判定へ
-  if (yakuResult.score > state.yakuScores[playerId]) {
-    state.yakuScores[playerId] = yakuResult.score;
+  // 役ができた・点が増えた場合はこいこい判定へ
+  if (score > state.yakuScores[playerId]) {
+    state.yakuScores[playerId] = score;
+    state.yaku[playerId] = yaku.map((y) => y.id);
     state.phase = "KOIKOI_OR_STOP";
     return state;
   }
@@ -171,6 +172,7 @@ const startGame = (state: HanafudaState, rng?: IGameRNG): HanafudaState => {
     pendingCard: undefined,
     matchingOptions: undefined,
     yakuScores: { [playerIds[0]]: 0, [playerIds[1]]: 0 },
+    yaku: { [playerIds[0]]: [], [playerIds[1]]: [] },
     koikoiCount: { [playerIds[0]]: 0, [playerIds[1]]: 0 },
   };
 };
@@ -200,6 +202,7 @@ export const HanafudaRuleset: GameRuleset<HanafudaState, HanafudaAction, Hanafud
       captured: {},
       phase: "PLAY_HAND",
       yakuScores: {},
+      yaku: {},
       koikoiCount: {},
     };
   },
@@ -347,7 +350,10 @@ export const HanafudaRuleset: GameRuleset<HanafudaState, HanafudaAction, Hanafud
       case "KOIKOI_OR_STOP": {
         if (action.type === "STOP") {
           newState.status = "FINISHED";
-          const score = newState.yakuScores[pId];
+          // 7 文以上で 2 倍、相手がこいこいしていたら 2 倍
+          const opponent = newState.playerIds.find((id) => id !== pId)!;
+          const score = finalScore(newState.yakuScores[pId], newState.koikoiCount[opponent] > 0);
+          newState.result = { winnerId: pId, score };
           newState.message = `プレイヤー ${pId} の勝ち（${score}文）`;
           newState.activePlayers = [];
         } else if (action.type === "CALL_KOIKOI") {
@@ -365,13 +371,7 @@ export const HanafudaRuleset: GameRuleset<HanafudaState, HanafudaAction, Hanafud
 
   checkWinCondition: (state) => {
     if (state.status === "FINISHED") {
-      const winnerIds: string[] = [];
-      // メッセージから勝者を特定（できれば状態から取るべきだが、Hanafudaの状態には勝者が明示されていない）
-      // reduceでSTOPした時にmessageがセットされる。
-      const match = state.message?.match(/プレイヤー (.+) の勝ち/);
-      if (match) {
-        winnerIds.push(match[1]);
-      }
+      const winnerIds = state.result ? [state.result.winnerId] : [];
       return { isFinished: true, winnerIds, message: state.message };
     }
     return { isFinished: false };

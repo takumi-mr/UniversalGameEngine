@@ -2,7 +2,7 @@
   "hanafuda": {
     "name": "Hanafuda (Koi-Koi)",
     "description": "A traditional Japanese card game: match the flowers of each season to form yaku.",
-    "rules": "Match cards from your hand and the deck with field cards of the same month to capture them and form yaku (scoring sets). Once you have a yaku, choose \"Koi-Koi\" to keep going for more, or \"Stop\" to take the win.",
+    "rules": "Match cards from your hand and the deck with field cards of the same month to capture them and form yaku (scoring sets). Once you have a yaku, choose \"Koi-Koi\" to keep going for more, or \"Stop\" to take the win. 7+ mon is doubled, and doubled again if your opponent called Koi-Koi.",
     "tabs": {
       "summary": {
         "label": "About",
@@ -19,10 +19,15 @@
         "title": "Play, draw, capture!",
         "content": "1. Play a card from your hand; if a field card has the same month, capture both.\n2. Flip the top card of the deck and capture a matching field card the same way.\n3. If two field cards match, you choose which one to take."
       },
+      "yaku": {
+        "label": "Scoring sets",
+        "title": "Sets and points (mon)",
+        "content": "| Set | Requirement | Mon |\n|---|---|---|\n| Five Brights | all 5 [[hikari|Brights]] | 10 |\n| Four Brights | 4 Brights without the Rain man (willow) | 8 |\n| Rainy Four Brights | 4 Brights including the Rain man | 7 |\n| Three Brights | 3 Brights without the Rain man | 5 |\n| Cherry-blossom Viewing | Curtain (cherry) + Sake cup (chrysanthemum) | 5 |\n| Moon Viewing | Moon (pampas) + Sake cup | 5 |\n| Boar-Deer-Butterfly | Boar (bush clover), Deer (maple), Butterflies (peony) | 5 (+1 per extra Animal) |\n| Red Ribbons | red poetry ribbons of pine, plum, cherry | 5 (+1 per extra Ribbon) |\n| Blue Ribbons | blue ribbons of peony, chrysanthemum, maple | 5 (same) |\n| Red & Blue Ribbons | all six of the above | 10 (same) |\n| Animals | 5 [[tane|Animals]] | 1 (+1 each extra) |\n| Ribbons | 5 [[tanzaku|Ribbons]] | 1 (same) |\n| Plains | 10 [[kasu|Plains]] | 1 (same) |\n\n> The Sake cup counts as both an Animal and a Plain. Sets stack: all of them are added together."
+      },
       "koikoi": {
         "label": "Koi-Koi",
         "title": "Stop or keep going?",
-        "content": "When your captured cards complete a scoring set, choose \"**Stop**\" to win the hand now, or \"**[[koikoi|Koi-Koi]]**\" to keep playing for more.\n\n### Scoring sets counted in this game\n| Set | Requirement | Points |\n|---|---|---|\n| Plains (kasu) | 10 [[kasu|Plain]] cards | 1 [[mon]] (+1 for each extra Plain) |\n\n> After you call Koi-Koi, if your opponent completes a set they may stop and win. If both hands run out, the hand is a draw."
+        "content": "When your captures complete a set (or raise your score), choose \"**Stop**\" to win now, or \"**[[koikoi|Koi-Koi]]**\" to keep going for more.\n\n### Points when you stop\n- If your sets total **7 mon or more**, they're **doubled**!\n- If your opponent **called Koi-Koi**, they're doubled **again**!\n\n> After you call Koi-Koi, if your opponent completes a set they may stop and win. If both hands run out, the hand is a draw."
       }
     },
     "ui": {
@@ -44,7 +49,9 @@
         "b": "Animal",
         "c": "Ribbon",
         "d": "Chaff"
-      }
+      },
+      "points": "{points} mon",
+      "multiplier_note": "If you stop: 7+ mon is doubled, and doubled again if your opponent called Koi-Koi"
     },
     "glossary": {
       "hikari": {
@@ -71,6 +78,21 @@
         "term": "Koi-Koi",
         "body": "Continuing play after completing a scoring set, aiming for more points — at the risk of your opponent scoring first."
       }
+    },
+    "yaku": {
+      "goko": "Five Brights",
+      "shiko": "Four Brights",
+      "ame_shiko": "Rainy Four Brights",
+      "sanko": "Three Brights",
+      "hanami": "Cherry-blossom Viewing",
+      "tsukimi": "Moon Viewing",
+      "inoshikacho": "Boar-Deer-Butterfly",
+      "akatan_aotan": "Red & Blue Ribbons",
+      "akatan": "Red Ribbons",
+      "aotan": "Blue Ribbons",
+      "tane": "Animals",
+      "tanzaku": "Ribbons",
+      "kasu": "Plains"
     }
   }
 }

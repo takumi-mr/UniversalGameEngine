@@ -7,7 +7,7 @@ import en from "@engine/ext-hanafuda/locales/en.json";
 
 const hanafudaExtension = defineGameExtension({
   type: "hanafuda",
-  version: "1.0.0",
+  version: "2.0.0",
   name: "Hanafuda",
   ruleset: HanafudaRuleset,
   minPlayers: 2,
