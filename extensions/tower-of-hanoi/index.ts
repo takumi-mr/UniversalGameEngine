@@ -3,6 +3,7 @@
 import { integerOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { TowerOfHanoiRuleset } from "@engine/ext-tower-of-hanoi/rules/TowerOfHanoiRuleset";
+import { towerOfHanoiHelp } from "@engine/ext-tower-of-hanoi/help";
 import ja from "@engine/ext-tower-of-hanoi/locales/ja.json";
 import en from "@engine/ext-tower-of-hanoi/locales/en.json";
 
@@ -22,6 +23,7 @@ const towerOfHanoiExtension = defineGameExtension({
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-tower-of-hanoi/ui/TowerOfHanoi.vue")),
     messages: { ja: ja.tower_of_hanoi, en: en.tower_of_hanoi },
+    help: towerOfHanoiHelp,
   },
 });
 

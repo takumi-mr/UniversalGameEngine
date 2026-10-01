@@ -11,14 +11,37 @@
       },
       "rules": {
         "label": "Rules",
-        "title": "Numbers are the key!",
-        "content": "1. Click a cell to open it.\n2. Right-click on a cell you think has a mine to place a flag.\n3. The number in an opened cell tells you how many mines are in the surrounding 8 cells."
+        "title": "The numbers are your clues!",
+        "content": "1. Click (tap) a square to open it. **The first square you open is never a mine.**\n2. Right-click a square you think is a mine to plant a 🚩 flag; right-click again to remove it. Flagged squares can't be opened.\n3. A **number** on an open square is how many of its 8 neighbors are mines.\n4. Opening a 0 (blank) square automatically opens its neighbors too."
       },
       "win": {
         "label": "How to Win",
         "title": "Open all safe cells!",
         "content": "You win if you open all cells that don't have mines. If you click a mine, it's game over!"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Compare numbers with closed squares",
+        "content": "- If a number has **as many closed neighbors as its value**, they're all mines — flag them!\n- If a number already has **that many flags** around it, its other closed neighbors are safe.\n\nIn the diagram, the highlighted square is the only closed neighbor of the \"1\" next to it, so it must be a mine.\n\n::board lesson\n\n> Corners and edges have fewer closed neighbors, so they're easier to solve."
       }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Find the mine",
+        "steps": {
+          "intro": "Only the two squares at the top right are closed. One of them is a mine — let the numbers tell you which.",
+          "flag": "Look at the \"1\" in the third row, second from the right. Its only closed neighbor is the square in the right column, second row. That's the mine! **Right-click** it to plant a flag.",
+          "open": "The \"1\" in the top row already touches the mine you flagged, so the top-right square is safe. Click to open it!"
+        },
+        "done": "Cleared! \"Closed neighbors = number → mines\" and \"flags = number → the rest are safe\" will take you a long way."
+      }
+    },
+    "roomRules": {
+      "board": "The board is **{rows}×{cols}** with **{mines}** mines."
+    },
+    "rejections": {
+      "ALREADY_OPEN": "That square is already open.",
+      "FLAGGED": "Flagged squares can't be opened. Right-click to remove the flag."
     }
   }
 }

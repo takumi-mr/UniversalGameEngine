@@ -192,8 +192,20 @@ export class MancalaUI extends BaseThreeUI {
     }
   }
 
-  public renderState(state: MancalaState) {
+  /** おすすめの手（ヒント・ヘルプ）のポケット。ほかの候補と違う色で光らせる */
+  private hintPit: number | null = null;
+
+  /** ハイライトの色を戻す（ヒントのポケットはヒントの色） */
+  private paintHighlight(mesh: THREE.Mesh) {
+    if (!(mesh.material instanceof THREE.MeshBasicMaterial)) return;
+    const isHint = mesh.userData.index === this.hintPit;
+    mesh.material.opacity = isHint ? 0.85 : 0.3;
+    mesh.material.color.set(isHint ? 0x22d3ee : 0xfbbf24);
+  }
+
+  public renderState(state: MancalaState, hintPit: number | null = null) {
     this.currentState = state;
+    this.hintPit = hintPit;
 
     if (!this.isAnimating) {
       for (let i = 0; i < 14; i++) {
@@ -217,6 +229,7 @@ export class MancalaUI extends BaseThreeUI {
         } else {
           obj.visible = false;
         }
+        this.paintHighlight(obj);
       }
     });
   }
@@ -240,10 +253,7 @@ export class MancalaUI extends BaseThreeUI {
 
     // すべてのハイライトをデフォルトに戻す
     highlights.forEach((h) => {
-      if (h instanceof THREE.Mesh && h.material instanceof THREE.MeshBasicMaterial) {
-        h.material.opacity = 0.3;
-        h.material.color.set(0xfbbf24);
-      }
+      if (h instanceof THREE.Mesh) this.paintHighlight(h);
     });
 
     if (intersects.length > 0) {

@@ -352,6 +352,8 @@ export class Chess3DUI extends BaseThreeUI {
   }
 
   private onClick(event: MouseEvent) {
+    // window で受けているので、ほかの要素（ヘルプのダイアログ・別の盤面）の上での操作は無視する
+    if (event.target !== this.renderer.domElement) return;
     if (!this.currentState || this.currentState.status !== "PLAYING") return;
 
     this.updateMouse(event);

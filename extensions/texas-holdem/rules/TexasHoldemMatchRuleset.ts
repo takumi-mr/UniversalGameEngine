@@ -262,6 +262,12 @@ export const TexasHoldemMatchRuleset: GameRuleset<
     return TexasHoldemRuleset.isValidAction(state.hand, action);
   },
 
+  // 拒否の理由は進行中のハンドに委ねる
+  explainInvalidAction: (state, action) =>
+    state.status === "PLAYING"
+      ? TexasHoldemRuleset.explainInvalidAction?.(state.hand, action)
+      : undefined,
+
   reduce: (state, action, rng) => {
     if (action.type === "START") {
       const playerIds = seatedPlayerIds(state).slice(0, MAX_PLAYERS);

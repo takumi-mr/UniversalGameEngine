@@ -11,16 +11,30 @@
         "title": "Escort the daughter to the exit!",
         "content": "Slide the blocks on the board to move the largest 'daughter' block out through the exit at the bottom."
       },
+      "pieces": {
+        "label": "Pieces",
+        "title": "What pieces are there?",
+        "content": "| Piece | Size | Count |\n|---|---|---|\n| Daughter (娘) | 2×2 | 1 |\n| Father, Mother, Grandpa, Grandma | 1×2 (tall) | 4 |\n| Brothers (兄弟) | 2×1 (wide) | 1 |\n| Children (子) | 1×1 | 4 |\n\n> The board is 4 wide × 5 tall, with only two empty squares."
+      },
       "rules": {
         "label": "Rules",
         "title": "Slide into empty spaces!",
-        "content": "1. You can move a block if there is an empty space next to it.\n2. You cannot jump over or overlap other blocks.\n3. Select a block and move it toward an empty direction!"
+        "content": "1. If the squares next to a piece are empty, you can slide it **one square** that way.\n2. Pieces can't jump, overlap, or leave the board.\n3. Select a piece and move it toward an empty space! You can restart any time."
       },
       "win": {
         "label": "Goal",
         "title": "The exit is at the bottom center!",
         "content": "Clear the game by moving the 'daughter' block (2x2 size) to the bottom center. Try to clear it in as few moves as possible!"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Move the empty squares around",
+        "content": "- Only two squares are empty. **Bring them side by side** and bigger pieces can move.\n- The daughter (2×2) needs **two empty squares** directly below to move down. First plan a way to clear the **brothers** (the wide piece).\n- The little children are tools for moving the gaps — don't trap them in corners.\n\n> It's a tough puzzle. If you get stuck, reset and try again!"
       }
+    },
+    "rejections": {
+      "OUT_OF_BOARD": "Pieces can't leave the board.",
+      "BLOCKED": "The \"{name}\" piece is in the way."
     }
   }
 }

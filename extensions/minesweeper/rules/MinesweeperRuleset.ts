@@ -97,6 +97,16 @@ export const MinesweeperRuleset: GameRuleset<MinesweeperState, MinesweeperAction
     return false;
   },
 
+  // 拒否の理由: 旗のあるマス・開いたマス
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING") return undefined;
+    const cell = state.board[action.row]?.[action.col];
+    if (!cell) return undefined;
+    if (cell.isRevealed) return { code: "ALREADY_OPEN" };
+    if (action.type === "REVEAL" && cell.isFlagged) return { code: "FLAGGED" };
+    return undefined;
+  },
+
   reduce: (state, action, rng) => {
     // Use a simple clone for state
     const newState: MinesweeperState = JSON.parse(JSON.stringify(state));

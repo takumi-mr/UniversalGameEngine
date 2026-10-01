@@ -9,6 +9,11 @@
         "title": "Match the months!",
         "content": "Hanafuda uses 48 cards showing flowers for the 12 months of the year. Capture field cards by matching them with cards of the same month."
       },
+      "cards": {
+        "label": "Cards",
+        "title": "12 months × 4 cards",
+        "content": "There are 48 cards: four for each of the 12 months, each month with its own flower. Cards come in four kinds.\n\n| Month | Flower | Cards |\n|---|---|---|\n| Jan | Pine | Bright, Ribbon, 2 Plain |\n| Feb | Plum | Animal, Ribbon, 2 Plain |\n| Mar | Cherry | Bright, Ribbon, 2 Plain |\n| Apr | Wisteria | Animal, Ribbon, 2 Plain |\n| May | Iris | Animal, Ribbon, 2 Plain |\n| Jun | Peony | Animal, Ribbon, 2 Plain |\n| Jul | Bush clover | Animal, Ribbon, 2 Plain |\n| Aug | Pampas | Bright, Animal, 2 Plain |\n| Sep | Chrysanthemum | Animal, Ribbon, 2 Plain |\n| Oct | Maple | Animal, Ribbon, 2 Plain |\n| Nov | Willow | Bright, Animal, Ribbon, 1 Plain |\n| Dec | Paulownia | Bright, 3 Plain |\n\n> The four kinds are [[hikari|Brights]], [[tane|Animals]], [[tanzaku|Ribbons]] and [[kasu|Plains]]. You capture cards by matching the same month."
+      },
       "turn": {
         "label": "Your turn",
         "title": "Play, draw, capture!",
@@ -16,8 +21,8 @@
       },
       "koikoi": {
         "label": "Koi-Koi",
-        "title": "Stop or Koi-Koi?",
-        "content": "When your captures form a yaku, choose \"Stop\" to win the round now, or \"Koi-Koi\" to continue for a bigger score. But if your opponent forms a yaku after you call Koi-Koi, they win the round!"
+        "title": "Stop or keep going?",
+        "content": "When your captured cards complete a scoring set, choose \"**Stop**\" to win the hand now, or \"**[[koikoi|Koi-Koi]]**\" to keep playing for more.\n\n### Scoring sets counted in this game\n| Set | Requirement | Points |\n|---|---|---|\n| Plains (kasu) | 10 [[kasu|Plain]] cards | 1 [[mon]] (+1 for each extra Plain) |\n\n> After you call Koi-Koi, if your opponent completes a set they may stop and win. If both hands run out, the hand is a draw."
       }
     },
     "ui": {
@@ -39,6 +44,32 @@
         "b": "Animal",
         "c": "Ribbon",
         "d": "Chaff"
+      }
+    },
+    "glossary": {
+      "hikari": {
+        "term": "Bright (hikari)",
+        "body": "The five most valuable cards: crane & pine, curtain & cherry, moon & pampas, rain man & willow, phoenix & paulownia."
+      },
+      "tane": {
+        "term": "Animal (tane)",
+        "body": "Cards showing animals or objects (warbler & plum, cuckoo & wisteria, deer & maple, and so on)."
+      },
+      "tanzaku": {
+        "term": "Ribbon (tanzaku)",
+        "body": "Cards showing a poetry ribbon, red or blue."
+      },
+      "kasu": {
+        "term": "Plain (kasu)",
+        "body": "Cards with only the flower. Each month has one to three. Collecting ten makes a scoring set."
+      },
+      "mon": {
+        "term": "Mon",
+        "body": "The unit of points in hanafuda."
+      },
+      "koikoi": {
+        "term": "Koi-Koi",
+        "body": "Continuing play after completing a scoring set, aiming for more points — at the risk of your opponent scoring first."
       }
     }
   }

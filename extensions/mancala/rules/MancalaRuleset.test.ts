@@ -231,3 +231,15 @@ describe("MancalaRuleset: 対局", () => {
     expect(replay.getState().board).toEqual(fin.board);
   });
 });
+
+describe("MancalaRuleset: 拒否の理由（explainInvalidAction）", () => {
+  test("相手のポケット・空のポケット", () => {
+    const state = position([0, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0]);
+    const explain = MancalaRuleset.explainInvalidAction!;
+    expect(explain(state, sow(8))).toEqual({ code: "NOT_YOUR_PIT" });
+    expect(explain(state, sow(0))).toEqual({ code: "EMPTY_PIT" });
+    expect(explain(state, sow(1))).toBeUndefined();
+    // 手番でない側はホストの共通の理由に任せる
+    expect(explain(state, sow(8, P2))).toBeUndefined();
+  });
+});

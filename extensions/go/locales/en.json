@@ -18,6 +18,11 @@
         "label": "Winning",
         "title": "Most Space Wins!",
         "content": "At the end, whoever has more [[territory|area]] (stones plus surrounded points) wins. White, who moves second, gets [[komi]]."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Never miss an atari",
+        "content": "A group in [[atari]] can be captured by playing on its last [[liberty]]. In the diagram, Black captures the white stone by playing on the highlighted point!\n\n::board atari\n\nOn the edges and in the corners stones have fewer liberties, so they're easier to capture (and to lose).\n\n::board edge\n\n> If your own stones are in atari, extend to gain liberties or connect to defend them."
       }
     },
     "glossary": {
@@ -55,6 +60,16 @@
       "SUICIDE": "That move would leave your own stones without liberties (suicide).",
       "KO": "Ko: you can't recapture immediately. Play elsewhere first.",
       "OUT_OF_BOARD": "That point is off the board."
+    },
+    "tutorials": {
+      "capture": {
+        "title": "Capture a stone",
+        "steps": {
+          "intro": "You play Black. The white stone in the center is surrounded above, left and right — its only remaining liberty is **below** (atari).",
+          "capture": "Play on the highlighted point just below the white stone to capture it!"
+        },
+        "done": "Captured! Captured stones are counted as prisoners."
+      }
     }
   }
 }

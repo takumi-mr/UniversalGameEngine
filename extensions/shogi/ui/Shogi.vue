@@ -40,13 +40,15 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: ShogiState;
   myPlayerId?: string;
+  /** おすすめの手（ヘルプの図解・チュートリアル）。動かす駒のマスと行き先を水色で光らせる */
+  hint?: ShogiAction;
 }>();
 
 const emit = defineEmits<{
   (e: "action", action: ShogiAction): void;
 }>();
 
-const { isMyTurn, send } = useGameSession(props, emit, ShogiRuleset);
+const { isMyTurn, send, hint } = useGameSession(props, emit, ShogiRuleset);
 
 const canvasContainer = ref<HTMLElement | null>(null);
 
@@ -82,7 +84,7 @@ onMounted(() => {
     threeUI = new ShogiUI(canvasContainer.value, handleActionFromUI);
     // 初回レンダリング
     if (props.state) {
-      threeUI.renderState(props.state);
+      threeUI.renderState(props.state, hint.value ?? null);
     }
   }
 });
@@ -95,10 +97,10 @@ onUnmounted(() => {
 
 // props.state の変更を監視して Three.js 側を更新
 watch(
-  () => props.state,
-  (newState) => {
+  () => [props.state, props.hint] as const,
+  ([newState]) => {
     if (threeUI && newState) {
-      threeUI.renderState(newState);
+      threeUI.renderState(newState, hint.value ?? null);
     }
   },
   { deep: true },

@@ -44,11 +44,15 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: GoState;
   myPlayerId?: string;
+  /** おすすめの手（ヘルプの図解・チュートリアル）。その点に水色の輪を出す */
+  hint?: GoAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: GoAction): void }>();
 
 // send は観戦者なら何もしないので、Three.js 側からのクリックもそのまま渡せる
-const { can, send } = useGameSession(props, emit, GoRuleset);
+const { can, send, hint } = useGameSession(props, emit, GoRuleset);
+const hintIndex = () =>
+  hint.value?.type === "PLACE" && hint.value.index !== undefined ? hint.value.index : null;
 
 const canvasContainer = ref<HTMLElement | null>(null);
 let threeUI: Go3DUI | null = null;
@@ -56,7 +60,7 @@ let threeUI: Go3DUI | null = null;
 onMounted(() => {
   if (canvasContainer.value && props.state) {
     threeUI = new Go3DUI(canvasContainer.value, props.state.size, send);
-    threeUI.renderState(props.state);
+    threeUI.renderState(props.state, hintIndex());
   }
 });
 
@@ -65,10 +69,10 @@ onUnmounted(() => {
 });
 
 watch(
-  () => props.state,
-  (newState) => {
+  () => [props.state, props.hint] as const,
+  ([newState]) => {
     if (threeUI && newState) {
-      threeUI.renderState(newState);
+      threeUI.renderState(newState, hintIndex());
     }
   },
   { deep: true },

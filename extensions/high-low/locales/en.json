@@ -12,7 +12,12 @@
       "rules": {
         "label": "Rules",
         "title": "Know the Ranks!",
-        "content": "1. Cards rank from A (lowest) up to K (highest).\n2. Click 'High' if you think the next card is bigger, or 'Low' if you think it's smaller."
+        "content": "1. Cards rank from A (lowest) to K (highest). Suits don't matter.\n2. Press \"High\" if you think the next card will be higher than the current one, or \"Low\" if lower!\n3. A correct guess scores 1 point. **The same rank counts as a miss** (no point).\n4. Two players take turns guessing. The revealed card becomes the next player's current card."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "First to 5!",
+        "content": "The first player to reach **5 points** wins! If the deck runs out, the higher score wins (a tie means both win)."
       },
       "tips": {
         "label": "Tips",

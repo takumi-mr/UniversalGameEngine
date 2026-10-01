@@ -14,6 +14,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  type ActionRejection,
 } from "@engine/sdk";
 import {
   compareHandRanks,
@@ -526,6 +527,28 @@ export const TexasHoldemRuleset: GameRuleset<TexasHoldemState, TexasHoldemAction
   // 制限時間切れ: チェックできるならチェック、できなければフォールド
   getTimeoutAction: (state, playerId) =>
     callAmountOf(state, playerId) === 0 ? { type: "CHECK", playerId } : { type: "FOLD", playerId },
+
+  // 拒否の理由: チェック・レイズの条件（手番・着席はホストの共通の理由）
+  explainInvalidAction: (state, action): ActionRejection | undefined => {
+    if (state.status !== "PLAYING" || state.result) return undefined;
+    const pId = action.playerId;
+    if (!pId || !state.activePlayers?.includes(pId) || !actors(state).includes(pId)) {
+      return undefined;
+    }
+    const chips = state.playerChips[pId] ?? 0;
+    const callAmount = callAmountOf(state, pId);
+    if (action.type === "CHECK" && callAmount > 0) {
+      return { code: "MUST_CALL", params: { amount: callAmount } };
+    }
+    if (action.type === "RAISE") {
+      const amount = action.amount ?? 0;
+      if (callAmount + amount > chips) return { code: "NOT_ENOUGH_CHIPS", params: { chips } };
+      if (state.actedPlayers.includes(pId)) return { code: "CANNOT_RERAISE" };
+      if (amount < state.minRaise)
+        return { code: "RAISE_TOO_SMALL", params: { min: state.minRaise } };
+    }
+    return undefined;
+  },
 
   getLegalActions: (state, playerId) => {
     if (state.status === "WAITING") {

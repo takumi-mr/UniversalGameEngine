@@ -102,6 +102,24 @@ export const TowerOfHanoiRuleset: GameRuleset<TowerOfHanoiState, TowerOfHanoiAct
     message: winResult.message,
   }),
 
+  // 拒否の理由: 動かせない手を説明する（文言は locales の rejections）
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "MOVE") return undefined;
+    const { from, to } = action;
+    if (from === undefined || to === undefined) return undefined;
+    if (from === to) return { code: "SAME_PEG" };
+    const fromTower = state.towers[from];
+    const toTower = state.towers[to];
+    if (!fromTower || !toTower) return undefined;
+    if (fromTower.length === 0) return { code: "EMPTY_PEG" };
+    const disk = fromTower[fromTower.length - 1]!;
+    const top = toTower[toTower.length - 1];
+    if (top !== undefined && disk > top) {
+      return { code: "BIGGER_ON_SMALLER", params: { disk, top } };
+    }
+    return undefined;
+  },
+
   getLegalActions: (state, _playerId) => {
     if (state.status !== "PLAYING") return [];
 

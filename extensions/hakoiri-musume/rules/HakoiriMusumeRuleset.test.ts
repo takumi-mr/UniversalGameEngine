@@ -82,3 +82,14 @@ describe("HakoiriMusumeRuleset", () => {
     expect(legalActions.some((a) => a.blockId === "child2" && a.direction === "D")).toBe(true);
   });
 });
+
+describe("HakoiriMusumeRuleset: 拒否の理由（explainInvalidAction）", () => {
+  test("盤の外・ほかの駒にぶつかる", () => {
+    const state = HakoiriMusumeRuleset.getInitialState();
+    const explain = (blockId: string, direction: "U" | "D" | "L" | "R") =>
+      HakoiriMusumeRuleset.explainInvalidAction!(state, { type: "MOVE", blockId, direction });
+    expect(explain("musume", "U")).toEqual({ code: "OUT_OF_BOARD" });
+    expect(explain("musume", "D")).toEqual({ code: "BLOCKED", params: { name: "兄弟" } });
+    expect(explain("child3", "R")).toBeUndefined();
+  });
+});

@@ -42,6 +42,8 @@
           'can-drop': canDrop(tIdx),
           'cannot-drop':
             selectedTower !== null && selectedTower !== tIdx && !isValidMove(selectedTower, tIdx),
+          'hint-from': isHint((a) => a.type === 'MOVE' && a.from === tIdx),
+          'hint-to': isHint((a) => a.type === 'MOVE' && a.to === tIdx),
         }"
         @click="handleTowerClick(tIdx)"
       >
@@ -85,11 +87,13 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: TowerOfHanoiState;
   myPlayerId?: string;
+  /** おすすめの手（ヘルプの図解・チュートリアル）。動かす杭と置く杭を光らせる */
+  hint?: TowerOfHanoiAction;
 }>();
 
 const emit = defineEmits<{ (e: "action", action: TowerOfHanoiAction): void }>();
 
-const { isPlaying, send } = useGameSession(props, emit, TowerOfHanoiRuleset);
+const { isPlaying, send, isHint } = useGameSession(props, emit, TowerOfHanoiRuleset);
 
 const selectedTower = ref<number | null>(null);
 const selectedDiskCount = ref(props.state.diskCount);
@@ -264,6 +268,14 @@ const resetGame = () => {
 
 .tower-slot.can-drop {
   background: rgba(var(--v-theme-success), 0.1);
+}
+
+.tower-slot.hint-from {
+  box-shadow: inset 0 0 0 3px rgba(var(--v-theme-warning), 0.6);
+}
+.tower-slot.hint-to {
+  box-shadow: inset 0 0 0 3px rgb(var(--v-theme-warning));
+  background: rgba(var(--v-theme-warning), 0.12);
 }
 
 .tower-slot.cannot-drop {

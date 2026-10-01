@@ -271,3 +271,30 @@ describe("DaifugoRuleset 手札の照合（マルチセット）", () => {
     expect(next.hands.p1.value).toEqual(["3S"]);
   });
 });
+
+describe("DaifugoRuleset: 拒否の理由（explainInvalidAction）", () => {
+  const explain = RealDaifugoRuleset.explainInvalidAction!;
+  const play = (cards: string[]) => ({ type: "PLAY" as const, playerId: "p1", cards });
+
+  test("持っていない・数字がばらばら・枚数ちがい・弱い", () => {
+    const state = { ...stateWithHands({ p1: ["5S", "5H", "7S", "3D"] }), tableCards: ["6D"] };
+    expect(explain(state, play(["KS"]))).toEqual({ code: "NOT_IN_HAND" });
+    expect(explain(state, play(["5S", "7S"]))).toEqual({ code: "MIXED_RANKS" });
+    expect(explain(state, play(["5S", "5H"]))).toEqual({
+      code: "WRONG_COUNT",
+      params: { count: 1 },
+    });
+    expect(explain(state, play(["3D"]))).toEqual({ code: "TOO_WEAK" });
+    expect(explain(state, play(["7S"]))).toBeUndefined();
+  });
+
+  test("革命中は弱い（数字の小さい）カードを出す", () => {
+    const state = {
+      ...stateWithHands({ p1: ["7S", "3D"] }),
+      tableCards: ["6D"],
+      revolution: true,
+    };
+    expect(explain(state, play(["7S"]))).toEqual({ code: "TOO_STRONG" });
+    expect(explain(state, play(["3D"]))).toBeUndefined();
+  });
+});

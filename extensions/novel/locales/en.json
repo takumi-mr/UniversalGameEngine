@@ -20,6 +20,23 @@
       "rotate_hint": "Click to rotate node",
       "ending": "Ending Reached",
       "close": "Close"
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Read through the story",
+        "content": "A visual novel: read the story, make choices and clear mini-games along the way to uncover the truth."
+      },
+      "play": {
+        "label": "Playing",
+        "title": "Read, choose, clear",
+        "content": "1. Click (or use the keys) to advance the text.\n2. When choices appear, pick one — your choices shape what happens next.\n3. Sometimes a **mini-game** (wave sync or firewall link) starts. Try to clear it!"
+      },
+      "endings": {
+        "label": "Endings",
+        "title": "Four endings",
+        "content": "The story branches into four endings depending on your **Sanity** and **SyncRate**. Choices and mini-game results change both, so try different paths!"
+      }
     }
   }
 }

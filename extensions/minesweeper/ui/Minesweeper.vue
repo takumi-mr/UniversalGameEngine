@@ -12,7 +12,7 @@
               v-for="(cell, c) in row"
               :key="`cell-${r}-${c}`"
               class="cell"
-              :class="cellClasses(cell)"
+              :class="[cellClasses(cell), { 'is-hint': isHint((a) => a.row === r && a.col === c) }]"
               @click.left="handleLeftClick(r, c)"
               @contextmenu.prevent="handleRightClick(r, c)"
             >
@@ -69,12 +69,14 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: MinesweeperState;
   myPlayerId?: string;
+  /** おすすめの手（ヘルプの図解・チュートリアル）。そのマスを光らせる */
+  hint?: MinesweeperAction;
 }>();
 
 const emit = defineEmits<{ (e: "action", action: MinesweeperAction): void }>();
 
 // send は観戦者なら何もしない
-const { isPlaying, send } = useGameSession(props, emit, MinesweeperRuleset);
+const { isPlaying, send, isHint } = useGameSession(props, emit, MinesweeperRuleset);
 
 const handleLeftClick = (row: number, col: number) => {
   if (!isPlaying.value) return;
@@ -252,6 +254,12 @@ const mineCountDisplay = computed(() => {
 }
 
 /* Hidden state (Covered) */
+/* 閉じたマスの立体の影（box-shadow）と重ならないよう outline で描く */
+.cell.is-hint {
+  outline: 3px solid rgb(var(--v-theme-warning));
+  outline-offset: -3px;
+}
+
 .cell.hidden {
   background: linear-gradient(
     135deg,

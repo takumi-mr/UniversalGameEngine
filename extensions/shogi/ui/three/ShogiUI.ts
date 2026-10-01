@@ -22,6 +22,18 @@ export class ShogiUI extends BaseThreeUI {
     opacity: 0.5,
   });
   private matInvisible = new THREE.MeshBasicMaterial({ visible: false });
+  // おすすめの手（ヒント・ヘルプ）: 動かす駒のマスと行き先
+  private matHintFrom = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    transparent: true,
+    opacity: 0.35,
+  });
+  private matHintTo = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    transparent: true,
+    opacity: 0.7,
+  });
+  private hint: ShogiAction | null = null;
 
   // 簡易的な駒のテクスチャ（文字）生成用キャンバス
   private pieceGeom = new THREE.BoxGeometry(0.8, 0.2, 0.9);
@@ -102,8 +114,9 @@ export class ShogiUI extends BaseThreeUI {
     return new THREE.MeshLambertMaterial({ map: tex });
   }
 
-  public renderState(state: ShogiState) {
+  public renderState(state: ShogiState, hint: ShogiAction | null = null) {
     this.currentState = state;
+    this.hint = hint;
 
     // 既存の駒を一旦消去 (※実運用では差分更新が望ましいが簡易化のため)
     this.pieceMeshes.forEach((mesh) => this.scene.remove(mesh));
@@ -136,6 +149,13 @@ export class ShogiUI extends BaseThreeUI {
 
   private clearHighlights() {
     this.gridPlanes.forEach((p) => (p.material = this.matInvisible));
+    const hint = this.hint;
+    if (hint?.type === "MOVE" && hint.from !== undefined) {
+      this.gridPlanes[hint.from]!.material = this.matHintFrom;
+    }
+    if ((hint?.type === "MOVE" || hint?.type === "DROP") && hint.to !== undefined) {
+      this.gridPlanes[hint.to]!.material = this.matHintTo;
+    }
   }
 
   private isPromotionZone(y: number, turn: number) {
@@ -143,6 +163,8 @@ export class ShogiUI extends BaseThreeUI {
   }
 
   private onClick(event: MouseEvent) {
+    // window で受けているので、ほかの要素（ヘルプのダイアログ・別の盤面）の上での操作は無視する
+    if (event.target !== this.renderer.domElement) return;
     if (!this.currentState || this.currentState.status !== "PLAYING") return;
 
     this.updateMouse(event);

@@ -12,7 +12,12 @@
       "gates": {
         "label": "Gate types",
         "title": "What does each gate do?",
-        "content": "🔴【AND】 Outputs 1 only when every input is 1.\n🔵【OR】 Outputs 1 when at least one input is 1.\n⚪【NOT】 Turns 0 into 1 and 1 into 0!"
+        "content": "| Gate | Outputs 1 when |\n|---|---|\n| AND | all inputs are 1 |\n| OR | any input is 1 |\n| NOT | the input is 0 (it inverts) |\n| NAND | the opposite of AND |\n| NOR | the opposite of OR |\n| XOR | the inputs differ (exactly one is 1) |\n| XNOR | the inputs are equal |\n| BUFFER | the same as its input |\n\nThere are also **SWITCH** (click to toggle 0/1), **LED** (shows an output as light) and the **D flip-flop** (stores a value on the clock)."
+      },
+      "controls": {
+        "label": "Controls",
+        "title": "Place, wire, test",
+        "content": "1. Choose a gate under \"Gates\" on the left to place it on the workbench. Drag blocks to move them.\n2. Drag from a gate's **output pin** to an **input pin** to connect them with a wire.\n3. Click a wire to remove it; use a block's × to delete it.\n4. Click a SWITCH to toggle 0/1, and check the result on the LEDs."
       }
     }
   },
@@ -29,7 +34,17 @@
       "levels": {
         "label": "Step up",
         "title": "What will you build next?",
-        "content": "You start with simple gates, but by the end you can build real circuits that calculate and remember things — all the way up to a CPU!"
+        "content": "| Level | Task |\n|---|---|\n| 1 | NOT gate |\n| 2 | AND gate |\n| 3 | OR gate |\n| 4 | XOR using only AND, OR and NOT |\n| 5 | Half adder (A+B → Sum, Carry) |\n| 6 | Full adder (use your half adder) |\n| 7 | 1-bit ALU |\n| 8 | 4-bit register |\n| 9 | 4-bit counter |\n\nCircuits you complete become **custom blocks** you can reuse in later levels. You start with simple gates and end up building circuits that calculate and remember things!"
+      },
+      "check": {
+        "label": "Clearing",
+        "title": "Match the truth table",
+        "content": "When your circuit produces the correct output for every input combination in the level's **truth table**, press \"Check Solution\". If everything matches, you clear the level!\n\n1. Choose a gate under \"Gates\" on the left to place it on the workbench. Drag blocks to move them.\n2. Drag from a gate's **output pin** to an **input pin** to connect them with a wire.\n3. Click a wire to remove it; use a block's × to delete it.\n4. Click a SWITCH to toggle 0/1, and check the result on the LEDs."
+      },
+      "gates": {
+        "label": "Gates",
+        "title": "What does each gate do?",
+        "content": "| Gate | Outputs 1 when |\n|---|---|\n| AND | all inputs are 1 |\n| OR | any input is 1 |\n| NOT | the input is 0 (it inverts) |\n| NAND | the opposite of AND |\n| NOR | the opposite of OR |\n| XOR | the inputs differ (exactly one is 1) |\n| XNOR | the inputs are equal |\n| BUFFER | the same as its input |\n\nThere are also **SWITCH** (click to toggle 0/1), **LED** (shows an output as light) and the **D flip-flop** (stores a value on the clock)."
       }
     }
   }

@@ -2,6 +2,31 @@
   "decathlon": {
     "name": "Decathlon",
     "description": "A multi-game tournament: whoever is behind picks the next event.",
-    "rules": "Compete over 5 events drawn from the game library. Before each event the last-placed player picks from 3 offered games, and every contestant secretly declares BOLD or SAFE. Win 2 / draw 1. BOLD doubles a win but scores 0 otherwise and hands the opponent +1. Two-player events pair the leader with the last place; an odd player out sits out for 1 point. A 3+ point gap unlocks an underdog bonus, and the final event is worth double."
+    "rules": "Compete over 5 events drawn from the game library. Before each event the last-placed player picks from 3 offered games, and every contestant secretly declares BOLD or SAFE. Win 2 / draw 1. BOLD doubles a win but scores 0 otherwise and hands the opponent +1. Two-player events pair the leader with the last place; an odd player out sits out for 1 point. A 3+ point gap unlocks an underdog bonus, and the final event is worth double.",
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Win the all-round title!",
+        "content": "A tournament where you compete across several mini-events (other games) and rank by total score."
+      },
+      "flow": {
+        "label": "Gameplay",
+        "title": "How an event goes",
+        "content": "1. Before each event, **the last-place player** picks the next event from three candidates.\n2. Each participant secretly declares \"**Bold**\" or \"**Steady**\".\n3. In two-player events, the leader faces the last-place player; anyone left over gets 1 point by default.\n4. Play the event's game; the result decides the points."
+      },
+      "scoring": {
+        "label": "Scoring",
+        "title": "Win bold for double!",
+        "content": "| Result | Steady | Bold |\n|---|---|---|\n| Win | 2 pts | **4 pts** (double) |\n| Draw | 1 pt | 0 pts (opponent +1) |\n| Loss | 0 pts | 0 pts (opponent +1) |\n\n- When the gap between first and last is **3 or more**, a win by the last-place player earns a bonus.\n- **The final event scores double!** Don't give up."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Total score decides",
+        "content": "When all events are done, the highest total score wins the tournament!"
+      }
+    },
+    "roomRules": {
+      "events": "**{count}** events in total, chosen from {pool} games."
+    }
   }
 }

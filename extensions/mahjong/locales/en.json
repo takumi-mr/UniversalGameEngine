@@ -61,10 +61,15 @@
         "title": "Aim for a Winning Hand!",
         "content": "1. A basic winning hand is four [[mentsu|melds]] and one [[jantou|pair]] — 14 tiles. You also need at least one [[yaku]]!\n2. You can call other players' discards ([[pon]], [[chii]]), but some yaku require a closed hand.\n3. Winning on your own draw is [[tsumo]]; winning on someone's discard is [[ron]]."
       },
+      "flow": {
+        "label": "Gameplay",
+        "title": "How a hand goes",
+        "content": "1. Each of the four players is dealt 13 tiles. Everyone starts with **25,000 points**.\n2. On your turn, draw a tile ([[tsumo]]) and discard one you don't need.\n3. Buttons appear when you can claim someone's discard with [[pon]], [[chii]] or [[kan]], or win on it with [[ron]].\n4. With a closed hand in [[tenpai]] you can declare [[riichi]] (paying 1,000 points).\n5. If your starting hand has nine or more different terminal and honor tiles, you may abort the hand ([[kyuushu|nine terminals]]).\n6. If the wall runs out with no winner, the hand ends in a draw."
+      },
       "win": {
         "label": "Winning",
         "title": "Build Hands for Points!",
-        "content": "The player with the most points at the end wins! Aim for high-scoring hands to secure victory."
+        "content": "When you win, your score is calculated automatically from your [[yaku]], [[dora]] and fu, and paid by the other players.\n\n- [[ron]]: the player who discarded pays everything\n- [[tsumo]]: the other three share the payment (the [[oya|dealer]] pays more)\n\nThe player with the most points at the end wins! Aim for big hands to turn the game around!"
       }
     },
     "glossary": {
@@ -115,7 +120,31 @@
       "yaku": {
         "term": "Yaku",
         "body": "A scoring pattern or condition; you need at least one to win. Examples: [[riichi]], all simples (tanyao), value honors."
+      },
+      "oya": {
+        "term": "Dealer (oya)",
+        "body": "The dealer for the current hand. A dealer win scores 1.5×. If the dealer wins or is in tenpai at a draw, they stay dealer ([[renchan]])."
+      },
+      "renchan": {
+        "term": "Renchan",
+        "body": "The [[oya|dealer]] keeping the deal for another hand. Each time adds one [[honba]]."
+      },
+      "honba": {
+        "term": "Honba",
+        "body": "A counter added after a repeat deal or a draw. The winner gains 300 points per honba."
+      },
+      "kyuushu": {
+        "term": "Nine terminals (kyuushu kyuuhai)",
+        "body": "On your first turn, if you hold nine or more different terminal and honor tiles, you may abort the hand."
+      },
+      "aka": {
+        "term": "Red five (aka dora)",
+        "body": "A red 5 tile. Holding one adds a han, just like [[dora]]."
       }
+    },
+    "roomRules": {
+      "aka_on": "[[aka|Red fives]]: **on**",
+      "aka_off": "[[aka|Red fives]]: off"
     }
   },
   "mahjong_match": {
@@ -175,7 +204,56 @@
       "yaku": {
         "term": "Yaku",
         "body": "A scoring pattern or condition; you need at least one to win. Examples: [[riichi]], all simples (tanyao), value honors."
+      },
+      "oya": {
+        "term": "Dealer (oya)",
+        "body": "The dealer for the current hand. A dealer win scores 1.5×. If the dealer wins or is in tenpai at a draw, they stay dealer ([[renchan]])."
+      },
+      "renchan": {
+        "term": "Renchan",
+        "body": "The [[oya|dealer]] keeping the deal for another hand. Each time adds one [[honba]]."
+      },
+      "honba": {
+        "term": "Honba",
+        "body": "A counter added after a repeat deal or a draw. The winner gains 300 points per honba."
+      },
+      "kyuushu": {
+        "term": "Nine terminals (kyuushu kyuuhai)",
+        "body": "On your first turn, if you hold nine or more different terminal and honor tiles, you may abort the hand."
+      },
+      "aka": {
+        "term": "Red five (aka dora)",
+        "body": "A red 5 tile. Holding one adds a han, just like [[dora]]."
+      },
+      "tonpu": {
+        "term": "East-only game (tonpuusen)",
+        "body": "A short match that ends after the East round (East 1–4)."
+      },
+      "hanchan": {
+        "term": "Half game (hanchan)",
+        "body": "A match that plays the East and South rounds (to South 4)."
       }
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Play a full East or half game",
+        "content": "A match of several hands of mahjong; whoever has the most points at the end wins. Each hand plays just like \"Mahjong\"."
+      },
+      "flow": {
+        "label": "Gameplay",
+        "title": "How hands progress",
+        "content": "1. The match starts at East 1, and the [[oya|dealer]] rotates in turn.\n2. If the dealer wins or is in tenpai at a draw, it's a [[renchan]] and one [[honba]] is added.\n3. A **[[tonpu|East-only game]]** runs to East 4, a **[[hanchan|half game]]** to South 4. The match ends when the dealer passes in the final hand (or when the dealer is leading in the last hand).\n4. If anyone's score drops **below zero**, the match ends immediately."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Final standings decide",
+        "content": "Players are ranked by points when the match ends. Most points wins!"
+      }
+    },
+    "roomRules": {
+      "tonpu": "This room plays an **[[tonpu|East-only game]]**.",
+      "hanchan": "This room plays a **[[hanchan|half game]]**."
     }
   }
 }

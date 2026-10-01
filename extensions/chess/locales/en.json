@@ -17,12 +17,12 @@
       "special": {
         "label": "Special rules",
         "title": "Special moves worth knowing",
-        "content": "- **[[castling|Castling]]**: move your King and a Rook in one turn to tuck the King away safely.\n- **[[en_passant|En passant]]**: capture a pawn that just moved two squares as if it had moved only one.\n- **[[promotion|Promotion]]**: a pawn that reaches the last rank becomes a Queen (or another piece).\n\n### Draws\n- [[stalemate|Stalemate]]: you're not in [[check]] but have no legal move\n- [[fifty_move|Fifty-move rule]]: 50 moves by each side with no pawn move or capture\n- [[threefold|Threefold repetition]]: the same position appears three times\n- Neither side has enough material to checkmate"
+        "content": "- **[[castling|Castling]]**: move your King and a Rook in one turn to tuck the King away. Move the King two squares sideways and the Rook jumps to its other side.\n\n::board castling\n\n- **[[en_passant|En passant]]**: capture a pawn that just advanced two squares as if it had moved only one — only on the very next move.\n\n::board en_passant\n\n- **[[promotion|Promotion]]**: a pawn that reaches the last rank becomes a Queen (or another piece).\n\n::board promotion\n\n### Draws\n- [[stalemate|Stalemate]]: you're not in [[check]] but have no legal move\n- [[fifty_move|Fifty-move rule]]: 50 moves by each side with no pawn move or capture\n- [[threefold|Threefold repetition]]: the same position appears three times\n- Neither side has enough material to checkmate"
       },
       "win": {
         "label": "Winning",
         "title": "Checkmate!",
-        "content": "When the opponent's King cannot escape capture, it's [[checkmate]] and you win the game!"
+        "content": "When the opponent's King cannot escape capture, it's [[checkmate]] and you win!\n\nBelow is a \"back-rank mate\": Black's King is boxed in by its own pawns, so moving the Rook to the back rank is mate.\n\n::board mate\n\n> You also win if your opponent resigns."
       }
     },
     "glossary": {
@@ -64,6 +64,16 @@
       "CANNOT_REACH": "That piece can't move there.",
       "KING_IN_CHECK": "That move would leave your King in check.",
       "CHOOSE_PROMOTION": "Choose a piece to promote your pawn to."
+    },
+    "tutorials": {
+      "mate": {
+        "title": "Mate in one",
+        "steps": {
+          "intro": "You are White (bottom). Black's King on g8 is boxed in by the three pawns in front of it.",
+          "move": "Move the Rook from a1 straight up to **a8**. Select the Rook, then click the destination!"
+        },
+        "done": "Checkmate! When a King is hemmed in by its own pieces, the back rank is the place to strike."
+      }
     }
   },
   "chess_3d": {
@@ -84,12 +94,12 @@
       "special": {
         "label": "Special rules",
         "title": "Special moves worth knowing",
-        "content": "- **[[castling|Castling]]**: move your King and a Rook in one turn to tuck the King away safely.\n- **[[en_passant|En passant]]**: capture a pawn that just moved two squares as if it had moved only one.\n- **[[promotion|Promotion]]**: a pawn that reaches the last rank becomes a Queen (or another piece).\n\n### Draws\n- [[stalemate|Stalemate]]: you're not in [[check]] but have no legal move\n- [[fifty_move|Fifty-move rule]]: 50 moves by each side with no pawn move or capture\n- [[threefold|Threefold repetition]]: the same position appears three times\n- Neither side has enough material to checkmate"
+        "content": "- **[[castling|Castling]]**: move your King and a Rook in one turn to tuck the King away. Move the King two squares sideways and the Rook jumps to its other side.\n\n::board castling\n\n- **[[en_passant|En passant]]**: capture a pawn that just advanced two squares as if it had moved only one — only on the very next move.\n\n::board en_passant\n\n- **[[promotion|Promotion]]**: a pawn that reaches the last rank becomes a Queen (or another piece).\n\n::board promotion\n\n### Draws\n- [[stalemate|Stalemate]]: you're not in [[check]] but have no legal move\n- [[fifty_move|Fifty-move rule]]: 50 moves by each side with no pawn move or capture\n- [[threefold|Threefold repetition]]: the same position appears three times\n- Neither side has enough material to checkmate"
       },
       "win": {
         "label": "Winning",
         "title": "Checkmate!",
-        "content": "When the opponent's King cannot escape capture, it's [[checkmate]] and you win the game!"
+        "content": "When the opponent's King cannot escape capture, it's [[checkmate]] and you win!\n\nBelow is a \"back-rank mate\": Black's King is boxed in by its own pawns, so moving the Rook to the back rank is mate.\n\n::board mate\n\n> You also win if your opponent resigns."
       },
       "camera": {
         "label": "Camera",
@@ -140,6 +150,16 @@
       "CANNOT_REACH": "That piece can't move there.",
       "KING_IN_CHECK": "That move would leave your King in check.",
       "CHOOSE_PROMOTION": "Choose a piece to promote your pawn to."
+    },
+    "tutorials": {
+      "mate": {
+        "title": "Mate in one",
+        "steps": {
+          "intro": "You are White (bottom). Black's King on g8 is boxed in by the three pawns in front of it.",
+          "move": "Move the Rook from a1 straight up to **a8**. Select the Rook, then click the destination!"
+        },
+        "done": "Checkmate! When a King is hemmed in by its own pieces, the back rank is the place to strike."
+      }
     }
   }
 }

@@ -11,14 +11,34 @@
       },
       "rules": {
         "label": "Rules",
-        "title": "Play ±1 rank cards!",
-        "content": "1. Look at your 5-card hand. You can play a card if it's one rank different from either center pile.\n2. A (Ace) connects to both '2' and 'K' (King).\n3. Your hand automatically replenishes from your personal deck."
+        "title": "Play a card one rank away",
+        "content": "1. The 52 cards are split between two players: each starts with a **5-card hand** and a **15-card draw pile**. Two [[daifuda|center piles]] sit in the middle, with five spare cards on each side.\n2. Play a card that is **one rank above or below** either center card (on a 7, play a 6 or an 8).\n3. A connects to both 2 and K (K and A are neighbors). Suits don't matter.\n4. **There are no turns!** Both players play as fast as they can.\n5. Your hand refills automatically from your draw pile."
       },
       "stuck": {
-        "label": "Stuck?",
-        "title": "Click the 'Stuck' button!",
-        "content": "If neither player has a valid move, both should click the 'Stuck' button to flip new cards from the side piles to the center."
+        "label": "When stuck",
+        "title": "Press \"Flip\"",
+        "content": "When neither player can play, press the \"Flip\" button. Once **both** players have pressed it, new center cards are flipped from the spare piles!\n\n> If anyone plays a card, the flip request resets. If the spare cards run out and both players are stuck, the game is a draw."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Empty everything first!",
+        "content": "The first player to play **every card** in their hand and draw pile wins!"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Watch both center piles",
+        "content": "- There are **two** center piles — look for cards that fit either one.\n- If your hand holds a run like 6-7-8, you can play them one after another.\n- Your opponent changes the piles too! Play a card as soon as you see it fits."
       }
+    },
+    "glossary": {
+      "daifuda": {
+        "term": "Center pile",
+        "body": "One of the two piles in the middle. You can play a card one rank away from its top card."
+      }
+    },
+    "rejections": {
+      "NOT_IN_HAND": "You don't have that card.",
+      "NOT_ADJACENT": "That card isn't one rank away from the center card."
     }
   }
 }

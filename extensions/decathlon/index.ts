@@ -22,6 +22,11 @@ const decathlonExtension = defineGameExtension({
   ui: {
     category: "Special",
     messages: { ja: ja.decathlon, en: en.decathlon },
+    help: {
+      roomRules: (state) => [
+        { key: "events", params: { count: state.eventCount, pool: state.gamePool.length } },
+      ],
+    },
   },
 });
 

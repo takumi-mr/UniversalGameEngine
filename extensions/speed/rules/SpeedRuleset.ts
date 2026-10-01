@@ -261,6 +261,17 @@ export const SpeedRuleset: GameRuleset<SpeedState, SpeedAction, SpeedOptions> = 
     return { isFinished: false };
   },
 
+  // 拒否の理由: 持っていないカード・数字がつながらないカード
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "PLAY") return undefined;
+    const { card, pileIndex } = action;
+    if (!card || pileIndex === undefined || pileIndex < 0 || pileIndex > 1) return undefined;
+    if (!state.hands[action.playerId!]?.value.includes(card)) return { code: "NOT_IN_HAND" };
+    return isSequential(getRankValue(card), getRankValue(state.centerPiles[pileIndex]!))
+      ? undefined
+      : { code: "NOT_ADJACENT" };
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING") return [];
     const actions: SpeedAction[] = [];

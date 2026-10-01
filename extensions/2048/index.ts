@@ -8,6 +8,7 @@ import {
   MIN_SIZE,
   TARGETS,
 } from "@engine/ext-2048/rules/Game2048Ruleset";
+import { game2048Help } from "@engine/ext-2048/help";
 import ja from "@engine/ext-2048/locales/ja.json";
 import en from "@engine/ext-2048/locales/en.json";
 
@@ -30,6 +31,7 @@ const game2048Extension = defineGameExtension({
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-2048/ui/Game2048.vue")),
     messages: { ja: ja.game_2048, en: en.game_2048 },
+    help: game2048Help,
   },
 });
 
