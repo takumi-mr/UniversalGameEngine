@@ -65,4 +65,18 @@ describe("Hanafuda.vue", () => {
     const wrapper = mountAs(engine, A);
     expect(wrapper.findAll(".card.my-hand")).toHaveLength(0);
   });
+
+  it("役ができたら、こいこいの判断に役と文数を出す", () => {
+    const engine = startedEngine();
+    const s = structuredClone(engine.getState());
+    s.captured[A] = ["3a", "8a", "9b"];
+    s.yakuScores[A] = 10;
+    s.yaku[A] = ["hanami", "tsukimi"];
+    s.phase = "KOIKOI_OR_STOP";
+    engine.loadState(s);
+    const wrapper = mountAs(engine, A);
+    const items = wrapper.findAll(".modal-yaku li").map((li) => li.text());
+    expect(items).toEqual(["花見で一杯 5文", "月見で一杯 5文"]);
+    expect(wrapper.find(".modal-score").text()).toContain("10");
+  });
 });

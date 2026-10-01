@@ -120,3 +120,56 @@ describe("HanafudaRuleset", () => {
     expect(S(engine).playerIds).toEqual([A, B]);
   });
 });
+
+describe("HanafudaRuleset: 役と勝負", () => {
+  /** A の番で、手札・場・取り札を差し替えた局面 */
+  function arranged(fix: { hand: string[]; field: string[]; captured: string[] }) {
+    const engine = started();
+    const s = structuredClone(S(engine));
+    s.hands[A] = { ...s.hands[A], value: fix.hand };
+    s.field = fix.field;
+    s.captured[A] = fix.captured;
+    engine.loadState(s);
+    return engine;
+  }
+
+  it("取り札で役ができると、こいこいか勝負かを選ぶ番になる", () => {
+    const engine = arranged({
+      hand: ["12a"],
+      field: ["12d1", "5d1"],
+      captured: ["1a", "3a", "8a", "11a"],
+    });
+    expect(engine.dispatch({ type: "PLAY_CARD", playerId: A, card: "12a" })).toBe(true);
+    expect(engine.dispatch({ type: "DRAW_DECK", playerId: A })).toBe(true);
+    if (S(engine).phase === "CHOOSE_DECK_MATCH") {
+      const pick = S(engine).matchingOptions![0]!;
+      expect(engine.dispatch({ type: "CHOOSE_MATCH", playerId: A, card: pick })).toBe(true);
+    }
+    const s = S(engine);
+    expect(s.phase).toBe("KOIKOI_OR_STOP");
+    expect(s.yaku[A]).toContain("goko");
+    expect(s.yakuScores[A]).toBeGreaterThanOrEqual(10);
+  });
+
+  it("勝負すると 7 文以上は 2 倍、相手がこいこいしていたらさらに 2 倍", () => {
+    const engine = started();
+    const s = structuredClone(S(engine));
+    s.captured[A] = ["3a", "9b"]; // 花見で一杯 5 文
+    s.yakuScores[A] = 5;
+    s.yaku[A] = ["hanami"];
+    s.phase = "KOIKOI_OR_STOP";
+    s.koikoiCount[B] = 1;
+    engine.loadState(s);
+    expect(engine.dispatch({ type: "STOP", playerId: A })).toBe(true);
+    expect(S(engine).result).toEqual({ winnerId: A, score: 10 });
+    expect(engine.checkWinCondition().winnerIds).toEqual([A]);
+
+    const seven = started();
+    const t = structuredClone(S(seven));
+    t.yakuScores[A] = 7;
+    t.phase = "KOIKOI_OR_STOP";
+    seven.loadState(t);
+    seven.dispatch({ type: "STOP", playerId: A });
+    expect(S(seven).result).toEqual({ winnerId: A, score: 14 });
+  });
+});

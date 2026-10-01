@@ -3,9 +3,16 @@
     <div v-if="isMyTurn && state.phase === 'KOIKOI_OR_STOP'" class="overlay">
       <div class="modal">
         <div class="modal-title">{{ $t("games.hanafuda.ui.yaku_made") }}</div>
+        <ul class="modal-yaku">
+          <li v-for="y in myYaku" :key="y.id">
+            {{ $t(`games.hanafuda.yaku.${y.id}`) }}
+            <span>{{ $t("games.hanafuda.ui.points", { points: y.points }) }}</span>
+          </li>
+        </ul>
         <div class="modal-score">
           {{ $t("games.hanafuda.ui.current_score") }} <span>{{ state.yakuScores[myId] }}</span>
         </div>
+        <div class="modal-note">{{ $t("games.hanafuda.ui.multiplier_note") }}</div>
         <div class="modal-actions">
           <button class="btn-shobu" @click="callKoiKoi(false)">
             {{ $t("games.hanafuda.ui.stop") }}
@@ -126,6 +133,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { HanafudaRuleset } from "@engine/ext-hanafuda/rules/HanafudaRuleset";
+import { evaluateYaku } from "@engine/ext-hanafuda/rules/HanafudaYaku";
 import type {
   HanafudaState,
   HanafudaAction,
@@ -157,6 +165,8 @@ const myHand = computed(() => revealed(props.state.hands[myId.value]) ?? []);
 const oppHand = computed(() => revealed(props.state.hands[oppId.value]) ?? []);
 const myCaptured = computed(() => props.state.captured[myId.value] || []);
 const oppCaptured = computed(() => props.state.captured[oppId.value] || []);
+// こいこいの判断に出す、いまできている役
+const myYaku = computed(() => evaluateYaku(myCaptured.value));
 
 // ターンの状態に応じたプロンプトメッセージ
 const turnPromptMessage = computed(() => {
@@ -414,7 +424,29 @@ const callKoiKoi = (isKoikoi: boolean) => {
 .modal-score {
   font-size: 1.2rem;
   color: #e2e8f0;
-  margin-bottom: 24px;
+  margin-bottom: 8px;
+}
+.modal-yaku {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  color: #e2e8f0;
+}
+.modal-yaku li {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.modal-yaku span {
+  color: #48bb78;
+  font-weight: 700;
+}
+.modal-note {
+  font-size: 0.8rem;
+  color: #a0aec0;
+  margin-bottom: 20px;
 }
 .modal-score span {
   font-size: 1.8rem;
