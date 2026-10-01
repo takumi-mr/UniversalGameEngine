@@ -1,5 +1,5 @@
 <template>
-  <div class="g2048">
+  <div ref="root" class="g2048">
     <div class="top">
       <div class="stat">
         <span class="stat-label">{{ tr("ui.score") }}</span>
@@ -88,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useGameSession } from "@engine/sdk/ui";
 import {
@@ -101,6 +101,7 @@ import {
 const props = defineProps<{ state: Game2048State; myPlayerId?: string }>();
 const emit = defineEmits<{ (e: "action", action: Game2048Action): void }>();
 const { isPlayer, can, send } = useGameSession(props, emit, Game2048Ruleset);
+const root = ref<HTMLElement | null>(null);
 const { t } = useI18n();
 const tr = (key: string, params?: Record<string, unknown>) =>
   t(`games.game_2048.${key}`, params ?? {});
@@ -129,7 +130,15 @@ const KEYS: Record<string, Direction> = {
   a: "LEFT",
   d: "RIGHT",
 };
+// ヘルプなどのダイアログが開いている間は、ダイアログの外にある盤面はキーを受け取らない
+// （ヘルプの中の盤面と、後ろの対局の盤面の両方が動かないように）
+const coveredByDialog = () => {
+  const dialog = document.querySelector(".v-dialog.v-overlay--active");
+  return !!dialog && !!root.value && !dialog.contains(root.value);
+};
+
 function onKey(e: KeyboardEvent) {
+  if (coveredByDialog()) return;
   const target = e.target as HTMLElement | null;
   // チャット欄などへの入力は奪わない
   if (

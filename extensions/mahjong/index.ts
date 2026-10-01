@@ -23,6 +23,7 @@ const mahjongExtension = defineGameExtension({
     board: vueBoard(() => import("@engine/ext-mahjong/ui/Mahjong.vue")),
     sound: () => import("@engine/ext-mahjong/ui/sound/mahjong"),
     messages: { ja: ja.mahjong, en: en.mahjong },
+    help: { roomRules: (state) => [{ key: state.akaDora ? "aka_on" : "aka_off" }] },
   },
 });
 
@@ -42,6 +43,7 @@ const mahjongMatchExtension = defineGameExtension({
     board: vueBoard(() => import("@engine/ext-mahjong/ui/MahjongMatch.vue")),
     sound: () => import("@engine/ext-mahjong/ui/sound/mahjongMatch"),
     messages: { ja: ja.mahjong_match, en: en.mahjong_match },
+    help: { roomRules: (state) => [{ key: state.mode === "TONPU" ? "tonpu" : "hanchan" }] },
   },
 });
 

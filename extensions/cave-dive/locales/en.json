@@ -41,6 +41,56 @@
       "ROCKFALL": "Rockfall",
       "FLOOD": "Flood",
       "FIRE": "Fire"
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Push your luck or run?",
+        "content": "Explore a cave together and collect treasure (2–8 players). Each time a card is revealed, everyone secretly and simultaneously chooses to **stay** or **leave**. Going deeper means more treasure — but if the cave [[collapse|collapses]], you lose everything you were carrying!"
+      },
+      "flow": {
+        "label": "Gameplay",
+        "title": "How a round goes",
+        "content": "1. At the start of a round everyone enters the cave and a card is revealed.\n2. Everyone still inside secretly chooses \"**Stay**\" or \"**Leave**\". Once all have chosen, the choices are revealed together!\n3. **Leavers** bank the treasure they carried this round. If **only one** player leaves, they also take all the [[path_leftover|treasure on the path]]!\n4. **Stayers** see the next card:\n   - Treasure: split among the stayers (the remainder goes on the path)\n   - Trap: if it's the **second** trap of that kind, the cave collapses! Everyone inside loses this round's treasure\n5. The round ends when everyone has left or the cave collapses. Play **5 rounds**.\n\n> If you don't choose in time, you leave."
+      },
+      "cards": {
+        "label": "Cards",
+        "title": "Treasure and traps",
+        "content": "The deck is rebuilt with 30 cards every round.\n\n| Kind | Count | Contents |\n|---|---|---|\n| 💎 Treasure | 15 | 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 7, 7, 9, 11, 14 |\n| ⚠️ Trap | 15 | Snake, Spider, Rockfall, Flood, Fire × 3 each |\n\n> The first trap of a kind is harmless, but a second one causes a collapse."
+      },
+      "torch": {
+        "label": "Torch",
+        "title": "A one-time peek",
+        "content": "The [[torch]] can be used **once per game**. It lets you secretly see the next card before it's revealed — leave if it's a second trap, stay if it's treasure.\n\n> Everyone can see that you used your torch."
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Most banked treasure wins",
+        "content": "After 5 rounds, the player with the most **banked** treasure wins! Ties are shared wins."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Timing is everything",
+        "content": "- The more trap types have appeared, the likelier the next card collapses the cave. Be careful once 3–4 kinds are out!\n- Leaving alone while everyone else stays can win you the whole path.\n- In the last round, check the scores and take bold risks!"
+      }
+    },
+    "glossary": {
+      "collapse": {
+        "term": "Collapse",
+        "body": "A second trap of the same kind in one round. Everyone still inside loses their treasure from that round."
+      },
+      "path_leftover": {
+        "term": "Path treasure",
+        "body": "Treasure that couldn't be split evenly. It stays on the path (across rounds) and goes to a player who leaves alone."
+      },
+      "torch": {
+        "term": "Torch",
+        "body": "A one-time-per-game item that lets you secretly see the next card."
+      }
+    },
+    "roomRules": {
+      "time": "Each choice has a **{seconds}-second** limit (time out = leave).",
+      "time_unlimited": "There is **no time limit** for choices."
     }
   }
 }

@@ -11,13 +11,18 @@
       },
       "rules": {
         "label": "How to play",
-        "title": "Slide up, down, left or right",
-        "content": "1. Use the arrow keys (or WASD), or swipe on a phone.\n2. Equal tiles merge, and the merged number is added to your score.\n3. After every move a new 2 or 4 appears on an empty square."
+        "title": "Slide in four directions",
+        "content": "1. Use the arrow keys (or WASD), swipe on a phone, or tap the buttons. **Every tile** slides the same way.\n2. Equal tiles that collide merge, and the merged number is added to your score. A tile can only merge once per move.\n3. After every move a new **2** (sometimes a **4**) appears on an empty square.\n4. You can't slide in a direction where nothing would move.\n\nSlide the board below to the left: 2 and 2 become **4**, and 4 and 4 become **8**.\n\n::board merge"
       },
       "win": {
         "label": "Clearing",
         "title": "Make 2048!",
         "content": "Make the target tile to clear the puzzle. Keep going for a higher score, or press \"Finish here\" to lock in the win. The game ends when you can't move anymore."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Keep your biggest tile in a corner",
+        "content": "- Put your biggest tile in a **corner** and try never to move it out.\n- Line up the next biggest tiles **along that edge**, so they're easy to merge.\n- Use only two or three directions so the corner stays intact (for example, left and down, avoiding right).\n\n::board corner\n\n> When the board fills up, don't panic — look for any pair you can merge."
       }
     },
     "ui": {
@@ -35,6 +40,26 @@
       "down": "Down",
       "left": "Left",
       "right": "Right"
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Make your first merges",
+        "steps": {
+          "intro": "**All** the tiles slide in the direction you choose. Equal tiles that collide merge.",
+          "left": "Join the two 2s in the top row. Slide **left**! (← key, swipe, or the button)",
+          "down": "Sliding left stacked the two 4s in the left column. Slide **down** to merge them.",
+          "free": "Now slide in any direction you like."
+        },
+        "done": "That's the basics! Aim for the target and keep your biggest tile in a corner."
+      }
+    },
+    "roomRules": {
+      "size": "The board is **{size}×{size}**.",
+      "target": "Make a **{target}** tile to clear."
+    },
+    "rejections": {
+      "CANNOT_MOVE": "No tile would move in that direction.",
+      "NOT_REACHED": "You can only finish after reaching the target."
     }
   }
 }

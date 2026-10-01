@@ -1,24 +1,71 @@
 {
   "mancala": {
     "name": "Mancala",
-    "description": "One of the oldest board games. Sow seeds and collect them in your store.",
-    "rules": "Choose a pit on your side and drop seeds one by one in a clockwise direction. The player with the most seeds in their store at the end wins.",
+    "description": "One of the oldest board games in the world. Sow stones and gather them in your store.",
+    "rules": "Pick one of your pits and sow its stones one by one counter-clockwise. Whoever has more stones in their store at the end wins.",
     "tabs": {
       "summary": {
         "label": "How to Play",
         "title": "Sow and Collect!",
-        "content": "One of the oldest games in the world! You pick up seeds from a pit and 'sow' them one by one around the board to collect them in your 'Store'."
+        "content": "Mancala is one of the oldest games in the world! The six pits on the bottom row are yours, and the big hole on the right is your [[store]]. Sow stones from your pits and collect as many as you can in your store."
       },
       "flow": {
-        "label": "Flow",
-        "title": "Sow the Seeds!",
-        "content": "1. Pick all seeds from one pit on your side.\n2. Drop one seed into each pit moving counter-clockwise.\n3. If your last seed lands in your Store, you get another turn!"
+        "label": "Gameplay",
+        "title": "Let's Sow!",
+        "content": "1. Choose one of your pits (bottom row) that has stones.\n2. Take all of them and drop one into each pit to the right, going **counter-clockwise** ([[sowing]]).\n3. You drop one into your own store, but **skip your opponent's store**. Stones do go into your opponent's pits."
       },
       "special": {
-        "label": "Capture",
-        "title": "Steal from Opponent!",
-        "content": "If your last seed lands in an empty pit on your side, you capture that seed and all seeds in the opposite pit for your Store!"
+        "label": "Special Moves",
+        "title": "Extra turns and captures",
+        "content": "### Extra turn\nIf your last stone lands **in your own store**, you go again! In the starting position, the third pit from the left (4 stones) ends exactly in your store.\n\n::board extra\n\n### Capture\nIf your last stone lands in **one of your empty pits** and the pit opposite (top row) has stones, you [[capture]] them — plus your last stone — into your store!\n\n::board capture"
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Compare your stores",
+        "content": "The game ends as soon as **one side's pits are all empty**. The remaining stones go to the store of whoever owns those pits.\n\nMore stones in your store wins! Equal counts are a draw."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Count before you sow",
+        "content": "- Before sowing, count where your last stone will land. A pit whose stone count equals its distance to your store gives an [[extra_turn]]!\n- Chaining extra turns from the pits nearest your store lets you move several times in a row.\n- Look for empty pits of yours facing a full pit — that's a capture. And watch out for pits your opponent could capture!"
       }
+    },
+    "glossary": {
+      "store": {
+        "term": "Store",
+        "body": "The big hole at the end of each side. Stones in it are your score. Yours is on the right, your opponent's on the left."
+      },
+      "pit": {
+        "term": "Pit",
+        "body": "One of the small holes on your side. Each player has six, starting with four stones each."
+      },
+      "sowing": {
+        "term": "Sowing",
+        "body": "Taking all the stones from a pit and dropping them one by one into the following holes, skipping your opponent's [[store]]."
+      },
+      "extra_turn": {
+        "term": "Extra turn",
+        "body": "When your last stone lands in your own [[store]], you take another turn."
+      },
+      "capture": {
+        "term": "Capture",
+        "body": "When your last stone lands in one of your empty [[pit|pits]] and the opposite pit has stones, those stones and your last stone go into your store."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Extra turns and captures",
+        "steps": {
+          "intro": "You play the bottom row; the big hole on the right is your store. Stones are sown **counter-clockwise** (to the right).",
+          "extra": "The rightmost pit has 1 stone — sowing it lands exactly in your store. Pick the highlighted pit!",
+          "capture": "It's your turn again! Sow the leftmost pit (2 stones): your last stone stops in an **empty pit**, capturing the stones opposite."
+        },
+        "done": "You captured the 5 stones opposite plus your last one — 6 in total! These two moves decide most games."
+      }
+    },
+    "rejections": {
+      "NOT_YOUR_PIT": "Pick one of your own pits (bottom row).",
+      "EMPTY_PIT": "That pit is empty."
     }
   }
 }

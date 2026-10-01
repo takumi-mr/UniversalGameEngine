@@ -111,7 +111,18 @@ export class Go3DUI extends BaseThreeUI {
     this.ghostStone.scale.set(1, 0.4, 1); // 碁石型に潰す
     this.ghostStone.visible = false;
     this.scene.add(this.ghostStone);
+
+    // おすすめの手（ヒント・ヘルプ）の印
+    this.hintRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.3, 0.46, 32),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide }),
+    );
+    this.hintRing.rotation.x = -Math.PI / 2;
+    this.hintRing.visible = false;
+    this.scene.add(this.hintRing);
   }
+
+  private hintRing: THREE.Mesh | null = null;
 
   private drawHoshi(offset: number) {
     const hoshiGeom = new THREE.CylinderGeometry(0.08, 0.08, 0.01, 16);
@@ -131,9 +142,20 @@ export class Go3DUI extends BaseThreeUI {
     }
   }
 
-  public renderState(state: GoState) {
+  public renderState(state: GoState, hintIndex: number | null = null) {
     this.currentState = state;
     const offset = (this.size - 1) / 2;
+
+    if (this.hintRing) {
+      this.hintRing.visible = hintIndex !== null;
+      if (hintIndex !== null) {
+        this.hintRing.position.set(
+          (hintIndex % this.size) - offset,
+          0.02,
+          Math.floor(hintIndex / this.size) - offset,
+        );
+      }
+    }
 
     for (let i = 0; i < state.board.length; i++) {
       const color = state.board[i];
@@ -164,6 +186,8 @@ export class Go3DUI extends BaseThreeUI {
   }
 
   private onMouseMove(event: MouseEvent) {
+    // window で受けているので、ほかの要素（ヘルプのダイアログ・別の盤面）の上での操作は無視する
+    if (event.target !== this.renderer.domElement) return;
     if (!this.currentState || this.currentState.status !== "PLAYING") return;
 
     this.updateMouse(event);
@@ -187,9 +211,12 @@ export class Go3DUI extends BaseThreeUI {
     this.ghostStone!.visible = false;
   }
 
-  private onClick(_event: MouseEvent) {
+  private onClick(event: MouseEvent) {
+    // window で受けているので、ほかの要素（ヘルプのダイアログ・別の盤面）の上での操作は無視する
+    if (event.target !== this.renderer.domElement) return;
     if (!this.currentState || this.currentState.status !== "PLAYING") return;
 
+    this.updateMouse(event);
     this.raycaster.setFromCamera(this.mouse, this.camera);
     const intersects = this.raycaster.intersectObjects(this.hitBoxes);
 

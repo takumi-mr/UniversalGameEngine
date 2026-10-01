@@ -65,3 +65,22 @@ describe("TowerOfHanoiRuleset", () => {
     expect(nextState.moves).toBe(0);
   });
 });
+
+describe("TowerOfHanoiRuleset: 拒否の理由（explainInvalidAction）", () => {
+  const state = {
+    ...TowerOfHanoiRuleset.getInitialState({ diskCount: 3 }),
+    towers: [[3], [2], [1]],
+  };
+  const explain = (from: number, to: number) =>
+    TowerOfHanoiRuleset.explainInvalidAction!(state, { type: "MOVE", from, to });
+
+  test("同じ杭・空の杭・大きい円盤を小さい円盤の上に", () => {
+    expect(explain(0, 0)).toEqual({ code: "SAME_PEG" });
+    expect(explain(0, 2)).toEqual({ code: "BIGGER_ON_SMALLER", params: { disk: 3, top: 1 } });
+    const empty = { ...state, towers: [[3, 2], [], [1]] };
+    expect(
+      TowerOfHanoiRuleset.explainInvalidAction!(empty, { type: "MOVE", from: 1, to: 0 }),
+    ).toEqual({ code: "EMPTY_PEG" });
+    expect(explain(2, 0)).toBeUndefined();
+  });
+});

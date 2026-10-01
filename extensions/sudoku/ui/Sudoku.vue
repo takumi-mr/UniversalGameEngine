@@ -1,5 +1,5 @@
 <template>
-  <div class="sudoku-container">
+  <div ref="root" class="sudoku-container">
     <div class="game-wrapper">
       <div v-if="state.status === 'FINISHED'" class="victory-banner">
         🎉 {{ state.message || "Sudoku Cleared!" }} 🎉
@@ -17,11 +17,15 @@
                 { 'is-selected': isSelected(rIndex, cIndex) },
                 { 'is-related': isRelated(rIndex, cIndex) },
                 { 'is-same-number': isSameNumber(cell.value) },
+                { 'is-hint': isHintCell(rIndex, cIndex) },
                 getBorderClasses(rIndex, cIndex),
               ]"
               @click="selectCell(rIndex, cIndex)"
             >
-              {{ cell.value !== 0 ? cell.value : "" }}
+              <template v-if="cell.value !== 0">{{ cell.value }}</template>
+              <span v-else-if="isHintCell(rIndex, cIndex)" class="hint-value">{{
+                hint?.value
+              }}</span>
             </div>
           </template>
         </div>
@@ -52,11 +56,22 @@ import { useGameSession } from "@engine/sdk/ui";
 const props = defineProps<{
   state: SudokuState;
   myPlayerId?: string;
+  /** おすすめの手（ヘルプの図解・チュートリアル）。そのマスに入れる数字を薄く出す */
+  hint?: SudokuAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: SudokuAction): void }>();
 
 // SudokuRuleset はクラスなので、レジストリと同じくインスタンス化して渡す
-const { isPlayer, isPlaying, send } = useGameSession(props, emit, new SudokuRuleset());
+const { isPlayer, isPlaying, send, isHint } = useGameSession(props, emit, new SudokuRuleset());
+const isHintCell = (r: number, c: number) => isHint((a) => a.row === r && a.col === c);
+
+// ヘルプなどのダイアログが開いている間は、ダイアログの外にある盤面はキーを受け取らない
+// （ヘルプの中の盤面と、後ろの対局の盤面の両方が反応しないように）
+const root = ref<HTMLElement | null>(null);
+const coveredByDialog = () => {
+  const dialog = document.querySelector(".v-dialog.v-overlay--active");
+  return !!dialog && !!root.value && !dialog.contains(root.value);
+};
 
 // 選択中のマスの座標
 const selectedCell = ref<{ row: number; col: number } | null>(null);
@@ -126,7 +141,7 @@ const inputNumber = (val: number) => {
 // --- キーボード操作のサポート ---
 
 const handleKeydown = (e: KeyboardEvent) => {
-  if (!isPlaying.value) return;
+  if (!isPlaying.value || coveredByDialog()) return;
 
   // 数字キー入力
   if (e.key >= "1" && e.key <= "9") {
@@ -233,6 +248,15 @@ onUnmounted(() => {
 }
 
 /* 固定マス（初期数字）のスタイル */
+.cell.is-hint {
+  box-shadow: inset 0 0 0 3px rgb(var(--v-theme-warning));
+  background: rgba(var(--v-theme-warning), 0.15);
+}
+.cell .hint-value {
+  opacity: 0.55;
+  color: rgb(var(--v-theme-warning));
+}
+
 .cell.is-fixed {
   color: rgb(var(--v-theme-on-surface)); /* 固定数字はテーマの色ではっきり表示 */
   font-weight: 700;

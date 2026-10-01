@@ -11,14 +11,55 @@
       },
       "rules": {
         "label": "Rules",
-        "title": "No Duplicates!",
-        "content": "1. [Row] Each horizontal line must have 1-9.\n2. [Column] Each vertical line must have 1-9.\n3. [Block] Each 3x3 square must also have 1-9."
+        "title": "Watch out for three overlaps!",
+        "content": "1. [Column] The same number can't appear twice in a column.\n2. [Row] The same number can't appear twice in a row.\n3. [Box] The same number can't appear twice in a 3x3 [[block|box]].\n\n**How to play**: select a square, then tap a number button (or press 1–9). ⌫ (Backspace) erases. The bold numbers given at the start can't be changed."
       },
       "goal": {
         "label": "Goal",
         "title": "Sudoku Master!",
         "content": "The game ends when all 81 squares are filled correctly. Double check for any mistakes!"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Look for squares with only one option",
+        "content": "Start by finding squares where **only one number fits**.\n\n### Naked single\nA square with only one [[candidate]] left. In the diagram, the center square sees every number except 5 in its row, column and box — so it must be **5**!\n\n::board naked\n\n### Hidden single\nA number that fits in **only one place** within a row, column or box. In the top-middle box, the highlighted square is the only place for **8**.\n\n::board hidden\n\n> Each number you place removes candidates around it, making the next single easier to spot."
       }
+    },
+    "glossary": {
+      "block": {
+        "term": "Box",
+        "body": "One of the nine 3×3 areas of the grid. Each box contains 1–9 exactly once."
+      },
+      "candidate": {
+        "term": "Candidate",
+        "body": "A number that could still go in a square: what remains after removing the numbers in its row, column and [[block|box]]."
+      },
+      "naked_single": {
+        "term": "Naked single",
+        "body": "A square with only one [[candidate]] left. That number goes there."
+      },
+      "hidden_single": {
+        "term": "Hidden single",
+        "body": "A number that fits in only one square of a row, column or [[block|box]]. That square gets that number."
+      }
+    },
+    "tutorials": {
+      "singles": {
+        "title": "Find the singles",
+        "intro": "Sudoku is solved by repeatedly finding squares where only one number fits.",
+        "steps": {
+          "intro": "Look at the center square (row 5, column 5). Which numbers are already in its row, column and box?",
+          "naked": "Every number except 5 is already in that row, column or box. Select the center square and enter **5**.",
+          "hidden": "Now the top-middle box: **8** can only go in the highlighted square. Select it and enter **8**."
+        },
+        "done": "These two ideas alone solve most easy puzzles!"
+      }
+    },
+    "rejections": {
+      "FIXED_CELL": "Numbers given at the start can't be changed.",
+      "DUPLICATE_ROW": "That row already has a {value}.",
+      "DUPLICATE_COLUMN": "That column already has a {value}.",
+      "DUPLICATE_BLOCK": "That box already has a {value}."
     }
   }
 }

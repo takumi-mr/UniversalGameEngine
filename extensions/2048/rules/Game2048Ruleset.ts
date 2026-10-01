@@ -226,6 +226,13 @@ export const Game2048Ruleset: GameRuleset<Game2048State, Game2048Action, Game204
     };
   },
 
+  // 拒否の理由: 動かない方向・まだ終えられないとき
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || state.ended) return undefined;
+    if (action.type === "END") return state.reached ? undefined : { code: "NOT_REACHED" };
+    return canMove(state.cells, state.size, action.direction) ? undefined : { code: "CANNOT_MOVE" };
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING" || state.ended) return [];
     const moves: Game2048Action[] = DIRECTIONS.filter((d) =>

@@ -87,6 +87,11 @@
         "label": "Winning",
         "title": "Look Behind!",
         "content": "The player with the most pieces at the end wins! Rotate the camera to find any hidden pieces in the cube."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Aim for the cube's corners",
+        "content": "- On the 3D board, the **8 corners** of the cube can never be flipped once taken — just like corners in normal Reversi.\n- Stones on the outer edges and faces are harder to trap than those inside.\n- Legal moves may hide in the back. Rotate the board to check every side!"
       }
     }
   }

@@ -3,6 +3,7 @@
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { SudokuRuleset } from "@engine/ext-sudoku/rules/SudokuRuleset";
 import { sudokuBoardOption } from "@engine/ext-sudoku/rules/options";
+import { sudokuHelp } from "@engine/ext-sudoku/help";
 import ja from "@engine/ext-sudoku/locales/ja.json";
 import en from "@engine/ext-sudoku/locales/en.json";
 
@@ -21,6 +22,7 @@ const sudokuExtension = defineGameExtension({
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-sudoku/ui/Sudoku.vue")),
     messages: { ja: ja.sudoku, en: en.sudoku },
+    help: sudokuHelp,
     // 部屋を作る直前に問題を生成して initialBoard に入れる
     prepareCreateOptions: async () => {
       const { generatePuzzle } = await import("@engine/ext-sudoku/ui/sudokuGenerator");

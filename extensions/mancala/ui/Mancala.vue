@@ -46,11 +46,14 @@ const props = defineProps<{
   state: MancalaState;
   gameId: string;
   myPlayerId: string;
+  /** おすすめの手（ヒント・ヘルプ）。そのポケットを水色で光らせる */
+  hint?: MancalaAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: MancalaAction): void }>();
 
 // send は観戦者なら何もしないので、Three.js 側からのクリックをそのまま親へ渡せる
-const { send } = useGameSession(props, emit, MancalaRuleset);
+const { send, hint } = useGameSession(props, emit, MancalaRuleset);
+const hintPit = () => (hint.value?.type === "SOW" ? (hint.value.pitIndex ?? null) : null);
 
 const canvasContainer = ref<HTMLElement | null>(null);
 let mancala3D: MancalaUI;
@@ -61,7 +64,7 @@ onMounted(() => {
     mancala3D = new MancalaUI(canvasContainer.value, send, props.myPlayerId);
 
     // 初回レンダリング
-    mancala3D.renderState(props.state);
+    mancala3D.renderState(props.state, hintPit());
   }
 });
 
@@ -73,10 +76,10 @@ onUnmounted(() => {
 
 // state が更新されたら Three.js 側に通知
 watch(
-  () => props.state,
-  (newState) => {
+  () => [props.state, props.hint] as const,
+  ([newState]) => {
     if (mancala3D) {
-      mancala3D.renderState(newState);
+      mancala3D.renderState(newState, hintPit());
     }
   },
   { deep: true },

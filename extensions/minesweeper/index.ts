@@ -3,6 +3,7 @@
 import { integerOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { MinesweeperRuleset } from "@engine/ext-minesweeper/rules/MinesweeperRuleset";
+import { minesweeperHelp } from "@engine/ext-minesweeper/help";
 import ja from "@engine/ext-minesweeper/locales/ja.json";
 import en from "@engine/ext-minesweeper/locales/en.json";
 
@@ -36,6 +37,7 @@ const minesweeperExtension = defineGameExtension({
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-minesweeper/ui/Minesweeper.vue")),
     messages: { ja: ja.minesweeper, en: en.minesweeper },
+    help: minesweeperHelp,
   },
 });
 

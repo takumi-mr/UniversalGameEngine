@@ -143,6 +143,27 @@ export class SudokuRuleset implements GameRuleset<SudokuState, SudokuAction> {
     return actions;
   }
 
+  // 拒否の理由: 問題の数字・重なり（どこで重なっているか）を説明する
+  explainInvalidAction(state: SudokuState, action: SudokuAction) {
+    if (action.type !== "PLACE_NUMBER") return undefined;
+    const { row, col, value } = action;
+    const cell = state.board[row]?.[col];
+    if (!cell) return undefined;
+    if (cell.isFixed) return { code: "FIXED_CELL" };
+    if (value < 1 || value > 9) return undefined;
+    for (let i = 0; i < 9; i++) {
+      if (i !== col && state.board[row]![i]!.value === value) {
+        return { code: "DUPLICATE_ROW", params: { value } };
+      }
+      if (i !== row && state.board[i]![col]!.value === value) {
+        return { code: "DUPLICATE_COLUMN", params: { value } };
+      }
+    }
+    return this.isValidPlacement(state.board, row, col, value)
+      ? undefined
+      : { code: "DUPLICATE_BLOCK", params: { value } };
+  }
+
   // --- プライベートヘルパーメソッド ---
 
   // 特定のマスにその数字を置けるか（数独のルールを満たすか）を検証する

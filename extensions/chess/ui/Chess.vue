@@ -28,6 +28,8 @@
             { 'is-selected': selected === index },
             { 'is-valid-move': isTarget(index) },
             { 'is-in-check': isKingInCheck(index) },
+            { 'is-hint-from': isHint((a) => a.type === 'MOVE' && a.from === index) },
+            { 'is-hint-to': isHint((a) => a.type === 'MOVE' && a.to === index) },
           ]"
           @click="onSquareClick(index)"
         >
@@ -53,11 +55,13 @@ import { useGameSession, useSelectAndMove } from "@engine/sdk/ui";
 const props = defineProps<{
   state: ChessState;
   myPlayerId?: string;
+  /** おすすめの手（ヘルプの図解・チュートリアル）。動かす駒と行き先を光らせる */
+  hint?: ChessAction;
 }>();
 
 const emit = defineEmits<{ (e: "action", action: ChessAction): void }>();
 
-const { legalActions, send } = useGameSession(props, emit, ChessRuleset);
+const { legalActions, send, isHint } = useGameSession(props, emit, ChessRuleset);
 // 駒選択 → 移動先 → （昇格なら）駒種選択。すべて合法手リストから判定する
 const {
   selected,
@@ -200,6 +204,13 @@ const isKingInCheck = (_index: number): boolean => {
 }
 .is-valid-move {
   cursor: pointer;
+}
+.is-hint-from {
+  box-shadow: inset 0 0 0 3px rgba(var(--v-theme-warning), 0.7);
+}
+.is-hint-to {
+  box-shadow: inset 0 0 0 4px rgb(var(--v-theme-warning));
+  background-color: rgba(var(--v-theme-warning), 0.35) !important;
 }
 .is-valid-move:hover {
   background-color: rgba(0, 0, 0, 0.1);

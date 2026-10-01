@@ -17,12 +17,17 @@
       "rules": {
         "label": "Special Rules",
         "title": "Promotion and Drops!",
-        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up!\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
+        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up! The Silver below can promote by moving up.\n\n::board promotion\n\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
       },
       "fouls": {
         "label": "Illegal moves",
         "title": "Moves you can't make",
-        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]]."
+        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]].\n\nIn the diagram there is already a pawn in the center file, so you can't drop a pawn there (nifu). The highlighted file is fine.\n\n::board nifu"
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Checkmate the King",
+        "content": "Win by putting the enemy King in a position where it will be captured whatever it does ([[checkmate]]).\n\nBelow is the classic \"head gold\": a Gold supported by a pawn moves right in front of the King, leaving it nowhere to go.\n\n::board mate\n\n> You also win if your opponent resigns or by a successful [[nyugyoku|entering-king declaration]]."
       }
     },
     "glossary": {
@@ -70,6 +75,16 @@
       "NIFU": "Nifu (two pawns in one file) is illegal.",
       "DEAD_SQUARE": "A piece dropped there could never move.",
       "UCHIFUZUME": "Uchifuzume is illegal: you can't checkmate by dropping a pawn."
+    },
+    "tutorials": {
+      "mate": {
+        "title": "Solve a mate in one",
+        "steps": {
+          "intro": "You are Sente (bottom). Gote's King is in the middle of the top rank, with your Gold and pawn nearby.",
+          "move": "Move the Gold **directly in front of the King**. Your pawn protects it, so the King can't take it. Select the Gold, then click the destination!"
+        },
+        "done": "Checkmate! The \"head gold\" is the most basic mating pattern in shogi."
+      }
     }
   },
   "shogi_3d": {
@@ -90,12 +105,17 @@
       "rules": {
         "label": "Special Rules",
         "title": "Promotion and Drops!",
-        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up!\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
+        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up! The Silver below can promote by moving up.\n\n::board promotion\n\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
       },
       "fouls": {
         "label": "Illegal moves",
         "title": "Moves you can't make",
-        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]]."
+        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]].\n\nIn the diagram there is already a pawn in the center file, so you can't drop a pawn there (nifu). The highlighted file is fine.\n\n::board nifu"
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Checkmate the King",
+        "content": "Win by putting the enemy King in a position where it will be captured whatever it does ([[checkmate]]).\n\nBelow is the classic \"head gold\": a Gold supported by a pawn moves right in front of the King, leaving it nowhere to go.\n\n::board mate\n\n> You also win if your opponent resigns or by a successful [[nyugyoku|entering-king declaration]]."
       },
       "camera": {
         "label": "Camera",
@@ -156,6 +176,16 @@
       "NIFU": "Nifu (two pawns in one file) is illegal.",
       "DEAD_SQUARE": "A piece dropped there could never move.",
       "UCHIFUZUME": "Uchifuzume is illegal: you can't checkmate by dropping a pawn."
+    },
+    "tutorials": {
+      "mate": {
+        "title": "Solve a mate in one",
+        "steps": {
+          "intro": "You are Sente (bottom). Gote's King is in the middle of the top rank, with your Gold and pawn nearby.",
+          "move": "Move the Gold **directly in front of the King**. Your pawn protects it, so the King can't take it. Select the Gold, then click the destination!"
+        },
+        "done": "Checkmate! The \"head gold\" is the most basic mating pattern in shogi."
+      }
     }
   }
 }

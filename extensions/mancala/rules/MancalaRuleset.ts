@@ -192,6 +192,16 @@ export const MancalaRuleset: GameRuleset<MancalaState, MancalaAction> = {
     return { isFinished: false };
   },
 
+  // 拒否の理由: 相手のポケット・空のポケット（手番・着席はホストの共通の理由）
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "SOW") return undefined;
+    if (sideOf(state, action.playerId) !== state.turn) return undefined;
+    const { pitIndex } = action;
+    if (pitIndex === undefined) return undefined;
+    if (!pitsOf(state.turn).includes(pitIndex)) return { code: "NOT_YOUR_PIT" };
+    return state.board[pitIndex] > 0 ? undefined : { code: "EMPTY_PIT" };
+  },
+
   getLegalActions: (state, playerId) => {
     if (state.status !== "PLAYING") return [];
     if (sideOf(state, playerId) !== state.turn) return [];

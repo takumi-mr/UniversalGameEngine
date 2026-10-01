@@ -114,6 +114,29 @@ export const HakoiriMusumeRuleset: GameRuleset<HakoiriMusumeState, HakoiriMusume
     return true;
   },
 
+  // 拒否の理由: 盤の外・ほかの駒（どの駒にぶつかるか）
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "MOVE") return undefined;
+    const block = state.blocks.find((b) => b.id === action.blockId);
+    if (!block || !action.direction) return undefined;
+    const dx = action.direction === "L" ? -1 : action.direction === "R" ? 1 : 0;
+    const dy = action.direction === "U" ? -1 : action.direction === "D" ? 1 : 0;
+    const x = block.x + dx;
+    const y = block.y + dy;
+    if (x < 0 || y < 0 || x + block.width > 4 || y + block.height > 5) {
+      return { code: "OUT_OF_BOARD" };
+    }
+    const hit = state.blocks.find(
+      (o) =>
+        o.id !== block.id &&
+        x < o.x + o.width &&
+        x + block.width > o.x &&
+        y < o.y + o.height &&
+        y + block.height > o.y,
+    );
+    return hit ? { code: "BLOCKED", params: { name: hit.name } } : undefined;
+  },
+
   reduce: (state, action, _rng?: IGameRNG) => {
     if (action.type === "RESET") {
       return {

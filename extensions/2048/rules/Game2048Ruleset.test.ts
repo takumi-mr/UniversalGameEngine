@@ -172,3 +172,13 @@ describe("Game2048Ruleset", () => {
     expect(play().hash).toBe(a.hash);
   });
 });
+
+describe("Game2048Ruleset: 拒否の理由（explainInvalidAction）", () => {
+  it("動かない方向・目標に届く前の終了", () => {
+    const state = playing([2, 0, 0, 0, 4, 0, 0, 0, 2, 0, 0, 0, 4, 0, 0, 0]);
+    const explain = Game2048Ruleset.explainInvalidAction!;
+    expect(explain(state, { type: "MOVE", direction: "LEFT" })).toEqual({ code: "CANNOT_MOVE" });
+    expect(explain(state, { type: "MOVE", direction: "RIGHT" })).toBeUndefined();
+    expect(explain(state, { type: "END" })).toEqual({ code: "NOT_REACHED" });
+  });
+});

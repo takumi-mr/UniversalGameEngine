@@ -2,23 +2,72 @@
   "daifugo": {
     "name": "Daifugo",
     "description": "Popular Japanese card game.",
-    "rules": "A card game where the goal is to get rid of all your cards. Ranks range from Daifugo (Grand Millionaire) to Daihinmin (Extreme Needy).",
+    "rules": "Get rid of your cards first and become the Daifugo (Grand Millionaire). 2–4 players, 54 cards including two Jokers. Depending on the room, the Revolution and Eight-stop house rules may apply.",
     "tabs": {
       "summary": {
         "label": "How to Play",
         "title": "Discard Quickly!",
         "content": "In Daifugo, players take turns playing cards. The first person to run out of cards becomes the 'Daifugo' (the Grand Millionaire)!"
       },
+      "flow": {
+        "label": "Gameplay",
+        "title": "Beat the cards on the table",
+        "content": "1. The [[oya|leader]] (when the table is empty) may play **one card** or **2–4 cards of the same rank** (Jokers can be mixed in).\n2. Each following player must play the **same number** of **stronger** cards, or [[pass]].\n3. When everyone passes and play returns to whoever played last, the table is [[nagare|cleared]] and that player leads.\n4. Empty your hand to finish! The game ends when only one player is left.\n\n> Runs of consecutive ranks (stairs) can't be played."
+      },
       "ranks": {
-        "label": "Strength",
-        "title": "Card Power Levels!",
-        "content": "In this game, '2' is the strongest and '3' is the weakest.\n(Strong) 2 > A > K > Q ... > 4 > 3 (Weak)\n*The Joker is special and stronger than any card!"
+        "label": "Card Strength",
+        "title": "2 is the strongest!",
+        "content": "| Strength | Card |\n|---|---|\n| Strongest | 🃏 Joker |\n| ↑ | 2 |\n| | A → K → Q → J → 10 → 9 → 8 → 7 → 6 → 5 → 4 |\n| Weakest | 3 |\n\n- Suits (♠♥♦♣) don't matter.\n- A [[joker]] played alone is the strongest card; mixed into a set, it counts as the same rank as the other cards.\n\n### Finishing titles\n| Place | With 4 players |\n|---|---|\n| 1st | Daifugo (Grand Millionaire) |\n| 2nd | Fugo (Millionaire) |\n| 3rd | Hinmin (Poor) |\n| 4th | Daihinmin (Extreme Poor) |"
       },
       "special": {
-        "label": "Wild Rules",
-        "title": "Revolutionize the Game!",
-        "content": "1. [8-Stop] Playing an '8' ends the round immediately and it's your turn again!\n2. [Revolution] If someone plays 4 cards of the same number, the strength flips! '3' becomes the strongest card!"
+        "label": "Special Rules",
+        "title": "Revolution and Eight-stop (per room)",
+        "content": "Both are **house rules** and may or may not be used in a room — check the \"This room\" tab.\n\n1. **[[eight_giri|Eight-stop]]**: playing cards that include an \"8\" clears the table immediately and you lead again!\n2. **[[kakumei|Revolution]]**: playing **4 or more** of the same rank reverses card strength (3 becomes strongest, 2 weakest). Another revolution switches it back. The Joker stays strongest during a revolution!"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Save your strong cards",
+        "content": "- Keep **strong cards** like 2s and Jokers until the end and use them to take the lead.\n- Get rid of **weak cards first** — a leftover 3 is very hard to play.\n- Pairs and triples are harder to beat because opponents need the same number of cards.\n- In rooms with Revolution, four of a kind is your chance when your hand is weak!"
       }
+    },
+    "glossary": {
+      "oya": {
+        "term": "Leader (oya)",
+        "body": "The player who plays first onto an empty table. They may play any number and rank."
+      },
+      "pass": {
+        "term": "Pass",
+        "body": "Not playing and letting the next player go. You may pass even if you could play."
+      },
+      "nagare": {
+        "term": "Clearing the table",
+        "body": "When everyone passes and play returns to whoever played last, the table is cleared and that player becomes the [[oya|leader]]."
+      },
+      "joker": {
+        "term": "Joker",
+        "body": "The strongest card when played alone. Mixed into a set it counts as the same rank as the others. The deck has two."
+      },
+      "kakumei": {
+        "term": "Revolution (kakumei)",
+        "body": "A house rule: playing four or more of the same rank reverses the strength of 3–2. Another revolution switches it back."
+      },
+      "eight_giri": {
+        "term": "Eight-stop (hachi-giri)",
+        "body": "A house rule: playing cards that include an 8 clears the table, and the player who played them leads again."
+      }
+    },
+    "roomRules": {
+      "kakumei_on": "[[kakumei|Revolution]]: **on**",
+      "kakumei_off": "[[kakumei|Revolution]]: off",
+      "eight_on": "[[eight_giri|Eight-stop]]: **on**",
+      "eight_off": "[[eight_giri|Eight-stop]]: off"
+    },
+    "rejections": {
+      "NOT_IN_HAND": "You don't have that card.",
+      "MIXED_RANKS": "When playing several cards, they must all be the same rank (Jokers allowed).",
+      "WRONG_COUNT": "Play the same number of cards as the table ({count}).",
+      "TOO_WEAK": "Play cards stronger than the ones on the table.",
+      "TOO_STRONG": "A revolution is in effect — play cards weaker (lower) than the ones on the table."
     }
   }
 }

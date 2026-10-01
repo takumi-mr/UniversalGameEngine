@@ -2,6 +2,7 @@
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { MancalaRuleset } from "@engine/ext-mancala/rules/MancalaRuleset";
+import { mancalaHelp } from "@engine/ext-mancala/help";
 import ja from "@engine/ext-mancala/locales/ja.json";
 import en from "@engine/ext-mancala/locales/en.json";
 
@@ -20,6 +21,7 @@ const mancalaExtension = defineGameExtension({
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-mancala/ui/Mancala.vue")),
     messages: { ja: ja.mancala, en: en.mancala },
+    help: mancalaHelp,
   },
 });
 

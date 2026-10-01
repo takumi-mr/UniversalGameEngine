@@ -17,7 +17,7 @@
       "flow": {
         "label": "Flow",
         "title": "Bet Your Chips!",
-        "content": "1. When you get cards, choose to 'Bet' chips if you feel strong.\n2. Cards appear on the table in stages. Decide to stay in or 'Fold'.\n3. The strongest hand at the end takes all the chips in the pot!"
+        "content": "1. The two players to the left of the dealer button (D) post the [[blind|blinds]], and everyone gets two hole cards.\n2. In turn, each player chooses one of these:\n\n| Action | Meaning |\n|---|---|\n| [[fold|Fold]] | Give up this hand |\n| [[check|Check]] | Pass without betting (only when no one has bet) |\n| [[call|Call]] | Match the highest bet |\n| [[raise|Raise]] | Increase the bet |\n| [[all_in|All-in]] | Bet all your chips |\n\n3. Community cards are dealt in stages — the [[flop]] (3), the [[turn]] (1) and the [[river]] (1) — with a betting round after each.\n4. Players still in at the end go to the [[showdown]], and the best hand takes the [[pot]]! If everyone else folds, the last player wins it."
       }
     },
     "glossary": {
@@ -52,7 +52,25 @@
       "pot": {
         "term": "Pot",
         "body": "All the chips bet in the current hand. The winner takes it."
+      },
+      "check": {
+        "term": "Check",
+        "body": "Passing the action without betting. Only allowed when no one has bet in the current round."
+      },
+      "call": {
+        "term": "Call",
+        "body": "Putting in chips to match the highest bet of the round."
+      },
+      "raise": {
+        "term": "Raise",
+        "body": "Increasing the bet. A raise must be at least the size of the previous raise (initially the big blind)."
       }
+    },
+    "rejections": {
+      "MUST_CALL": "Someone has bet, so you can't check. Call ({amount}) or fold.",
+      "NOT_ENOUGH_CHIPS": "Not enough chips (you have {chips}).",
+      "CANNOT_RERAISE": "You've already acted this round, so you can't raise again.",
+      "RAISE_TOO_SMALL": "A raise must be at least {min} (unless you go all-in)."
     }
   },
   "texas_holdem_match": {
@@ -120,6 +138,18 @@
       "pot": {
         "term": "Pot",
         "body": "All the chips bet in the current hand. The winner takes it."
+      },
+      "check": {
+        "term": "Check",
+        "body": "Passing the action without betting. Only allowed when no one has bet in the current round."
+      },
+      "call": {
+        "term": "Call",
+        "body": "Putting in chips to match the highest bet of the round."
+      },
+      "raise": {
+        "term": "Raise",
+        "body": "Increasing the bet. A raise must be at least the size of the previous raise (initially the big blind)."
       }
     },
     "roomRules": {
@@ -128,6 +158,12 @@
       "blinds_fixed": "Blinds stay at **{sb} / {bb}**.",
       "hands": "The match ends after **{hands}** hands; whoever has the most chips then wins.",
       "hands_unlimited": "The match continues until one player has all the chips."
+    },
+    "rejections": {
+      "MUST_CALL": "Someone has bet, so you can't check. Call ({amount}) or fold.",
+      "NOT_ENOUGH_CHIPS": "Not enough chips (you have {chips}).",
+      "CANNOT_RERAISE": "You've already acted this round, so you can't raise again.",
+      "RAISE_TOO_SMALL": "A raise must be at least {min} (unless you go all-in)."
     }
   }
 }

@@ -109,13 +109,16 @@ describe("GameHelpDialog", () => {
     expect(wrapper.find(".help-section").text()).toContain("The board is 6×6.");
   });
 
-  it("章を持たないゲームは rules と description を出す", async () => {
+  it("章を持たない（文言の無い）ゲームは「遊び方」だけを出す", async () => {
     const wrapper = mount(GameHelpDialog, {
-      props: { modelValue: true, gameType: "mahjong_match" },
+      props: { modelValue: true, gameType: "no_such_game" },
       global,
     });
     await flushPromises();
-    expect(wrapper.findAll(".v-tab").map((t) => t.text())).toEqual(["How to Play", "Glossary"]);
+    expect(wrapper.findAll(".v-tab").map((t) => t.text())).toEqual(["How to Play"]);
+    expect(wrapper.find(".help-section").text()).toContain(
+      "Game details are currently unavailable.",
+    );
   });
 });
 

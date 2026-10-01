@@ -412,6 +412,26 @@ export const DaifugoRuleset: GameRuleset<DaifugoState, DaifugoAction, DaifugoOpt
     return newState;
   },
 
+  // 拒否の理由: 出し方の問題だけを説明する（手番・着席はホストの共通の理由）
+  explainInvalidAction: (state, action) => {
+    if (state.status !== "PLAYING" || action.type !== "PLAY") return undefined;
+    const pId = action.playerId;
+    if (!pId || !state.activePlayers?.includes(pId)) return undefined;
+    const cards = action.cards ?? [];
+    if (removeCards(state.hands[pId]?.value ?? [], cards) === undefined) {
+      return { code: "NOT_IN_HAND" };
+    }
+    const play = evaluatePlay(cards);
+    if (!play) return { code: "MIXED_RANKS" };
+    if (state.tableCards.length === 0) return undefined;
+    const table = evaluatePlay(state.tableCards)!;
+    if (play.size !== table.size) return { code: "WRONG_COUNT", params: { count: table.size } };
+    const stronger =
+      applyRevolution(play.strength, state.revolution) >
+      applyRevolution(table.strength, state.revolution);
+    return stronger ? undefined : { code: state.revolution ? "TOO_STRONG" : "TOO_WEAK" };
+  },
+
   getLegalActions: (state: DaifugoState, playerId: string): DaifugoAction[] => {
     if (state.status !== "PLAYING") return [];
     if (!state.activePlayers || !state.activePlayers.includes(playerId)) return [];

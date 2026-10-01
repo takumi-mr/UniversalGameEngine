@@ -22,6 +22,14 @@ const caveDiveExtension = defineGameExtension({
     category: "Card Games",
     board: vueBoard(() => import("@engine/ext-cave-dive/ui/CaveDive.vue")),
     messages: { ja: ja.cave_dive, en: en.cave_dive },
+    help: {
+      // 分岐点ごとの制限時間（0 なら無制限。時間切れは「逃げる」）
+      roomRules: (state) => [
+        state.decisionTimeMs > 0
+          ? { key: "time", params: { seconds: Math.round(state.decisionTimeMs / 1000) } }
+          : { key: "time_unlimited" },
+      ],
+    },
   },
 });
 

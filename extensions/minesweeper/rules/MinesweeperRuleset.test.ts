@@ -211,3 +211,17 @@ describe("MinesweeperRuleset", () => {
     expect(result.winnerIds).toEqual(["p1"]);
   });
 });
+
+describe("MinesweeperRuleset: 拒否の理由（explainInvalidAction）", () => {
+  test("開いたマス・旗のあるマス", () => {
+    const state = MinesweeperRuleset.getInitialState({ rows: 2, cols: 2, mineCount: 1 });
+    state.status = "PLAYING";
+    state.board[0][0].isRevealed = true;
+    state.board[0][1].isFlagged = true;
+    const explain = RealMinesweeperRuleset.explainInvalidAction!;
+    expect(explain(state, { type: "REVEAL", row: 0, col: 0 })).toEqual({ code: "ALREADY_OPEN" });
+    expect(explain(state, { type: "FLAG", row: 0, col: 0 })).toEqual({ code: "ALREADY_OPEN" });
+    expect(explain(state, { type: "REVEAL", row: 0, col: 1 })).toEqual({ code: "FLAGGED" });
+    expect(explain(state, { type: "FLAG", row: 0, col: 1 })).toBeUndefined();
+  });
+});

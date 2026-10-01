@@ -3,6 +3,7 @@
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { ChessRuleset } from "@engine/ext-chess/rules/ChessRuleset";
 import { ChessTensorAdapter } from "@engine/ext-chess/ai/ChessTensorAdapter";
+import { chessHelp } from "@engine/ext-chess/help";
 import ja from "@engine/ext-chess/locales/ja.json";
 import en from "@engine/ext-chess/locales/en.json";
 
@@ -22,6 +23,7 @@ const chessExtension = defineGameExtension({
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-chess/ui/Chess.vue")),
     messages: { ja: ja.chess, en: en.chess },
+    help: chessHelp,
   },
 });
 
@@ -41,6 +43,7 @@ const chess3dExtension = defineGameExtension({
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-chess/ui/Chess3D.vue")),
     messages: { ja: ja.chess_3d, en: en.chess_3d },
+    help: chessHelp,
   },
 });
 

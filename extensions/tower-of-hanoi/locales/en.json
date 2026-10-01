@@ -5,20 +5,45 @@
     "rules": "Move all disks from the source peg to the destination peg. You can only move one disk at a time and a larger disk cannot be placed onto a smaller one.",
     "tabs": {
       "summary": {
-        "label": "About",
-        "title": "Move all disks!",
-        "content": "Tower of Hanoi is a puzzle where you have to move a stack of disks from one peg to another."
+        "label": "Overview",
+        "title": "Move all the disks!",
+        "content": "There are three pegs and disks of different sizes. Following the rules, move every disk from the left peg to the **right peg**.\n\n::board first"
       },
       "rules": {
         "label": "Rules",
-        "title": "One at a time!",
-        "content": "1. Only one disk can be moved at a time.\n2. Each move consists of taking the upper disk from one of the stacks and placing it on top of another stack.\n3. No larger disk may be placed on top of a smaller disk."
+        "title": "One disk at a time!",
+        "content": "1. You can only move the **top disk** of a peg, one at a time.\n2. Place it on top of another peg (an empty peg is fine).\n3. **A larger disk can never go on top of a smaller one.**\n\n> Bigger numbers are bigger disks. \"MIN MOVES\" at the top is the fewest moves possible for that many disks."
       },
       "win": {
         "label": "Goal",
         "title": "Stack them all!",
-        "content": "You win when all disks are moved to the third peg in the correct order. Try to solve it in the minimum number of moves!"
+        "content": "Move every disk to the **right peg** to clear the puzzle. Try to do it in the minimum number of moves!\n\n| Disks | Minimum moves |\n|---|---|\n| 3 | 7 |\n| 4 | 15 |\n| 5 | 31 |\n| 6 | 63 |\n| 7 | 127 |\n\n> Each extra disk doubles the minimum and adds one (2ⁿ−1 moves for n disks)."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Think from the biggest disk",
+        "content": "To move the biggest disk to the right peg, every disk above it must first be parked on the **middle peg**.\n\n::board middle\n\nSo an n-disk puzzle is just:\n1. Move the top n−1 disks to the middle\n2. Move the biggest disk to the right\n3. Move the n−1 disks from the middle to the right\n\n> First move: with an **odd** number of disks, move the smallest disk to the right peg; with an **even** number, move it to the middle peg."
       }
+    },
+    "tutorials": {
+      "two": {
+        "title": "Try it with two disks",
+        "steps": {
+          "intro": "With two disks the minimum is **3 moves**. Let's do them in order.",
+          "small": "First, park the **small disk** on the middle peg. Click the left peg, then the middle peg!",
+          "big": "Move the **big disk** left behind to the right peg.",
+          "finish": "Finally, put the small disk from the middle on top of it."
+        },
+        "done": "Cleared in 3 moves! More disks work the same way: move the top ones aside, move the bottom one, then bring the others back."
+      }
+    },
+    "roomRules": {
+      "disks": "**{disks}** disks. The minimum is **{min}** moves."
+    },
+    "rejections": {
+      "SAME_PEG": "Pick a different peg.",
+      "EMPTY_PEG": "That peg has no disks.",
+      "BIGGER_ON_SMALLER": "A bigger disk ({disk}) can't go on a smaller one ({top})."
     }
   }
 }

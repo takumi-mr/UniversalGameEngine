@@ -455,3 +455,23 @@ describe("TexasHoldemRuleset: 精算", () => {
     expect(S(e3).hands.p1.value).not.toEqual(S(e1).hands.p1.value);
   });
 });
+
+describe("TexasHoldemRuleset: 拒否の理由（explainInvalidAction）", () => {
+  it("ベットがあるのにチェック・ミニマムレイズ未満・チップ不足", () => {
+    const e = started();
+    const s = S(e);
+    const actor = s.activePlayers![0]!;
+    const explain = (action: TexasHoldemAction) =>
+      TexasHoldemRuleset.explainInvalidAction!(s, { ...action, playerId: actor });
+    // プリフロップはビッグブラインドが入っているのでチェックできない
+    expect(explain({ type: "CHECK" })).toMatchObject({ code: "MUST_CALL" });
+    expect(explain({ type: "RAISE", amount: 1 })).toEqual({
+      code: "RAISE_TOO_SMALL",
+      params: { min: s.minRaise },
+    });
+    expect(explain({ type: "RAISE", amount: 1_000_000 })).toMatchObject({
+      code: "NOT_ENOUGH_CHIPS",
+    });
+    expect(explain({ type: "CALL" })).toBeUndefined();
+  });
+});
