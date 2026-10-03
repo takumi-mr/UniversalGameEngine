@@ -2,6 +2,7 @@
 import { describe, it, expect } from "bun:test";
 import { NovelRuleset, checkCircuitConnected } from "./NovelRuleset";
 import { resolveLocaleText, type EnhancedScenarioNode } from "./types";
+import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 const testScenario: Record<string, EnhancedScenarioNode> = {
   start: {
@@ -189,5 +190,26 @@ describe("NovelRuleset", () => {
 
     // SET_LOCALE もスキーマを通る
     expect(schema?.safeParse({ type: "SET_LOCALE", locale: "en" })?.success).toBe(true);
+  });
+
+  it("既定の初期状態は席が空いていて、ホストの JOIN で着席したユーザーが操作できる", () => {
+    const initial = NovelRuleset.getInitialState();
+    expect(initial.players).toEqual({ "1": null });
+    expect(initial.activePlayers).toEqual([]);
+
+    const engine = new UniversalEngine(NovelRuleset, {});
+    expect(engine.dispatch({ type: "JOIN", playerId: "user-1" })).toBe(true);
+    engine.dispatch({ type: "START", playerId: "user-1" });
+    expect(engine.getState().players).toEqual({ "1": "user-1" });
+    expect(engine.getState().activePlayers).toEqual(["user-1"]);
+
+    const before = engine.getState().currentNodeId;
+    expect(engine.dispatch({ type: "NEXT", playerId: "user-1" })).toBe(true);
+    expect(engine.getState().currentNodeId).not.toBe(before);
+
+    // RESTART 後も着席したまま操作できる
+    expect(engine.dispatch({ type: "RESTART", playerId: "user-1" })).toBe(true);
+    expect(engine.getState().players).toEqual({ "1": "user-1" });
+    expect(engine.getState().activePlayers).toEqual(["user-1"]);
   });
 });

@@ -180,10 +180,12 @@ export const NovelRuleset: GameRuleset<NovelState, NovelAction, NovelOptions> = 
           : null,
       endingId: isEnd ? startNode?.endingId || null : null,
       locale,
-      players: options?.players || { "1": "player1" },
-      activePlayers: Object.values(options?.players || { "1": "player1" }).filter(
-        Boolean,
-      ) as string[],
+      // 席は空けておき、ホストの組み込み JOIN で実際のユーザーを座らせる
+      // （架空の ID で埋めると誰も着席できず、サーバーが全ての操作を捨てる）
+      players: options?.players ? { ...options.players } : { "1": null },
+      activePlayers: Object.values(options?.players ?? {}).filter(
+        (p): p is string => typeof p === "string",
+      ),
       message: isEnd ? resolveLocaleText(startNode?.message, locale) : "Game Started",
     };
   },
