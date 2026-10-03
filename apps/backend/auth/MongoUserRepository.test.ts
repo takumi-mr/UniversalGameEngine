@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 const mockInsertOne = mock();
 const mockFindOne = mock();
 const mockUpdateOne = mock();
+const mockFindOneAndUpdate = mock();
+const mockFindToArray = mock();
+const mockFindSort = mock((_sort: unknown) => ({ toArray: mockFindToArray }));
+const mockFind = mock((_filter: unknown) => ({ sort: mockFindSort }));
 const mockCreateIndex = mock(async () => "ok");
 
 class MockMongoServerError extends Error {
@@ -23,6 +27,8 @@ mock.module("mongodb", () => ({
           insertOne: mockInsertOne,
           findOne: mockFindOne,
           updateOne: mockUpdateOne,
+          findOneAndUpdate: mockFindOneAndUpdate,
+          find: mockFind,
           createIndex: mockCreateIndex,
         }),
       };
@@ -38,6 +44,10 @@ describe("MongoUserRepository", () => {
     mockInsertOne.mockReset();
     mockFindOne.mockReset();
     mockUpdateOne.mockReset();
+    mockFindOneAndUpdate.mockReset();
+    mockFindToArray.mockReset();
+    mockFind.mockClear();
+    mockFindSort.mockClear();
     mockCreateIndex.mockClear();
   });
 
@@ -54,8 +64,8 @@ describe("MongoUserRepository", () => {
     expect(doc.createdAt).toBeInstanceOf(Date);
 
     await repo.createUser({ username: "Bob", passwordHash: "h" });
-    // usernameLower の unique index + identities の index、それぞれ 1 回
-    expect(mockCreateIndex).toHaveBeenCalledTimes(2);
+    // usernameLower の unique index + identities の index + 管理者の index、それぞれ 1 回
+    expect(mockCreateIndex).toHaveBeenCalledTimes(3);
     const firstIndex: unknown[] = mockCreateIndex.mock.calls[0]!;
     expect(firstIndex).toEqual([{ usernameLower: 1 }, { unique: true }]);
   });
@@ -114,5 +124,36 @@ describe("MongoUserRepository", () => {
     ]);
     mockUpdateOne.mockResolvedValue({ matchedCount: 0 });
     expect(await repo.linkIdentity("nope", identity)).toBe(false);
+  });
+
+  test("setAdmin は admin を $set / $unset し、listAdmins は任命された人を古い順に引く", async () => {
+    const repo = new MongoUserRepository("mongodb://mock");
+    const grantedAt = "2026-02-03T04:05:06.000Z";
+    const doc = {
+      _id: "id-1",
+      username: "Alice",
+      usernameLower: "alice",
+      passwordHash: "h",
+      identities: [],
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      admin: { grantedBy: "root", grantedAt: new Date(grantedAt) },
+    };
+    mockFindOneAndUpdate.mockResolvedValue(doc);
+    const user = await repo.setAdmin("ALICE", { grantedBy: "root", grantedAt });
+    expect(user?.admin).toEqual({ grantedBy: "root", grantedAt });
+    expect(mockFindOneAndUpdate.mock.calls[0]!.slice(0, 2)).toEqual([
+      { usernameLower: "alice" },
+      { $set: { admin: { grantedBy: "root", grantedAt: new Date(grantedAt) } } },
+    ]);
+
+    mockFindOneAndUpdate.mockResolvedValue(null);
+    expect(await repo.setAdmin("nobody", null)).toBeNull();
+    expect(mockFindOneAndUpdate.mock.calls[1]![1]).toEqual({ $unset: { admin: "" } });
+
+    mockFindToArray.mockResolvedValue([doc]);
+    const admins = await repo.listAdmins();
+    expect(admins.map((u) => u.username)).toEqual(["Alice"]);
+    expect(mockFind.mock.calls[0]).toEqual([{ admin: { $exists: true } }]);
+    expect(mockFindSort.mock.calls[0]).toEqual([{ "admin.grantedAt": 1 }]);
   });
 });

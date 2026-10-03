@@ -2,6 +2,7 @@
 import { MongoClient, MongoServerError, type Db } from "mongodb";
 import { randomUUID } from "crypto";
 import type {
+  AdminGrant,
   AuthProvider,
   IUserRepository,
   LeaderboardEntry,
@@ -27,6 +28,7 @@ type UserDocument = {
   identities: UserIdentity[];
   createdAt: Date;
   ratings?: Record<string, UserGameRating>;
+  admin?: { grantedBy: string; grantedAt: Date };
 };
 
 const toRecord = (doc: UserDocument): UserRecord => ({
@@ -37,6 +39,9 @@ const toRecord = (doc: UserDocument): UserRecord => ({
   identities: doc.identities ?? [],
   createdAt: doc.createdAt.toISOString(),
   ratings: doc.ratings ? structuredClone(doc.ratings) : undefined,
+  ...(doc.admin
+    ? { admin: { grantedBy: doc.admin.grantedBy, grantedAt: doc.admin.grantedAt.toISOString() } }
+    : {}),
 });
 
 /**
@@ -66,6 +71,7 @@ export class MongoUserRepository implements IUserRepository {
           { "identities.provider": 1, "identities.subject": 1 },
           { sparse: true },
         );
+        await this.collection.createIndex({ "admin.grantedAt": 1 }, { sparse: true });
       })().catch((err) => {
         this.indexesReady = null;
         throw err;
@@ -191,5 +197,30 @@ export class MongoUserRepository implements IUserRepository {
         ratingDeviation: r.ratingDeviation,
       };
     });
+  }
+
+  async setAdmin(username: string, grant: AdminGrant | null): Promise<UserRecord | null> {
+    await this.ensureIndexes();
+    const doc = await this.collection.findOneAndUpdate(
+      { usernameLower: username.toLowerCase() },
+      grant
+        ? {
+            $set: {
+              admin: { grantedBy: grant.grantedBy, grantedAt: new Date(grant.grantedAt) },
+            },
+          }
+        : { $unset: { admin: "" } },
+      { returnDocument: "after" },
+    );
+    return doc ? toRecord(doc) : null;
+  }
+
+  async listAdmins(): Promise<UserRecord[]> {
+    await this.ensureIndexes();
+    const docs = await this.collection
+      .find({ admin: { $exists: true } })
+      .sort({ "admin.grantedAt": 1 })
+      .toArray();
+    return docs.map(toRecord);
   }
 }

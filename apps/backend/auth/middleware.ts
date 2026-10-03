@@ -2,7 +2,8 @@
 import type { RequestHandler, Response } from "express";
 import { extractBearerToken, verifyUserTokenClaims } from "@engine/backend/auth/token";
 import { isGuestUserId } from "@engine/backend/auth/guest";
-import { adminUsers, isRlMode } from "@engine/backend/config";
+import { isRlMode } from "@engine/backend/config";
+import { isAdmin } from "@engine/backend/auth/admin";
 
 const authenticate =
   (allowAnonymousInRlMode: boolean): RequestHandler =>
@@ -66,12 +67,9 @@ export const requireRegistered: RequestHandler = (_req, res, next) => {
   next();
 };
 
-/** 管理者か（ADMIN_USERS に名前がある。ユーザー名は大文字小文字を区別しない） */
-export const isAdmin = (userId: string): boolean => adminUsers().has(userId.toLowerCase());
-
-/** requireAuth の後に付ける: 管理者でなければ 403 */
-export const requireAdmin: RequestHandler = (_req, res, next) => {
-  if (!isAdmin(authedUserId(res))) {
+/** requireAuth の後に付ける: 管理者（auth/admin.ts の isAdmin）でなければ 403 */
+export const requireAdmin: RequestHandler = async (_req, res, next) => {
+  if (!(await isAdmin(authedUserId(res)))) {
     res.status(403).json({ error: "Administrator only", code: "FORBIDDEN" });
     return;
   }

@@ -6,6 +6,7 @@ import GameView from "@/views/GameView.vue";
 import ReplayView from "@/views/ReplayView.vue";
 import BotsView from "@/views/BotsView.vue";
 import AdminExtensionsView from "@/views/AdminExtensionsView.vue";
+import AdminUsersView from "@/views/AdminUsersView.vue";
 import { gameRegistry } from "@engine/extension-host";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 
@@ -45,6 +46,11 @@ const routes = [
     component: AdminExtensionsView,
   },
   {
+    path: "/admin/users",
+    name: "AdminUsers",
+    component: AdminUsersView,
+  },
+  {
     path: "/replay/:gameType/:recordId?",
     name: "ReplayPage",
     component: ReplayView,
@@ -64,7 +70,10 @@ router.beforeEach((to, _from, next) => {
     next({ name: "Login" });
   } else if (to.name === "Login" && isAuthenticated) {
     next({ name: "Selection" });
-  } else if ((to.name === "Bots" || to.name === "AdminExtensions") && isGuest) {
+  } else if (
+    (to.name === "Bots" || to.name === "AdminExtensions" || to.name === "AdminUsers") &&
+    isGuest
+  ) {
     next({ name: "Selection" });
   } else {
     next();

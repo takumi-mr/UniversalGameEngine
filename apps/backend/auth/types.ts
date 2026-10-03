@@ -36,6 +36,18 @@ export interface UserRecord {
   createdAt: string;
   /** ゲーム種別ごとのレーティング情報（キーは正規化された gameType） */
   ratings?: Record<string, UserGameRating>;
+  /**
+   * 管理画面で任命された管理者なら、その記録。環境変数 ADMIN_USERS の管理者はここに載らない
+   * （判定は auth/admin.ts の isAdmin が両方を見る）
+   */
+  admin?: AdminGrant;
+}
+
+/** 管理者の任命の記録 */
+export interface AdminGrant {
+  /** 任命した管理者のユーザー名 */
+  grantedBy: string;
+  grantedAt: string;
 }
 
 /** ゲーム毎のユーザーレーティング */
@@ -91,4 +103,8 @@ export interface IUserRepository {
   ): Promise<UserGameRating | null>;
   /** ゲームごとのレーティングランキングを取得 */
   getLeaderboard(gameType: string, limit?: number): Promise<LeaderboardEntry[]>;
+  /** 管理者に任命する（grant）・解除する（null）。ユーザーがいなければ null、いれば更新後のレコード */
+  setAdmin(username: string, grant: AdminGrant | null): Promise<UserRecord | null>;
+  /** 管理画面で任命された管理者の一覧（任命の古い順） */
+  listAdmins(): Promise<UserRecord[]>;
 }

@@ -1,6 +1,7 @@
 // apps/backend/auth/InMemoryUserRepository.ts
 import { randomUUID } from "crypto";
 import type {
+  AdminGrant,
   AuthProvider,
   IUserRepository,
   LeaderboardEntry,
@@ -124,6 +125,21 @@ export class InMemoryUserRepository implements IUserRepository {
     }
     entries.sort((a, b) => b.rating - a.rating);
     return entries.slice(0, limit);
+  }
+
+  async setAdmin(username: string, grant: AdminGrant | null): Promise<UserRecord | null> {
+    const record = this.byUsername.get(username.toLowerCase());
+    if (!record) return null;
+    if (grant) record.admin = { ...grant };
+    else delete record.admin;
+    return structuredClone(record);
+  }
+
+  async listAdmins(): Promise<UserRecord[]> {
+    return [...this.byUsername.values()]
+      .filter((record) => record.admin)
+      .sort((a, b) => a.admin!.grantedAt.localeCompare(b.admin!.grantedAt))
+      .map((record) => structuredClone(record));
   }
 
   /** テスト用: 全ユーザーを消す */

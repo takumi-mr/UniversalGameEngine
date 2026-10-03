@@ -68,6 +68,18 @@
           >
             {{ $t("extensionsAdmin.nav") }}
           </v-btn>
+          <v-btn
+            v-if="authStore.isAdmin"
+            block
+            color="secondary"
+            variant="tonal"
+            prepend-icon="mdi-shield-account"
+            class="mb-2"
+            data-testid="admin-users"
+            @click="router.push('/admin/users')"
+          >
+            {{ $t("adminUsers.nav") }}
+          </v-btn>
           <v-btn block color="error" variant="tonal" prepend-icon="mdi-logout" @click="logout">
             {{ $t("common.logout") }}
           </v-btn>

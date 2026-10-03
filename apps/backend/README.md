@@ -58,6 +58,21 @@ bun test                # bun:test（ルートからは `bun run test`）
 - **レート制限**: `/auth/login` と `/auth/register` は接続元 IP ごとに `AUTH_RATE_LIMIT`（既定 10 回/分、インスタンスローカル）。超えると 429 `RATE_LIMITED`。ロードバランサの後ろでは `TRUST_PROXY` を設定しないと接続元 IP が全員同じになる。
 - **OAuth を足すとき**: ユーザーには `identities: [{ provider, subject }]` があり、リポジトリに `findByIdentity` / `linkIdentity` がある。プロバイダの検証後に `findByIdentity` → なければ `createUser({ passwordHash: null, identities })`（ユーザー名はそのとき決めさせる）→ `issueSession(user)` で同じトークンを返す関数を `auth/service.ts` に足し、`AuthProvider` に provider 名を追加する。パスワードを持たないユーザーは `/auth/login` では弾かれる。
 
+## 🛡️ 管理者（`auth/admin.ts`）
+
+管理者は拡張機能の管理（`/extensions/admin`）と、他のユーザーの管理者への任命・解除ができる。管理者は 2 種類:
+
+- **初期の管理者**: 環境変数 `ADMIN_USERS`（カンマ区切りのユーザー名、大文字小文字を区別しない）。常に管理者で、画面からは外せない（未登録の名前を書いてもよく、その名前で登録すると管理者になる）。
+- **任命された管理者**: 管理者が画面（`/admin/users`）から任命した登録済みユーザー。ユーザーのレコードに `admin: { grantedBy, grantedAt }` を記録する。ゲストは任命できない。
+
+| エンドポイント（管理者のみ） | 内容                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admins`                | `{ admins: [{ username, source: "env" \| "granted", grantedBy, grantedAt, registered }] }`                                       |
+| `POST /admins { username }`  | 任命する（201。すでに管理者なら記録はそのまま）。未登録は 404 `USER_NOT_FOUND`、ゲストは 400 `GUEST_NOT_ALLOWED`                 |
+| `DELETE /admins/:username`   | 解除する（204）。`ADMIN_USERS` の管理者は 409 `ENV_ADMIN`、自分自身は 409 `CANNOT_REVOKE_SELF`、管理者でなければ 404 `NOT_ADMIN` |
+
+- 管理者かどうかは JWT に載せず、`requireAdmin`・`GET /auth/me` の `isAdmin` のたびに `isAdmin(userId)` がストアを引く。解除はトークンの期限を待たずにすぐ効く。
+
 ## 🤖 登録済みボット（`bots/`）
 
 外部プロセスのボットを「ユーザーが所有する登録済みエンティティ」として扱う仕組み。従来の **gRPC External 席**（`playersConfig` の `"grpc_bot"`。認証済みなら誰でも `WaitForTurn` / `SubmitTurn` で操作できる）はそのまま残し、登録済みボットは別枠。
@@ -84,7 +99,7 @@ bun test                # bun:test（ルートからは `bun run test`）
 
 ビルド済みの拡張機能（`bun run ext:build` の出力。形式は `@engine/sdk/extension/bundle`）を 2 通りで受け付ける。どちらも読み込むのは Node 向けのビルド（`server/index.js`）。
 
-- **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS`、カンマ区切りのユーザー名）が `.ugex`（`bun run ext:build <dir> --pack`）をアップロードする。
+- **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS` と、管理画面で任命したユーザー。「管理者」の節）が `.ugex`（`bun run ext:build <dir> --pack`）をアップロードする。
   1. `archive.ts` が展開して検査する（manifest の形式・ファイルの一覧と SHA-256 の一致・パス・大きさ `EXTENSION_MAX_BYTES`）。
   2. ストアとの重複・登録済みの `type`・SDK の互換を確かめる。
   3. `EXTENSIONS_CACHE_DIR` に展開し、**適合性テスト**（`@engine/shared/conformance`: 例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる。`reduce` に渡す状態は凍結する）を **Bun の Web Worker で制限時間つき**（`EXTENSION_CONFORMANCE_TIMEOUT_MS`）で走らせる。
