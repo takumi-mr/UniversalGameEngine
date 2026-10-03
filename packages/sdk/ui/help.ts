@@ -10,7 +10,7 @@
 // - tutorials.<id>.{title,intro?,done?,steps.<stepId>}: チュートリアル（局面と手は ui.help.tutorials）
 // - roomRules.<key>: 部屋の設定で変わるルール（どれを出すかは ui.help.roomRules）
 // - rejections.<code>: 手を拒否した理由（ルールセットの explainInvalidAction）
-import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
+import type { BaseGameAction, BaseGameState, MessageParams } from "@engine/sdk/GameRules";
 
 /** ヘルプの局面で閲覧者（あなた）が座る席の ID。最初の席に座る */
 export const HELP_VIEWER_ID = "you";
@@ -70,7 +70,7 @@ export interface HelpTutorial<S extends BaseGameState, A extends BaseGameAction>
 /** 部屋の設定で変わるルールの 1 項目。文言は `roomRules.<key>`（params を埋め込む） */
 export interface HelpRoomRule {
   key: string;
-  params?: Record<string, string | number>;
+  params?: MessageParams;
 }
 
 /** ui.help: ヘルプのうち、コードで書くもの */

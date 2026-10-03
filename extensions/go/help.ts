@@ -2,12 +2,7 @@
 //
 // ヘルプの図解とチュートリアル（ui.help）。文言は locales/*.json の tabs / glossary / tutorials / roomRules。
 // あなた（HELP_VIEWER_ID）は黒（席 "1"、先手）。盤は 9 路、index = y * 9 + x。
-import {
-  HELP_VIEWER_ID,
-  type GameHelp,
-  type HelpRoomRule,
-  type HelpSceneContext,
-} from "@engine/sdk/ui/GameUI";
+import { HELP_VIEWER_ID, type GameHelp, type HelpSceneContext } from "@engine/sdk/ui/GameUI";
 import type { GoAction, GoState } from "@engine/ext-go/rules/GoRuleset";
 
 const SIZE = 9;
@@ -59,7 +54,7 @@ const edge = (ctx: HelpSceneContext<GoState>) =>
 
 export const goHelp: GameHelp<GoState, GoAction> = {
   icons: { tips: "mdi-lightbulb-on-outline" },
-  roomRules: (state): HelpRoomRule[] => [
+  roomRules: (state) => [
     { key: "board", params: { size: state.size } },
     { key: "komi", params: { komi: state.komi } },
   ],

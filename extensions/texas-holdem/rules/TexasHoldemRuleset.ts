@@ -14,7 +14,6 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
-  type ActionRejection,
 } from "@engine/sdk";
 import {
   compareHandRanks,
@@ -529,7 +528,7 @@ export const TexasHoldemRuleset: GameRuleset<TexasHoldemState, TexasHoldemAction
     callAmountOf(state, playerId) === 0 ? { type: "CHECK", playerId } : { type: "FOLD", playerId },
 
   // 拒否の理由: チェック・レイズの条件（手番・着席はホストの共通の理由）
-  explainInvalidAction: (state, action): ActionRejection | undefined => {
+  explainInvalidAction: (state, action) => {
     if (state.status !== "PLAYING" || state.result) return undefined;
     const pId = action.playerId;
     if (!pId || !state.activePlayers?.includes(pId) || !actors(state).includes(pId)) {

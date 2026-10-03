@@ -197,12 +197,19 @@ export interface GameRuleset<
 }
 
 /**
+ * 文言に埋め込む値（`{count}` など）。undefined の項目は埋め込まない（`{name}` のまま残る）。
+ * undefined を許すのは、分岐ごとに項目の違う値を返す関数（`cond ? { params: { a } } : { params: { b } }`）を
+ * 戻り値の型を書かずに書けるようにするため（TypeScript は欠けた項目を `?: undefined` として推論する）
+ */
+export type MessageParams = Record<string, string | number | undefined>;
+
+/**
  * 手を拒否した理由。code は文言のキー（`games.<type>.rejections.<code>`）、
  * params は文言に埋め込む値（`{count}` など）
  */
 export interface ActionRejection {
   code: string;
-  params?: Record<string, string | number>;
+  params?: MessageParams;
 }
 
 /**
