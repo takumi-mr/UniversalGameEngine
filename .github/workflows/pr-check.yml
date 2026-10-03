@@ -102,3 +102,51 @@ jobs:
           push: false
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,scope=${{ matrix.app }},mode=max
+
+  # Electron のパッケージ版のスモークテスト。ビルドは通るのに、できたアプリが画面を出せない・起動時に落ちる・
+  # 拡張機能を読み込めない、を検知する（apps/frontend/e2e/electronSmoke.ts）
+  electron-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      # スモークテストは Node で .ts を直接実行する（Bun だと playwright の CDP 接続が繋がらない）
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # --ignore-scripts で electron の postinstall（本体のダウンロード）が飛ぶので、ここで入れる
+      - name: Install Electron binary
+        run: node node_modules/electron/install.js
+
+      # インストーラは作らず release/linux-unpacked だけ。接続先はスモークテストのバックエンド
+      - name: Build Electron app
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:3123
+        run: bun run build:electron --dir --publish never
+
+      - name: Run smoke test
+        run: xvfb-run --auto-servernum bun run test:electron
+
+      - name: Upload screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: electron-e2e-results
+          path: apps/frontend/e2e-results
+          if-no-files-found: ignore

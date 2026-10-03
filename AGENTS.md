@@ -41,6 +41,7 @@ bun run sdk:build                   # SDK を公開用のパッケージ @takumi
 bun run builder:build               # ビルダーを公開用のパッケージ @takumi-mr/uge-extension-builder にする → packages/extension-builder/dist/
 bun run test                        # bun:test（packages/・apps/backend・extensions/）。パッケージ内で `bun test <pattern>` も可
 bun run test:frontend               # vitest（apps/frontend: jsdom + @vue/test-utils）。`cd apps/frontend && bun run test:watch` で watch
+cd apps/frontend && VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir && bun run test:electron   # Electron のパッケージ版のスモークテスト（Node 22.18+）
 bun run lint                        # eslint（error 0・warning 0 が基準。`any` は使わず、型を消す境界では `as unknown as X` と理由コメント）
 bun run type-check                  # vue-tsc --noEmit（ルート tsconfig で apps/** と packages/** を tsconfig.base.json の厳しさで検査）
 bun x prettier --check .            # フォーマット
@@ -149,7 +150,7 @@ SDK はリポジトリの外の作者には **`@takumi-mr/uge-sdk`**（GitHub Pa
 ## 5. 規約と CI
 
 - **コミット前フック**: `simple-git-hooks` + `lint-staged` が `prettier --write` と `eslint --fix` を staged ファイルに実行する。
-- **CI（`.github/workflows/pr-check.yml`）**: PR で 2 ジョブ。`test-and-lint` は `bun install --frozen-lockfile --ignore-scripts` → `prettier --check .` → `bun run lint` → `bun run type-check` → `bun run test`（bun:test） → `bun run test:frontend`（vitest）。`ml-test` は Python 3.12 + CPU 版 torch で `apps/ml` の `pytest tests`。`bun install` を prettier より先に走らせるのは、**package.json で固定した prettier（3.8.x）を使うため**。順序を変えると最新 prettier のルール差で既存ファイルが落ちる。
+- **CI（`.github/workflows/pr-check.yml`）**: PR で次のジョブを走らせる。`test-and-lint` は `bun install --frozen-lockfile --ignore-scripts` → `prettier --check .` → `bun run lint` → `bun run type-check` → `bun run test`（bun:test） → `bun run test:frontend`（vitest）。`ml-test` は Python 3.12 + CPU 版 torch で `apps/ml` の `pytest tests`。`electron-e2e` は Electron のパッケージ版をビルドし、xvfb の下で起動してスモークテスト（`apps/frontend/e2e/electronSmoke.ts`: 画面の表示・管理画面からの拡張機能のインストール・対局）を行う。`bun install` を prettier より先に走らせるのは、**package.json で固定した prettier（3.8.x）を使うため**。順序を変えると最新 prettier のルール差で既存ファイルが落ちる。
 - **パッケージの公開（`.github/workflows/publish-packages.yml`）**: タグ `sdk-v<version>` / `builder-v<version>` の push で SDK / ビルダーを GitHub Packages に公開する（そのパッケージのテスト → ビルド → タグと版の一致・同じ版が未公開かの確認 → `npm publish`。認証は `GITHUB_TOKEN`）。手動実行（dry-run 可）もでき、`packages/sdk` / `packages/extension-builder` を変える PR では両方の dry-run が走る。版は `package.json` の `version` と `SDK_VERSION` / `BUILDER_VERSION` を一緒に上げる。
 - コミットメッセージは `feat:` / `fix:` / `refactor:` / `ci:` + 日本語の要約（既存ログに倣う）。マージは squash。
 - コードコメントは日本語、識別子は英語。
