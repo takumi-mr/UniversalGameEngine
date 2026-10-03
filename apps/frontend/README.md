@@ -38,13 +38,24 @@ bun run test          # 一回実行（CI と同じ）
 bun run test:watch    # watch モード
 ```
 
-`src/**/*.test.ts` が対象（設定は `vitest.config.ts`。jsdom 環境、Vuetify はインライン化済み）。コンポーネントは `@vue/test-utils` の `mount` に Vuetify を plugin として渡す（例: `src/components/__tests__/ThemeSwitcher.test.ts`）。
+`src/**/*.test.ts` と `electron/**/*.test.ts` が対象（設定は `vitest.config.ts`。jsdom 環境、Vuetify はインライン化済み）。コンポーネントは `@vue/test-utils` の `mount` に Vuetify を plugin として渡す（例: `src/components/__tests__/ThemeSwitcher.test.ts`）。
 
 ### ビルドとパッケージング
 
 ```bash
 bun run build          # ブラウザ版のビルド
-bun run build:electron # Electron デスクトップアプリのパッケージング
+bun run build:electron # Electron デスクトップアプリのパッケージング（出力は release/）
+```
+
+パッケージ版の画面は `file://` ではなく `app://bundle/` で配る（`electron/appProtocol.ts`。history モードのルーターと `/sounds/...` などのルート絶対パスをそのまま使うため）。接続先のサーバーはビルド時の `VITE_API_BASE_URL` で決まる。
+
+### Electron のスモークテスト
+
+パッケージ版を起動し、ログイン画面 → 管理画面から拡張機能（SDK の雛形）をインストール → AI 対戦で 1 手指す → 深いルートの再読み込み、まで確かめる（`e2e/electronSmoke.ts`。バックエンドと .ugex はスクリプトが用意する）。Node 22.18+ が要る。CI では `pr-check.yml` の `electron-e2e` ジョブ（Linux、xvfb）が走る。
+
+```bash
+VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir   # インストーラを作らず release/<platform>-unpacked だけ
+bun run test:electron   # VS Code のターミナルでは ELECTRON_RUN_AS_NODE を外す（スクリプトが外して起動する）
 ```
 
 ## 🚀 技術ハイライト

@@ -13,6 +13,8 @@ dist-ssr
 dist-electron
 # electron-builder の出力
 release
+# e2e/electronSmoke.ts の失敗時のスクリーンショット
+e2e-results
 *.local
 
 # Editor directories and files
