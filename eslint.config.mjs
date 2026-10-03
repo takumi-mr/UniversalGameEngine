@@ -9,6 +9,7 @@ export default [
     ignores: [
       "**/dist/**",
       "**/dist-electron/**",
+      "apps/frontend/release/**",
       "**/node_modules/**",
       "**/generated/**",
       ".bun/**",

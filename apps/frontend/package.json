@@ -13,6 +13,15 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
+  "build": {
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ]
+  },
   "dependencies": {
     "@engine/shared": "workspace:*",
     "@grpc/grpc-js": "^1.14.3",

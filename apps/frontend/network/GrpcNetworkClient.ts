@@ -21,8 +21,9 @@ import { dirname } from "node:path";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// ※ Electron実行時のパス解決に注意してください（__dirnameの扱いやasar化の影響など）
-const PROTO_PATH = path.resolve(__dirname, "../../../packages/shared/network/game.proto");
+// Electron の main プロセスのバンドル（dist-electron/main.js）の隣に vite.config.ts が game.proto をコピーする。
+// パッケージ版では app.asar の中にあり、リポジトリの packages/ は無いので、バンドルからの相対で外を指さない
+const PROTO_PATH = path.join(__dirname, "game.proto");
 
 const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
   keepCase: true,

@@ -1,6 +1,8 @@
 // electron/main.ts
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol } from "electron";
+import { statSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { GrpcNetworkClient } from "../network/GrpcNetworkClient";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 
@@ -9,6 +11,39 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// 本番ビルドの画面（dist/）は file:// ではなく app://bundle/ で配る。file:// だとパスが index.html のファイルパスになり
+// ルーター（history モード）がどのルートにも当たらず、`/sounds/...` `/assets/...` のようなルート絶対パスの
+// 静的ファイル（SDK の契約）も file:///C:/sounds/... を指してしまう
+const APP_SCHEME = "app";
+const APP_URL = `${APP_SCHEME}://bundle/`;
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
+]);
+
+const isFile = (file: string) => {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/** app://bundle/<path> → dist/<path>。無いパスは、拡張子があれば 404、無ければ SPA のルートとして index.html */
+function serveDist(distDir: string) {
+  protocol.handle(APP_SCHEME, (request) => {
+    const { pathname } = new URL(request.url);
+    const file = path.join(distDir, decodeURIComponent(pathname));
+    if (file.startsWith(distDir + path.sep) && isFile(file)) {
+      return net.fetch(pathToFileURL(file).toString());
+    }
+    if (path.extname(pathname)) return new Response("Not Found", { status: 404 });
+    return net.fetch(pathToFileURL(path.join(distDir, "index.html")).toString());
+  });
+}
 
 let mainWindow: BrowserWindow | null = null;
 // Renderer 側でゲームごとの型に解釈するので、ここでは共通の基底型で扱う
@@ -31,13 +66,14 @@ function createWindow() {
     mainWindow.webContents.openDevTools();
   } else {
     // 本番ビルドモード
-    mainWindow.loadFile(
-      path.join(process.env.DIST || path.join(__dirname, "../dist"), "index.html"),
-    );
+    mainWindow.loadURL(APP_URL);
   }
 }
 
 app.whenReady().then(() => {
+  if (!process.env.VITE_DEV_SERVER_URL) {
+    serveDist(path.resolve(process.env.DIST || path.join(__dirname, "../dist")));
+  }
   createWindow();
 
   // gRPCクライアントの初期化 (URLやトークンはログイン機能実装後に動的に渡すことも可能です)
