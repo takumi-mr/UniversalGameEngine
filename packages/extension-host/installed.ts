@@ -4,6 +4,7 @@
 // 今は静的な一覧で、ここに足したパッケージだけが登録される。将来はバックエンドが管理する一覧に置き換える。
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
 import game2048 from "@engine/ext-2048";
+import backgammon from "@engine/ext-backgammon";
 import caveDive from "@engine/ext-cave-dive";
 import chess from "@engine/ext-chess";
 import cyberStrike from "@engine/ext-cyber-strike";
@@ -31,6 +32,7 @@ import werewolf from "@engine/ext-werewolf";
 
 export const installedExtensions: readonly AnyGameExtension[] = [
   ...game2048,
+  ...backgammon,
   ...caveDive,
   ...chess,
   ...cyberStrike,

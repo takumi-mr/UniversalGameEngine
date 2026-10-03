@@ -1,0 +1,158 @@
+{
+  "backgammon": {
+    "name": "Backgammon",
+    "description": "A 5,000-year-old race of dice and strategy. Be the first to bring all 15 checkers home and off the board.",
+    "rules": "Roll two dice and move your checkers by the numbers rolled. Gather all your checkers in your home board, then bear them off. The first to bear off all 15 wins.",
+    "ui": {
+      "pip": "Pips {n}",
+      "off": "Off",
+      "roll": "Roll dice",
+      "white": "White",
+      "black": "Black",
+      "you": "{color} (you)",
+      "waiting": "Waiting for an opponent",
+      "draw": "Draw (neither side can move)",
+      "winResign": "{who} wins by resignation ({score} pt)",
+      "win_single": "{who} wins! ({score} pt)",
+      "win_gammon": "{who} wins a gammon! ({score} pt)",
+      "win_backgammon": "{who} wins a backgammon! ({score} pt)",
+      "blocked": "{who} had no legal move.",
+      "yourRoll": "Your turn. Roll the dice",
+      "theirRoll": "{who} to roll",
+      "opening": "Opening roll: White {white} / Black {black}. {who} goes first",
+      "yourMove": "Pick a checker, then click a highlighted destination",
+      "theirMove": "{who} is moving",
+      "winDrop": "{who} wins — double dropped ({score} pt)",
+      "double": "Double (to {value})",
+      "take": "Take",
+      "drop": "Drop",
+      "doubleOffered": "{who} doubles to {value}. Take or drop?",
+      "doubleOfferedSpectator": "{who} doubles to {value}",
+      "waitingResponse": "Waiting for {who} to take or drop ({value})"
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "A race decided by dice",
+        "content": "Backgammon is one of the oldest two-player games in the world. Each side has 15 checkers and moves them by the roll of the dice.\n\n- Your goal is your [[home]]: the **bottom-right** quarter (points 1–6).\n- Your opponent moves in the **opposite direction**, so your checkers cross paths many times.\n- Once all your checkers are home, you take them off the board ([[bear_off]]). First to bear off all 15 wins!"
+      },
+      "flow": {
+        "label": "Gameplay",
+        "title": "Roll, then move",
+        "content": "1. On your turn, press \"Roll dice\".\n2. Use the two numbers **one at a time**. You can move one checker twice or two different checkers.\n3. With [[doubles]] you play the number **four times**!\n4. When the dice are used up, it's your opponent's turn.\n\nFor the very first turn, each side rolls one die. **The higher die goes first** and plays both numbers.\n\n> The numbers on the board are point numbers from your side — how far that point is from bearing off."
+      },
+      "moving": {
+        "label": "Moving",
+        "title": "Landing, hitting and the bar",
+        "content": "### Where you may land\nAn empty point, a point with your own checkers, or a point with **only one** opposing checker. You can't land on a point with **two or more** opposing checkers (a [[point]]).\n\n### Hitting\nLanding on a lone opposing checker (a [[blot]]) is a [[hit]]: that checker goes to the [[bar]] in the middle. Below, a 3 hits the black checker on your 10 point.\n\n::board hit\n\n### Entering from the bar\nIf you have a checker on the bar, you must bring it back in through your opponent's home **before moving anything else**. A 1 enters on your 24 point, a 6 on your 19 point. Below, the 5 (point 20) is blocked, so enter with the 2.\n\n::board bar"
+      },
+      "bearoff": {
+        "label": "Bearing Off",
+        "title": "All home? Take them off!",
+        "content": "Once all 15 checkers are in your home (points 1–6), you can [[bear_off]].\n\n- A die that **matches** a point number takes a checker off from that point.\n- If no checker sits on a higher point, a **larger** number can take off your highest checker.\n- If a checker gets hit and sent to the bar, you must bring it home before bearing off again.\n\n::board bearoff\n\nThe first to bear off all 15 wins. If the loser hasn't borne off any, it's a [[gammon]]; if the loser still has a checker on the bar or in the winner's home, it's a [[backgammon]]!"
+      },
+      "rules": {
+        "label": "Key Rules",
+        "title": "Use as much of the roll as you can",
+        "content": "- You **must use as many dice as possible**. If some way of moving uses both numbers, you can't pick a move that leaves one unusable.\n- If only one number can be used, you must use the **larger** one.\n- Numbers that can't be used at all are forfeited, and the turn passes.\n\nCheckers that don't light up can't move with this roll (or the rules don't allow it)."
+      },
+      "cube": {
+        "label": "Doubling Cube",
+        "title": "Raise the stakes with the cube",
+        "content": "The die marked **2, 4, 8 … 64** on the right of the board is the [[cube]]. A win is worth **the cube value × the kind of win** (single 1, [[gammon]] 2, [[backgammon]] 3).\n\n### Offering a double\nOn your turn, **before rolling**, press \"Double\" to offer to double the stakes. At the start the cube sits in the middle and either side may double.\n\n::board cube\n\n### Take or drop\nThe other side must choose:\n\n- [[take]]: the stakes double and play goes on. The cube moves to the taker, and **only the taker may double next**.\n- [[drop]]: concede right away, losing the value **before** doubling.\n\n> Double when you're ahead, forcing your opponent to choose between risking a bigger loss or losing small now. Even when behind, a take is worth it if you still have real chances."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Build walls, avoid blots",
+        "content": "- A lone checker is easy to hit. Try to move in pairs.\n- Making many [[point|points]] in your home makes it hard for hit checkers to come back in. Six in a row is a [[prime]] that can't be passed!\n- \"Pips\" is the total distance to bear off ([[pip_count]]). Lower is better in a race."
+      }
+    },
+    "glossary": {
+      "home": {
+        "term": "Home board",
+        "body": "The last six points before bearing off. Yours is the bottom-right quarter (points 1–6). Once every checker is here, you may [[bear_off]]."
+      },
+      "point": {
+        "term": "Point",
+        "body": "A triangle on the board. Two or more of your checkers on a point \"make\" it: your opponent can't land there."
+      },
+      "blot": {
+        "term": "Blot",
+        "body": "A single checker alone on a point. It can be [[hit]]."
+      },
+      "hit": {
+        "term": "Hit",
+        "body": "Landing on an opposing [[blot]], sending that checker to the [[bar]]."
+      },
+      "bar": {
+        "term": "Bar",
+        "body": "The divider in the middle of the board. Hit checkers wait here and must re-enter through the opponent's home before anything else moves."
+      },
+      "doubles": {
+        "term": "Doubles",
+        "body": "Both dice show the same number. You play that number four times."
+      },
+      "bear_off": {
+        "term": "Bearing off",
+        "body": "Removing checkers from the board. Allowed only when all your checkers are in your [[home]]."
+      },
+      "gammon": {
+        "term": "Gammon",
+        "body": "Winning before the opponent has borne off any checker. Worth 2 points."
+      },
+      "backgammon": {
+        "term": "Backgammon (win)",
+        "body": "A [[gammon]] where the loser still has a checker on the bar or in the winner's home. Worth 3 points."
+      },
+      "prime": {
+        "term": "Prime",
+        "body": "Six [[point|points]] in a row — a wall opposing checkers can't jump over."
+      },
+      "pip_count": {
+        "term": "Pip count",
+        "body": "The total of all the numbers you need to bear off every checker. It starts at 167."
+      },
+      "cube": {
+        "term": "Doubling cube",
+        "body": "A die with faces 2, 4, 8, 16, 32 and 64 that tracks the stakes. In the middle it's worth 1; each accepted double doubles it."
+      },
+      "take": {
+        "term": "Take",
+        "body": "Accepting a double. The stakes double and you now own the [[cube]]."
+      },
+      "drop": {
+        "term": "Drop (pass)",
+        "body": "Refusing a double. You lose immediately at the stakes before the double."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "The opening 3-1",
+        "steps": {
+          "intro": "You are **White**. Your [[home]] is the bottom-right quarter (points 1–6), and your checkers travel **counter-clockwise** (24 → 1). You rolled **3** and **1**.",
+          "first": "Select a checker on your **8 point** and move it to your **5 point** with the 3.",
+          "second": "Now move a checker from your **6 point** to the 5 point with the 1. Two checkers make a [[point]]!"
+        },
+        "done": "You made your 5 point — the best-known play for an opening 3-1. Keep building walls in your home board."
+      }
+    },
+    "roomRules": {
+      "cube_on": "This room uses the [[cube]] (you may offer a double before rolling).",
+      "cube_off": "This room plays without the [[cube]] (1 point per game; gammon 2, backgammon 3)."
+    },
+    "rejections": {
+      "ROLL_FIRST": "Roll the dice first.",
+      "ALREADY_ROLLED": "You already rolled. Move a checker.",
+      "NO_SUCH_DIE": "That number isn't left on your dice.",
+      "BAR_FIRST": "You must enter your checker from the bar first.",
+      "NOT_YOUR_CHECKER": "You don't have a checker there.",
+      "BLOCKED": "You can't land on a point held by two or more opposing checkers.",
+      "CANNOT_BEAR_OFF": "You can't bear off with that number yet (not all checkers are home, or a higher checker remains).",
+      "MUST_USE_DICE": "That move would leave a die unusable. Use as many dice as possible (the larger one if only one can be used).",
+      "CUBE_DISABLED": "This room doesn't use the doubling cube.",
+      "DOUBLE_BEFORE_ROLL": "You can only double before rolling.",
+      "CUBE_NOT_YOURS": "Your opponent owns the cube. Only the cube's owner may double.",
+      "CUBE_MAX": "The cube is already at 64."
+    }
+  }
+}

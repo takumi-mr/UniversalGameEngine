@@ -14,6 +14,7 @@
       "devDependencies": {
         "@engine/backend": "workspace:*",
         "@engine/ext-2048": "workspace:*",
+        "@engine/ext-backgammon": "workspace:*",
         "@engine/ext-cave-dive": "workspace:*",
         "@engine/ext-chess": "workspace:*",
         "@engine/ext-cyber-strike": "workspace:*",
@@ -129,6 +130,24 @@
         "zod": "^4.6.5",
       },
       "devDependencies": {
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+    },
+    "extensions/backgammon": {
+      "name": "@engine/ext-backgammon",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
         "vue": "^3.5.30",
         "vue-i18n": "^11.3.0",
       },
@@ -534,6 +553,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@engine/ext-2048": "workspace:*",
+        "@engine/ext-backgammon": "workspace:*",
         "@engine/ext-cave-dive": "workspace:*",
         "@engine/ext-chess": "workspace:*",
         "@engine/ext-cyber-strike": "workspace:*",
@@ -656,6 +676,8 @@
     "@engine/backend": ["@engine/backend@workspace:apps/backend"],
 
     "@engine/ext-2048": ["@engine/ext-2048@workspace:extensions/2048"],
+
+    "@engine/ext-backgammon": ["@engine/ext-backgammon@workspace:extensions/backgammon"],
 
     "@engine/ext-cave-dive": ["@engine/ext-cave-dive@workspace:extensions/cave-dive"],
 
