@@ -10,6 +10,7 @@ import { applyPatch } from "fast-json-patch";
 import type { Operation } from "fast-json-patch";
 import { calculateStateHash } from "@engine/shared";
 import type { BaseGameState } from "@engine/shared";
+import type { MessageParams } from "@engine/sdk";
 
 /** 部屋の情報（サーバーの room-info） */
 export interface RoomInfo {
@@ -29,7 +30,7 @@ export interface ActionRejectedEvent {
   gameId?: string;
   scope: "game" | "engine";
   code: string;
-  params?: Record<string, string | number>;
+  params?: MessageParams;
   message: string;
 }
 

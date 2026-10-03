@@ -6,19 +6,20 @@
 // 今のロケールに無ければフォールバックの en を読む。
 import { useI18n } from "vue-i18n";
 import { gameRegistry } from "@engine/extension-host";
-import type { AnyGameDefinition, BaseGameState } from "@engine/sdk";
+import type { AnyGameDefinition, BaseGameState, MessageParams } from "@engine/sdk";
 import type { AnyGameHelp } from "@engine/sdk/ui";
 import { getGameUI } from "@/games/registry";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** `{name}` を params の値で置き換える（無い名前はそのまま） */
-export function interpolate(text: string, params?: Record<string, string | number>): string {
+/** `{name}` を params の値で置き換える（無い名前・undefined の項目はそのまま） */
+export function interpolate(text: string, params?: MessageParams): string {
   if (!params) return text;
-  return text.replace(/\{(\w+)\}/g, (m, name: string) =>
-    name in params ? String(params[name]) : m,
-  );
+  return text.replace(/\{(\w+)\}/g, (m, name: string) => {
+    const value = params[name];
+    return value === undefined ? m : String(value);
+  });
 }
 
 /** 用語集の 1 項目 */
@@ -44,11 +45,7 @@ export function useHelpMessages() {
     return undefined;
   };
 
-  const text = (
-    gameType: string,
-    path: string,
-    params?: Record<string, string | number>,
-  ): string | undefined => {
+  const text = (gameType: string, path: string, params?: MessageParams): string | undefined => {
     const v = raw(gameType, path);
     return typeof v === "string" ? interpolate(v, params) : undefined;
   };
@@ -92,7 +89,7 @@ export function helpDefinition(
 export function roomRulesFor(
   help: AnyGameHelp | undefined,
   state: BaseGameState | null | undefined,
-): { key: string; params?: Record<string, string | number> }[] {
+): { key: string; params?: MessageParams }[] {
   if (!help?.roomRules || !state) return [];
   try {
     return help.roomRules(state);
