@@ -13,7 +13,7 @@ import {
   type UsernameError,
 } from "@engine/backend/auth/password";
 import { signUserToken } from "@engine/backend/auth/token";
-import { isAdmin } from "@engine/backend/auth/middleware";
+import { isAdmin } from "@engine/backend/auth/admin";
 import {
   isGuestUserId,
   newGuestUserId,
@@ -177,7 +177,7 @@ export async function getProfile(
     ? {
         userId: user.username,
         createdAt: user.createdAt,
-        isAdmin: isAdmin(user.username),
+        isAdmin: await isAdmin(user.username),
         ratings: user.ratings ? structuredClone(user.ratings) : {},
       }
     : null;

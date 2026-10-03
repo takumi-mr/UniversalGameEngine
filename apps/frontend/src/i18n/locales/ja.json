@@ -190,7 +190,7 @@
     "nav": "拡張機能の管理",
     "title": "ゲームの拡張機能",
     "description": "ビルド済みの拡張機能（.ugex）をアップロードすると、サーバーを再起動せずにゲームを追加・更新できます（同じ拡張機能の新しい版をアップロードすると更新になり、古い版は進行中の部屋とリプレイのために残ります）。インストール前に適合性テスト（例外・決定論・乱数の扱い・アクションのスキーマ）を行います。",
-    "not_admin": "この画面は管理者だけが使えます（サーバーの ADMIN_USERS）。",
+    "not_admin": "この画面は管理者だけが使えます。",
     "file_label": "拡張機能のファイル（.ugex）",
     "file_hint": "bun run ext:build <拡張機能のディレクトリ> --pack で作れます。",
     "install": "インストール",
@@ -233,5 +233,33 @@
     "current": "現行",
     "activate": "現行にする",
     "activated_notice": "{id} の現行を v{version} にしました。"
+  },
+  "adminUsers": {
+    "nav": "管理者の設定",
+    "title": "管理者",
+    "description": "管理者は拡張機能の管理と、他のユーザーを管理者に任命・解除できます。登録済みのユーザー名を入力して任命してください（ゲストは任命できません）。",
+    "not_admin": "この画面は管理者だけが使えます。",
+    "username_label": "ユーザー名",
+    "grant": "管理者にする",
+    "list": "管理者の一覧",
+    "you": "あなた",
+    "source_env": "サーバーの設定（ADMIN_USERS）",
+    "unregistered": "未登録",
+    "granted_by": "{user} が {date} に任命",
+    "revoke": "解除する",
+    "revoke_confirm": "{user} を管理者から外しますか？すぐに管理画面が使えなくなります。",
+    "cancel": "キャンセル",
+    "granted_notice": "{user} を管理者にしました。",
+    "revoked_notice": "{user} を管理者から外しました。",
+    "note": "サーバーの設定（環境変数 ADMIN_USERS）の管理者はここからは外せません。自分自身も外せないので、他の管理者に依頼してください。",
+    "errors": {
+      "NETWORK": "サーバーに接続できませんでした。",
+      "FORBIDDEN": "管理者だけが操作できます。",
+      "USER_NOT_FOUND": "そのユーザーは登録されていません。",
+      "GUEST_NOT_ALLOWED": "ゲストは管理者にできません。",
+      "ENV_ADMIN": "サーバーの設定（ADMIN_USERS）の管理者はここからは外せません。",
+      "CANNOT_REVOKE_SELF": "自分自身は外せません。",
+      "NOT_ADMIN": "そのユーザーは管理者ではありません。"
+    }
   }
 }

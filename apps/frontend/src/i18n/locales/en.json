@@ -190,7 +190,7 @@
     "nav": "Manage extensions",
     "title": "Game extensions",
     "description": "Upload a built extension (.ugex) to add or update games without restarting the server (uploading a newer version of the same extension updates it; older versions stay for rooms in progress and replays). Conformance tests (exceptions, determinism, randomness, action schema) run before installation.",
-    "not_admin": "Only administrators can use this page (ADMIN_USERS on the server).",
+    "not_admin": "Only administrators can use this page.",
     "file_label": "Extension file (.ugex)",
     "file_hint": "Create one with bun run ext:build <extension-dir> --pack.",
     "install": "Install",
@@ -233,5 +233,33 @@
     "current": "Current",
     "activate": "Make current",
     "activated_notice": "{id} now uses v{version}."
+  },
+  "adminUsers": {
+    "nav": "Administrators",
+    "title": "Administrators",
+    "description": "Administrators can manage extensions and appoint or remove other administrators. Enter the username of a registered user to appoint them (guests cannot be appointed).",
+    "not_admin": "Only administrators can use this page.",
+    "username_label": "Username",
+    "grant": "Make administrator",
+    "list": "Administrators",
+    "you": "You",
+    "source_env": "Server setting (ADMIN_USERS)",
+    "unregistered": "not registered",
+    "granted_by": "Appointed by {user} on {date}",
+    "revoke": "Remove",
+    "revoke_confirm": "Remove {user} from administrators? They will lose access to the admin pages immediately.",
+    "cancel": "Cancel",
+    "granted_notice": "{user} is now an administrator.",
+    "revoked_notice": "{user} is no longer an administrator.",
+    "note": "Administrators from the server setting (ADMIN_USERS environment variable) cannot be removed here. You cannot remove yourself; ask another administrator.",
+    "errors": {
+      "NETWORK": "Could not connect to the server.",
+      "FORBIDDEN": "Only administrators can do this.",
+      "USER_NOT_FOUND": "No registered user has that name.",
+      "GUEST_NOT_ALLOWED": "Guests cannot be administrators.",
+      "ENV_ADMIN": "Administrators from the server setting (ADMIN_USERS) cannot be removed here.",
+      "CANNOT_REVOKE_SELF": "You cannot remove yourself.",
+      "NOT_ADMIN": "That user is not an administrator."
+    }
   }
 }
