@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 dist-electron
+# electron-builder の出力
+release
 *.local
 
 # Editor directories and files
