@@ -103,8 +103,9 @@ watch(
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 40px;
-  padding: 20px;
+  /* 狭い画面でも左右のカードが収まるように、間隔と余白を幅に合わせて縮める */
+  gap: clamp(8px, 4vw, 40px);
+  padding: clamp(8px, 2vw, 20px);
   background: linear-gradient(to bottom, rgba(var(--v-theme-surface), 0.4), transparent);
   z-index: 10;
 }
@@ -112,8 +113,8 @@ watch(
 .score-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
+  gap: clamp(6px, 2vw, 12px);
+  padding: clamp(6px, 1.5vw, 10px) clamp(10px, 3vw, 20px);
   background: rgba(var(--v-theme-on-surface), 0.05);
   border-radius: 16px;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
@@ -146,7 +147,8 @@ watch(
 
 .status-center {
   text-align: center;
-  min-width: 200px;
+  flex: 0 1 200px;
+  min-width: 0;
 }
 .turn-msg {
   font-size: 1rem;

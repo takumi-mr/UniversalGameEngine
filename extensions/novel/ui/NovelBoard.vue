@@ -1513,4 +1513,32 @@ onUnmounted(() => {
     transform: scale(1.03);
   }
 }
+
+/* 狭い画面（スマホ）: HUD を折り返し、章・ゲージ・ボタンをそれぞれ 1 段にする */
+@media (max-width: 760px) {
+  .hud-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .location-badge {
+    display: none;
+  }
+  .hud-center {
+    order: 3;
+    flex-basis: 100%;
+    gap: 12px;
+  }
+  .meter-group {
+    flex: 1;
+    min-width: 0;
+  }
+  .hud-right {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .hud-btn {
+    padding: 4px 8px;
+  }
+}
 </style>

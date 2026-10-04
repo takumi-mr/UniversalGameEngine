@@ -1305,7 +1305,29 @@ onUnmounted(() => {
 
 @media (max-width: 680px) {
   .deck-grid {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr): 中の長い文字列で列が画面より広がらないようにする */
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .control-box {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* 上部 HUD: 両プレイヤーを横に並べ、タイマーは 2 段目に回す */
+  .cyber-hud {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .player-hud {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .player-hud.p2 {
+    order: 1;
+  }
+  .cyber-hud > :not(.player-hud) {
+    order: 2;
+    flex-basis: 100%;
   }
   .controls-guide {
     flex-direction: column;

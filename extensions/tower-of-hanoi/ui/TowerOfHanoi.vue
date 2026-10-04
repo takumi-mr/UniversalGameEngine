@@ -197,6 +197,9 @@ const resetGame = () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  /* 狭い画面では手数と円盤の数の切り替えを 2 段に折り返す */
+  flex-wrap: wrap;
+  gap: 8px 16px;
   margin-bottom: 40px;
   background: rgba(var(--v-theme-surface), 0.5);
   backdrop-filter: blur(10px);
@@ -405,6 +408,16 @@ const resetGame = () => {
   to {
     transform: scale(1);
     opacity: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .hanoi-container {
+    padding: 8px;
+  }
+  .game-header {
+    padding: 8px 12px;
+    margin-bottom: 20px;
   }
 }
 </style>

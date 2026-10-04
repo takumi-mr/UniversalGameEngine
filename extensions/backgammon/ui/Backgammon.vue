@@ -625,6 +625,11 @@ const statusText = computed(() => {
   z-index: 2;
   display: flex;
   align-items: center;
+  /* 狭い盤面ではダイスとボタンを折り返して盤の中に収める */
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: 56%;
   gap: 8px;
   pointer-events: none;
 }
@@ -725,5 +730,15 @@ const statusText = computed(() => {
   font-weight: 900;
   font-size: 0.9rem;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 600px) {
+  .dice-area {
+    gap: 4px;
+  }
+  .roll-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
 }
 </style>

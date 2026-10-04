@@ -177,6 +177,8 @@ const makeGuess = (choice: "HIGH" | "LOW") => {
   font-family: "Inter", sans-serif;
   padding: 24px;
   box-sizing: border-box;
+  /* 縦に収まらない画面（スマホ）ではスクロールさせる */
+  overflow-y: auto;
 }
 
 /* --- Header / Message --- */
@@ -449,5 +451,49 @@ const makeGuess = (choice: "HIGH" | "LOW") => {
     -2px -2px 0 #334155,
     -4px -4px 0 #1e293b,
     -6px -6px 0 #334155;
+}
+
+/* --- 狭い画面（スマホ）: 余白とカードを縮めて、3 枚のカードを横 1 列に収める --- */
+@media (max-width: 600px) {
+  .highlow-view {
+    padding: 8px;
+  }
+  .header-board {
+    margin-bottom: 12px;
+  }
+  .table-area {
+    padding: 12px;
+  }
+  .player-zone {
+    padding: 12px;
+    gap: 8px;
+  }
+  .guess-controls {
+    gap: 8px;
+  }
+  .guess-btn {
+    width: 72px;
+    height: 72px;
+  }
+  .center-zone {
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .card-slot {
+    width: 80px;
+    height: 112px;
+  }
+  .card-inner {
+    padding: 6px;
+  }
+  .top-left .rank {
+    font-size: 1.1rem;
+  }
+  .top-left .suit {
+    font-size: 0.9rem;
+  }
+  .center-suit {
+    font-size: 2.5rem;
+  }
 }
 </style>

@@ -122,8 +122,8 @@ const cellClasses = (cell: MinesweeperState["board"][number][number]) => {
 
 const gridStyle = computed(() => {
   return {
-    gridTemplateColumns: `repeat(${props.state.cols}, minmax(30px, 1fr))`,
-    gridTemplateRows: `repeat(${props.state.rows}, minmax(30px, 1fr))`,
+    gridTemplateColumns: `repeat(${props.state.cols}, minmax(24px, 1fr))`,
+    gridTemplateRows: `repeat(${props.state.rows}, minmax(24px, 1fr))`,
   };
 });
 
@@ -152,7 +152,7 @@ const mineCountDisplay = computed(() => {
   font-family: "Outfit", sans-serif;
   perspective: 1000px;
   overflow: auto;
-  padding: 20px;
+  padding: clamp(4px, 3vw, 20px);
 }
 
 .board-wrapper {
@@ -217,7 +217,7 @@ const mineCountDisplay = computed(() => {
 .minesweeper-board-container {
   max-width: 100%;
   overflow: auto;
-  padding: 10px;
+  padding: clamp(4px, 2vw, 10px);
   border-radius: 16px;
   background: rgba(var(--v-theme-surface), 0.3);
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.1);
@@ -225,8 +225,9 @@ const mineCountDisplay = computed(() => {
 
 .minesweeper-board {
   display: grid;
-  gap: 4px;
-  padding: 8px;
+  /* 狭い画面では間隔を詰めて、10 列の盤面がスマホの幅に収まるようにする */
+  gap: clamp(2px, 0.8vw, 4px);
+  padding: clamp(4px, 1.5vw, 8px);
   background: rgba(var(--v-theme-on-surface), 0.1);
   backdrop-filter: blur(12px);
   border-radius: 12px;

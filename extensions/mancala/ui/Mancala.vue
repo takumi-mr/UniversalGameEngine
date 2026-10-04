@@ -109,8 +109,9 @@ watch(
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 40px;
-  padding: 20px;
+  /* 狭い画面でも左右のカードが収まるように、間隔と余白を幅に合わせて縮める */
+  gap: clamp(8px, 4vw, 40px);
+  padding: clamp(8px, 2vw, 20px);
   background: linear-gradient(to bottom, rgba(30, 41, 59, 0.5), transparent);
   z-index: 10;
 }
@@ -119,7 +120,7 @@ watch(
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 10px 20px;
+  padding: clamp(6px, 1.5vw, 10px) clamp(10px, 3vw, 20px);
   background: rgba(255, 255, 255, 0.03);
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -150,7 +151,8 @@ watch(
 
 .status-center {
   text-align: center;
-  min-width: 250px;
+  flex: 0 1 250px;
+  min-width: 0;
 }
 .turn-msg {
   font-size: 1.1rem;

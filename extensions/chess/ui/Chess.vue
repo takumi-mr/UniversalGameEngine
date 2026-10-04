@@ -170,12 +170,15 @@ const isKingInCheck = (_index: number): boolean => {
 .board-wrapper {
   width: 100%;
   max-width: 600px;
-  padding: 20px;
+  padding: clamp(4px, 3vw, 20px);
 }
 .chess-board {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
+  /* minmax(0, 1fr): 駒の文字の大きさでマスが広がって盤面がはみ出さないようにする */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  /* 駒の大きさを盤面の幅（cqi）に合わせる */
+  container-type: inline-size;
   aspect-ratio: 1 / 1;
   border: 4px solid rgba(var(--v-theme-on-surface), 0.1);
   background-color: rgba(var(--v-theme-on-surface), 0.05);
@@ -228,7 +231,8 @@ const isKingInCheck = (_index: number): boolean => {
 
 /* 駒 (Unicode) */
 .piece {
-  font-size: 4.5rem; /* サイズは適宜調整 */
+  /* 盤面の幅に合わせる（1 マス = 12.5cqi）。広い画面では従来の大きさで止める */
+  font-size: min(4.5rem, 10cqi);
   line-height: 1;
   cursor: pointer;
   /* 影をつけることで、単なる文字ではなく立体的な駒っぽく見せる */

@@ -661,4 +661,29 @@ g:hover .remove-icon {
   font-size: 0.8rem;
   margin-bottom: 4px;
 }
+
+/* 狭い画面（スマホ）: ゲートの一覧を上に横並びで置き、キャンバスに幅を残す */
+@media (max-width: 760px) {
+  .game-header {
+    padding: 0.5rem 1rem;
+  }
+  .main-layout {
+    flex-direction: column;
+  }
+  .toolbar {
+    width: 100%;
+    max-height: 35%;
+    padding: 0.5rem;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .gate-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .canvas-container {
+    min-height: 0;
+  }
+}
 </style>

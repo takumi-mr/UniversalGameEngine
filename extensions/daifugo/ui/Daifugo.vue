@@ -59,7 +59,7 @@
         </div>
       </div>
 
-      <div class="my-hand">
+      <div class="my-hand" :style="{ '--hand-count': myHand.length }">
         <div
           v-for="(card, index) in myHand"
           :key="'hand-' + card + '-' + index"
@@ -186,6 +186,8 @@ const getMedal = (index: number) => ["🥇", "🥈", "🥉", "💩"][index] || "
 /* --- Opponents --- */
 .opponents-area {
   display: flex;
+  /* 相手が多い・画面が狭いときは折り返す */
+  flex-wrap: wrap;
   justify-content: center;
   gap: 16px;
   padding: 16px;
@@ -348,7 +350,12 @@ const getMedal = (index: number) => ["🥇", "🥈", "🥉", "💩"][index] || "
 }
 
 .hand-card {
-  margin-left: -30px; /* カード同士を重ねる */
+  /* カード同士を重ねる。手札が幅に収まらないとき（スマホ）は、収まるまで重なりを深くする
+     （margin の % は .my-hand の幅。カードの幅は 70px） */
+  margin-left: min(
+    -30px,
+    calc((100% - var(--hand-count, 1) * 70px) / max(var(--hand-count, 1) - 1, 1))
+  );
   transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
   cursor: pointer;
 }
@@ -410,5 +417,30 @@ const getMedal = (index: number) => ["🥇", "🥈", "🥉", "💩"][index] || "
   font-weight: bold;
   width: 80px;
   text-align: left;
+}
+
+@media (max-width: 600px) {
+  .opponents-area {
+    gap: 6px;
+    padding: 8px;
+  }
+  .opponent-panel {
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .my-area {
+    padding: 12px 8px;
+  }
+  .action-bar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .turn-indicator {
+    font-size: 0.95rem;
+  }
+  .btn {
+    padding: 8px 14px;
+    white-space: nowrap;
+  }
 }
 </style>
