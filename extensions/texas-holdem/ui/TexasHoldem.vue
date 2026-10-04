@@ -638,4 +638,64 @@ const formatPhase = (phase: string) => {
   font-size: 2rem;
   opacity: 0.8;
 }
+
+/* 狭い画面（スマホ）: 相手の席はテーブルの中の上段に折り返して並べ、テーブルとカードを縮める */
+@media (max-width: 600px) {
+  .poker-view {
+    overflow-y: auto;
+  }
+  .poker-table-wrapper {
+    padding: 8px;
+  }
+  .opponents-container {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .player-seat {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .poker-table {
+    flex-direction: column-reverse;
+    gap: 12px;
+    height: auto;
+    padding: 12px 8px 16px;
+    border-radius: 32px;
+    border-width: 8px;
+  }
+  .table-center {
+    gap: 10px;
+  }
+  .pot-amount {
+    font-size: 1.2rem;
+  }
+  .community-cards {
+    gap: 4px;
+  }
+  .playing-card {
+    width: 44px;
+    height: 62px;
+  }
+  .playing-card.small-card {
+    width: 28px;
+    height: 40px;
+  }
+  .my-player-area {
+    padding: 10px;
+    gap: 10px;
+  }
+  .my-cards .playing-card {
+    width: 60px;
+    height: 84px;
+  }
+  .action-buttons {
+    gap: 8px;
+  }
+  .btn {
+    padding: 10px 16px;
+  }
+}
 </style>

@@ -69,7 +69,8 @@
         </div>
 
         <!-- Your Turn Notification -->
-        <Transition name="slide-fade">
+        <!-- type="transition": 狭い画面で数秒後に消す animation の長さを出入りの待ち時間に使わない -->
+        <Transition name="slide-fade" type="transition">
           <div v-if="isMyTurn && gameState.status === 'PLAYING'" class="turn-notification">
             <div class="turn-content">
               <v-icon icon="mdi-star" class="turn-icon" />
@@ -868,5 +869,72 @@ function onSendChat({
 .slide-fade-leave-to {
   transform: translate(-50%, -20px);
   opacity: 0;
+}
+
+.turn-content {
+  white-space: nowrap;
+}
+
+@keyframes turn-notification-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* === 狭い画面（スマホ・タブレット縦）: 盤面とサイドバーを縦に積む ===
+   盤面は .game-container の高さに合わせて描くので、盤面の領域（.panel）に画面 1 枚分の高さを与え、
+   操作・プレイヤー・チャットはその下にスクロールで出す */
+@media (max-width: 959.98px) {
+  .generic-view {
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .panel {
+    flex: none;
+    height: 100%;
+    padding: 8px 8px 12px;
+    overflow: hidden;
+  }
+  .panel-header {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 8px;
+  }
+  .game-title {
+    font-size: 1.1rem;
+  }
+  /* 部屋 ID（UUID）は 2 行目に 1 行で出し、収まらなければ省略する */
+  .room-id {
+    order: 1;
+    flex-basis: 100%;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar {
+    width: 100%;
+    min-width: 0;
+    border-left: none;
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    padding: 12px;
+    overflow: visible;
+  }
+  /* 盤面の上端（点数・名前）に重なるので、知らせたら数秒で消す */
+  .turn-notification {
+    top: 8px;
+    animation: turn-notification-fade 0.4s ease 2.5s forwards;
+  }
+  .turn-content {
+    padding: 8px 16px;
+    gap: 8px;
+    font-size: 0.95rem;
+  }
+  .deadline-badge {
+    top: 8px;
+    right: 8px;
+  }
 }
 </style>

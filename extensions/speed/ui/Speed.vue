@@ -433,4 +433,43 @@ function startNewGame() {
     2px 2px 0 #fff,
     4px 4px 0 #999;
 }
+
+/* 狭い画面（スマホ）: カードと間隔を縮めて、手札 5 枚・場の 4 山を横 1 列に収める */
+@media (max-width: 600px) {
+  .speed-view {
+    padding: 8px;
+  }
+  .cards-display {
+    gap: 6px;
+    height: 84px;
+  }
+  .center-area {
+    gap: 10px;
+  }
+  .active-piles {
+    gap: 8px;
+  }
+  .card {
+    width: 56px;
+    height: 84px;
+  }
+  .card.mini,
+  .empty-slot {
+    width: 42px;
+    height: 63px;
+  }
+  .rank {
+    font-size: 1.3rem;
+  }
+  .suit {
+    font-size: 1.1rem;
+  }
+  .action-btn {
+    padding: 8px 16px;
+    font-size: 1rem;
+  }
+  .player-info {
+    gap: 10px;
+  }
+}
 </style>

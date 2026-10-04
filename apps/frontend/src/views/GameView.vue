@@ -4,18 +4,21 @@
     <v-app-bar flat border="none" color="surface" density="compact">
       <v-btn icon="mdi-chevron-left" variant="text" @click="back" />
       <v-app-bar-title class="text-subtitle-1 font-weight-bold">
-        <GameIcon :type="gameType" /> {{ $t(`games.${gameType}.name`) }} — Room:
-        {{ roomId }}
+        <GameIcon :type="gameType" /> {{ $t(`games.${gameType}.name`) }}
+        <!-- 部屋 ID は盤面の上にも出すので、狭い画面ではタイトルから外す -->
+        <span class="d-none d-md-inline">— Room: {{ roomId }}</span>
       </v-app-bar-title>
       <v-spacer />
 
       <!-- Sound / Theme -->
-      <SoundMenu class="mr-1" />
-      <ThemeSwitcher class="mr-2" />
+      <SoundMenu class="mr-sm-1" />
+      <ThemeSwitcher class="mr-sm-2" />
 
       <v-menu>
         <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" prepend-icon="mdi-translate">
+          <!-- 狭い画面では言語名を出さずアイコンだけにする -->
+          <v-btn v-if="xs" v-bind="props" variant="text" icon="mdi-translate" />
+          <v-btn v-else v-bind="props" variant="text" prepend-icon="mdi-translate">
             {{ $i18n.locale === "ja" ? "日本語" : "English" }}
           </v-btn>
         </template>
@@ -29,7 +32,12 @@
         </v-list>
       </v-menu>
 
-      <v-btn icon="mdi-help-circle-outline" variant="text" class="mr-2" @click="showHelp = true" />
+      <v-btn
+        icon="mdi-help-circle-outline"
+        variant="text"
+        class="mr-sm-2"
+        @click="showHelp = true"
+      />
 
       <div class="px-4 text-caption text-medium-emphasis d-none d-sm-flex align-center">
         <v-icon icon="mdi-account-circle" class="mr-2" />
@@ -68,6 +76,7 @@ import { useAuthStore } from "@/store/auth";
 import { useGameStore } from "@/store/game";
 import { useUIStore } from "@/store/ui";
 import { useI18n } from "vue-i18n";
+import { useDisplay } from "vuetify";
 
 const route = useRoute();
 const router = useRouter();
@@ -84,6 +93,7 @@ const authToken = computed(() => authStore.token || "");
 const username = computed(() => authStore.username || "Unknown");
 
 const showHelp = ref(false);
+const { xs } = useDisplay();
 
 const gameInfo = computed(() => getGameCatalogEntry(gameType.value));
 
@@ -113,5 +123,7 @@ const setLocale = (lang: string) => {
 <style scoped>
 .fill-height {
   height: 100vh;
+  /* スマホのアドレスバーの出し入れで下端が隠れないように、見えている高さに合わせる */
+  height: 100dvh;
 }
 </style>
