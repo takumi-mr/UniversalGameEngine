@@ -13,8 +13,10 @@
               :key="`cell-${r}-${c}`"
               class="cell"
               :class="[cellClasses(cell), { 'is-hint': isHint((a) => a.row === r && a.col === c) }]"
-              @click.left="handleLeftClick(r, c)"
-              @contextmenu.prevent="handleRightClick(r, c)"
+              :data-row="r"
+              :data-col="c"
+              @click.left="handleCellClick(r, c)"
+              @contextmenu.prevent="toggleFlag(r, c)"
             >
               <Transition name="fade" mode="out-in">
                 <!-- Revealed content -->
@@ -43,7 +45,29 @@
           <span class="icon">💣</span>
           <span class="value">{{ mineCountDisplay }} / {{ state.mineCount }}</span>
         </div>
-        <div class="rules-hint">Left-click to reveal. Right-click to flag.</div>
+        <!-- タッチでは右クリックが無い（iOS は長押しでも contextmenu が出ない）ので、
+             タップの意味を「開く / 旗」で切り替えられるようにする -->
+        <div v-if="isPlaying && isPlayer" class="mode-toggle" role="group">
+          <button
+            class="mode-btn"
+            data-test="mode-reveal"
+            :class="{ active: mode === 'reveal' }"
+            :aria-pressed="mode === 'reveal'"
+            @click="mode = 'reveal'"
+          >
+            ⛏️ {{ t("ui.reveal") }}
+          </button>
+          <button
+            class="mode-btn"
+            data-test="mode-flag"
+            :class="{ active: mode === 'flag' }"
+            :aria-pressed="mode === 'flag'"
+            @click="mode = 'flag'"
+          >
+            🚩 {{ t("ui.flag") }}
+          </button>
+        </div>
+        <div class="rules-hint">{{ t("ui.howto") }}</div>
       </div>
 
       <div v-if="state.status === 'FINISHED'" class="result-overlay">
@@ -58,7 +82,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { MinesweeperRuleset } from "@engine/ext-minesweeper/rules/MinesweeperRuleset";
 import type {
   MinesweeperState,
@@ -76,23 +101,34 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: "action", action: MinesweeperAction): void }>();
 
 // send は観戦者なら何もしない
-const { isPlaying, send, isHint } = useGameSession(props, emit, MinesweeperRuleset);
+const { isPlaying, isPlayer, send, isHint } = useGameSession(props, emit, MinesweeperRuleset);
 
-const handleLeftClick = (row: number, col: number) => {
+const { t: rawT } = useI18n();
+const t = (key: string) => rawT(`games.minesweeper.${key}`);
+
+/** タップ（左クリック）でマスを開くか、旗を立てるか */
+const mode = ref<"reveal" | "flag">("reveal");
+
+const handleCellClick = (row: number, col: number) => {
+  if (mode.value === "flag") {
+    toggleFlag(row, col);
+    return;
+  }
   if (!isPlaying.value) return;
   const cell = props.state.board[row][col];
 
-  // Can only reveal unrevealed, unflagged cells
+  // 開けられるのは、まだ開いていない・旗の無いマスだけ
   if (!cell.isRevealed && !cell.isFlagged) {
     send({ type: "REVEAL", row, col });
   }
 };
 
-const handleRightClick = (row: number, col: number) => {
+/** 旗を立てる・外す（右クリック・長押し、旗モードのタップ） */
+const toggleFlag = (row: number, col: number) => {
   if (!isPlaying.value) return;
   const cell = props.state.board[row][col];
 
-  // Can only flag unrevealed cells
+  // 旗を立てられるのは、まだ開いていないマスだけ
   if (!cell.isRevealed) {
     send({ type: "FLAG", row, col });
   }
@@ -206,6 +242,35 @@ const mineCountDisplay = computed(() => {
   font-size: 1.1rem;
   font-weight: 700;
   color: rgb(var(--v-theme-on-surface));
+}
+
+.mode-toggle {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(var(--v-theme-surface), 0.8);
+  border-radius: 50px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.mode-btn {
+  padding: 8px 18px;
+  border-radius: 50px;
+  border: none;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: all 0.2s ease;
+}
+
+.mode-btn.active {
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  opacity: 1;
 }
 
 .rules-hint {
