@@ -1,0 +1,82 @@
+{
+  "twin_mirror": {
+    "name": "Mirror Twins",
+    "description": "One input moves two pieces in mirror image. Get both to their goals at once.",
+    "rules": "Choose up, down, left or right. The blue piece moves that way and the red piece moves with left and right swapped, one cell each, at the same time. A piece heading into a wall stays put. Put both pieces on their goals at the same time to clear the stage.",
+    "tiers": {
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard",
+      "expert": "Expert"
+    },
+    "ui": {
+      "choose": "Choose a stage",
+      "totalStars": "★ {n} / {total}",
+      "random": "Random",
+      "randomTitle": "Random ({tier})",
+      "back": "Stages",
+      "undo": "Undo",
+      "reset": "Restart",
+      "hint": "Hint",
+      "moves": "{n} moves",
+      "par": "Best: {n} moves",
+      "solved": "Cleared!",
+      "next": "Next stage",
+      "again": "Another one",
+      "stuck": "The goals can't be reached from here. Undo or restart.",
+      "hintNote": "Using a hint limits you to one ★",
+      "howto": "Arrow keys, WASD, swipe or the buttons below to move (Z to undo)",
+      "waiting": "Waiting for the game to start…"
+    },
+    "tabs": {
+      "summary": {
+        "label": "Overview",
+        "title": "Move two pieces with one input!",
+        "content": "There is a blue piece and a red piece on the board. You only have one control, but the red piece moves **like a reflection in a mirror**, with left and right reversed.\n\nGuide both pieces to their own goals **at the same time**! Play from Easy (5×5) to Expert (9×9), or choose \"Random\" for a new stage every time."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Only left and right are reversed",
+        "content": "1. Choose up, down, left or right, and both pieces move **one cell at the same time**.\n2. The blue piece (A) moves the way you chose. The red piece (B) moves as a [[mirror|mirror image]]: **up and down are the same, left and right are reversed**.\n\n::board mirror\n\n3. A piece heading into a wall or the edge of the board stays put. The other piece still moves.\n\n::board wall\n\n4. The pieces can't overlap or pass through each other. If both try to enter the same cell, neither moves.\n\n::board bump\n\n**Controls**: arrow keys, WASD, swipe or the buttons. Press Z (or Undo) to take back a move."
+      },
+      "goal": {
+        "label": "Goal",
+        "title": "Reach both goals at once!",
+        "content": "Blue piece to the blue goal, red piece to the red goal. When **both** are on their goals, you clear the stage!\n\nClear it in the [[par|fewest moves]] for ★★★, within 1.5× that for ★★, and otherwise ★. Using a hint limits you to ★."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Use walls to shift the pieces",
+        "content": "The two pieces usually keep their mirrored shape as they move. When the goals are arranged differently, **stop just one piece against a wall** to change the shape between them.\n\n- Compare the gap between the goals with the gap between the pieces.\n- Think about which wall can make that difference.\n- If you go too far, press Z to undo.\n\n> A piece that reaches its goal first keeps moving until the other arrives. Aim to line both up at the same time."
+      }
+    },
+    "glossary": {
+      "mirror": {
+        "term": "Mirror image",
+        "body": "How the red piece moves: up and down match your choice, left and right are reversed."
+      },
+      "par": {
+        "term": "Fewest moves",
+        "body": "The smallest number of moves that clears the stage. Clear it in exactly this many for ★★★."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Shift with a wall",
+        "intro": "The goals are one cell further apart than the pieces. What can you do?",
+        "steps": {
+          "intro": "There is one cell between the blue piece (A) and the red piece (B), but two cells between the goals. Moving straight down won't line them up.",
+          "wall": "There's a wall to the right of the red piece. Press **left**: blue moves left, but red tries to move right as a mirror image and is stopped by the wall. The gap grows! Press left.",
+          "down": "Now the gap matches the goals. Press **down** three times to finish! Press down."
+        },
+        "done": "Cleared! Stopping just one piece with a wall to change their shape is the key trick in Mirror Twins."
+      }
+    },
+    "rejections": {
+      "UNKNOWN_STAGE": "That stage doesn't exist.",
+      "NO_STAGE": "Choose a stage first.",
+      "ALREADY_SOLVED": "This stage is already cleared. Choose the next one.",
+      "BLOCKED": "Neither piece can move that way."
+    }
+  }
+}
