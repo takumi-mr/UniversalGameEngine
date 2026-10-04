@@ -22,6 +22,7 @@ import minesweeper from "@engine/ext-minesweeper";
 import nonogram from "@engine/ext-nonogram";
 import novel from "@engine/ext-novel";
 import oldMaid from "@engine/ext-old-maid";
+import oneStroke from "@engine/ext-one-stroke";
 import reversi from "@engine/ext-reversi";
 import shogi from "@engine/ext-shogi";
 import speed from "@engine/ext-speed";
@@ -52,6 +53,7 @@ export const installedExtensions: readonly AnyGameExtension[] = [
   ...nonogram,
   ...novel,
   ...oldMaid,
+  ...oneStroke,
   ...reversi,
   ...shogi,
   ...speed,
