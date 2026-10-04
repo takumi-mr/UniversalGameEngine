@@ -12,7 +12,7 @@
       "rules": {
         "label": "Rules",
         "title": "The numbers are your clues!",
-        "content": "1. Click (tap) a square to open it. **The first square you open is never a mine.**\n2. Right-click a square you think is a mine to plant a 🚩 flag; right-click again to remove it. Flagged squares can't be opened.\n3. A **number** on an open square is how many of its 8 neighbors are mines.\n4. Opening a 0 (blank) square automatically opens its neighbors too."
+        "content": "1. Click (tap) a square to open it. **The first square you open is never a mine.**\n2. Plant a 🚩 flag on a square you think is a mine: switch to 🚩 Flag below and tap it, or right-click (long-press) it. Do it again to remove the flag. Flagged squares can't be opened.\n3. A **number** on an open square is how many of its 8 neighbors are mines.\n4. Opening a 0 (blank) square automatically opens its neighbors too."
       },
       "win": {
         "label": "How to Win",
@@ -30,8 +30,8 @@
         "title": "Find the mine",
         "steps": {
           "intro": "Only the two squares at the top right are closed. One of them is a mine — let the numbers tell you which.",
-          "flag": "Look at the \"1\" in the third row, second from the right. Its only closed neighbor is the square in the right column, second row. That's the mine! **Right-click** it to plant a flag.",
-          "open": "The \"1\" in the top row already touches the mine you flagged, so the top-right square is safe. Click to open it!"
+          "flag": "Look at the \"1\" in the third row, second from the right. Its only closed neighbor is the square in the right column, second row. That's the mine! **Tap it in 🚩 Flag mode** (or right-click it) to plant a flag.",
+          "open": "The \"1\" in the top row already touches the mine you flagged, so the top-right square is safe. Switch back to ⛏️ Open and tap it!"
         },
         "done": "Cleared! \"Closed neighbors = number → mines\" and \"flags = number → the rest are safe\" will take you a long way."
       }
@@ -41,7 +41,12 @@
     },
     "rejections": {
       "ALREADY_OPEN": "That square is already open.",
-      "FLAGGED": "Flagged squares can't be opened. Right-click to remove the flag."
+      "FLAGGED": "Flagged squares can't be opened. Tap it in 🚩 Flag mode (or right-click it) to remove the flag."
+    },
+    "ui": {
+      "reveal": "Open",
+      "flag": "Flag",
+      "howto": "Tap to open. Switch to Flag mode, or right-click (long-press), to plant or remove a flag."
     }
   }
 }
