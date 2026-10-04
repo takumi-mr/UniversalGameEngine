@@ -32,6 +32,7 @@
     "@engine/ext-texas-holdem": "workspace:*",
     "@engine/ext-tictactoe": "workspace:*",
     "@engine/ext-tower-of-hanoi": "workspace:*",
+    "@engine/ext-twin-mirror": "workspace:*",
     "@engine/ext-werewolf": "workspace:*",
     "@engine/sdk": "workspace:*",
     "@engine/shared": "workspace:*",

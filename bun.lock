@@ -38,6 +38,7 @@
         "@engine/ext-texas-holdem": "workspace:*",
         "@engine/ext-tictactoe": "workspace:*",
         "@engine/ext-tower-of-hanoi": "workspace:*",
+        "@engine/ext-twin-mirror": "workspace:*",
         "@engine/ext-werewolf": "workspace:*",
         "@engine/extension-builder": "workspace:*",
         "@engine/extension-host": "workspace:*",
@@ -518,6 +519,24 @@
         "vue": "^3.5.30",
       },
     },
+    "extensions/twin-mirror": {
+      "name": "@engine/ext-twin-mirror",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+    },
     "extensions/werewolf": {
       "name": "@engine/ext-werewolf",
       "version": "1.0.0",
@@ -577,6 +596,7 @@
         "@engine/ext-texas-holdem": "workspace:*",
         "@engine/ext-tictactoe": "workspace:*",
         "@engine/ext-tower-of-hanoi": "workspace:*",
+        "@engine/ext-twin-mirror": "workspace:*",
         "@engine/ext-werewolf": "workspace:*",
         "@engine/sdk": "workspace:*",
         "@engine/shared": "workspace:*",
@@ -724,6 +744,8 @@
     "@engine/ext-tictactoe": ["@engine/ext-tictactoe@workspace:extensions/tictactoe"],
 
     "@engine/ext-tower-of-hanoi": ["@engine/ext-tower-of-hanoi@workspace:extensions/tower-of-hanoi"],
+
+    "@engine/ext-twin-mirror": ["@engine/ext-twin-mirror@workspace:extensions/twin-mirror"],
 
     "@engine/ext-werewolf": ["@engine/ext-werewolf@workspace:extensions/werewolf"],
 
