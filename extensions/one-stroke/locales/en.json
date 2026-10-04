@@ -1,0 +1,81 @@
+{
+  "one_stroke": {
+    "name": "One Stroke",
+    "description": "Draw one line from the start that passes through every cell.",
+    "rules": "From the start cell, extend the line up, down, left or right to a neighboring cell. Pass through every open cell exactly once to clear the stage. You can't visit the same cell twice.",
+    "tiers": {
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard",
+      "expert": "Expert"
+    },
+    "ui": {
+      "choose": "Choose a stage",
+      "totalStars": "★ {n} / {total}",
+      "random": "Random",
+      "randomTitle": "Random ({tier})",
+      "back": "Stages",
+      "undo": "Back one",
+      "reset": "Restart",
+      "hint": "Hint",
+      "progress": "{n} / {total} cells",
+      "hintBack": "Go back to the glowing cell",
+      "hintNote": "Hints reduce your ★",
+      "solved": "Cleared!",
+      "next": "Next stage",
+      "again": "Another one",
+      "howto": "Drag from the end of the line (the start at first). Drag over a visited cell to go back to it.",
+      "waiting": "Waiting for the game to start…"
+    },
+    "tabs": {
+      "summary": {
+        "label": "Overview",
+        "title": "Pass every cell in one stroke!",
+        "content": "Draw a line from the start cell that passes through **every open cell exactly once**. You can't visit a cell twice, so the order matters!\n\nPlay from Easy (5×5) to Expert (9×9), or choose \"Random\" for a new stage every time."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Next door, once each",
+        "content": "1. From the [[start]], extend the line up, down, left or right to a neighboring cell. No diagonals.\n2. Black cells are blocked.\n3. Once you've visited a cell, you can't enter it again.\n\n::board start\n\n**Controls**: drag from the end of the line (the start at first) to extend it. Drag over a cell you've already visited to pull the line back to it."
+      },
+      "goal": {
+        "label": "Goal",
+        "title": "Visit every cell to win!",
+        "content": "Visit every open cell to clear the stage! You can finish anywhere.\n\nClear without hints for ★★★, with one hint for ★★, and with more for ★."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Watch corners and dead ends",
+        "content": "A **corner cell** with only two neighbors, or a [[deadEnd|dead end]] almost surrounded by your line, can become unreachable once you pass it by.\n\nBelow, the bottom-right corner has only two neighbors. Go up now and there's no way left into the corner. **Take the corner first!**\n\n::board corner\n\n- A dead end can only be the **last** cell of the line. If two dead ends appear, the stage can't be solved anymore.\n- When unsure, check that the unvisited cells are still **all connected**."
+      }
+    },
+    "glossary": {
+      "start": {
+        "term": "Start",
+        "body": "The cell where the line begins. It has a round marker."
+      },
+      "deadEnd": {
+        "term": "Dead end",
+        "body": "An unvisited cell with only one unvisited neighbor. Once you enter it, you can't leave (it becomes the end of the line)."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Draw a line",
+        "intro": "Practice on a 3×3 board with a blocked center.",
+        "steps": {
+          "intro": "The circle at the top left is the start. Draw from here and pass every cell except the black one, once each.",
+          "draw": "Drag **down** from the start (the glowing cell). The rest goes around automatically."
+        },
+        "done": "Cleared! Going around visits every cell once. On bigger boards, the trick is not to leave corners behind."
+      }
+    },
+    "rejections": {
+      "UNKNOWN_STAGE": "That stage doesn't exist.",
+      "NO_STAGE": "Choose a stage first.",
+      "ALREADY_SOLVED": "This stage is already cleared. Choose the next one.",
+      "VISITED": "You've already visited that cell.",
+      "NOT_ADJACENT": "You can only move to a neighboring cell (no diagonals)."
+    }
+  }
+}

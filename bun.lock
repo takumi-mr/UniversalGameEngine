@@ -32,6 +32,7 @@
         "@engine/ext-nonogram": "workspace:*",
         "@engine/ext-novel": "workspace:*",
         "@engine/ext-old-maid": "workspace:*",
+        "@engine/ext-one-stroke": "workspace:*",
         "@engine/ext-reversi": "workspace:*",
         "@engine/ext-shogi": "workspace:*",
         "@engine/ext-speed": "workspace:*",
@@ -436,6 +437,24 @@
         "vue-i18n": "^11.3.0",
       },
     },
+    "extensions/one-stroke": {
+      "name": "@engine/ext-one-stroke",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
+      "devDependencies": {
+        "@vue/test-utils": "^2.4.6",
+        "vitest": "^4.1.11",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+      "peerDependencies": {
+        "@engine/sdk": "workspace:*",
+        "vue": "^3.5.30",
+        "vue-i18n": "^11.3.0",
+      },
+    },
     "extensions/reversi": {
       "name": "@engine/ext-reversi",
       "version": "1.0.0",
@@ -609,6 +628,7 @@
         "@engine/ext-nonogram": "workspace:*",
         "@engine/ext-novel": "workspace:*",
         "@engine/ext-old-maid": "workspace:*",
+        "@engine/ext-one-stroke": "workspace:*",
         "@engine/ext-reversi": "workspace:*",
         "@engine/ext-shogi": "workspace:*",
         "@engine/ext-speed": "workspace:*",
@@ -752,6 +772,8 @@
     "@engine/ext-novel": ["@engine/ext-novel@workspace:extensions/novel"],
 
     "@engine/ext-old-maid": ["@engine/ext-old-maid@workspace:extensions/old-maid"],
+
+    "@engine/ext-one-stroke": ["@engine/ext-one-stroke@workspace:extensions/one-stroke"],
 
     "@engine/ext-reversi": ["@engine/ext-reversi@workspace:extensions/reversi"],
 

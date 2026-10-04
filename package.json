@@ -61,6 +61,7 @@
     "@engine/ext-nonogram": "workspace:*",
     "@engine/ext-novel": "workspace:*",
     "@engine/ext-old-maid": "workspace:*",
+    "@engine/ext-one-stroke": "workspace:*",
     "@engine/ext-reversi": "workspace:*",
     "@engine/ext-shogi": "workspace:*",
     "@engine/ext-speed": "workspace:*",
