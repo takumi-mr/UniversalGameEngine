@@ -1,0 +1,110 @@
+{
+  "nonogram": {
+    "name": "Nonogram",
+    "description": "A picture logic puzzle: fill in cells by the number clues to reveal a hidden image.",
+    "rules": "The numbers next to each row and above each column give the lengths of the runs of filled cells. Fill the grid so that every row and column matches its clue to complete the picture.",
+    "tiers": {
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard",
+      "expert": "Expert"
+    },
+    "puzzles": {
+      "heart": "Heart",
+      "mushroom": "Mushroom",
+      "fish": "Fish",
+      "umbrella": "Umbrella",
+      "arrow": "Arrow",
+      "house": "House",
+      "cat": "Cat",
+      "apple": "Apple",
+      "note": "Musical Note",
+      "rocket": "Rocket",
+      "tree": "Fir Tree",
+      "duck": "Duck",
+      "sailboat": "Sailboat",
+      "ladybug": "Ladybug",
+      "lighthouse": "Lighthouse",
+      "coffee": "Coffee",
+      "whale": "Whale",
+      "owl": "Owl",
+      "castle": "Castle",
+      "fuji": "Mt. Fuji",
+      "elephant": "Elephant"
+    },
+    "ui": {
+      "choose": "Choose a puzzle",
+      "cleared": "Cleared {n} / {total}",
+      "mystery": "???",
+      "random": "Random",
+      "randomTitle": "Random ({tier})",
+      "back": "Puzzles",
+      "reset": "Restart",
+      "fill": "Fill",
+      "cross": "Cross",
+      "time": "Time {time}",
+      "best": "Best {time}",
+      "newBest": "New best!",
+      "solved": "Solved!",
+      "next": "Next puzzle",
+      "again": "Another one",
+      "howto": "Left-click (tap) to fill, right-click to mark ×. Drag to mark several cells at once.",
+      "waiting": "Waiting for the game to start…"
+    },
+    "tabs": {
+      "summary": {
+        "label": "Overview",
+        "title": "Draw a picture from the numbers!",
+        "content": "Use the **numbers** around the grid as clues to fill in cells. Get them all right and a hidden **picture** appears!\n\nPick any puzzle from Easy (5×5) to Expert (20×20). Choose \"Random\" for a brand-new puzzle every time."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Numbers are run lengths",
+        "content": "1. The numbers left of each row and above each column ([[clue|clues]]) are the **lengths of the runs of filled cells** in that line.\n2. \"2 1\" means a run of 2 and then a run of 1, **in that order**, with at least one empty cell between them.\n3. A line marked \"0\" has no filled cells.\n\n**Controls**: click (tap) a cell to fill it, right-click to place a [[cross|×]]. Click again to erase. Drag to mark several cells at once. On a phone, use the buttons below the grid to switch between Fill and ×."
+      },
+      "goal": {
+        "label": "Goal",
+        "title": "Match every clue to win!",
+        "content": "When every row and column matches its clue, the puzzle is solved! The × marks are just notes, so you don't need to place them.\n\nSolved puzzles show their picture and name on the puzzle list. Collect them all!"
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Start with the cells you can be sure of",
+        "content": "### Big numbers first\nIf a clue equals the length of the line, the whole line is filled. Row 2 of this heart is \"5\", so fill all five cells.\n\n::board full\n\n### Cross out finished lines\nColumn 1's clue is \"2\". Once rows 2 and 3 are filled, nothing else in that column is filled. Mark the rest with × so they help you with the other lines.\n\n::board cross\n\n### Find the overlap\nAn \"8\" in a line of 10 always covers the middle six cells, whether you push it left or right. This is the [[overlap]].\n\n::board overlap\n\n> Every cell you settle gives the crossing line a new clue. Alternate between rows and columns."
+      }
+    },
+    "glossary": {
+      "clue": {
+        "term": "Clue",
+        "body": "The numbers next to a row or above a column: the lengths of the runs of filled cells in that line, in order."
+      },
+      "cross": {
+        "term": "× (cross)",
+        "body": "A note for a cell you have decided is empty. It doesn't count toward the answer."
+      },
+      "overlap": {
+        "term": "Overlap",
+        "body": "Cells covered by a run both when it is pushed all the way left and all the way right. They are always filled."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Draw a heart",
+        "intro": "Practice on the simplest 5×5 puzzle.",
+        "steps": {
+          "intro": "Look at the numbers left of the rows and above the columns. \"5\" means five filled cells in a row.",
+          "fullRow": "Row 2's clue is \"5\", and the row is only five cells long, so fill all of them. Click the cells in row 2 (drag to fill them at once).",
+          "fullRow2": "Row 3 is also \"5\". Fill it the same way.",
+          "cross": "Column 1 (the leftmost) is \"2\". Rows 2 and 3 already make two, so the other three cells are empty. **Right-click** to mark them with ×."
+        },
+        "done": "Keep filling in the cells you can be sure of, and you'll solve it!"
+      }
+    },
+    "rejections": {
+      "UNKNOWN_PUZZLE": "That puzzle doesn't exist.",
+      "NO_PUZZLE": "Choose a puzzle first.",
+      "ALREADY_SOLVED": "This puzzle is already solved. Choose the next one.",
+      "OUT_OF_BOARD": "That cell is outside the grid."
+    }
+  }
+}

@@ -58,6 +58,7 @@
     "@engine/ext-mahjong": "workspace:*",
     "@engine/ext-mancala": "workspace:*",
     "@engine/ext-minesweeper": "workspace:*",
+    "@engine/ext-nonogram": "workspace:*",
     "@engine/ext-novel": "workspace:*",
     "@engine/ext-old-maid": "workspace:*",
     "@engine/ext-reversi": "workspace:*",

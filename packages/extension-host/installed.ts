@@ -19,6 +19,7 @@ import logicCircuit from "@engine/ext-logic-circuit";
 import mahjong from "@engine/ext-mahjong";
 import mancala from "@engine/ext-mancala";
 import minesweeper from "@engine/ext-minesweeper";
+import nonogram from "@engine/ext-nonogram";
 import novel from "@engine/ext-novel";
 import oldMaid from "@engine/ext-old-maid";
 import reversi from "@engine/ext-reversi";
@@ -48,6 +49,7 @@ export const installedExtensions: readonly AnyGameExtension[] = [
   ...mahjong,
   ...mancala,
   ...minesweeper,
+  ...nonogram,
   ...novel,
   ...oldMaid,
   ...reversi,
