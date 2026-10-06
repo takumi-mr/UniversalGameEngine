@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { BaseThreeUI } from "@engine/sdk/ui/three/BaseThreeUI";
+import { loadGltf } from "@engine/ext-shogi/ui/assets";
 
 export type ShogiSide = 1 | -1;
 
@@ -39,7 +40,6 @@ export interface Shogi3DUIOptions {
   compact?: boolean;
 }
 
-const MODEL_DIR = "/assets/games/shogi/models";
 // モデルは Blender の単位（王将の幅 ≈ 0.84）。大きさの比は実物どおり王 > 飛角 > 金銀 > 桂 > 香 > 歩
 const PIECE_SCALE = 0.9;
 const FLIP_DURATION_MS = 450;
@@ -222,7 +222,7 @@ export class Shogi3DUI extends BaseThreeUI {
   private async loadBoardModel() {
     let board: THREE.Object3D;
     try {
-      const gltf = await this.loader.loadAsync(`${MODEL_DIR}/board.glb`);
+      const gltf = await loadGltf(this.loader, "board");
       board = gltf.scene;
       board.traverse((node) => {
         if (!(node instanceof THREE.Mesh)) return;
@@ -452,8 +452,7 @@ export class Shogi3DUI extends BaseThreeUI {
   private loadModel(file: string): Promise<LoadedModel> {
     let model = this.modelCache.get(file);
     if (!model) {
-      model = this.loader
-        .loadAsync(`${MODEL_DIR}/${file}.glb`)
+      model = loadGltf(this.loader, file)
         .then((gltf) => {
           // 材質はモデル（木目 + 墨 / 朱の文字）のものをそのまま使う。
           // 材質ごとにメッシュが分かれて親の変換を持つので、シーンごと扱う

@@ -1,6 +1,7 @@
-# sounds/mahjong/
+# リーチ麻雀の効果音・BGM
 
 リーチ麻雀（`mahjong` / `mahjong_match` 共通。`extensions/mahjong/ui/sound/createMahjongSoundProfile.ts`）。
+**音源ファイルはリポジトリに含めていない。** 下の名前の mp3 をこのディレクトリに置くと拡張機能に同梱されて鳴る（置いていない音は鳴らない）。
 
 | ファイル       | キー       | 鳴るタイミング                   |
 | -------------- | ---------- | -------------------------------- |

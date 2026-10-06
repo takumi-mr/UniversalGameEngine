@@ -1,19 +1,34 @@
 // extensions/novel/sound.ts
 import { defineSoundProfile } from "@engine/sdk/ui";
-import type { NovelAction, NovelState } from "./rules/types";
+import { bundledSounds, soundUrl } from "@engine/ext-novel/ui/assets";
+import type { BgmTrackType, NovelAction, NovelState } from "./rules/types";
 
+/** 流す BGM（`silence` は止める） */
+const BGM_TRACKS: Exclude<BgmTrackType, "silence">[] = [
+  "ambient_rain",
+  "creeping_dread",
+  "cyber_investigation",
+  "pulse_panic",
+  "melancholy_piano",
+  "digital_singularity",
+];
+
+// 音源は拡張機能の ui/assets/sounds/（ファイル名は同じディレクトリの README.md）
 export default defineSoundProfile<NovelState, NovelAction>({
-  se: {
-    keystroke: { src: "/sounds/novel/keystroke.mp3", cooldownMs: 30 },
-    beep: { src: "/sounds/novel/beep.mp3", cooldownMs: 80 },
-    alarm: { src: "/sounds/novel/alarm.mp3", cooldownMs: 300 },
-    whisper: { src: "/sounds/novel/whisper.mp3", cooldownMs: 500 },
-    heartbeat: { src: "/sounds/novel/heartbeat.mp3", cooldownMs: 400 },
-    glitch: { src: "/sounds/novel/glitch.mp3", cooldownMs: 200 },
-    electric: { src: "/sounds/novel/electric.mp3", cooldownMs: 200 },
-    chime: { src: "/sounds/novel/chime.mp3", cooldownMs: 300 },
-    flatline: { src: "/sounds/novel/flatline.mp3", cooldownMs: 1000 },
-  },
+  se: bundledSounds({
+    keystroke: { src: soundUrl("keystroke"), cooldownMs: 30 },
+    beep: { src: soundUrl("beep"), cooldownMs: 80 },
+    alarm: { src: soundUrl("alarm"), cooldownMs: 300 },
+    whisper: { src: soundUrl("whisper"), cooldownMs: 500 },
+    heartbeat: { src: soundUrl("heartbeat"), cooldownMs: 400 },
+    glitch: { src: soundUrl("glitch"), cooldownMs: 200 },
+    electric: { src: soundUrl("electric"), cooldownMs: 200 },
+    chime: { src: soundUrl("chime"), cooldownMs: 300 },
+    flatline: { src: soundUrl("flatline"), cooldownMs: 1000 },
+  }),
+  bgm: bundledSounds(
+    Object.fromEntries(BGM_TRACKS.map((track) => [track, { src: soundUrl(track), loop: true }])),
+  ),
   onAction: (action, _prev, next) => {
     if (action.type === "NEXT" || action.type === "SELECT") {
       const node = next.scenario[next.currentNodeId];
@@ -32,6 +47,6 @@ export default defineSoundProfile<NovelState, NovelAction>({
   },
   bgmFor: (state) => {
     const node = state.scenario[state.currentNodeId];
-    return node?.bgm && node.bgm !== "silence" ? `/sounds/novel/${node.bgm}.mp3` : null;
+    return node?.bgm && node.bgm !== "silence" ? node.bgm : null;
   },
 });

@@ -5,7 +5,7 @@ import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 
 /** 効果音 1 つの定義 */
 export interface SoundAssetDef {
-  /** 音源 URL（`public/sounds/...` に置いたファイルなら `/sounds/<game>/<name>.mp3`） */
+  /** 音源 URL（拡張機能に同梱したファイルなら `import url from "./assets/<name>.mp3?url&no-inline"` の URL） */
   src: string;
   /** 同時に鳴らせる最大数。超えた分は捨てる（既定 4） */
   maxPolyphony?: number;

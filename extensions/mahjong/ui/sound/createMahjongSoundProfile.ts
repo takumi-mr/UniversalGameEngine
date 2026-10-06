@@ -4,24 +4,24 @@
 // 音の判定はアクション種別が主で、アクションからは分からない結果（流局）だけ状態差分で拾う。
 import type { MahjongAction, MahjongState } from "@engine/ext-mahjong/rules/MahjongRuleset";
 import type { SoundAssetDef, BgmDef, SoundContext, SoundCue, SoundCues } from "@engine/sdk/ui";
+import { bundledSounds, soundUrl } from "@engine/ext-mahjong/ui/assets";
 
-const BASE_URL = "/sounds/mahjong";
+// 音源は拡張機能の ui/assets/sounds/（ファイル名は同じディレクトリの README.md）
+export const mahjongSounds: Record<string, SoundAssetDef> = bundledSounds({
+  deal: { src: soundUrl("deal"), cooldownMs: 500 },
+  discard: { src: soundUrl("discard"), cooldownMs: 40 },
+  riichi: { src: soundUrl("riichi") },
+  chi: { src: soundUrl("chi") },
+  pon: { src: soundUrl("pon") },
+  kan: { src: soundUrl("kan") },
+  tsumo: { src: soundUrl("tsumo") },
+  ron: { src: soundUrl("ron") },
+  ryukyoku: { src: soundUrl("ryukyoku") },
+});
 
-export const mahjongSounds: Record<string, SoundAssetDef> = {
-  deal: { src: `${BASE_URL}/deal.mp3`, cooldownMs: 500 },
-  discard: { src: `${BASE_URL}/discard.mp3`, cooldownMs: 40 },
-  riichi: { src: `${BASE_URL}/riichi.mp3` },
-  chi: { src: `${BASE_URL}/chi.mp3` },
-  pon: { src: `${BASE_URL}/pon.mp3` },
-  kan: { src: `${BASE_URL}/kan.mp3` },
-  tsumo: { src: `${BASE_URL}/tsumo.mp3` },
-  ron: { src: `${BASE_URL}/ron.mp3` },
-  ryukyoku: { src: `${BASE_URL}/ryukyoku.mp3` },
-};
-
-export const mahjongBgm: Record<string, BgmDef> = {
-  main: { src: `${BASE_URL}/bgm_main.mp3`, loop: true },
-};
+export const mahjongBgm: Record<string, BgmDef> = bundledSounds({
+  main: { src: soundUrl("bgm_main"), loop: true },
+});
 
 /** 1 局分のアクションから鳴らす音 */
 export function mahjongActionCues(action: MahjongAction): SoundCues {

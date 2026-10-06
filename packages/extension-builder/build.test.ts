@@ -15,6 +15,7 @@ import { buildExtension } from "@engine/extension-builder/build";
 
 const TEMPLATE_DIR = fileURLToPath(new URL("../sdk/templates/game-extension", import.meta.url));
 const FIXTURE_DIR = fileURLToPath(new URL("./__fixtures__/node-builtin", import.meta.url));
+const ASSETS_FIXTURE_DIR = fileURLToPath(new URL("./__fixtures__/assets", import.meta.url));
 
 let work: string;
 
@@ -148,4 +149,26 @@ describe("buildExtension（Node の組み込みを使う拡張機能）", () => 
   it("package.json の無いディレクトリはエラー", async () => {
     await expect(buildExtension({ root: work, outDir: join(work, "none") })).rejects.toThrow();
   });
+});
+
+describe("buildExtension（同梱のファイルを使う拡張機能）", () => {
+  it("`?url&no-inline` の import は assets/ にファイルのまま出し、チャンクからの相対 URL で引ける", async () => {
+    const { outDir, manifest } = await buildExtension({
+      root: ASSETS_FIXTURE_DIR,
+      outDir: join(work, "assets"),
+    });
+    const assets = Object.keys(manifest.files).filter((f) => f.startsWith("assets/"));
+    expect(assets).toEqual([expect.stringMatching(/^assets\/model-[\w-]+\.glb$/)]);
+    // base64 で JS に埋め込まない
+    for (const file of Object.keys(manifest.files).filter((f) => f.endsWith(".js"))) {
+      expect(await readFile(join(outDir, file), "utf8")).not.toContain("data:");
+    }
+
+    const { extensions } = await loadBuilt(outDir, "browser");
+    const ui = (extensions[0] as unknown as { ui: { model: () => Promise<{ default: string }> } })
+      .ui;
+    const url = (await ui.model()).default;
+    expect(url).toBe(pathToFileURL(join(outDir, assets[0]!)).href);
+    expect(await readFile(fileURLToPath(url), "utf8")).toBe("glTF-fixture-binary");
+  }, 60_000);
 });

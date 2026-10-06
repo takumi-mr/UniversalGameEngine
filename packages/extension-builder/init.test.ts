@@ -65,9 +65,10 @@ describe("initExtension", () => {
       scripts: { build: "uge-ext build . --pack", check: "uge-ext check ." },
     });
     // 雛形の画像の import（ui.icon）が型チェックを通るように、画像モジュールの型を置く
-    expect(await readFile(join(dir, "src", "assets.d.ts"), "utf8")).toContain(
-      'declare module "*.svg"',
-    );
+    const assetTypes = await readFile(join(dir, "src", "assets.d.ts"), "utf8");
+    expect(assetTypes).toContain('declare module "*.svg"');
+    // 3D モデル・音源などをファイルのまま出力させる import（`?url&no-inline`）の型も置く
+    expect(assetTypes).toContain('declare module "*?url&no-inline"');
     // トークンそのものは書かない（環境変数から読む）
     expect(await readFile(join(dir, ".npmrc"), "utf8")).toContain("_authToken=${GITHUB_TOKEN}");
   });

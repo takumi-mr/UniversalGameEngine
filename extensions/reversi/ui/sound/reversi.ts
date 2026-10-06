@@ -3,5 +3,4 @@ import { createReversiSoundProfile } from "@engine/ext-reversi/ui/sound/createRe
 
 export default createReversiSoundProfile<ReversiState, ReversiAction>({
   placeActionType: "PLACE_PIECE",
-  baseUrl: "/sounds/reversi",
 });

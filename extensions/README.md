@@ -13,6 +13,7 @@ extensions/<name>/
 ├── index.ts       defineGameExtension({...}) の配列を default export（ルール + 画面 + 文言 + 作成時オプション + テンソルアダプタ）
 ├── rules/         ルールセット（GameRuleset）とそのテスト（*.test.ts、bun:test）
 ├── ui/            盤面（Vue なら vueBoard で包む。GameBoard の mount で直接書いてもよい）・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
+│   └── assets/    画面が使うファイル（3D モデル・テクスチャ・音源）。ホストの public には置かない（下の「アセット」）
 テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
 ├── help.ts        ヘルプの図解・チュートリアル（任意。ui.help。例: extensions/tictactoe/help.ts）
 └── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, glossary, tutorials, roomRules, rejections, ... } }）
@@ -31,6 +32,22 @@ extensions/<name>/
 - **画像（任意）**: `ui.icon`（アイコン。ゲーム選択画面・部屋一覧などで `emoji` の代わりに出る）と `ui.background`（ゲーム選択画面のカードの背景）。
   `() => import("./assets/icon.png")` の遅延ロードで書く（バンドルでは data URI のチャンクになり、画面を出すときに読む。バックエンドは読まない）か、URL の文字列。
   指定しなければ・読み込めなければ `emoji` を出す。アイコンは正方形、背景は横長（16:9 程度）がよい。
+- **アセット（3D モデル・テクスチャ・音源）**: ゲームが使うファイルは**拡張機能に同梱し、ホストの `public/` には置かない**
+  （拡張機能をバンドルにして別のホストに入れても、そのまま動くように）。置き場所は `ui/assets/`（`models/`・`textures/`・`sounds/`）で、
+  **`?url&no-inline` を付けて import** して URL を受け取る。ビルダー（Vite の lib モード）は何も付けないと全部を base64 で JS に埋め込むので、
+  これでファイルのまま `assets/` に出力させる（URL はチャンクからの相対で、どこから配っても解決する）。
+  ```ts
+  import STONE_MODEL from "@engine/ext-go/ui/assets/models/stone.glb?url&no-inline";
+  // 数が多い・名前で引くときは glob（パスは Vite が解釈するので相対で書く）
+  const models = import.meta.glob<string>("./assets/models/*.glb", {
+    eager: true,
+    query: "?url&no-inline",
+    import: "default",
+  });
+  ```
+  例: `extensions/chess/ui/assets.ts`（名前でモデルを読む）・`extensions/go/ui/three/GoUI.ts`（1 つずつ import）・
+  `extensions/mahjong/ui/assets.ts`（音源。リポジトリに含めない音源は glob で置いてあるものだけを定義に入れる）。
+  画面から import するだけなので、バックエンド（サーバー向けのビルド）には入らない。
 - **新しく作るとき**は [packages/sdk/templates/game-extension/](../packages/sdk/templates/game-extension/README.md) の雛形をコピーする。
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
 - **ヘルプ**: 下の「ヘルプの書き方」。

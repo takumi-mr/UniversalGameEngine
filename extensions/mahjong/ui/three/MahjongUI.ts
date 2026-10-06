@@ -4,9 +4,9 @@
 // 自分を手前（+Z）に置いて 4 家の手牌・河・副露・ドラ表示牌・立直棒を配置する。
 // 操作は自分の手牌クリックだけで、打牌か立直かの判断や操作ボタンは Vue 側が担当する。
 //
-// 牌は /assets/games/mahjong/models/<kind>.glb（1m..9m, 1p.., 1s.., 1z..7z, 赤五 0m/0p/0s, 裏面 back）を
+// 牌は拡張機能に同梱した ui/assets/models/<kind>.glb（1m..9m, 1p.., 1s.., 1z..7z, 赤五 0m/0p/0s, 裏面 back）を
 // 読み込む。規約: 立てた状態で牌面が +Z、幅が X、高さが Y。読み込めない牌は
-// 手続き描画の牌面テクスチャを貼った箱で代用する（public/assets/games/mahjong/models/README.md 参照）。
+// 手続き描画の牌面テクスチャを貼った箱で代用する（ui/assets/models/README.md 参照）。
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -15,9 +15,10 @@ import { TILE_KINDS, tileFromIndex } from "@engine/ext-mahjong/rules/MahjongTile
 import { revealed } from "@engine/sdk/ui";
 import { BaseThreeUI } from "@engine/sdk/ui/three/BaseThreeUI";
 import { createTileFaceTexture } from "@engine/ext-mahjong/ui/three/mahjongTileTexture";
+import { loadGltf } from "@engine/ext-mahjong/ui/assets";
+// 拡張機能に同梱するファイル（`?url&no-inline`: ビルダーが base64 で JS に埋め込まず、ファイルのまま出力する）
+import WOOD_TEXTURE from "@engine/ext-mahjong/ui/assets/textures/wood.jpg?url&no-inline";
 
-const MODEL_DIR = "/assets/games/mahjong/models";
-const WOOD_TEXTURE = "/assets/games/mahjong/textures/wood.jpg";
 /** 卓の天板の一辺・縁の幅・中央の操作盤の一辺 */
 const TABLE_SIZE = 20;
 const RIM_WIDTH = 0.9;
@@ -245,13 +246,13 @@ export class MahjongUI extends BaseThreeUI {
     const missing = MODEL_KINDS.filter((_, i) => results[i].status === "rejected");
     if (missing.length > 0) {
       console.warn(
-        `[MahjongUI] ${missing.length}/${MODEL_KINDS.length} tile models not found under ${MODEL_DIR}; using placeholders for: ${missing.join(", ")}`,
+        `[MahjongUI] ${missing.length}/${MODEL_KINDS.length} tile models not found; using placeholders for: ${missing.join(", ")}`,
       );
     }
   }
 
   private async loadModel(kind: string) {
-    const gltf = await this.loader.loadAsync(`${MODEL_DIR}/${kind}.glb`);
+    const gltf = await loadGltf(this.loader, kind);
     const scene = gltf.scene;
     const box = new THREE.Box3().setFromObject(scene);
     const size = box.getSize(new THREE.Vector3());

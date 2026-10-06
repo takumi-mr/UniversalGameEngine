@@ -12,6 +12,12 @@ import { withTestRng } from "@engine/shared/testing/withTestRng";
 import { soundDriver } from "@/sound/SoundDriver";
 import { useGameSound } from "@/sound/useGameSound";
 
+// 音源はリポジトリに含めていない（置いたものだけが定義に入る）ので、全部置いてある前提にする
+vi.mock("@engine/ext-reversi/ui/assets", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@engine/ext-reversi/ui/assets")>()),
+  soundUrl: (name: string) => `/test-sounds/reversi/${name}.mp3`,
+}));
+
 const rules = withTestRng(ReversiRuleset);
 
 function started(): ReversiState {

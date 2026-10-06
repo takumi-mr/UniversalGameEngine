@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { BaseThreeUI } from "@engine/sdk/ui/three/BaseThreeUI";
+import { loadGltf } from "@engine/ext-chess/ui/assets";
 
 export type ChessSide = 1 | -1;
 
@@ -31,7 +32,6 @@ export interface Chess3DUIOptions {
   compact?: boolean;
 }
 
-const MODEL_DIR = "/assets/games/chess/models";
 const PIECE_MODELS: Record<number, string> = {
   1: "pawn",
   2: "knight",
@@ -143,7 +143,7 @@ export class Chess3DUI extends BaseThreeUI {
   private async loadBoardModel() {
     let board: THREE.Object3D;
     try {
-      const gltf = await this.loader.loadAsync(`${MODEL_DIR}/board.glb`);
+      const gltf = await loadGltf(this.loader, "board");
       board = gltf.scene;
       board.traverse((node) => {
         if (node instanceof THREE.Mesh) node.receiveShadow = true;
@@ -236,8 +236,7 @@ export class Chess3DUI extends BaseThreeUI {
     const cacheKey = `${name}_${color}`;
     let model = this.modelCache.get(cacheKey);
     if (!model) {
-      model = this.loader
-        .loadAsync(`${MODEL_DIR}/${name}.glb`)
+      model = loadGltf(this.loader, name)
         .then((gltf) => {
           const scene = gltf.scene;
           // 書き出しに混ざった床などを除く
