@@ -164,13 +164,21 @@ tasks:
       - task: k8s:push
 
   k8s:apply:
-    desc: Apply Kubernetes manifests to cluster
+    desc: Apply Kubernetes manifests to cluster and rollout backend
     cmds:
       - kubectl apply -k k8s
       - |
         {{if .REGISTRY}}
         kubectl set image deployment/backend -n {{.K8S_NAMESPACE}} backend={{.REGISTRY}}/universal-game-engine-backend:{{.IMAGE_TAG}}
         {{end}}
+      - kubectl rollout restart deployment/backend -n {{.K8S_NAMESPACE}}
+      - kubectl rollout status deployment/backend -n {{.K8S_NAMESPACE}}
+
+  k8s:deploy:
+    desc: Build, push, apply, and rollout backend to cluster in one step
+    cmds:
+      - task: k8s:publish
+      - task: k8s:apply
 
   k8s:delete:
     desc: Delete Kubernetes resources
