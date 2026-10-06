@@ -2,7 +2,7 @@
 
 Universal Game Engine の gRPC RL API（`Reset` / `Step`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
 **DQN**（Double DQN + 合法手マスク）と **AlphaZero 風**（Policy/Value ネット + MCTS、探索は gRPC `BatchSimulate`）の 2 方式を実装しており、
-対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、9 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
+対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、19 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
 
 ```
 apps/ml/
@@ -66,9 +66,9 @@ python -m uge_rl.train_az --game shogi --iterations 30 --games-per-iter 10 --sim
 python -m uge_rl.train --game chess --episodes 3000 --max-moves 200 --eps-decay-steps 200000 --out ../../models/chess_dqn.pt
 python -m uge_rl.train_az --game chess --iterations 30 --games-per-iter 10 --simulations 100 --max-moves 200 --dirichlet-alpha 0.3 --out ../../models/chess_az.pt
 
-# 3f. 囲碁（9 路盤）の DQN / AlphaZero（task ml:train-go / ml:train-az-go と同じ）
-python -m uge_rl.train --game go --episodes 3000 --max-moves 200 --eps-decay-steps 200000 --out ../../models/go_dqn.pt
-python -m uge_rl.train_az --game go --iterations 30 --games-per-iter 10 --simulations 100 --max-moves 200 --dirichlet-alpha 0.15 --out ../../models/go_az.pt
+# 3f. 囲碁（19 路盤）の DQN / AlphaZero（task ml:train-go / ml:train-az-go と同じ）
+python -m uge_rl.train --game go --episodes 3000 --max-moves 600 --eps-decay-steps 200000 --out ../../models/go_dqn.pt
+python -m uge_rl.train_az --game go --iterations 30 --games-per-iter 10 --simulations 100 --max-moves 600 --dirichlet-alpha 0.03 --out ../../models/go_az.pt
 
 # 4. 評価（どちらの形式でも同じコマンド。format を見て復元する）
 python -m uge_rl.evaluate --checkpoint ../../models/reversi_az.pt --games 100
@@ -90,18 +90,18 @@ python -m pytest tests -q
 
 主なオプション（AlphaZero: `python -m uge_rl.train_az --help`）:
 
-| オプション                | 既定値 | 説明                                                                                 |
-| ------------------------- | ------ | ------------------------------------------------------------------------------------ |
-| `--iterations`            | 30     | イテレーション数                                                                     |
-| `--games-per-iter`        | 20     | 1 イテレーションの自己対戦局数                                                       |
-| `--simulations`           | 100    | 自己対戦時の 1 手あたり探索回数                                                      |
-| `--sim-batch`             | 16     | 1 回の `BatchSimulate` で展開する葉の数（大きいほど RPC が減る）                     |
-| `--train-steps-per-iter`  | 200    | 1 イテレーションの勾配更新回数                                                       |
-| `--eval-simulations`      | 25     | 評価・対局時の探索回数                                                               |
-| `--temp-moves`            | 10     | 序盤この手数までは温度 1 でサンプリング（以降 argmax）                               |
-| `--max-moves`             | 0      | 1 局の手数上限（0 = 無制限）。超えたら引き分けとして打ち切る                         |
-| `--dirichlet-alpha`       | 0.3    | ルートノイズの Dirichlet α（合法手が多い将棋・9 路の囲碁は 0.15 程度、チェスは 0.3） |
-| `--channels` / `--blocks` | 64 / 4 | ResNet の幅と深さ                                                                    |
+| オプション                | 既定値 | 説明                                                                                         |
+| ------------------------- | ------ | -------------------------------------------------------------------------------------------- |
+| `--iterations`            | 30     | イテレーション数                                                                             |
+| `--games-per-iter`        | 20     | 1 イテレーションの自己対戦局数                                                               |
+| `--simulations`           | 100    | 自己対戦時の 1 手あたり探索回数                                                              |
+| `--sim-batch`             | 16     | 1 回の `BatchSimulate` で展開する葉の数（大きいほど RPC が減る）                             |
+| `--train-steps-per-iter`  | 200    | 1 イテレーションの勾配更新回数                                                               |
+| `--eval-simulations`      | 25     | 評価・対局時の探索回数                                                                       |
+| `--temp-moves`            | 10     | 序盤この手数までは温度 1 でサンプリング（以降 argmax）                                       |
+| `--max-moves`             | 0      | 1 局の手数上限（0 = 無制限）。超えたら引き分けとして打ち切る                                 |
+| `--dirichlet-alpha`       | 0.3    | ルートノイズの Dirichlet α（合法手が多い将棋は 0.15 程度、19 路の囲碁は 0.03、チェスは 0.3） |
+| `--channels` / `--blocks` | 64 / 4 | ResNet の幅と深さ                                                                            |
 
 `--max-moves` は DQN（`train.py`）と `evaluate.py` にもあります（評価時は省略するとチェックポイントの設定を使う）。
 
@@ -213,10 +213,10 @@ for res in children:
 
 ### 囲碁の観測と行動（`GoTensorAdapter` / `games.py`）
 
-- **観測（2N + 2 要素。N = 盤のサイズ²、9 路盤なら 164）**: 自分視点の現在の盤面 N（自分の石 = +1、相手の石 = -1、空 = 0。白番から見ると符号反転。盤は対称なので回転はしない）+ 直前に石が置かれる前の盤面 N（同じ符号規約。開始直後は全 0。コウの禁止点や最後の着手位置が分かる）+ 連続パス数 1（0 か 1。1 なら自分がパスすると終局）+ 自分視点のコミ 1（黒なら -komi、白なら +komi。自分の色も兼ねる）。
+- **観測（2N + 2 要素。N = 盤のサイズ²、19 路盤なら 724）**: 自分視点の現在の盤面 N（自分の石 = +1、相手の石 = -1、空 = 0。白番から見ると符号反転。盤は対称なので回転はしない）+ 直前に石が置かれる前の盤面 N（同じ符号規約。開始直後は全 0。コウの禁止点や最後の着手位置が分かる）+ 連続パス数 1（0 か 1。1 なら自分がパスすると終局）+ 自分視点のコミ 1（黒なら -komi、白なら +komi。自分の色も兼ねる）。
   `games.py` は観測次元から盤のサイズを求め、自分の石 / 相手の石 / 直前の自分の石 / 直前の相手の石の 4 プレーン + パス数・コミ（/10）・定数 1 を盤全体に敷いた 3 プレーン = `(7, size, size)` に展開する。
-- **行動（N + 1 通り。9 路盤なら 82）**: 打つ点の `index`（`y * size + x`）、`N` がパス。投了は行動空間に含めない。
-- 終局はサーバーの `GoRuleset`（2 連続パス → Tromp-Taylor 集計 + コミ。自殺手と positional superko は合法手から除かれる）に従う。弱いうちはパスを覚えるまで長引くので `--max-moves` で引き分け打ち切りにする。盤のサイズ・コミは `CreateGame` の options（`size` / `komi`）で決まり、学習スクリプトはサーバーの既定（9 路・コミ 6.5）を使う。
+- **行動（N + 1 通り。19 路盤なら 362）**: 打つ点の `index`（`y * size + x`）、`N` がパス。投了は行動空間に含めない。
+- 終局はサーバーの `GoRuleset`（2 連続パス → Tromp-Taylor 集計 + コミ。自殺手と positional superko は合法手から除かれる）に従う。弱いうちはパスを覚えるまで長引くので `--max-moves` で引き分け打ち切りにする。盤は 19 路に固定（`GoRuleset` の既定。部屋作成の options で変えられない）で、コミは `CreateGame` の options（`komi`）で決まる。学習スクリプトはサーバーの既定（コミ 6.5）を使う。
 
 ## 別のゲームを学習させるには
 

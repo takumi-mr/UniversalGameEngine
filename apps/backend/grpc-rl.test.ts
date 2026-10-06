@@ -479,27 +479,27 @@ describe("gRPC RL loop (Reset/Step)", () => {
     expect(stepped.legalActionIds).toEqual([]);
   });
 
-  it("囲碁: Reset は 164 要素の観測と 82 の合法手（全点 + パス）を返し、Step / Simulate で打ち進められること", async () => {
+  it("囲碁: Reset は 724 要素の観測と 362 の合法手（全点 + パス）を返し、Step / Simulate で打ち進められること", async () => {
     const { gameId } = await createGame({ gameType: "go" });
     const res = await reset({ gameId, playerIds: ["black", "white"] });
     expect(res.activePlayers).toEqual(["black"]);
-    expect(res.initialStateTensor.length).toBe(goObsDim(9));
-    expect(res.initialLegalActionIds.length).toBe(82);
-    expect(res.initialLegalActionIds).toContain(goPassAction(9));
+    expect(res.initialStateTensor.length).toBe(goObsDim(19));
+    expect(res.initialLegalActionIds.length).toBe(362);
+    expect(res.initialLegalActionIds).toContain(goPassAction(19));
     // 空盤、パス 0、黒視点のコミは -6.5
-    expect(res.initialStateTensor.slice(0, 162).every((v) => v === 0)).toBe(true);
-    expect(res.initialStateTensor.slice(162)).toEqual([0, -DEFAULT_KOMI]);
+    expect(res.initialStateTensor.slice(0, 722).every((v) => v === 0)).toBe(true);
+    expect(res.initialStateTensor.slice(722)).toEqual([0, -DEFAULT_KOMI]);
 
-    // Step: 黒が天元 (4,4) = 40 に打つ → 白視点の観測（相手の石は -1、直前の盤面は空、コミは +6.5）
-    const tengen = 40;
+    // Step: 黒が天元 (9,9) = 180 に打つ → 白視点の観測（相手の石は -1、直前の盤面は空、コミは +6.5）
+    const tengen = 180;
     const stepped = await step({ gameId, playerId: "black", actionId: tengen });
     expect(stepped.isFinished).toBe(false);
     expect(stepped.activePlayers).toEqual(["white"]);
     expect(stepped.nextStateTensor[tengen]).toBe(-1);
-    expect(stepped.nextStateTensor[81 + tengen]).toBe(0);
-    expect(stepped.nextStateTensor.slice(162)).toEqual([0, DEFAULT_KOMI]);
-    // 白は天元以外の 80 点 + パス
-    expect(stepped.legalActionIds.length).toBe(81);
+    expect(stepped.nextStateTensor[361 + tengen]).toBe(0);
+    expect(stepped.nextStateTensor.slice(722)).toEqual([0, DEFAULT_KOMI]);
+    // 白は天元以外の 360 点 + パス
+    expect(stepped.legalActionIds.length).toBe(361);
     expect(stepped.legalActionIds).not.toContain(tengen);
     const state = JSON.parse(stepped.stateJson) as GoState;
     expect(state.turn).toBe(-1);
@@ -518,15 +518,15 @@ describe("gRPC RL loop (Reset/Step)", () => {
   });
 
   it("囲碁: 2 連続パスで終局し、Simulate / Step が地の多い側に報酬 1 を返すこと", async () => {
-    // 黒が天元に 1 子だけ置いた盤（黒 81 目 vs 白 コミ 6.5）。白番でパス → 黒がパスすると終局
+    // 黒が天元に 1 子だけ置いた盤（黒 361 目 vs 白 コミ 6.5）。白番でパス → 黒がパスすると終局
     const { gameId } = await createGame({ gameType: "go" });
     const res = await reset({ gameId, playerIds: ["black", "white"] });
     const state = JSON.parse(res.stateJson) as GoState;
-    state.board[40] = 1;
+    state.board[180] = 1;
     state.turn = -1;
     state.activePlayers = ["white"];
     state.history = [state.board.join(",")];
-    const pass = goPassAction(9);
+    const pass = goPassAction(19);
 
     // Simulate: 白のパス（1 回目）は終局しない。観測（黒視点）のパス数は 1
     const first = await simulate({
@@ -539,7 +539,7 @@ describe("gRPC RL loop (Reset/Step)", () => {
     expect(first.isFinished).toBe(false);
     expect(first.reward).toBe(0);
     expect(first.activePlayers).toEqual(["black"]);
-    expect(first.stateTensor[162]).toBe(1);
+    expect(first.stateTensor[722]).toBe(1);
     // 黒のパス（2 回目）で終局。黒の勝ちなので黒視点の報酬は 1
     const second = await simulate({
       gameType: "go",
@@ -553,14 +553,14 @@ describe("gRPC RL loop (Reset/Step)", () => {
     expect(second.legalActionIds).toEqual([]);
     const finished = JSON.parse(second.stateJson) as GoState;
     expect(finished.status).toBe("FINISHED");
-    expect(finished.scores).toEqual({ black: 81, white: DEFAULT_KOMI });
+    expect(finished.scores).toEqual({ black: 361, white: DEFAULT_KOMI });
 
     // Step も同じ（セッションの局面を差し替えてから打つ）。白がパスして負けを確定させると白視点の報酬は -1
     const blackToMove: GoState = { ...state, turn: 1, activePlayers: ["black"] };
     sessions.get(gameId)!.server.engine.loadState(blackToMove);
     const blackPass = await step({ gameId, playerId: "black", actionId: pass });
     expect(blackPass.isFinished).toBe(false);
-    expect(blackPass.legalActionIds.length).toBe(81);
+    expect(blackPass.legalActionIds.length).toBe(361);
     const whitePass = await step({ gameId, playerId: "white", actionId: pass });
     expect(whitePass.isFinished).toBe(true);
     expect(whitePass.reward).toBe(-1);

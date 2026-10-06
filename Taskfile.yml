@@ -70,10 +70,10 @@ tasks:
       - python -m uge_rl.train --game chess --max-moves 200 --eps-decay-steps 200000 --out ../../models/chess_dqn.pt {{.CLI_ARGS}}
 
   ml:train-go:
-    desc: Train the Go (9x9) DQN against a running RL-mode backend (games are cut off as draws at --max-moves)
+    desc: Train the Go (19x19) DQN against a running RL-mode backend (games are cut off as draws at --max-moves)
     dir: apps/ml
     cmds:
-      - python -m uge_rl.train --game go --max-moves 200 --eps-decay-steps 200000 --out ../../models/go_dqn.pt {{.CLI_ARGS}}
+      - python -m uge_rl.train --game go --max-moves 600 --eps-decay-steps 200000 --out ../../models/go_dqn.pt {{.CLI_ARGS}}
 
   ml:train-az:
     desc: Train the Reversi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
@@ -94,10 +94,10 @@ tasks:
       - python -m uge_rl.train_az --game chess --max-moves 200 --dirichlet-alpha 0.3 --out ../../models/chess_az.pt {{.CLI_ARGS}}
 
   ml:train-az-go:
-    desc: Train the Go (9x9) AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
+    desc: Train the Go (19x19) AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
     dir: apps/ml
     cmds:
-      - python -m uge_rl.train_az --game go --max-moves 200 --dirichlet-alpha 0.15 --out ../../models/go_az.pt {{.CLI_ARGS}}
+      - python -m uge_rl.train_az --game go --max-moves 600 --dirichlet-alpha 0.03 --out ../../models/go_az.pt {{.CLI_ARGS}}
 
   ml:eval:
     desc: Evaluate a trained model vs random player (pass --checkpoint to choose the model)

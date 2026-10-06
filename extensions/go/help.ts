@@ -1,16 +1,16 @@
 // extensions/go/help.ts
 //
 // ヘルプの図解とチュートリアル（ui.help）。文言は locales/*.json の tabs / glossary / tutorials / roomRules。
-// あなた（HELP_VIEWER_ID）は黒（席 "1"、先手）。盤は 9 路、index = y * 9 + x。
+// あなた（HELP_VIEWER_ID）は黒（席 "1"、先手）。盤は対局と同じ 19 路、index = y * 19 + x。
 import { HELP_VIEWER_ID, type GameHelp, type HelpSceneContext } from "@engine/sdk/ui/GameUI";
-import type { GoAction, GoState } from "@engine/ext-go/rules/GoRuleset";
+import { DEFAULT_SIZE, type GoAction, type GoState } from "@engine/ext-go/rules/GoRuleset";
 
-const SIZE = 9;
+const SIZE = DEFAULT_SIZE;
 const I = (x: number, y: number) => y * SIZE + x;
 const B = 1;
 const W = -1;
 
-/** 石を並べた黒番の 9 路の局面 */
+/** 石を並べた黒番の局面 */
 function position(ctx: HelpSceneContext<GoState>, stones: [number, number, number][]): GoState {
   const state = ctx.start({ size: SIZE });
   state.board = new Array(SIZE * SIZE).fill(0);
@@ -31,25 +31,25 @@ const place = (x: number, y: number): GoAction => ({
 const isPlace = (x: number, y: number) => (a: GoAction) =>
   a.type === "PLACE" && a.index === I(x, y);
 
-/** まん中の白 1 子が黒に 3 方を囲まれてアタリ。残りの 1 点に打てば取れる */
+/** 天元の白 1 子が黒に 3 方を囲まれてアタリ。残りの 1 点に打てば取れる */
 const atari = (ctx: HelpSceneContext<GoState>) =>
   position(ctx, [
-    [4, 4, W],
-    [3, 4, B],
-    [5, 4, B],
-    [4, 3, B],
-    [6, 6, W],
+    [9, 9, W],
+    [8, 9, B],
+    [10, 9, B],
+    [9, 8, B],
+    [12, 12, W],
   ]);
 
-/** 辺の白 2 子がアタリ */
+/** 下辺の白 2 子がアタリ */
 const edge = (ctx: HelpSceneContext<GoState>) =>
   position(ctx, [
-    [3, 8, W],
-    [4, 8, W],
-    [2, 8, B],
-    [3, 7, B],
-    [4, 7, B],
-    [6, 2, W],
+    [8, 18, W],
+    [9, 18, W],
+    [7, 18, B],
+    [8, 17, B],
+    [9, 17, B],
+    [12, 4, W],
   ]);
 
 export const goHelp: GameHelp<GoState, GoAction> = {
@@ -59,13 +59,13 @@ export const goHelp: GameHelp<GoState, GoAction> = {
     { key: "komi", params: { komi: state.komi } },
   ],
   diagrams: {
-    atari: { setup: atari, hint: place(4, 5) },
-    edge: { setup: edge, hint: place(5, 8) },
+    atari: { setup: atari, hint: place(9, 10) },
+    edge: { setup: edge, hint: place(10, 18) },
   },
   tutorials: {
     capture: {
       setup: atari,
-      steps: [{ id: "intro" }, { id: "capture", expect: isPlace(4, 5), hint: place(4, 5) }],
+      steps: [{ id: "intro" }, { id: "capture", expect: isPlace(9, 10), hint: place(9, 10) }],
     },
   },
 };

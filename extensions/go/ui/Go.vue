@@ -14,7 +14,9 @@
         </div>
 
         <div class="actions">
-          <button class="pass-btn" :disabled="!canPass" @click="passTurn">🏳️ パス</button>
+          <button class="pass-btn" data-test="pass" :disabled="!canPass" @click="passTurn">
+            🏳️ パス
+          </button>
         </div>
 
         <div v-if="state.scores" class="score-board">
@@ -30,53 +32,55 @@
       </div>
     </div>
 
-    <div ref="canvasContainer" class="canvas-layer" />
+    <GoBoard3D
+      class="canvas-layer"
+      :board="state.board"
+      :size="state.size"
+      :viewer="viewer"
+      :hint="hintIndex"
+      :playable="playable"
+      :turn="state.turn === -1 ? -1 : 1"
+      :compact="gameId === 'help'"
+      @point="onPoint"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from "vue";
-import { Go3DUI } from "@engine/ext-go/ui/three/GoUI";
+// 囲碁の画面。盤は 3D（GoBoard3D）で、打てる点はルールセットの合法手から決める
+import { computed } from "vue";
+import GoBoard3D from "@engine/ext-go/ui/GoBoard3D.vue";
 import { GoRuleset } from "@engine/ext-go/rules/GoRuleset";
 import type { GoState, GoAction } from "@engine/ext-go/rules/GoRuleset";
+import type { GoSide } from "@engine/ext-go/ui/three/GoUI";
 import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: GoState;
   myPlayerId?: string;
+  gameId?: string;
   /** おすすめの手（ヘルプの図解・チュートリアル）。その点に水色の輪を出す */
   hint?: GoAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: GoAction): void }>();
 
-// send は観戦者なら何もしないので、Three.js 側からのクリックもそのまま渡せる
-const { can, send, hint } = useGameSession(props, emit, GoRuleset);
-const hintIndex = () =>
-  hint.value?.type === "PLACE" && hint.value.index !== undefined ? hint.value.index : null;
+const { can, send, hint, legalActions, myRole } = useGameSession(props, emit, GoRuleset);
 
-const canvasContainer = ref<HTMLElement | null>(null);
-let threeUI: Go3DUI | null = null;
+/** 白で打つ人は白の側から見る（観戦者は黒の側から） */
+const viewer = computed<GoSide>(() => (myRole.value === "-1" ? -1 : 1));
 
-onMounted(() => {
-  if (canvasContainer.value && props.state) {
-    threeUI = new Go3DUI(canvasContainer.value, props.state.size, send);
-    threeUI.renderState(props.state, hintIndex());
-  }
-});
-
-onUnmounted(() => {
-  if (threeUI) threeUI.dispose();
-});
-
-watch(
-  () => [props.state, props.hint] as const,
-  ([newState]) => {
-    if (threeUI && newState) {
-      threeUI.renderState(newState, hintIndex());
-    }
-  },
-  { deep: true },
+const hintIndex = computed(() =>
+  hint.value?.type === "PLACE" && hint.value.index !== undefined ? hint.value.index : null,
 );
+
+/** 打てる点（自分の手番のときだけ） */
+const playable = computed(() =>
+  legalActions.value.flatMap((a) => (a.type === "PLACE" && a.index !== undefined ? [a.index] : [])),
+);
+
+function onPoint(index: number) {
+  if (playable.value.includes(index)) send({ type: "PLACE", index });
+}
 
 const canPass = computed(() => can((a) => a.type === "PASS"));
 

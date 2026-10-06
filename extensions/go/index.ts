@@ -1,6 +1,6 @@
 // @engine/ext-go のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { integerOption, numberOption } from "@engine/sdk";
+import { numberOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { GoRuleset } from "@engine/ext-go/rules/GoRuleset";
 import { GoTensorAdapter } from "@engine/ext-go/ai/GoTensorAdapter";
@@ -15,11 +15,12 @@ const goExtension = defineGameExtension({
   ruleset: GoRuleset,
   minPlayers: 2,
   maxPlayers: 2,
-  description: "囲碁 (9x9, 13x13, 19x19)。Tromp-Taylor集計対応。",
+  description: "囲碁（19 路）。榧の足付き碁盤で、Tromp-Taylor 集計。",
   emoji: "⚪",
   rules: "石で盤面の囲いを広げ、陣地の広さを競います。",
   tensorAdapter: GoTensorAdapter,
-  createOptions: { size: integerOption(5, 19), komi: numberOption(0, 100) },
+  // 盤は 19 路に固定（大きさは選べない）。コミだけ部屋ごとに決められる
+  createOptions: { komi: numberOption(0, 100) },
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-go/ui/Go.vue")),

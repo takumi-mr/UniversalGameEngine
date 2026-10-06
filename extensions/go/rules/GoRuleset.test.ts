@@ -47,14 +47,14 @@ function startedEngine(seed = "go", options: Record<string, unknown> = {}) {
 }
 
 describe("GoRuleset: 基本", () => {
-  test("初期状態は 9x9 の空盤で黒番。全点 + パスが合法手", () => {
+  test("初期状態は 19 路の空盤で黒番。全点 + パスが合法手", () => {
     const engine = startedEngine();
     const s = engine.getState();
-    expect(s.size).toBe(9);
+    expect(s.size).toBe(19);
     expect(s.board.every((v) => v === 0)).toBe(true);
     expect(s.turn).toBe(1);
     expect(s.komi).toBe(DEFAULT_KOMI);
-    expect(engine.getLegalActions(BLACK).length).toBe(82);
+    expect(engine.getLegalActions(BLACK).length).toBe(362);
     expect(engine.getLegalActions(WHITE)).toEqual([]);
     expect(startedEngine("x", { size: 13 }).getState().board.length).toBe(169);
   });
@@ -64,7 +64,7 @@ describe("GoRuleset: 基本", () => {
     expect(engine.dispatch(place(40))).toBe(true);
     expect(engine.getState().activePlayers).toEqual([WHITE]);
     expect(engine.dispatch(place(40, WHITE))).toBe(false); // 石がある
-    expect(engine.dispatch(place(81, WHITE))).toBe(false); // 盤外
+    expect(engine.dispatch(place(361, WHITE))).toBe(false); // 盤外
     expect(engine.dispatch(place(41, BLACK))).toBe(false); // 手番外
     expect(engine.dispatch(place(41, WHITE))).toBe(true);
   });
@@ -195,7 +195,8 @@ describe("GoRuleset: 終局と計算", () => {
 
 describe("GoRuleset: 対局", () => {
   test("合法手だけで進めても盤面は矛盾せず、履歴に同じ盤面が 2 度現れない", () => {
-    const engine = startedEngine("walk");
+    // 隣の点を 9 路で数えるので 9 路で歩かせる
+    const engine = startedEngine("walk", { size: 9 });
     for (let step = 0; step < 80 && engine.getState().status === "PLAYING"; step++) {
       const s = engine.getState();
       const pid = s.activePlayers![0];
