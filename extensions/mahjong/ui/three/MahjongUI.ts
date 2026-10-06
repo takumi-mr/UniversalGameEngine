@@ -80,6 +80,11 @@ const VIEWER_HAND_LEAN = 0.55;
 export interface MahjongRenderOptions {
   /** クリックできる自分の手牌（打牌・立直宣言できる牌）。空なら操作不可 */
   selectableTiles?: Tile[];
+  /**
+   * 自分の手牌の並べ方（プレイヤーの好み）。自摸牌（右端に離して置く 1 枚）は並べ替えずに末尾に残す。
+   * 省略するとサーバーの並びのまま
+   */
+  sortHand?: (tiles: (Tile | "?")[]) => (Tile | "?")[];
 }
 
 interface RenderRequest {
@@ -339,13 +344,20 @@ export class MahjongUI extends BaseThreeUI {
     isViewer: boolean,
     options: MahjongRenderOptions,
   ) {
-    const hand = revealed<(Tile | "?")[]>(state.hands[playerId]) ?? [];
+    const served = revealed<(Tile | "?")[]>(state.hands[playerId]) ?? [];
     const melds = state.melds[playerId] ?? [];
     const discards = state.discards[playerId] ?? [];
 
     // --- 手牌（自摸牌は末尾で、少し離す） ---
     const step = TILE_W + TILE_GAP;
-    const hasTsumo = hand.length % 3 === 2;
+    const hasTsumo = served.length % 3 === 2;
+    // 自分の手牌は好みの順に並べる（自摸牌は末尾のまま）
+    const hand =
+      isViewer && options.sortHand
+        ? hasTsumo
+          ? [...options.sortHand(served.slice(0, -1)), served[served.length - 1]!]
+          : options.sortHand(served)
+        : served;
     const handWidth = hand.length * step + (hasTsumo ? TSUMO_GAP : 0);
     // 副露がある分だけ手牌を左へ寄せる
     const meldsWidth = melds.reduce((sum, meld) => sum + this.meldWidth(meld) + 0.4, 0);

@@ -24,6 +24,73 @@
       </div>
     </div>
 
+    <!-- 手牌の並び順（自分の好み。このブラウザに覚える） -->
+    <div class="hand-order">
+      <v-menu v-model="orderMenu" :close-on-content-click="false" location="bottom end">
+        <template #activator="{ props: menuProps }">
+          <v-btn
+            v-bind="menuProps"
+            size="small"
+            variant="flat"
+            color="rgba(0,0,0,0.65)"
+            class="hand-order-btn"
+            prepend-icon="mdi-sort"
+            data-test="hand-order"
+          >
+            {{ $t("games.mahjong.hand_order.title") }}
+          </v-btn>
+        </template>
+        <v-card class="hand-order-card" min-width="260" data-test="hand-order-menu">
+          <v-card-text>
+            <div class="order-label">{{ $t("games.mahjong.hand_order.suits") }}</div>
+            <v-select
+              v-model="suitsKey"
+              :items="suitItems"
+              density="compact"
+              hide-details
+              variant="outlined"
+              data-test="hand-order-suits"
+            />
+            <div class="order-label">{{ $t("games.mahjong.hand_order.honors") }}</div>
+            <v-btn-toggle
+              v-model="handOrder.honors"
+              mandatory
+              density="compact"
+              divided
+              variant="outlined"
+            >
+              <v-btn value="first" data-test="honors-first">{{
+                $t("games.mahjong.hand_order.honors_first")
+              }}</v-btn>
+              <v-btn value="last" data-test="honors-last">{{
+                $t("games.mahjong.hand_order.honors_last")
+              }}</v-btn>
+            </v-btn-toggle>
+            <div class="order-label">{{ $t("games.mahjong.hand_order.red") }}</div>
+            <v-btn-toggle
+              v-model="handOrder.red"
+              mandatory
+              density="compact"
+              divided
+              variant="outlined"
+            >
+              <v-btn value="before" data-test="red-before">{{
+                $t("games.mahjong.hand_order.red_before")
+              }}</v-btn>
+              <v-btn value="after" data-test="red-after">{{
+                $t("games.mahjong.hand_order.red_after")
+              }}</v-btn>
+            </v-btn-toggle>
+            <div class="order-reset">
+              <v-btn variant="text" size="small" data-test="hand-order-reset" @click="resetOrder">
+                {{ $t("games.mahjong.hand_order.reset") }}
+              </v-btn>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-menu>
+    </div>
+
     <!-- 4 家の情報 -->
     <div
       v-for="seat in seats"
@@ -147,6 +214,14 @@ import type {
 import { MahjongUI } from "@engine/ext-mahjong/ui/three/MahjongUI";
 import { revealed } from "@engine/sdk/ui";
 import { seatWindOf, tileLabel } from "@engine/ext-mahjong/ui/mahjong";
+import {
+  DEFAULT_HAND_ORDER,
+  SUIT_ORDERS,
+  loadHandOrder,
+  saveHandOrder,
+  sortHand,
+  type HandOrder,
+} from "@engine/ext-mahjong/ui/handOrder";
 
 /**
  * 1 局分の卓（3D 描画 + 操作 UI）。1 局戦（Mahjong.vue）と対局（MahjongMatch.vue）で共有する。
@@ -185,11 +260,42 @@ const riichiTiles = computed(() =>
 );
 const selectableTiles = computed(() => (riichiMode.value ? riichiTiles.value : discardTiles.value));
 
+// --- 手牌の並び順（プレイヤーの好み） ---
+const handOrder = ref<HandOrder>(loadHandOrder());
+const orderMenu = ref(false);
+const suitItems = computed(() =>
+  SUIT_ORDERS.map((order) => ({
+    title: order.map((suit) => t(`games.mahjong.hand_order.suit.${suit}`)).join(" → "),
+    value: order.join(""),
+  })),
+);
+const suitsKey = computed({
+  get: () => handOrder.value.suits.join(""),
+  set: (key: string) => {
+    const order = SUIT_ORDERS.find((o) => o.join("") === key);
+    if (order) handOrder.value = { ...handOrder.value, suits: order };
+  },
+});
+const resetOrder = () => {
+  handOrder.value = { ...DEFAULT_HAND_ORDER };
+};
+
 const render = () => {
+  const order = handOrder.value;
   threeUI?.renderState(props.hand, props.myPlayerId ?? "", {
     selectableTiles: selectableTiles.value,
+    sortHand: (tiles) => sortHand(tiles, order),
   });
 };
+
+watch(
+  handOrder,
+  (order) => {
+    saveHandOrder(order);
+    render();
+  },
+  { deep: true },
+);
 
 const onTileClick = (tile: Tile) => {
   if (riichiMode.value && riichiTiles.value.includes(tile)) {
@@ -370,6 +476,33 @@ const formatDelta = (delta: number) =>
   border-radius: 8px;
   font-size: 0.85rem;
   pointer-events: none;
+}
+
+.hand-order {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: 12px;
+}
+
+.hand-order-btn {
+  color: #fff !important;
+}
+
+.order-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.75;
+  margin: 10px 0 4px;
+}
+
+.order-label:first-child {
+  margin-top: 0;
+}
+
+.order-reset {
+  margin-top: 8px;
+  text-align: right;
 }
 
 .hud-top-left {

@@ -28,7 +28,11 @@ import MahjongMatch from "@engine/ext-mahjong/ui/MahjongMatch.vue";
 
 // --- MahjongUI スタブ: renderState の引数と牌クリックのコールバックを記録する ---
 const stub = vi.hoisted(() => ({
-  renderCalls: [] as { viewerId: string; selectable: Tile[] }[],
+  renderCalls: [] as {
+    viewerId: string;
+    selectable: Tile[];
+    sortHand?: (tiles: (Tile | "?")[]) => (Tile | "?")[];
+  }[],
   onTileClick: null as ((tile: Tile, index: number) => void) | null,
 }));
 
@@ -37,8 +41,19 @@ vi.mock("@engine/ext-mahjong/ui/three/MahjongUI", () => ({
     constructor(_container: HTMLElement, onTileClick: (tile: Tile, index: number) => void) {
       stub.onTileClick = onTileClick;
     }
-    renderState(_state: MahjongState, viewerId: string, options?: { selectableTiles?: Tile[] }) {
-      stub.renderCalls.push({ viewerId, selectable: options?.selectableTiles ?? [] });
+    renderState(
+      _state: MahjongState,
+      viewerId: string,
+      options?: {
+        selectableTiles?: Tile[];
+        sortHand?: (tiles: (Tile | "?")[]) => (Tile | "?")[];
+      },
+    ) {
+      stub.renderCalls.push({
+        viewerId,
+        selectable: options?.selectableTiles ?? [],
+        sortHand: options?.sortHand,
+      });
     }
     dispose() {}
   },
@@ -99,6 +114,7 @@ const clickButton = async (wrapper: ReturnType<typeof mount>, label: string) => 
 beforeEach(() => {
   stub.renderCalls = [];
   stub.onTileClick = null;
+  localStorage.clear();
 });
 
 describe("Mahjong.vue（1 局戦）", () => {
@@ -162,6 +178,21 @@ describe("Mahjong.vue（1 局戦）", () => {
     expect(wrapper.emitted("action")).toEqual([
       [{ type: "CALL", meldType: "PON", consumed: ["1z", "1z"], playerId: "p2" }],
     ]);
+  });
+
+  it("手牌の並び順は保存した好みを 3D 側に渡す（既定はサーバーと同じ並び）", async () => {
+    const tiles: Tile[] = ["1z", "5s", "0m", "1p", "5m"];
+    mountAs(startedHand(), "p1");
+    await nextTick();
+    expect(lastRender().sortHand?.(tiles)).toEqual(["0m", "5m", "1p", "5s", "1z"]);
+
+    localStorage.setItem(
+      "uge.mahjong.handOrder",
+      JSON.stringify({ suits: ["s", "p", "m"], honors: "first", red: "after" }),
+    );
+    mountAs(startedHand(), "p1");
+    await nextTick();
+    expect(lastRender().sortHand?.(tiles)).toEqual(["1z", "5s", "1p", "5m", "0m"]);
   });
 
   it("局が終わると結果が表示される", async () => {

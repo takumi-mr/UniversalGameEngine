@@ -15,6 +15,22 @@
     "dealer": "親",
     "riichi": "リーチ",
     "select_riichi_tile": "リーチ宣言牌を選んでください",
+    "hand_order": {
+      "title": "並び順",
+      "suits": "数牌の順",
+      "honors": "字牌",
+      "honors_first": "左に置く",
+      "honors_last": "右に置く",
+      "red": "赤五",
+      "red_before": "五の前",
+      "red_after": "五の後ろ",
+      "reset": "既定に戻す",
+      "suit": {
+        "m": "萬子",
+        "p": "筒子",
+        "s": "索子"
+      }
+    },
     "discarded": "{player} が {tile} を捨てました",
     "cancel": "キャンセル",
     "result": {
