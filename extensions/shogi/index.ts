@@ -14,7 +14,7 @@ const shogiExtension = defineGameExtension({
   ruleset: ShogiRuleset,
   minPlayers: 2,
   maxPlayers: 2,
-  description: "古典的な将棋。",
+  description: "古典的な将棋。足付きの榧の盤と柘植の駒で、立体の盤を好きな角度から。",
   emoji: "☖",
   rules: "取った駒を自駒として使えるのが特徴です。相手の玉将を詰ませれば勝利。",
   tensorAdapter: ShogiTensorAdapter,
@@ -26,28 +26,5 @@ const shogiExtension = defineGameExtension({
   },
 });
 
-const shogi3dExtension = defineGameExtension({
-  type: "shogi_3d",
-  version: "1.0.0",
-  name: "Shogi 3D",
-  ruleset: ShogiRuleset,
-  minPlayers: 2,
-  maxPlayers: 2,
-  description: "3D将棋。",
-  emoji: "☖",
-  rules:
-    "自分の駒を動かして相手の玉将を詰ませます。相手から取った駒を自分の持ち駒として使うことができます。",
-  tensorAdapter: ShogiTensorAdapter,
-  ui: {
-    category: "Board Games",
-    board: vueBoard(() => import("@engine/ext-shogi/ui/Shogi3D.vue")),
-    messages: { ja: ja.shogi_3d, en: en.shogi_3d },
-    help: shogiHelp,
-  },
-});
-
 // 型ごとに State / Action が異なるゲームを 1 つの配列に入れるため、ここで型を消す
-export default [
-  shogiExtension as unknown as AnyGameExtension,
-  shogi3dExtension as unknown as AnyGameExtension,
-] satisfies AnyGameExtension[];
+export default [shogiExtension as unknown as AnyGameExtension] satisfies AnyGameExtension[];

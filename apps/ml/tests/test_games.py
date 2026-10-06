@@ -39,8 +39,6 @@ def test_shogi_spec_shape_and_actions() -> None:
     spec = get_game_spec("shogi", SHOGI_OBS_DIM)
     assert spec.obs_shape == (42, 9, 9)
     assert spec.n_actions == SHOGI_N_ACTIONS == 2187
-    # shogi_3d も同じ契約
-    assert get_game_spec("shogi_3d", SHOGI_OBS_DIM).n_actions == SHOGI_N_ACTIONS
     with pytest.raises(ValueError):
         get_game_spec("shogi", 81)
 

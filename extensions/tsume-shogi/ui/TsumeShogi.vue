@@ -43,7 +43,7 @@
     </section>
 
     <!-- 盤面 -->
-    <section v-else-if="stage" class="play" :style="{ '--cell': `${cellPx}px` }">
+    <section v-else-if="stage" class="play">
       <header class="toolbar">
         <button class="pill" data-test="back" @click="menuRequested = true">
           ← {{ t("ui.back") }}
@@ -58,57 +58,25 @@
       </header>
 
       <div class="table">
-        <!-- 玉方の持ち駒（残り全部） -->
-        <div class="hand gote" data-test="gote-hand">
+        <!-- 盤と攻め方の持ち駒（駒台）は 3D。持ち駒を押してから行き先のマスを押す -->
+        <ShogiBoard3D
+          class="board3d"
+          :board="state.board"
+          :hands="{ 1: state.hands?.[1] ?? [], '-1': [] }"
+          :show-hands="{ 1: true, '-1': false }"
+          :viewer="1"
+          :selected="selectedView"
+          :targets="[...targets]"
+          :hint="hintView"
+          :last-to="lastTo"
+          :compact="gameId === 'help'"
+          @cell="onCell"
+          @hand="(side: number, piece: number) => side === 1 && onHand(piece)"
+        />
+        <!-- 玉方の持ち駒（残り全部）は並べない -->
+        <div class="gote-hand" data-test="gote-hand">
           <span class="hand-label">☖ {{ t("ui.defender") }}</span>
           <span class="hand-rest">{{ t("ui.restPieces") }}</span>
-        </div>
-
-        <div class="board-wrap">
-          <div class="files">
-            <span v-for="f in 9" :key="f">{{ FILE_LABELS[f - 1] }}</span>
-          </div>
-          <div class="board-row">
-            <div class="board" :class="{ solved: state.solved }">
-              <button
-                v-for="(v, i) in state.board"
-                :key="i"
-                class="cell"
-                data-cell
-                :data-index="i"
-                :class="cellClass(i)"
-                :disabled="!canPlay && !isHintSquare(i)"
-                @click="onCell(i)"
-              >
-                <span v-if="v !== 0" class="piece" :class="pieceClass(v)">
-                  {{ PIECE_GLYPH[Math.abs(v)] }}
-                </span>
-              </button>
-            </div>
-            <div class="ranks">
-              <span v-for="r in RANK_LABELS" :key="r">{{ r }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 攻め方の持ち駒（押して打つ） -->
-        <div class="hand sente" data-test="sente-hand">
-          <span class="hand-label">☗ {{ t("ui.attacker") }}</span>
-          <template v-if="handPieces.length">
-            <button
-              v-for="p in handPieces"
-              :key="p.type"
-              class="hand-piece"
-              :data-hand="p.type"
-              :class="{ selected: selected?.piece === p.type, hint: isHintDrop(p.type) }"
-              :disabled="!canPlay"
-              @click="onHand(p.type)"
-            >
-              <span class="piece">{{ PIECE_GLYPH[p.type] }}</span>
-              <span v-if="p.count > 1" class="hand-count">{{ p.count }}</span>
-            </button>
-          </template>
-          <span v-else class="hand-rest">{{ t("ui.noHand") }}</span>
         </div>
       </div>
 
@@ -186,6 +154,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useGameSession } from "@engine/sdk/ui";
+import ShogiBoard3D from "@engine/ext-shogi/ui/ShogiBoard3D.vue";
 import {
   actionOf,
   createTsumeShogiRuleset,
@@ -195,14 +164,15 @@ import {
   type TsumeState,
 } from "@engine/ext-tsume-shogi/rules/TsumeShogiRuleset";
 import { RANDOM_PREFIX, randomStageId } from "@engine/ext-tsume-shogi/rules/catalog";
-import { FU, HI, applyMove, legalMoves, type Move } from "@engine/ext-tsume-shogi/rules/board";
-import { PIECE_GLYPH, formatKifu, parseUsiMove } from "@engine/ext-tsume-shogi/rules/notation";
+import { applyMove, legalMoves, type Move } from "@engine/ext-tsume-shogi/rules/board";
+import { formatKifu, parseUsiMove } from "@engine/ext-tsume-shogi/rules/notation";
 import { TSUME_CATALOG } from "@engine/ext-tsume-shogi/puzzles/catalog";
 import { loadStars, recordStars } from "@engine/ext-tsume-shogi/ui/progress";
 
 const props = defineProps<{
   state: TsumeState;
   myPlayerId?: string;
+  gameId?: string;
   /** おすすめの手（ヘルプの図解・チュートリアル）。動かす駒と行き先を光らせる */
   hint?: TsumeAction;
 }>();
@@ -215,9 +185,6 @@ const { isMyTurn, send, legalActions } = useGameSession(props, emit, ruleset);
 const { t: rawT } = useI18n();
 const t = (key: string, params?: Record<string, unknown>) =>
   rawT(`games.tsume_shogi.${key}`, params ?? {});
-
-const FILE_LABELS = ["９", "８", "７", "６", "５", "４", "３", "２", "１"];
-const RANK_LABELS = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
 
 const stage = computed(() => props.state.stage);
 const isRandom = computed(() => !!stage.value?.id.startsWith(RANDOM_PREFIX));
@@ -383,11 +350,11 @@ function onKey(event: KeyboardEvent) {
 
 // --- 見た目 ---
 
-const handPieces = computed(() => {
-  const hand = props.state.hands?.[1] ?? [];
-  const out: { type: number; count: number }[] = [];
-  for (let type = HI; type >= FU; type--) if (hand[type]) out.push({ type, count: hand[type]! });
-  return out;
+/** 3D の盤に渡す、選んでいる駒（持ち駒は攻め方の駒台） */
+const selectedView = computed(() => {
+  const sel = selected.value;
+  if (!sel) return null;
+  return sel.piece !== undefined ? { side: 1 as const, piece: sel.piece } : { from: sel.from };
 });
 
 /** 光らせる手: ヘルプの図解のおすすめ、または頼んだヒント */
@@ -396,26 +363,16 @@ const hintMove = computed<Move | undefined>(() => {
   const h = props.state.hint;
   return h && "move" in h && !props.state.solved ? parseUsiMove(h.move) : undefined;
 });
-const isHintSquare = (i: number) => hintMove.value?.to === i || hintMove.value?.from === i;
-const isHintDrop = (piece: number) =>
-  !!hintMove.value && hintMove.value.from === undefined && hintMove.value.piece === piece;
+const hintView = computed(() => {
+  const m = hintMove.value;
+  return m ? { from: m.from, to: m.to, piece: m.piece, side: 1 as const } : null;
+});
 
 /** 直前の手の行き先 */
 const lastTo = computed(() => {
   const last = props.state.record[props.state.record.length - 1];
   return last ? parseUsiMove(last)?.to : undefined;
 });
-
-function cellClass(i: number) {
-  return {
-    selected: selected.value?.from === i,
-    target: targets.value.has(i),
-    last: lastTo.value === i,
-    hint: isHintSquare(i),
-  };
-}
-
-const pieceClass = (v: number) => ({ gote: v < 0, promoted: Math.abs(v) >= 9 });
 
 /** 日本語の棋譜（はじめの局面から指し直して作る） */
 const kifu = computed(() => {
@@ -432,48 +389,13 @@ const kifu = computed(() => {
   });
 });
 
-// --- マスの大きさ: 画面に入る幅と、画面の下端までの高さから決める ---
-
 const root = ref<HTMLElement | null>(null);
-const area = ref({ width: 0, height: 0 });
-function measure() {
-  const el = root.value;
-  if (!el) return;
-  const top = el.getBoundingClientRect().top;
-  area.value = { width: el.clientWidth, height: window.innerHeight - Math.max(0, top) };
-}
-let observer: ResizeObserver | undefined;
-onMounted(() => {
-  measure();
-  window.addEventListener("resize", measure);
-  window.addEventListener("keydown", onKey);
-  if (typeof ResizeObserver !== "undefined" && root.value) {
-    observer = new ResizeObserver(measure);
-    observer.observe(root.value);
-  }
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", measure);
-  window.removeEventListener("keydown", onKey);
-  observer?.disconnect();
-});
-
-const cellPx = computed(() => {
-  const { width, height } = area.value;
-  if (!width) return 48;
-  const byWidth = (width - 64) / 9.6;
-  const byHeight = (height - 330) / 9;
-  return Math.floor(Math.max(30, Math.min(64, byWidth, Math.max(34, byHeight))));
-});
+onMounted(() => window.addEventListener("keydown", onKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <style scoped>
 .tsume {
-  --wood: #e9c48a;
-  --wood-dark: #c99a5b;
-  --line: rgba(60, 35, 10, 0.75);
-  --ink: #1f1308;
-  --mark: #ef4444;
   width: 100%;
   height: 100%;
   overflow: auto;
@@ -584,11 +506,11 @@ const cellPx = computed(() => {
 /* --- 盤面 --- */
 
 .play {
+  width: min(100%, 1100px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  max-width: 100%;
 }
 
 .toolbar {
@@ -643,202 +565,37 @@ const cellPx = computed(() => {
 }
 
 .table {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
-.hand {
+/* 3D の盤（盤と両側の駒台が入る横長の枠） */
+.board3d {
+  width: 100%;
+  height: clamp(300px, 62vh, 680px);
+  border-radius: 12px;
+}
+
+.gote-hand {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: calc(var(--cell) + 8px);
-  width: 100%;
   padding: 4px 10px;
   border-radius: 10px;
   background: rgba(var(--v-theme-on-surface), 0.05);
-  flex-wrap: wrap;
-}
-
-.hand.gote {
-  justify-content: flex-start;
-}
-
-.hand.sente {
-  justify-content: flex-end;
 }
 
 .hand-label {
   font-weight: 700;
-  font-size: 0.9rem;
-  margin-right: auto;
-}
-
-.hand.sente .hand-label {
-  order: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
 }
 
 .hand-rest {
+  opacity: 0.6;
   font-size: 0.85rem;
-  opacity: 0.7;
-}
-
-.hand-piece {
-  position: relative;
-  width: var(--cell);
-  height: var(--cell);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-}
-
-.hand-piece:disabled {
-  cursor: default;
-}
-
-.hand-piece.selected {
-  background: rgba(var(--v-theme-primary), 0.25);
-}
-
-.hand-piece.hint {
-  outline: 3px solid #38bdf8;
-  outline-offset: -3px;
-  animation: blink 0.9s ease-in-out infinite;
-}
-
-.hand-count {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: rgb(var(--v-theme-surface));
-}
-
-.board-wrap {
-  display: flex;
-  flex-direction: column;
-}
-
-.files {
-  display: grid;
-  grid-template-columns: repeat(9, var(--cell));
-  padding-left: 6px;
-  font-size: 0.8rem;
-  text-align: center;
-  opacity: 0.7;
-}
-
-.board-row {
-  display: flex;
-}
-
-.ranks {
-  display: grid;
-  grid-template-rows: repeat(9, var(--cell));
-  align-items: center;
-  padding-left: 4px;
-  font-size: 0.8rem;
-  opacity: 0.7;
-}
-
-.board {
-  display: grid;
-  grid-template-columns: repeat(9, var(--cell));
-  grid-auto-rows: var(--cell);
-  border: 2px solid var(--line);
-  padding: 4px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, var(--wood), var(--wood-dark));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-}
-
-.cell {
-  position: relative;
-  border: none;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.cell:nth-child(9n + 1) {
-  border-left: 1px solid var(--line);
-}
-
-.cell:nth-child(-n + 9) {
-  border-top: 1px solid var(--line);
-}
-
-.cell:disabled {
-  cursor: default;
-}
-
-.cell.last {
-  background: rgba(255, 200, 80, 0.45);
-}
-
-.cell.selected {
-  background: rgba(var(--v-theme-primary), 0.35);
-}
-
-.cell.target::after {
-  content: "";
-  position: absolute;
-  width: 26%;
-  height: 26%;
-  border-radius: 50%;
-  background: rgba(var(--v-theme-primary), 0.6);
-  pointer-events: none;
-}
-
-.cell.hint {
-  outline: 3px solid #38bdf8;
-  outline-offset: -3px;
-  animation: blink 0.9s ease-in-out infinite;
-}
-
-@keyframes blink {
-  50% {
-    outline-color: transparent;
-  }
-}
-
-.piece {
-  width: 84%;
-  height: 92%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 8%;
-  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
-  font-weight: 700;
-  font-size: calc(var(--cell) * 0.5);
-  line-height: 1;
-  color: var(--ink);
-  background: linear-gradient(160deg, #fbe7bd, #e6c384);
-  clip-path: polygon(50% 0, 86% 16%, 100% 100%, 0 100%, 14% 16%);
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
-
-.piece.gote {
-  transform: rotate(180deg);
-}
-
-.piece.promoted {
-  color: #b91c1c;
 }
 
 .promote {
@@ -864,7 +621,7 @@ const cellPx = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  max-width: calc(var(--cell) * 9 + 40px);
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;

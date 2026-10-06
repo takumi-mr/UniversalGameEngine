@@ -2,7 +2,7 @@
 
 Universal Game Engine の gRPC RL API（`Reset` / `Step`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
 **DQN**（Double DQN + 合法手マスク）と **AlphaZero 風**（Policy/Value ネット + MCTS、探索は gRPC `BatchSimulate`）の 2 方式を実装しており、
-対応ゲームは **リバーシ**、**将棋**（`shogi` / `shogi_3d`）、**チェス**（`chess` / `chess_3d`）、**囲碁**（`go`、9 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
+対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess` / `chess_3d`）、**囲碁**（`go`、9 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
 
 ```
 apps/ml/
