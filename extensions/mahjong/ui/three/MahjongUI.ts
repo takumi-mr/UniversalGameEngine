@@ -80,6 +80,21 @@ const VIEWER_HAND_LEAN = 0.55;
 export interface MahjongRenderOptions {
   /** クリックできる自分の手牌（打牌・立直宣言できる牌）。空なら操作不可 */
   selectableTiles?: Tile[];
+  /** 自分の手牌を並べる順（プレイヤーの好み・手動の理牌）。省略するとサーバーの並びのまま */
+  viewerHand?: Tile[];
+  /** 自分の手牌の末尾の牌（自摸牌）を右端に離して置くか。省略すると牌の枚数から決める */
+  tsumoGap?: boolean;
+  /** 自分の手牌をドラッグして並べ替えられるか（手動の理牌） */
+  draggable?: boolean;
+}
+
+/** ドラッグ中の手牌 */
+interface HandDrag {
+  obj: THREE.Object3D;
+  from: number;
+  pointerId: number;
+  /** 動かし始めたか（少し動くまではクリックとして扱う） */
+  moved: boolean;
 }
 
 interface RenderRequest {
@@ -90,6 +105,8 @@ interface RenderRequest {
 
 export class MahjongUI extends BaseThreeUI {
   private onTileClick: (tile: Tile, index: number) => void;
+  /** 手牌をドラッグで並べ替えたとき（表示している順の from 番目を to 番目へ） */
+  private onReorder: (from: number, to: number) => void;
 
   /** モデル読み込み完了。renderState はこれを待ってから描く */
   public readonly ready: Promise<void>;
@@ -118,10 +135,19 @@ export class MahjongUI extends BaseThreeUI {
   private tableGroup = new THREE.Group();
   /** 自分の手牌（クリック判定用） */
   private handTiles: THREE.Object3D[] = [];
+  /** 自分の手牌の各牌の x（表示している順） */
+  private handSlots: number[] = [];
+  private draggable = false;
+  private drag: HandDrag | null = null;
+  private dropMarker: THREE.Mesh | null = null;
   private hovered: THREE.Object3D | null = null;
   private pointerDownPos = new THREE.Vector2();
 
-  constructor(container: HTMLElement, onTileClick: (tile: Tile, index: number) => void) {
+  constructor(
+    container: HTMLElement,
+    onTileClick: (tile: Tile, index: number) => void,
+    onReorder: (from: number, to: number) => void = () => {},
+  ) {
     super(container, {
       fov: 45,
       cameraPosition: [0, 15, 13],
@@ -129,6 +155,7 @@ export class MahjongUI extends BaseThreeUI {
       shadowMap: true,
     });
     this.onTileClick = onTileClick;
+    this.onReorder = onReorder;
 
     const controls = this.controls!;
     controls.target.set(0, 0, 1);
@@ -316,7 +343,11 @@ export class MahjongUI extends BaseThreeUI {
   private build({ state, viewerId, options }: RenderRequest) {
     this.tableGroup.clear();
     this.handTiles = [];
+    this.handSlots = [];
     this.hovered = null;
+    this.drag = null;
+    this.dropMarker = null;
+    this.draggable = !!options.draggable;
 
     const playerIds = state.playerIds ?? [];
     const viewerIndex = Math.max(0, playerIds.indexOf(viewerId));
@@ -339,13 +370,16 @@ export class MahjongUI extends BaseThreeUI {
     isViewer: boolean,
     options: MahjongRenderOptions,
   ) {
-    const hand = revealed<(Tile | "?")[]>(state.hands[playerId]) ?? [];
+    const served = revealed<(Tile | "?")[]>(state.hands[playerId]) ?? [];
     const melds = state.melds[playerId] ?? [];
     const discards = state.discards[playerId] ?? [];
 
     // --- 手牌（自摸牌は末尾で、少し離す） ---
     const step = TILE_W + TILE_GAP;
-    const hasTsumo = hand.length % 3 === 2;
+    // 自分の手牌は好みの順・自分で並べた順に（自摸牌を離すかも画面が決める）
+    const hand: (Tile | "?")[] = isViewer && options.viewerHand ? options.viewerHand : served;
+    const hasTsumo =
+      isViewer && options.tsumoGap !== undefined ? options.tsumoGap : served.length % 3 === 2;
     const handWidth = hand.length * step + (hasTsumo ? TSUMO_GAP : 0);
     // 副露がある分だけ手牌を左へ寄せる
     const meldsWidth = melds.reduce((sum, meld) => sum + this.meldWidth(meld) + 0.4, 0);
@@ -362,6 +396,7 @@ export class MahjongUI extends BaseThreeUI {
       const isSelectable = selectable.has(tile);
       if (isSelectable) obj.position.y += HIGHLIGHT_LIFT;
       obj.userData = { tile, index: i, selectable: isSelectable, baseY: obj.position.y };
+      this.handSlots.push(x);
       if (isSelectable) {
         const glow = new THREE.Mesh(this.highlightGeom, this.matHighlight);
         glow.rotation.x = -Math.PI / 2;
@@ -442,14 +477,15 @@ export class MahjongUI extends BaseThreeUI {
 
   // --- 操作 ---
 
-  private pickHandTile(event: PointerEvent): THREE.Object3D | null {
+  /** 自分の手牌のうちポインタの下にある牌。selectableOnly なら打牌・立直できる牌だけ */
+  private pickHandTile(event: PointerEvent, selectableOnly = true): THREE.Object3D | null {
     this.updateMouse(event);
     this.raycaster.setFromCamera(this.mouse, this.camera);
     const hits = this.raycaster.intersectObjects(this.handTiles, true);
     // モデルは Group なので、牌情報を持つ親まで遡る
     let hit: THREE.Object3D | null = hits[0]?.object ?? null;
     while (hit && hit.userData.tile === undefined) hit = hit.parent;
-    return hit && hit.userData.selectable ? hit : null;
+    return hit && (!selectableOnly || hit.userData.selectable) ? hit : null;
   }
 
   private setHovered(obj: THREE.Object3D | null) {
@@ -460,15 +496,106 @@ export class MahjongUI extends BaseThreeUI {
     this.renderer.domElement.style.cursor = obj ? "pointer" : "default";
   }
 
+  /** ポインタの下の、自分の手牌の列の上の x */
+  private handPointerX(event: PointerEvent): number | null {
+    this.updateMouse(event);
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -HAND_Z);
+    const point = this.raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+    return point ? point.x : null;
+  }
+
+  /** 落とした x に入れるときの位置（動かす牌を除いた並びの何番目か） */
+  private dropIndex(from: number, x: number): number {
+    return this.handSlots.filter((slotX, i) => i !== from && slotX < x).length;
+  }
+
+  /** 落とす位置の印（牌と牌の間の細い棒） */
+  private showDropMarker(from: number, x: number) {
+    const to = this.dropIndex(from, x);
+    const others = this.handSlots.filter((_, i) => i !== from);
+    const step = TILE_W + TILE_GAP;
+    let markerX = x;
+    if (others.length > 0) {
+      if (to === 0) markerX = others[0]! - step / 2;
+      else if (to >= others.length) markerX = others[others.length - 1]! + step / 2;
+      else markerX = (others[to - 1]! + others[to]!) / 2;
+    }
+    if (!this.dropMarker) {
+      this.dropMarker = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, this.tileH * 1.1, 0.05),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+      );
+      this.tableGroup.add(this.dropMarker);
+    }
+    this.dropMarker.position.set(markerX, this.tileH / 2, HAND_Z + this.tileD);
+  }
+
+  private endDrag(): HandDrag | null {
+    const drag = this.drag;
+    this.drag = null;
+    if (this.controls) this.controls.enabled = true;
+    if (this.dropMarker) {
+      this.tableGroup.remove(this.dropMarker);
+      this.dropMarker = null;
+    }
+    const canvas = this.renderer.domElement;
+    if (drag && canvas.hasPointerCapture?.(drag.pointerId)) {
+      canvas.releasePointerCapture(drag.pointerId);
+    }
+    return drag;
+  }
+
   private onPointerMove(event: PointerEvent) {
+    const drag = this.drag;
+    if (drag) {
+      const distance = Math.hypot(
+        event.clientX - this.pointerDownPos.x,
+        event.clientY - this.pointerDownPos.y,
+      );
+      if (!drag.moved && distance <= 5) return;
+      drag.moved = true;
+      const x = this.handPointerX(event);
+      if (x === null) return;
+      // つまんだ牌を持ち上げて、ポインタに合わせて横へ動かす
+      drag.obj.position.x = x;
+      drag.obj.position.y = (drag.obj.userData.baseY as number) + HOVER_LIFT * 1.6;
+      this.showDropMarker(drag.from, x);
+      return;
+    }
     this.setHovered(this.pickHandTile(event));
   }
 
   private onPointerDown(event: PointerEvent) {
     this.pointerDownPos.set(event.clientX, event.clientY);
+    if (!this.draggable) return;
+    const obj = this.pickHandTile(event, false);
+    if (!obj) return;
+    // 手牌をつまんだら視点は回さない（離したときに戻す）
+    if (this.controls) this.controls.enabled = false;
+    this.renderer.domElement.setPointerCapture?.(event.pointerId);
+    this.drag = {
+      obj,
+      from: obj.userData.index as number,
+      pointerId: event.pointerId,
+      moved: false,
+    };
   }
 
   private onPointerUp(event: PointerEvent) {
+    const drag = this.endDrag();
+    if (drag?.moved) {
+      const x = this.handPointerX(event);
+      const to = x === null ? drag.from : this.dropIndex(drag.from, x);
+      if (to !== drag.from) {
+        this.onReorder(drag.from, to);
+      } else {
+        // 元の場所に戻す
+        drag.obj.position.x = this.handSlots[drag.from]!;
+        drag.obj.position.y = drag.obj.userData.baseY as number;
+      }
+      return;
+    }
     // 視点操作のドラッグとクリックを区別する
     const dragDist = Math.hypot(
       event.clientX - this.pointerDownPos.x,

@@ -28,17 +28,44 @@ import MahjongMatch from "@engine/ext-mahjong/ui/MahjongMatch.vue";
 
 // --- MahjongUI スタブ: renderState の引数と牌クリックのコールバックを記録する ---
 const stub = vi.hoisted(() => ({
-  renderCalls: [] as { viewerId: string; selectable: Tile[] }[],
+  renderCalls: [] as {
+    viewerId: string;
+    selectable: Tile[];
+    viewerHand?: Tile[];
+    tsumoGap?: boolean;
+    draggable?: boolean;
+  }[],
   onTileClick: null as ((tile: Tile, index: number) => void) | null,
+  onReorder: null as ((from: number, to: number) => void) | null,
 }));
 
 vi.mock("@engine/ext-mahjong/ui/three/MahjongUI", () => ({
   MahjongUI: class {
-    constructor(_container: HTMLElement, onTileClick: (tile: Tile, index: number) => void) {
+    constructor(
+      _container: HTMLElement,
+      onTileClick: (tile: Tile, index: number) => void,
+      onReorder: (from: number, to: number) => void,
+    ) {
       stub.onTileClick = onTileClick;
+      stub.onReorder = onReorder;
     }
-    renderState(_state: MahjongState, viewerId: string, options?: { selectableTiles?: Tile[] }) {
-      stub.renderCalls.push({ viewerId, selectable: options?.selectableTiles ?? [] });
+    renderState(
+      _state: MahjongState,
+      viewerId: string,
+      options?: {
+        selectableTiles?: Tile[];
+        viewerHand?: Tile[];
+        tsumoGap?: boolean;
+        draggable?: boolean;
+      },
+    ) {
+      stub.renderCalls.push({
+        viewerId,
+        selectable: options?.selectableTiles ?? [],
+        viewerHand: options?.viewerHand,
+        tsumoGap: options?.tsumoGap,
+        draggable: options?.draggable,
+      });
     }
     dispose() {}
   },
@@ -99,6 +126,7 @@ const clickButton = async (wrapper: ReturnType<typeof mount>, label: string) => 
 beforeEach(() => {
   stub.renderCalls = [];
   stub.onTileClick = null;
+  localStorage.clear();
 });
 
 describe("Mahjong.vue（1 局戦）", () => {
@@ -162,6 +190,49 @@ describe("Mahjong.vue（1 局戦）", () => {
     expect(wrapper.emitted("action")).toEqual([
       [{ type: "CALL", meldType: "PON", consumed: ["1z", "1z"], playerId: "p2" }],
     ]);
+  });
+
+  it("手牌の並び順は保存した好みで 3D 側に渡す（既定はサーバーと同じ並び、自摸牌は右端）", async () => {
+    const engine = startedHand();
+    const served = engine.getState().hands.p1.value;
+    mountAs(engine, "p1");
+    await nextTick();
+    expect(lastRender().viewerHand).toEqual(served);
+    expect(lastRender().tsumoGap).toBe(true);
+    expect(lastRender().draggable).toBe(false);
+
+    localStorage.setItem(
+      "uge.mahjong.handOrder",
+      JSON.stringify({ auto: true, suits: ["s", "p", "m"], honors: "first", red: "after" }),
+    );
+    mountAs(startedHand(), "p1");
+    await nextTick();
+    const tiles = lastRender().viewerHand!;
+    expect(tiles[tiles.length - 1]).toBe(served[served.length - 1]);
+    const honors = tiles.slice(0, -1).findIndex((t) => !t.endsWith("z"));
+    expect(
+      tiles
+        .slice(0, -1)
+        .slice(honors)
+        .some((t) => t.endsWith("z")),
+    ).toBe(false);
+  });
+
+  it("自動で並べないときは手牌をドラッグでき、並べ替えた順を 3D 側に渡す", async () => {
+    localStorage.setItem("uge.mahjong.handOrder", JSON.stringify({ auto: false }));
+    const engine = startedHand();
+    const served = engine.getState().hands.p1.value;
+    mountAs(engine, "p1");
+    await nextTick();
+    expect(lastRender().draggable).toBe(true);
+    expect(lastRender().viewerHand).toEqual(served);
+
+    stub.onReorder!(0, 5);
+    await nextTick();
+    const moved = [...served];
+    const [tile] = moved.splice(0, 1);
+    moved.splice(5, 0, tile!);
+    expect(lastRender().viewerHand).toEqual(moved);
   });
 
   it("局が終わると結果が表示される", async () => {

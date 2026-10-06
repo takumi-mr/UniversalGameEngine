@@ -24,6 +24,87 @@
       </div>
     </div>
 
+    <!-- 手牌の並び順（自分の好み。このブラウザに覚える） -->
+    <div class="hand-order">
+      <v-menu v-model="orderMenu" :close-on-content-click="false" location="bottom end">
+        <template #activator="{ props: menuProps }">
+          <v-btn
+            v-bind="menuProps"
+            size="small"
+            variant="flat"
+            color="rgba(0,0,0,0.65)"
+            class="hand-order-btn"
+            prepend-icon="mdi-sort"
+            data-test="hand-order"
+          >
+            {{ $t("games.mahjong.hand_order.title") }}
+          </v-btn>
+        </template>
+        <v-card class="hand-order-card" min-width="260" data-test="hand-order-menu">
+          <v-card-text>
+            <v-switch
+              v-model="handOrder.auto"
+              color="primary"
+              density="compact"
+              hide-details
+              :label="$t('games.mahjong.hand_order.auto')"
+              data-test="hand-order-auto"
+            />
+            <p v-if="!handOrder.auto" class="order-hint" data-test="hand-order-manual-hint">
+              {{ $t("games.mahjong.hand_order.manual_hint") }}
+            </p>
+            <div class="order-label">{{ $t("games.mahjong.hand_order.suits") }}</div>
+            <v-select
+              v-model="suitsKey"
+              :disabled="!handOrder.auto"
+              :items="suitItems"
+              density="compact"
+              hide-details
+              variant="outlined"
+              data-test="hand-order-suits"
+            />
+            <div class="order-label">{{ $t("games.mahjong.hand_order.honors") }}</div>
+            <v-btn-toggle
+              v-model="handOrder.honors"
+              :disabled="!handOrder.auto"
+              mandatory
+              density="compact"
+              divided
+              variant="outlined"
+            >
+              <v-btn value="first" data-test="honors-first">{{
+                $t("games.mahjong.hand_order.honors_first")
+              }}</v-btn>
+              <v-btn value="last" data-test="honors-last">{{
+                $t("games.mahjong.hand_order.honors_last")
+              }}</v-btn>
+            </v-btn-toggle>
+            <div class="order-label">{{ $t("games.mahjong.hand_order.red") }}</div>
+            <v-btn-toggle
+              v-model="handOrder.red"
+              :disabled="!handOrder.auto"
+              mandatory
+              density="compact"
+              divided
+              variant="outlined"
+            >
+              <v-btn value="before" data-test="red-before">{{
+                $t("games.mahjong.hand_order.red_before")
+              }}</v-btn>
+              <v-btn value="after" data-test="red-after">{{
+                $t("games.mahjong.hand_order.red_after")
+              }}</v-btn>
+            </v-btn-toggle>
+            <div class="order-reset">
+              <v-btn variant="text" size="small" data-test="hand-order-reset" @click="resetOrder">
+                {{ $t("games.mahjong.hand_order.reset") }}
+              </v-btn>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-menu>
+    </div>
+
     <!-- 4 家の情報 -->
     <div
       v-for="seat in seats"
@@ -147,6 +228,18 @@ import type {
 import { MahjongUI } from "@engine/ext-mahjong/ui/three/MahjongUI";
 import { revealed } from "@engine/sdk/ui";
 import { seatWindOf, tileLabel } from "@engine/ext-mahjong/ui/mahjong";
+import {
+  DEFAULT_HAND_ORDER,
+  SUIT_ORDERS,
+  loadHandOrder,
+  saveHandOrder,
+  sortHand,
+  arrangeHand,
+  moveTile,
+  EMPTY_MANUAL_HAND,
+  type ManualHand,
+  type HandOrder,
+} from "@engine/ext-mahjong/ui/handOrder";
 
 /**
  * 1 局分の卓（3D 描画 + 操作 UI）。1 局戦（Mahjong.vue）と対局（MahjongMatch.vue）で共有する。
@@ -185,11 +278,74 @@ const riichiTiles = computed(() =>
 );
 const selectableTiles = computed(() => (riichiMode.value ? riichiTiles.value : discardTiles.value));
 
+// --- 手牌の並び順（プレイヤーの好み） ---
+const handOrder = ref<HandOrder>(loadHandOrder());
+const orderMenu = ref(false);
+const suitItems = computed(() =>
+  SUIT_ORDERS.map((order) => ({
+    title: order.map((suit) => t(`games.mahjong.hand_order.suit.${suit}`)).join(" → "),
+    value: order.join(""),
+  })),
+);
+const suitsKey = computed({
+  get: () => handOrder.value.suits.join(""),
+  set: (key: string) => {
+    const order = SUIT_ORDERS.find((o) => o.join("") === key);
+    if (order) handOrder.value = { ...handOrder.value, suits: order };
+  },
+});
+const resetOrder = () => {
+  handOrder.value = { ...DEFAULT_HAND_ORDER };
+};
+
+// 手動の理牌: 自分で並べた順。サーバーから手牌が届くたびに引き継ぎ、局が替わったら捨てる
+const manualHand = ref<ManualHand>(EMPTY_MANUAL_HAND);
+const myTiles = computed(() => revealed<Tile[]>(props.hand.hands[props.myPlayerId ?? ""]) ?? []);
+const roundKey = computed(
+  () => `${props.hand.wind}-${props.hand.round}-${props.hand.honba}-${props.hand.dealerIndex}`,
+);
+watch(roundKey, () => (manualHand.value = EMPTY_MANUAL_HAND));
+watch(myTiles, (tiles) => (manualHand.value = arrangeHand(manualHand.value, tiles)), {
+  immediate: true,
+  deep: true,
+});
+
+/** 自分の手牌を並べる順と、自摸牌を右端に離して置くか */
+const viewerHand = computed(() => {
+  const tiles = myTiles.value;
+  if (!handOrder.value.auto) {
+    return { tiles: manualHand.value.order, tsumoGap: manualHand.value.loose };
+  }
+  const hasTsumo = tiles.length % 3 === 2;
+  const sorted = hasTsumo
+    ? [...sortHand(tiles.slice(0, -1), handOrder.value), tiles[tiles.length - 1]!]
+    : sortHand(tiles, handOrder.value);
+  return { tiles: sorted, tsumoGap: hasTsumo };
+});
+
+const onReorder = (from: number, to: number) => {
+  if (handOrder.value.auto) return;
+  manualHand.value = moveTile(manualHand.value, from, to);
+};
+
 const render = () => {
+  const mine = viewerHand.value;
   threeUI?.renderState(props.hand, props.myPlayerId ?? "", {
     selectableTiles: selectableTiles.value,
+    viewerHand: mine.tiles,
+    tsumoGap: mine.tsumoGap,
+    draggable: !handOrder.value.auto,
   });
 };
+
+watch(
+  handOrder,
+  (order) => {
+    saveHandOrder(order);
+    render();
+  },
+  { deep: true },
+);
 
 const onTileClick = (tile: Tile) => {
   if (riichiMode.value && riichiTiles.value.includes(tile)) {
@@ -202,7 +358,7 @@ const onTileClick = (tile: Tile) => {
 
 onMounted(() => {
   if (canvasContainer.value) {
-    threeUI = new MahjongUI(canvasContainer.value, onTileClick);
+    threeUI = new MahjongUI(canvasContainer.value, onTileClick, onReorder);
     render();
   }
 });
@@ -212,7 +368,7 @@ onUnmounted(() => {
   threeUI = null;
 });
 
-watch(() => [props.hand, selectableTiles.value], render, { deep: true });
+watch(() => [props.hand, selectableTiles.value, viewerHand.value], render, { deep: true });
 // 手番が変わったら立直モードは解除する
 watch(
   () => [props.hand.turnIndex, props.hand.phase],
@@ -370,6 +526,39 @@ const formatDelta = (delta: number) =>
   border-radius: 8px;
   font-size: 0.85rem;
   pointer-events: none;
+}
+
+.hand-order {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: 12px;
+}
+
+.hand-order-btn {
+  color: #fff !important;
+}
+
+.order-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.75;
+  margin: 10px 0 4px;
+}
+
+.order-label:first-child {
+  margin-top: 0;
+}
+
+.order-hint {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  margin: 4px 0 0;
+}
+
+.order-reset {
+  margin-top: 8px;
+  text-align: right;
 }
 
 .hud-top-left {

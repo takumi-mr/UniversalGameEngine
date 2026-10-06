@@ -15,6 +15,24 @@
     "dealer": "Dealer",
     "riichi": "Riichi",
     "select_riichi_tile": "Choose the tile to declare riichi with",
+    "hand_order": {
+      "title": "Tile order",
+      "auto": "Sort automatically",
+      "manual_hint": "Drag tiles to rearrange them (click to discard)",
+      "suits": "Suit order",
+      "honors": "Honor tiles",
+      "honors_first": "Left",
+      "honors_last": "Right",
+      "red": "Red five",
+      "red_before": "Before 5",
+      "red_after": "After 5",
+      "reset": "Reset",
+      "suit": {
+        "m": "Characters",
+        "p": "Dots",
+        "s": "Bamboo"
+      }
+    },
     "discarded": "{player} discarded {tile}",
     "cancel": "Cancel",
     "result": {
