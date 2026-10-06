@@ -9,6 +9,7 @@
 // 手続き描画の牌面テクスチャを貼った箱で代用する（public/assets/games/mahjong/models/README.md 参照）。
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { MahjongState, Meld, Tile } from "@engine/ext-mahjong/rules/MahjongRuleset";
 import { TILE_KINDS, tileFromIndex } from "@engine/ext-mahjong/rules/MahjongTiles";
 import { revealed } from "@engine/sdk/ui";
@@ -16,6 +17,38 @@ import { BaseThreeUI } from "@engine/sdk/ui/three/BaseThreeUI";
 import { createTileFaceTexture } from "@engine/ext-mahjong/ui/three/mahjongTileTexture";
 
 const MODEL_DIR = "/assets/games/mahjong/models";
+const WOOD_TEXTURE = "/assets/games/mahjong/textures/wood.jpg";
+/** 卓の天板の一辺・縁の幅・中央の操作盤の一辺 */
+const TABLE_SIZE = 20;
+const RIM_WIDTH = 0.9;
+const CENTER_PANEL = 4.6;
+
+/** 雀卓のフェルト（細かいまだらの緑。毎回同じ見た目になるよう決まった並びで描く） */
+function feltTexture(): THREE.Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#1c5f3b";
+    ctx.fillRect(0, 0, 512, 512);
+    let seed = 11;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < 30000; i++) {
+      const shade = rand() < 0.5 ? 0 : 255;
+      ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.025 + rand() * 0.04})`;
+      ctx.fillRect(rand() * 512, rand() * 512, 1 + rand() * 2, 1 + rand() * 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 3);
+  return texture;
+}
 const BACK = "back";
 const MODEL_KINDS = [
   ...Array.from({ length: TILE_KINDS }, (_, i) => tileFromIndex(i)),
@@ -113,6 +146,9 @@ export class MahjongUI extends BaseThreeUI {
     dirLight.shadow.camera.right = 12;
     dirLight.shadow.camera.top = 12;
     dirLight.shadow.camera.bottom = -12;
+    // 牌の面に自分の影の縞が出ないようにずらす
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.normalBias = 0.02;
     this.scene.add(dirLight);
 
     this.buildTable();
@@ -126,22 +162,52 @@ export class MahjongUI extends BaseThreeUI {
     this.ready = this.preloadModels();
   }
 
+  /** 雀卓: フェルトの天板・ウォールナットの縁・中央の操作盤（ドラ表示牌を置く） */
   private buildTable() {
-    const table = new THREE.Mesh(
-      new THREE.BoxGeometry(20, 0.6, 20),
-      new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.9 }),
+    const felt = new THREE.Mesh(
+      new THREE.BoxGeometry(TABLE_SIZE, 0.6, TABLE_SIZE),
+      new THREE.MeshStandardMaterial({ map: feltTexture(), roughness: 0.95 }),
     );
-    table.position.y = -0.3;
-    table.receiveShadow = true;
-    this.scene.add(table);
+    felt.position.y = -0.3;
+    felt.receiveShadow = true;
+    this.scene.add(felt);
 
-    const rim = new THREE.Mesh(
-      new THREE.BoxGeometry(21, 0.5, 21),
-      new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.8 }),
+    // 天板を囲む木の縁（天板より少し高い）
+    const wood = new THREE.TextureLoader().load(WOOD_TEXTURE);
+    wood.colorSpace = THREE.SRGBColorSpace;
+    wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
+    wood.repeat.set(5, 1);
+    const woodMat = new THREE.MeshStandardMaterial({ map: wood, color: 0xc9a27e, roughness: 0.4 });
+    const half = TABLE_SIZE / 2 + RIM_WIDTH / 2;
+    const outer = TABLE_SIZE + RIM_WIDTH * 2;
+    for (const [x, z, w, d] of [
+      [0, -half, outer, RIM_WIDTH],
+      [0, half, outer, RIM_WIDTH],
+      [-half, 0, RIM_WIDTH, TABLE_SIZE],
+      [half, 0, RIM_WIDTH, TABLE_SIZE],
+    ] as const) {
+      const rail = new THREE.Mesh(new RoundedBoxGeometry(w, 0.9, d, 3, 0.12), woodMat);
+      rail.position.set(x, -0.3, z);
+      rail.castShadow = true;
+      rail.receiveShadow = true;
+      this.scene.add(rail);
+    }
+
+    // 中央の操作盤（全自動卓の真ん中の黒い盤）
+    const panel = new THREE.Mesh(
+      new RoundedBoxGeometry(CENTER_PANEL, 0.04, CENTER_PANEL, 2, 0.015),
+      new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.35, metalness: 0.2 }),
     );
-    rim.position.y = -0.45;
-    rim.receiveShadow = true;
-    this.scene.add(rim);
+    panel.position.y = -0.018;
+    panel.receiveShadow = true;
+    this.scene.add(panel);
+    const frame = new THREE.Mesh(
+      new THREE.RingGeometry(CENTER_PANEL * 0.66, CENTER_PANEL * 0.7, 4, 1, Math.PI / 4),
+      new THREE.MeshBasicMaterial({ color: 0xb08d57 }),
+    );
+    frame.rotation.x = -Math.PI / 2;
+    frame.position.y = 0.003;
+    this.scene.add(frame);
   }
 
   // --- 牌モデル ---
