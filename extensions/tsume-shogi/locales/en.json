@@ -1,0 +1,108 @@
+{
+  "tsume_shogi": {
+    "name": "Tsume Shogi",
+    "description": "Shogi mating puzzles: deliver check after check until the king is mated. Mate in 1 to mate in 7.",
+    "rules": "Play the attacking side (Sente) and checkmate the opposing king within the given number of moves. Every attacking move must be a check. The defender holds all remaining pieces in hand and automatically plays the reply that lasts the longest.",
+    "tiers": {
+      "mate1": "Mate in 1",
+      "mate3": "Mate in 3",
+      "mate5": "Mate in 5",
+      "mate7": "Mate in 7"
+    },
+    "ui": {
+      "choose": "Choose a problem",
+      "totalStars": "★ {n} / {total}",
+      "random": "Random",
+      "randomTitle": "Random ({tier})",
+      "stageNo": "No. {n}",
+      "back": "Problems",
+      "progress": "{n} / {total} moves",
+      "attacker": "Attacker's hand",
+      "defender": "Defender's hand",
+      "restPieces": "All remaining pieces",
+      "noHand": "None",
+      "promoteQuestion": "Promote?",
+      "promote": "Promote",
+      "noPromote": "Don't promote",
+      "notCheck": "Only checking moves are allowed.",
+      "failed": {
+        "OUT_OF_MOVES": "You have used up all your moves. Take back a move or start over.",
+        "NO_CHECK": "There are no checking moves left. Take back a move or start over."
+      },
+      "hintUndo": "The king cannot be mated from here. Take back a move.",
+      "hintNote": "Using hints lowers your ★",
+      "undo": "Take back",
+      "reset": "Start over",
+      "hint": "Hint",
+      "solved": "Checkmate!",
+      "next": "Next problem",
+      "again": "Another one",
+      "howto": "Tap one of your pieces (or a piece in hand), then tap where it goes. The defender replies automatically.",
+      "waiting": "Waiting for the game to start…"
+    },
+    "tabs": {
+      "summary": {
+        "label": "Overview",
+        "title": "Check, check, checkmate",
+        "content": "A solo puzzle cut out of a shogi endgame. You are the **attacker (Sente, at the bottom)**. Put the opposing king in [[mate]] within the given number of moves to clear the problem.\n\nFrom mate in 1 to mate in 7. Every problem is built to have **exactly one solution**. \"Random\" gives you a problem of the chosen length (sometimes mirrored left to right)."
+      },
+      "rules": {
+        "label": "Rules",
+        "title": "Every attacking move is a check",
+        "content": "1. The attacker must give [[check]] **on every move**. Non-checking moves are not allowed.\n2. The defender (Gote, at the top) plays automatically, choosing the reply that survives the longest.\n3. The [[defenderHand]] is **every piece** that is neither on the board nor in the attacker's hand, so the defender may drop a piece in between to block a check.\n4. Shogi's illegal moves, such as two pawns on a file or [[uchifuzume]], are not allowed.\n\nIn a mate in 3, you mate with attacker → defender → attacker. If you run out of moves without mating, the attempt fails; use \"Take back\" to try again.\n\n::board check"
+      },
+      "goal": {
+        "label": "Goal",
+        "title": "Mate: the king has nowhere to go",
+        "content": "After your check, if the defender cannot save the king whatever it plays, that is [[mate]]. The diagram shows the classic \"gold on the head\" mate: drop a gold right in front of the king.\n\n::board headGold\n\nSolve without hints for ★★★, with one hint for ★★, and with more for ★."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Seal the escape squares, then check",
+        "content": "- First count **where the king can run**. A check that leaves many escape squares rarely leads anywhere.\n- A [[sacrifice]] — moving or dropping a piece where it can be captured — to lure the king onto a worse square is a classic tsume pattern.\n- Problems are built so the attacker has **no pieces left over** at the mate. If you seem to end with spare pieces, look for another line.\n- Mating by dropping a pawn is illegal ([[uchifuzume]]), but mating by pushing a pawn on the board is fine."
+      }
+    },
+    "glossary": {
+      "check": {
+        "term": "Check",
+        "body": "A move that threatens to capture the king next. In tsume shogi, every attacking move is a check."
+      },
+      "mate": {
+        "term": "Checkmate",
+        "body": "The king is in check and can neither run, capture the checking piece, nor block it."
+      },
+      "defenderHand": {
+        "term": "Defender's hand",
+        "body": "In tsume shogi the defender holds every piece that is not on the board or in the attacker's hand."
+      },
+      "uchifuzume": {
+        "term": "Pawn-drop mate",
+        "body": "Mating by dropping a pawn from hand. It is illegal in shogi. Mating by pushing a pawn already on the board is allowed."
+      },
+      "sacrifice": {
+        "term": "Sacrifice",
+        "body": "Moving or dropping a piece where it can be captured, to drag the king onto a worse square or to block its escape."
+      }
+    },
+    "tutorials": {
+      "basics": {
+        "title": "Solve a mate in 1",
+        "intro": "Practice mating in one move by dropping the gold from your hand.",
+        "steps": {
+          "intro": "At the top is the defender's king; below is your (the attacker's) hand. Every attacking move must be a check.",
+          "mate": "Tap the gold in your hand, then tap the glowing square to drop it. The king has nowhere to go!"
+        },
+        "done": "Checkmate! With your pawn behind the gold, the king cannot capture it. This is the \"gold on the head\" mate."
+      }
+    },
+    "rejections": {
+      "UNKNOWN_STAGE": "That problem was not found.",
+      "NO_STAGE": "Choose a problem first.",
+      "ALREADY_SOLVED": "This problem is already solved. Choose the next one.",
+      "FAILED": "You cannot move from here. Take back a move or start over.",
+      "NOT_CHECK": "In tsume shogi, only checking moves are allowed.",
+      "UCHIFUZUME": "Mating by dropping a pawn is illegal (uchifuzume).",
+      "ILLEGAL_MOVE": "That move is not allowed."
+    }
+  }
+}

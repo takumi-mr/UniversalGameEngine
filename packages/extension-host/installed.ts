@@ -30,6 +30,7 @@ import sudoku from "@engine/ext-sudoku";
 import texasHoldem from "@engine/ext-texas-holdem";
 import tictactoe from "@engine/ext-tictactoe";
 import towerOfHanoi from "@engine/ext-tower-of-hanoi";
+import tsumeShogi from "@engine/ext-tsume-shogi";
 import twinMirror from "@engine/ext-twin-mirror";
 import werewolf from "@engine/ext-werewolf";
 
@@ -61,6 +62,7 @@ export const installedExtensions: readonly AnyGameExtension[] = [
   ...texasHoldem,
   ...tictactoe,
   ...towerOfHanoi,
+  ...tsumeShogi,
   ...twinMirror,
   ...werewolf,
 ];
