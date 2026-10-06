@@ -10,6 +10,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { BaseThreeUI } from "@engine/sdk/ui/three/BaseThreeUI";
+// 拡張機能に同梱するファイル（`?url&no-inline`: ビルダーが base64 で JS に埋め込まず、ファイルのまま出力する）
+import STONE_MODEL from "@engine/ext-go/ui/assets/models/stone.glb?url&no-inline";
+import KAYA_TEXTURE from "@engine/ext-go/ui/assets/textures/kaya.jpg?url&no-inline";
 
 export type GoSide = 1 | -1;
 
@@ -32,8 +35,6 @@ export interface GoUIOptions {
   compact?: boolean;
 }
 
-const STONE_MODEL = "/assets/games/go/models/stone.glb";
-const KAYA_TEXTURE = "/assets/games/go/textures/kaya.jpg";
 /** 盤の端の線から盤の縁までの余白（線の間隔 = 1） */
 const MARGIN = 0.9;
 const BOARD_THICKNESS = 2.6;

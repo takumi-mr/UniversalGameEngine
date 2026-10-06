@@ -8,8 +8,8 @@ Vue 3 + Vite + TypeScript をベースとした、インタラクティブで高
 - `/src/extensionBundles/`: サーバーにインストールされたビルド済みの拡張機能（`GET /extensions`）を起動時（`main.ts`）・ゲーム一覧を開いたとき・知らないゲームの URL を開いたとき（ルーターのガード）に読み込んで登録する。一覧から消えた（無効にされた）ゲームは一覧から隠す。管理者向けの管理画面は `/src/views/AdminExtensionsView.vue`（`/admin/extensions`）。バンドルに渡す共有モジュール（Vue・SDK など）は `sharedModules.ts`。
 - `/src/games/registry.ts`: 登録済みの拡張機能（`@engine/extension-host`。組み込み + バンドル）の画面定義から、ゲーム選択画面の一覧・盤面（`ui.board`。`src/components/game/GameBoardHost.vue` が `mount(el, ctx)` で載せる）・部屋作成前のフック（`prepareCreateOptions`）を引く。ゲームの文言は `src/i18n` が拡張機能の `ui.messages` を `games.<type>` の下に取り込む。
 - Three.js の盤面は `@engine/sdk/ui/three/BaseThreeUI`（scene / camera / renderer / OrbitControls / リサイズ / 描画ループ / 破棄の共通化）を継承する。
-- `/public/assets/games/<game>/models`: glTF（`.glb`）の駒・牌モデル。無ければ各 UI クラスがプレースホルダで代用する（麻雀は `mahjong/models/README.md` に規約あり）。
-- `/src/sound`: 効果音・BGM（Web Audio）。ゲームごとの定義は拡張機能の `ui/sound/<type>.ts`、音源は `/public/sounds/<game>/`（下記「サウンド」）。
+- ゲームの 3D モデル・テクスチャ・音源はホストに置かず、拡張機能に同梱する（`extensions/<name>/ui/assets/`。[extensions/README.md](../../extensions/README.md) の「アセット」）。`/public` にあるのはホスト自身のもの（アイコン・共通の効果音）だけ。
+- `/src/sound`: 効果音・BGM（Web Audio）。ゲームごとの定義と音源は拡張機能の `ui/sound/<type>.ts` と `ui/assets/sounds/`、共通音の音源は `/public/sounds/common/`（下記「サウンド」）。
 - `/src/network`: **gRPC-web** および Socket.io を統合したネットワーククライアント。
 - `/electron`: Electron メインプロセスおよび プリロードスクリプト。
 - `/src/i18n`: 多言語対応（日本語・英語など）。
@@ -98,6 +98,6 @@ src/sound/SoundDriver.ts    Web Audio: デコードキャッシュ、同時発�
 - **アクションはサーバーが同梱する**: `state-update` の第 2 引数 / `state-patch` の `action` に「その更新を生んだアクション」が入る（`dispatchAction` 経由のみ。JOIN / START / 離席には付かない）。自分・相手・AI の手がすべて同じ経路で届くので、プロファイルは `onAction(action, prev, next)` の表として書ける。アクションからは分からない結果（流局など）は `onStateChange(prev, next)` で状態差分から拾う。
 - **共通音**（`game_start` / `my_turn` / `victory` / `defeat` / `draw` / `game_end`）はプロファイルを書かなくても鳴る。ゲーム側の `se` に同じキーを定義するとそのゲームだけ差し替わる（解決順: ゲーム → 共通）。
 - **リプレイ**でも同じプロファイルが使われる（1 手ずつ進んだときだけ。シークでは鳴らさない。BGM は流さない）。
-- **音源はリポジトリに含めていない。** `public/sounds/<game>/README.md` のファイル名で置く。未配置の音源は src ごとに 1 回だけ警告して無音（ゲームは止まらない）。
+- **音源はリポジトリに含めていない。** 共通音は `public/sounds/common/README.md`、ゲームの音は拡張機能の `ui/assets/sounds/README.md` のファイル名で置く。ゲームの音は置いたものだけが定義に入り（`import.meta.glob`）、置いていない音は鳴らない。共通音の未配置は src ごとに 1 回だけ警告して無音（ゲームは止まらない）。
 - 効果音は `{ key, delayMs }` で遅らせられる（盤面アニメーションに合わせるため。リバーシの裏返しなど）。
 - 画面から直接鳴らしたいときは `useSoundStore().playSE(key)`。

@@ -1,6 +1,6 @@
 # 麻雀牌の 3D モデル
 
-`extensions/mahjong/ui/three/MahjongUI.ts` がこのディレクトリから牌モデル（glTF バイナリ）を読み込む。
+`extensions/mahjong/ui/three/MahjongUI.ts` が `extensions/mahjong/ui/assets.ts` を通してこのディレクトリから牌モデル（glTF バイナリ）を読み込む。
 ファイルが無い牌は、牌面を Canvas で手続き描画した箱で代用される（`mahjongTileTexture.ts`）。
 
 同梱のモデルは Blender でスクリプトから作ったもの。象牙色の前と琥珀色の背の 2 層で角を丸め、図柄を牌面に薄く盛り付けている

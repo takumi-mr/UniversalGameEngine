@@ -1,0 +1,8 @@
+{
+  "name": "@fixture/ext-assets",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ビルダーのテスト用: 画面が 3D モデルなどのファイルを `?url&no-inline` で import する拡張機能",
+  "type": "module",
+  "main": "index.ts"
+}

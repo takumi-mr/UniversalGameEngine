@@ -10,6 +10,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { BaseThreeUI } from "@engine/sdk/ui/three/BaseThreeUI";
+// 拡張機能に同梱するファイル（`?url&no-inline`: ビルダーが base64 で JS に埋め込まず、ファイルのまま出力する）
+import DISC_MODEL from "@engine/ext-reversi/ui/assets/models/disc.glb?url&no-inline";
+import FRAME_TEXTURE from "@engine/ext-reversi/ui/assets/textures/frame.jpg?url&no-inline";
 
 export type ReversiSide = 1 | -1;
 export interface ReversiCell {
@@ -33,8 +36,6 @@ export interface ReversiUIOptions {
   compact?: boolean;
 }
 
-const MODEL_DIR = "/assets/games/reversi/models";
-const FRAME_TEXTURE = "/assets/games/reversi/textures/frame.jpg";
 /** 盤面のまわりの木の縁の幅と、盤面からの高さ */
 const RIM = { width: 0.55, height: 0.09 };
 const BASE_THICKNESS = 0.45;
@@ -300,7 +301,7 @@ export class ReversiUI extends BaseThreeUI {
   private loadDisc() {
     if (!this.discModel) {
       this.discModel = this.loader
-        .loadAsync(`${MODEL_DIR}/disc.glb`)
+        .loadAsync(DISC_MODEL)
         .then((gltf) => {
           const object = gltf.scene;
           object.traverse((node) => {

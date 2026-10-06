@@ -9,7 +9,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.3";
+export const BUILDER_VERSION = "0.1.4";
 
 /** 作ったプロジェクトが使う依存の範囲（ホストが提供するものはホストに合わせる） */
 export const PROJECT_DEPENDENCY_RANGES = {
@@ -29,9 +29,17 @@ export const TEMPLATE_FILES = [
   "icon.svg",
 ];
 
-/** 画像の import（ui.icon / ui.background の `() => import("./icon.png")`）の型。ビルド（Vite）では URL になる */
-export const ASSET_MODULE_DECLARATIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"]
-  .map((ext) => `declare module "*.${ext}" {\n  const src: string;\n  export default src;\n}\n`)
+/**
+ * 画像の import（ui.icon / ui.background の `() => import("./icon.png")`）と、ファイルのまま出力させる
+ * import（3D モデル・音源などの `import url from "./assets/x.glb?url&no-inline"`）の型。ビルド（Vite）では URL になる
+ */
+export const ASSET_MODULE_DECLARATIONS = [
+  ...["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"].map((ext) => `*.${ext}`),
+  "*?url&no-inline",
+]
+  .map(
+    (pattern) => `declare module "${pattern}" {\n  const src: string;\n  export default src;\n}\n`,
+  )
   .join("\n");
 
 /** 雛形のゲームの type */

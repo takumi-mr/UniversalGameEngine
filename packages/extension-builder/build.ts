@@ -6,6 +6,7 @@
 //   <outDir>/index.js        ブラウザ向けのエントリ（AnyGameExtension[] を default export）
 //   <outDir>/chunks/*.js     盤面・効果音などの遅延チャンク
 //   <outDir>/*.css           画面のスタイル
+//   <outDir>/assets/*        画面が `?url&no-inline` で import したファイル（3D モデル・画像・音源など）
 //   <outDir>/server/         サーバー向けのビルド（Node 向けに解決。盤面は空）
 //
 // Vite（lib モード）でビルドし、共有モジュール（SDK・Vue など）の import をホストの窓口から受け取る形に書き換える
@@ -120,13 +121,24 @@ export async function buildExtension(
     ["vue", "vue-i18n", "vuetify", "three", "zod"].includes(source);
 
   const external = (source: string) => isExternal(source) || isSharedLibrary(source);
-  const output = { entryFileNames: "index.js", chunkFileNames: "chunks/[name]-[hash].js" };
+  const output = {
+    entryFileNames: "index.js",
+    chunkFileNames: "chunks/[name]-[hash].js",
+    // 画面のスタイルは index.css のまま、モデル・画像・音源などは assets/ に（`?url&no-inline` で import したもの）
+    assetFileNames: (asset: { names: string[] }) =>
+      asset.names.some((n) => n.endsWith(".css"))
+        ? "[name][extname]"
+        : "assets/[name]-[hash][extname]",
+  };
 
   // ブラウザ向け: 盤面・効果音は遅延チャンク、CSS はまとめて 1 つ（ホストが画面を出す前に読み込む）
   await build({
     root,
     configFile: false,
     logLevel: "warn",
+    // アセットの URL をチャンクからの相対（import.meta.url 基準）にする。バンドルはホストの
+    // /extensions/files/<dir>/ などから配られ、置き場所はビルドの時点では決まらないため
+    base: "./",
     plugins: [vue(), sharedImportsPlugin("browser")],
     build: {
       outDir,
