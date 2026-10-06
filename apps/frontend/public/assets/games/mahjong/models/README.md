@@ -3,6 +3,10 @@
 `extensions/mahjong/ui/three/MahjongUI.ts` がこのディレクトリから牌モデル（glTF バイナリ）を読み込む。
 ファイルが無い牌は、牌面を Canvas で手続き描画した箱で代用される（`mahjongTileTexture.ts`）。
 
+同梱のモデルは Blender でスクリプトから作ったもの。象牙色の前と琥珀色の背の 2 層で角を丸め、図柄を牌面に薄く盛り付けている
+（萬子・字牌の字は [衡山毛筆フォント](https://opentype.jp/kouzanmouhitufont.htm)。商用利用可、書体ファイルの再配布は不可なので、
+字の形をモデルに焼き込むだけで書体ファイルはリポジトリに含めない）。白（`5z`）と裏（`back`）は無地の牌。
+
 ## ファイル名
 
 | ファイル                   | 牌                                     |
