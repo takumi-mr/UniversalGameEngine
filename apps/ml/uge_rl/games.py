@@ -217,7 +217,7 @@ def _go_planes(size: int) -> Callable[[np.ndarray], np.ndarray]:
     return encode
 
 
-def make_go_spec(size: int = 9) -> GameSpec:
+def make_go_spec(size: int = 19) -> GameSpec:
     return GameSpec(
         game_type="go",
         obs_shape=(GO_CHANNELS, size, size),

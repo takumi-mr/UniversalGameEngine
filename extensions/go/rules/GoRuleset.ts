@@ -19,6 +19,8 @@ export interface GoState extends BaseGameState {
 
 export type GoActionType = "PLACE" | "PASS" | "RESIGN";
 export const DEFAULT_KOMI = 6.5;
+/** 盤のサイズの既定（標準の 19 路） */
+export const DEFAULT_SIZE = 19;
 
 export interface GoAction extends BaseGameAction {
   type: GoActionType;
@@ -146,13 +148,13 @@ export function scoreGame(state: GoState): { black: number; white: number; winne
 export interface GoOptions {
   // エンジンのシード（serverSeed / clientSeed）などもこのオブジェクトで渡される
   [key: string]: unknown;
-  size?: number; // 盤のサイズ（既定 9）
+  size?: number; // 盤のサイズ（既定 19 路）
   komi?: number; // コミ（既定 DEFAULT_KOMI）
 }
 
 export const GoRuleset: GameRuleset<GoState, GoAction, GoOptions> = {
   getInitialState: (options?: GoOptions, _rng?: IGameRNG): GoState => {
-    const size = options?.size ?? 9;
+    const size = options?.size ?? DEFAULT_SIZE;
     return {
       status: "WAITING",
       size,

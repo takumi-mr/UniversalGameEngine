@@ -64,9 +64,9 @@ describe("sanitizeCreateOptions", () => {
   });
 
   it("盤サイズなどの数値オプションは範囲外を捨てること（巨大な盤面でメモリを使い潰させない）", () => {
-    expect(sanitizeCreateOptions("go", { size: 19, komi: 6.5 })).toEqual({ size: 19, komi: 6.5 });
-    expect(sanitizeCreateOptions("go", { size: 100000 })).toEqual({});
-    expect(sanitizeCreateOptions("go", { size: 9.5, komi: Infinity })).toEqual({});
+    // 囲碁の盤は 19 路に固定なので size は届かない。コミだけ通る
+    expect(sanitizeCreateOptions("go", { size: 9, komi: 6.5 })).toEqual({ komi: 6.5 });
+    expect(sanitizeCreateOptions("go", { komi: Infinity })).toEqual({});
     expect(sanitizeCreateOptions("reversi", { size: 8 })).toEqual({ size: 8 });
     expect(sanitizeCreateOptions("reversi", { size: 1000 })).toEqual({});
     expect(sanitizeCreateOptions("reversi_3d", { size: 1000 })).toEqual({});
