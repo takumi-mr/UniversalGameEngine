@@ -14,7 +14,7 @@ const chessExtension = defineGameExtension({
   ruleset: ChessRuleset,
   minPlayers: 2,
   maxPlayers: 2,
-  description: "古典的なチェス。",
+  description: "古典的なチェス。寄木の盤とガラスの駒で、立体の盤を好きな角度から。",
   emoji: "♟️",
   rules:
     "キング、クイーン、ルーク、ビショップ、ナイト、ポーンを動かして、相手のキングをチェックメイトします。",
@@ -27,28 +27,5 @@ const chessExtension = defineGameExtension({
   },
 });
 
-const chess3dExtension = defineGameExtension({
-  type: "chess_3d",
-  version: "1.0.0",
-  name: "Chess 3D",
-  ruleset: ChessRuleset,
-  minPlayers: 2,
-  maxPlayers: 2,
-  description: "3Dチェス。",
-  emoji: "♔",
-  rules:
-    "キング、クイーン、ルーク、ビショップ、ナイト、ポーンを動かして、相手のキングをチェックメイトします。",
-  tensorAdapter: ChessTensorAdapter,
-  ui: {
-    category: "Board Games",
-    board: vueBoard(() => import("@engine/ext-chess/ui/Chess3D.vue")),
-    messages: { ja: ja.chess_3d, en: en.chess_3d },
-    help: chessHelp,
-  },
-});
-
 // 型ごとに State / Action が異なるゲームを 1 つの配列に入れるため、ここで型を消す
-export default [
-  chessExtension as unknown as AnyGameExtension,
-  chess3dExtension as unknown as AnyGameExtension,
-] satisfies AnyGameExtension[];
+export default [chessExtension as unknown as AnyGameExtension] satisfies AnyGameExtension[];

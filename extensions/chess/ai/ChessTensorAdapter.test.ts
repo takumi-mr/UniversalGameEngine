@@ -63,11 +63,10 @@ function expectRoundTrip(state: ChessState, playerId: string) {
 }
 
 describe("ChessTensorAdapter", () => {
-  it("レジストリに 'chess' と 'chess_3d' として登録されていること", () => {
+  it("レジストリに 'chess' として登録されていること", () => {
     const get = (t: string) => aiTensorRegistry.getAdapter<ChessState, ChessAction>(t);
     expect(get("chess")).toBe(ChessTensorAdapter);
     expect(get("CHESS")).toBe(ChessTensorAdapter);
-    expect(get("chess_3d")).toBe(ChessTensorAdapter);
   });
 
   it("定数: 観測 71 要素、行動 64 × 28 = 1792", () => {

@@ -99,8 +99,6 @@ def test_chess_spec_shape_and_actions() -> None:
     spec = get_game_spec("chess", CHESS_OBS_DIM)
     assert spec.obs_shape == (19, 8, 8)
     assert spec.n_actions == CHESS_N_ACTIONS == 1792
-    # chess_3d も同じ契約
-    assert get_game_spec("chess_3d", CHESS_OBS_DIM).n_actions == CHESS_N_ACTIONS
     with pytest.raises(ValueError):
         get_game_spec("chess", 64)
 

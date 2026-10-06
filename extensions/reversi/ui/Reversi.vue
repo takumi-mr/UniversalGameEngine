@@ -29,56 +29,61 @@
         </div>
       </div>
 
-      <div ref="canvasContainer" class="board-3d-wrap" />
+      <ReversiBoard3D
+        class="board-3d-wrap"
+        :board="state.board"
+        :viewer="viewer"
+        :targets="targets"
+        :hint="hintCell"
+        :compact="gameId === 'help'"
+        @cell="onCell"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from "vue";
+// リバーシの画面。盤は 3D（ReversiBoard3D）で、置けるマスはルールセットの合法手から出す
+import { computed } from "vue";
 import type { ReversiState, ReversiAction } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
-import { ReversiUI } from "@engine/ext-reversi/ui/three/ReversiUI";
+import ReversiBoard3D from "@engine/ext-reversi/ui/ReversiBoard3D.vue";
+import type { ReversiSide } from "@engine/ext-reversi/ui/three/ReversiUI";
 import { useGameSession } from "@engine/sdk/ui";
 
 const props = defineProps<{
   state: ReversiState;
   myPlayerId?: string;
+  gameId?: string;
   /** おすすめの手（ヒント・ヘルプ）。そのマスを光らせる */
   hint?: ReversiAction;
 }>();
 const emit = defineEmits<{ (e: "action", action: ReversiAction): void }>();
 
-// legalActions は自分の手番のときだけ入る（Three.js 側の着手候補ハイライトに使う）
-const { legalActions, send, hint } = useGameSession(props, emit, ReversiRuleset);
+// legalActions は自分の手番のときだけ入る
+const { legalActions, send, hint, myRole } = useGameSession(props, emit, ReversiRuleset);
 
-const canvasContainer = ref<HTMLElement | null>(null);
-let threeUI: ReversiUI;
+/** 白で打つ人は白の側から見る（観戦者は黒の側から） */
+const viewer = computed<ReversiSide>(() => (myRole.value === "-1" ? -1 : 1));
 
-onMounted(() => {
-  if (canvasContainer.value) {
-    threeUI = new ReversiUI(canvasContainer.value, send);
-    // 初回レンダリング
-    threeUI.renderState(props.state, legalActions.value, hint.value);
-  }
-});
-
-onUnmounted(() => {
-  if (threeUI) {
-    threeUI.dispose();
-  }
-});
-
-// state・ヒントが更新されたらThree.js側に通知
-watch(
-  () => [props.state, props.hint] as const,
-  ([newState]) => {
-    if (threeUI) {
-      threeUI.renderState(newState, legalActions.value, hint.value);
-    }
-  },
-  { deep: true },
+const places = computed(() =>
+  legalActions.value.filter(
+    (a) => a.type === "PLACE_PIECE" && a.x !== undefined && a.y !== undefined,
+  ),
 );
+const targets = computed(() => places.value.map((a) => ({ x: a.x!, y: a.y! })));
+
+const hintCell = computed(() => {
+  const h = hint.value;
+  return h?.type === "PLACE_PIECE" && h.x !== undefined && h.y !== undefined
+    ? { x: h.x, y: h.y }
+    : null;
+});
+
+function onCell(x: number, y: number) {
+  const action = places.value.find((a) => a.x === x && a.y === y);
+  if (action) send({ type: "PLACE_PIECE", x, y, color: action.color });
+}
 </script>
 
 <style scoped>
