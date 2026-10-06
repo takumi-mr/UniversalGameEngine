@@ -17,7 +17,7 @@ const reversiExtension = defineGameExtension({
   ruleset: ReversiRuleset,
   minPlayers: 2,
   maxPlayers: 2,
-  description: "古典的な2Dリバーシ。",
+  description: "古典的なリバーシ。ウォールナットの枠とフェルトの盤で、立体の盤を好きな角度から。",
   emoji: "⚫",
   rules: "相手の石を挟んで自分の色に変える、伝統的なボードゲームです。最後に石が多いほうが勝ち。",
   tensorAdapter: ReversiTensorAdapter,
