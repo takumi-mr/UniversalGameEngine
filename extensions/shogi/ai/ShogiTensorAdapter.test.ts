@@ -59,11 +59,10 @@ function expectRoundTrip(state: ShogiState, playerId: string) {
 }
 
 describe("ShogiTensorAdapter", () => {
-  it("レジストリに 'shogi' と 'shogi_3d' として登録されていること", () => {
+  it("レジストリに 'shogi' として登録されていること", () => {
     const get = (t: string) => aiTensorRegistry.getAdapter<ShogiState, ShogiAction>(t);
     expect(get("shogi")).toBe(ShogiTensorAdapter);
     expect(get("SHOGI")).toBe(ShogiTensorAdapter);
-    expect(get("shogi_3d")).toBe(ShogiTensorAdapter);
   });
 
   it("定数: 観測 95 要素、行動 81 × 27 = 2187", () => {

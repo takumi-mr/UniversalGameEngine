@@ -2,7 +2,7 @@
 // 画面の配線を検証する: 問題を選ぶ画面 → SELECT_STAGE、持ち駒 → マスで DROP、盤の駒 → マスで MOVE、
 // 王手でない手は送らずに知らせる、成・不成を選ぶ、1 手戻す・やり直す・ヒント、ヒントのマスを光らせる、
 // 棋譜、解けたら星と次へ、観戦者は何も送らない。
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import {
@@ -15,6 +15,11 @@ import { TSUME_CATALOG } from "@engine/ext-tsume-shogi/puzzles/catalog";
 import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
 import { messagesFor } from "@/i18n";
 import TsumeShogi from "@engine/ext-tsume-shogi/ui/TsumeShogi.vue";
+
+// 盤は 3D（WebGL）なので、マス（data-index）と持ち駒（data-hand）を DOM で並べる代役に差し替える
+vi.mock("@engine/ext-shogi/ui/ShogiBoard3D.vue", async () => ({
+  default: (await import("@engine/ext-shogi/ui/testing/ShogiBoard3DStub")).ShogiBoard3DStub,
+}));
 
 const ruleset = createTsumeShogiRuleset(TSUME_CATALOG);
 

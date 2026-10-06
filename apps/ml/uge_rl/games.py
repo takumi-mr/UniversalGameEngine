@@ -239,7 +239,6 @@ def _go_from_obs_dim(obs_dim: int) -> GameSpec:
 _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
     "reversi": _reversi_from_obs_dim,
     "shogi": _shogi_from_obs_dim("shogi"),
-    "shogi_3d": _shogi_from_obs_dim("shogi_3d"),
     "chess": _chess_from_obs_dim("chess"),
     "chess_3d": _chess_from_obs_dim("chess_3d"),
     "go": _go_from_obs_dim,

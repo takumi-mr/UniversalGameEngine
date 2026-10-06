@@ -7,15 +7,19 @@
   "main": "index.ts",
   "types": "index.ts",
   "dependencies": {
+    "@engine/ext-shogi": "workspace:*",
     "zod": "^4.6.5"
   },
   "peerDependencies": {
     "@engine/sdk": "workspace:*",
+    "three": "^0.183.2",
     "vue": "^3.5.30",
     "vue-i18n": "^11.3.0"
   },
   "devDependencies": {
+    "@types/three": "^0.183.1",
     "@vue/test-utils": "^2.4.6",
+    "three": "^0.183.2",
     "vitest": "^4.1.11",
     "vue": "^3.5.30",
     "vue-i18n": "^11.3.0"

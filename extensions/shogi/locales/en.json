@@ -3,126 +3,6 @@
     "name": "Shogi",
     "description": "Traditional Japanese chess.",
     "rules": "A traditional Japanese board game where you can use captured pieces as your own. Checkmate the opponent's King to win.",
-    "tabs": {
-      "summary": {
-        "label": "How to Play",
-        "title": "Capture the King!",
-        "content": "Shogi is like Japanese Chess. Protect your King while trying to capture the opponent's King. The coolest part is that you can use pieces you capture as your own!"
-      },
-      "pieces": {
-        "label": "Pieces",
-        "title": "Master the Moves!",
-        "content": "| Piece | Moves | Promoted |\n|---|---|---|\n| 🚶 Pawn | 1 square forward | Tokin (moves like a Gold) |\n| 🏹 Lance | Any distance forward | Moves like a Gold |\n| 🏇 Knight | Jumps to one of the two squares 2 ahead and 1 to the side | Moves like a Gold |\n| 🥈 Silver | 3 squares forward and the 2 back diagonals | Moves like a Gold |\n| 🥇 Gold | 3 squares forward, sideways and straight back | Cannot promote |\n| 📐 Bishop | Any distance diagonally | Horse: + 1 square orthogonally |\n| 🏯 Rook | Any distance vertically or horizontally | Dragon: + 1 square diagonally |\n| 👑 King | 1 square in any direction | Cannot promote |\n\n> The Rook and Bishop are the strongest pieces — don't let them get captured!"
-      },
-      "rules": {
-        "label": "Special Rules",
-        "title": "Promotion and Drops!",
-        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up! The Silver below can promote by moving up.\n\n::board promotion\n\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
-      },
-      "fouls": {
-        "label": "Illegal moves",
-        "title": "Moves you can't make",
-        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]].\n\nIn the diagram there is already a pawn in the center file, so you can't drop a pawn there (nifu). The highlighted file is fine.\n\n::board nifu"
-      },
-      "win": {
-        "label": "Winning",
-        "title": "Checkmate the King",
-        "content": "Win by putting the enemy King in a position where it will be captured whatever it does ([[checkmate]]).\n\nBelow is the classic \"head gold\": a Gold supported by a pawn moves right in front of the King, leaving it nowhere to go.\n\n::board mate\n\n> You also win if your opponent resigns or by a successful [[nyugyoku|entering-king declaration]]."
-      }
-    },
-    "glossary": {
-      "promotion": {
-        "term": "Promotion",
-        "body": "Flipping a piece to make it stronger when it moves into, out of, or within the far three ranks. Gold and King cannot promote. A piece that could never move again must promote."
-      },
-      "drop": {
-        "term": "Drop",
-        "body": "Placing a captured piece onto an empty square as your own on your turn (watch out for [[nifu]] and [[uchifuzume]])."
-      },
-      "check": {
-        "term": "Check",
-        "body": "A position where the King could be captured next move. The side in check must protect its King."
-      },
-      "checkmate": {
-        "term": "Checkmate",
-        "body": "A [[check]] that cannot be escaped. The side that delivers it wins."
-      },
-      "nifu": {
-        "term": "Nifu (two pawns)",
-        "body": "The illegal move of dropping a pawn in a file that already contains one of your unpromoted pawns."
-      },
-      "uchifuzume": {
-        "term": "Uchifuzume (pawn-drop mate)",
-        "body": "The illegal move of delivering [[checkmate]] by dropping a pawn. Mating by moving a pawn is fine."
-      },
-      "sennichite": {
-        "term": "Sennichite (repetition)",
-        "body": "The same position appearing four times. The game is a draw (unless one side was giving check every move — then that side loses)."
-      },
-      "nyugyoku": {
-        "term": "Entering-king declaration",
-        "body": "A rule that lets you declare a win when your King has entered the enemy camp and you meet conditions such as a piece-point total."
-      }
-    },
-    "rejections": {
-      "NOT_YOUR_PIECE": "That's not your piece.",
-      "CANNOT_REACH": "That piece can't move there.",
-      "CANNOT_PROMOTE": "You can't promote with that move (only when moving into, out of, or within the enemy camp).",
-      "MUST_PROMOTE": "Moving there without promoting would leave the piece unable to move again. Promote it.",
-      "KING_IN_CHECK": "That move leaves your King in check.",
-      "NOT_IN_HAND": "You don't have that piece in hand.",
-      "OCCUPIED": "That square is occupied.",
-      "NIFU": "Nifu (two pawns in one file) is illegal.",
-      "DEAD_SQUARE": "A piece dropped there could never move.",
-      "UCHIFUZUME": "Uchifuzume is illegal: you can't checkmate by dropping a pawn."
-    },
-    "tutorials": {
-      "mate": {
-        "title": "Solve a mate in one",
-        "steps": {
-          "intro": "You are Sente (bottom). Gote's King is in the middle of the top rank, with your Gold and pawn nearby.",
-          "move": "Move the Gold **directly in front of the King**. Your pawn protects it, so the King can't take it. Select the Gold, then click the destination!"
-        },
-        "done": "Checkmate! The \"head gold\" is the most basic mating pattern in shogi."
-      }
-    }
-  },
-  "shogi_3d": {
-    "name": "3D Shogi",
-    "description": "Shogi on a 3D board. Rotate the camera to view from any angle.",
-    "rules": "A traditional Japanese board game where you can use captured pieces as your own. Checkmate the opponent's King to win.",
-    "tabs": {
-      "summary": {
-        "label": "How to Play",
-        "title": "Capture the King!",
-        "content": "Shogi is like Japanese Chess. Protect your King while trying to capture the opponent's King. The coolest part is that you can use pieces you capture as your own!"
-      },
-      "pieces": {
-        "label": "Pieces",
-        "title": "Master the Moves!",
-        "content": "| Piece | Moves | Promoted |\n|---|---|---|\n| 🚶 Pawn | 1 square forward | Tokin (moves like a Gold) |\n| 🏹 Lance | Any distance forward | Moves like a Gold |\n| 🏇 Knight | Jumps to one of the two squares 2 ahead and 1 to the side | Moves like a Gold |\n| 🥈 Silver | 3 squares forward and the 2 back diagonals | Moves like a Gold |\n| 🥇 Gold | 3 squares forward, sideways and straight back | Cannot promote |\n| 📐 Bishop | Any distance diagonally | Horse: + 1 square orthogonally |\n| 🏯 Rook | Any distance vertically or horizontally | Dragon: + 1 square diagonally |\n| 👑 King | 1 square in any direction | Cannot promote |\n\n> The Rook and Bishop are the strongest pieces — don't let them get captured!"
-      },
-      "rules": {
-        "label": "Special Rules",
-        "title": "Promotion and Drops!",
-        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up! The Silver below can promote by moving up.\n\n::board promotion\n\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
-      },
-      "fouls": {
-        "label": "Illegal moves",
-        "title": "Moves you can't make",
-        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]].\n\nIn the diagram there is already a pawn in the center file, so you can't drop a pawn there (nifu). The highlighted file is fine.\n\n::board nifu"
-      },
-      "win": {
-        "label": "Winning",
-        "title": "Checkmate the King",
-        "content": "Win by putting the enemy King in a position where it will be captured whatever it does ([[checkmate]]).\n\nBelow is the classic \"head gold\": a Gold supported by a pawn moves right in front of the King, leaving it nowhere to go.\n\n::board mate\n\n> You also win if your opponent resigns or by a successful [[nyugyoku|entering-king declaration]]."
-      },
-      "camera": {
-        "label": "Camera",
-        "title": "Look all around!",
-        "content": "🖱️ Right-drag to rotate the board and scroll to zoom. Click a piece to select it, then click a square to move."
-      }
-    },
     "ui": {
       "turn": "Turn:",
       "sente": "Sente (Black)",
@@ -130,6 +10,33 @@
       "promote_question": "Promote this piece?",
       "promote": "Promote",
       "no_promote": "Don't promote"
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Capture the King!",
+        "content": "Shogi is like Japanese Chess. Protect your King while trying to capture the opponent's King. The coolest part is that you can use pieces you capture as your own!"
+      },
+      "pieces": {
+        "label": "Pieces",
+        "title": "Master the Moves!",
+        "content": "| Piece | Moves | Promoted |\n|---|---|---|\n| 🚶 Pawn | 1 square forward | Tokin (moves like a Gold) |\n| 🏹 Lance | Any distance forward | Moves like a Gold |\n| 🏇 Knight | Jumps to one of the two squares 2 ahead and 1 to the side | Moves like a Gold |\n| 🥈 Silver | 3 squares forward and the 2 back diagonals | Moves like a Gold |\n| 🥇 Gold | 3 squares forward, sideways and straight back | Cannot promote |\n| 📐 Bishop | Any distance diagonally | Horse: + 1 square orthogonally |\n| 🏯 Rook | Any distance vertically or horizontally | Dragon: + 1 square diagonally |\n| 👑 King | 1 square in any direction | Cannot promote |\n\n> The Rook and Bishop are the strongest pieces — don't let them get captured!"
+      },
+      "rules": {
+        "label": "Special Rules",
+        "title": "Promotion and Drops!",
+        "content": "1. **[[promotion|Promotion]]**: when a piece moves into, out of, or within the far three ranks, it can power up! The Silver below can promote by moving up.\n\n::board promotion\n\n2. **[[drop|Drops]]**: pieces you capture can be dropped onto any empty square on your turn.\n3. Put the enemy King in [[check]] with no escape — [[checkmate]] — to win!"
+      },
+      "fouls": {
+        "label": "Illegal moves",
+        "title": "Moves you can't make",
+        "content": "These moves are **illegal**, so you can't make them (you'll see why if you try).\n\n- [[nifu]]: dropping a pawn in a file that already has one of your unpromoted pawns\n- [[uchifuzume]]: checkmating by dropping a pawn\n- **Dead pieces**: moving or dropping a piece where it could never move again (the last rank for pawns and lances, the last two for knights) without promoting\n- **Ignoring check**: leaving your King in [[check]], or moving it into check\n\n> If the same position appears four times, the game is a draw by [[sennichite]].\n\nIn the diagram there is already a pawn in the center file, so you can't drop a pawn there (nifu). The highlighted file is fine.\n\n::board nifu"
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Checkmate the King",
+        "content": "Win by putting the enemy King in a position where it will be captured whatever it does ([[checkmate]]).\n\nBelow is the classic \"head gold\": a Gold supported by a pawn moves right in front of the King, leaving it nowhere to go.\n\n::board mate\n\n> You also win if your opponent resigns or by a successful [[nyugyoku|entering-king declaration]]."
+      }
     },
     "glossary": {
       "promotion": {
