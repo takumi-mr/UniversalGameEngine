@@ -72,16 +72,26 @@ const handCount = (hand: HandCounts | undefined, piece: number) =>
 
 // 駒台: 盤の右手前（先手）と左奥（後手）。駒台の中では持ち主の側が +z
 const KOMADAI = { x: 7.1, z: 2.6, width: 3.0, depth: 3.5, top: -0.3 };
-/** 駒台の上の並べ方（奥から 飛角 / 金銀 / 桂香 / 歩） */
-const HAND_LAYOUT: { piece: number; x: number; z: number; width: number }[] = [
-  { piece: 7, x: -0.7, z: -1.25, width: 1.3 },
-  { piece: 6, x: 0.7, z: -1.25, width: 1.3 },
-  { piece: 5, x: -0.7, z: -0.42, width: 1.3 },
-  { piece: 4, x: 0.7, z: -0.42, width: 1.3 },
-  { piece: 3, x: -0.7, z: 0.41, width: 1.3 },
-  { piece: 2, x: 0.7, z: 0.41, width: 1.3 },
-  { piece: 1, x: 0, z: 1.24, width: 2.7 },
-];
+/** 駒台に並べる順（奥から 飛 → 角 → 金 → 銀 → 桂 → 香 → 歩） */
+const HAND_ORDER = [7, 6, 5, 4, 3, 2, 1];
+/** 駒台に駒 1 枚を置く升の大きさ（王将より少し大きい）と、並べられる範囲 */
+const HAND_CELL = { width: 0.74, depth: 0.86 };
+const HAND_AREA = { width: KOMADAI.width - 0.2, depth: KOMADAI.depth - 0.2 };
+
+/**
+ * n 枚を重ねずに並べる列数と縮尺。升目に左上から詰めて並べ、駒台に入りきらなければ駒を小さくする
+ * （持ち駒が 10 枚を超えるような局面でもはみ出さない）
+ */
+function handGrid(n: number): { cols: number; rows: number; scale: number } {
+  for (let scale = 1; scale > 0.3; scale -= 0.05) {
+    const cols = Math.max(1, Math.floor(HAND_AREA.width / (HAND_CELL.width * scale)));
+    const rows = Math.ceil(n / cols);
+    if (rows * HAND_CELL.depth * scale <= HAND_AREA.depth) return { cols, rows, scale };
+  }
+  const scale = 0.3;
+  const cols = Math.floor(HAND_AREA.width / (HAND_CELL.width * scale));
+  return { cols, rows: Math.ceil(n / cols), scale };
+}
 
 const FILE_LABELS = ["９", "８", "７", "６", "５", "４", "３", "２", "１"];
 const RANK_LABELS = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
@@ -403,22 +413,23 @@ export class Shogi3DUI extends BaseThreeUI {
       const key = side === 1 ? 1 : "-1";
       if (view.showHands && !view.showHands[key]) continue;
       const hand = view.hands[key];
-      for (const slot of HAND_LAYOUT) {
-        const count = handCount(hand, slot.piece);
-        if (count <= 0) continue;
-        // 同じ駒は少しずつずらして重ねる（枚数が見える）
-        const step = count > 1 ? Math.min(0.32, (slot.width - 0.7) / (count - 1)) : 0;
-        for (let k = 0; k < count; k++) {
-          const piece = await this.createPiece(slot.piece * side);
-          const lx = slot.x - ((count - 1) * step) / 2 + k * step;
-          piece.position.set(
-            side * (KOMADAI.x + lx),
-            KOMADAI.top + k * 0.002,
-            side * (KOMADAI.z + slot.z),
-          );
-          piece.userData = { hand: side, piece: slot.piece, top: k === count - 1 };
-          hands.push(piece);
-        }
+      const kinds = HAND_ORDER.map((piece) => ({ piece, count: handCount(hand, piece) }));
+      const order = kinds.flatMap(({ piece, count }) =>
+        Array<number>(Math.max(0, count)).fill(piece),
+      );
+      const { cols, rows, scale } = handGrid(order.length);
+      for (let i = 0; i < order.length; i++) {
+        const type = order[i]!;
+        const row = Math.floor(i / cols);
+        const inRow = Math.min(cols, order.length - row * cols);
+        // 駒台の中の位置（持ち主から見て奥が -z）。各段は中央にそろえる
+        const lx = ((i % cols) - (inRow - 1) / 2) * HAND_CELL.width * scale;
+        const lz = (row - (rows - 1) / 2) * HAND_CELL.depth * scale;
+        const piece = await this.createPiece(type * side);
+        piece.scale.setScalar(scale);
+        piece.position.set(side * (KOMADAI.x + lx), KOMADAI.top, side * (KOMADAI.z + lz));
+        piece.userData = { hand: side, piece: type, top: order[i + 1] !== type, scale };
+        hands.push(piece);
       }
     }
     return { pieces, hands };
@@ -522,15 +533,21 @@ export class Shogi3DUI extends BaseThreeUI {
         z,
       );
     };
-    /** 駒台の上の、ある駒の置き場所を光らせる */
+    /** 駒台の上の、ある種類の持ち駒の置き場所を光らせる */
     const handSlot = (side: ShogiSide, piece: number, color: number, opacity: number) => {
-      const slot = HAND_LAYOUT.find((s) => s.piece === piece);
-      if (!slot) return;
-      flat(new THREE.PlaneGeometry(slot.width, 0.8), color, opacity).position.set(
-        side * (KOMADAI.x + slot.x),
-        KOMADAI.top + 0.004,
-        side * (KOMADAI.z + slot.z),
-      );
+      for (const obj of this.handsGroup.children) {
+        const data = obj.userData as { hand: ShogiSide; piece: number; scale: number };
+        if (data.hand !== side || data.piece !== piece) continue;
+        const size = new THREE.PlaneGeometry(
+          HAND_CELL.width * data.scale * 0.94,
+          HAND_CELL.depth * data.scale * 0.94,
+        );
+        flat(size, color, opacity).position.set(
+          obj.position.x,
+          KOMADAI.top + 0.004,
+          obj.position.z,
+        );
+      }
     };
 
     if (view.lastTo !== undefined) square(view.lastTo, 0xf59e0b, 0.25);
@@ -545,7 +562,7 @@ export class Shogi3DUI extends BaseThreeUI {
     if (sel?.piece !== undefined) handSlot(sel.side ?? 1, sel.piece, 0xfacc15, 0.55);
     for (const t of view.targets ?? []) dot(t);
 
-    // 選んでいる持ち駒は、いちばん上の 1 枚を持ち上げる
+    // 選んでいる持ち駒は、その種類の最後の 1 枚を持ち上げる
     for (const obj of this.handsGroup.children) {
       const data = obj.userData as { hand: ShogiSide; piece: number; top: boolean };
       const lifted = !!sel && data.top && sel.piece === data.piece && (sel.side ?? 1) === data.hand;
