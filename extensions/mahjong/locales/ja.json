@@ -17,6 +17,8 @@
     "select_riichi_tile": "リーチ宣言牌を選んでください",
     "hand_order": {
       "title": "並び順",
+      "auto": "自動で並べる",
+      "manual_hint": "牌をドラッグして好きな位置へ並べ替えられます（クリックで打牌）",
       "suits": "数牌の順",
       "honors": "字牌",
       "honors_first": "左に置く",

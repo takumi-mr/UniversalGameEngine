@@ -42,9 +42,21 @@
         </template>
         <v-card class="hand-order-card" min-width="260" data-test="hand-order-menu">
           <v-card-text>
+            <v-switch
+              v-model="handOrder.auto"
+              color="primary"
+              density="compact"
+              hide-details
+              :label="$t('games.mahjong.hand_order.auto')"
+              data-test="hand-order-auto"
+            />
+            <p v-if="!handOrder.auto" class="order-hint" data-test="hand-order-manual-hint">
+              {{ $t("games.mahjong.hand_order.manual_hint") }}
+            </p>
             <div class="order-label">{{ $t("games.mahjong.hand_order.suits") }}</div>
             <v-select
               v-model="suitsKey"
+              :disabled="!handOrder.auto"
               :items="suitItems"
               density="compact"
               hide-details
@@ -54,6 +66,7 @@
             <div class="order-label">{{ $t("games.mahjong.hand_order.honors") }}</div>
             <v-btn-toggle
               v-model="handOrder.honors"
+              :disabled="!handOrder.auto"
               mandatory
               density="compact"
               divided
@@ -69,6 +82,7 @@
             <div class="order-label">{{ $t("games.mahjong.hand_order.red") }}</div>
             <v-btn-toggle
               v-model="handOrder.red"
+              :disabled="!handOrder.auto"
               mandatory
               density="compact"
               divided
@@ -220,6 +234,10 @@ import {
   loadHandOrder,
   saveHandOrder,
   sortHand,
+  arrangeHand,
+  moveTile,
+  EMPTY_MANUAL_HAND,
+  type ManualHand,
   type HandOrder,
 } from "@engine/ext-mahjong/ui/handOrder";
 
@@ -280,11 +298,43 @@ const resetOrder = () => {
   handOrder.value = { ...DEFAULT_HAND_ORDER };
 };
 
+// 手動の理牌: 自分で並べた順。サーバーから手牌が届くたびに引き継ぎ、局が替わったら捨てる
+const manualHand = ref<ManualHand>(EMPTY_MANUAL_HAND);
+const myTiles = computed(() => revealed<Tile[]>(props.hand.hands[props.myPlayerId ?? ""]) ?? []);
+const roundKey = computed(
+  () => `${props.hand.wind}-${props.hand.round}-${props.hand.honba}-${props.hand.dealerIndex}`,
+);
+watch(roundKey, () => (manualHand.value = EMPTY_MANUAL_HAND));
+watch(myTiles, (tiles) => (manualHand.value = arrangeHand(manualHand.value, tiles)), {
+  immediate: true,
+  deep: true,
+});
+
+/** 自分の手牌を並べる順と、自摸牌を右端に離して置くか */
+const viewerHand = computed(() => {
+  const tiles = myTiles.value;
+  if (!handOrder.value.auto) {
+    return { tiles: manualHand.value.order, tsumoGap: manualHand.value.loose };
+  }
+  const hasTsumo = tiles.length % 3 === 2;
+  const sorted = hasTsumo
+    ? [...sortHand(tiles.slice(0, -1), handOrder.value), tiles[tiles.length - 1]!]
+    : sortHand(tiles, handOrder.value);
+  return { tiles: sorted, tsumoGap: hasTsumo };
+});
+
+const onReorder = (from: number, to: number) => {
+  if (handOrder.value.auto) return;
+  manualHand.value = moveTile(manualHand.value, from, to);
+};
+
 const render = () => {
-  const order = handOrder.value;
+  const mine = viewerHand.value;
   threeUI?.renderState(props.hand, props.myPlayerId ?? "", {
     selectableTiles: selectableTiles.value,
-    sortHand: (tiles) => sortHand(tiles, order),
+    viewerHand: mine.tiles,
+    tsumoGap: mine.tsumoGap,
+    draggable: !handOrder.value.auto,
   });
 };
 
@@ -308,7 +358,7 @@ const onTileClick = (tile: Tile) => {
 
 onMounted(() => {
   if (canvasContainer.value) {
-    threeUI = new MahjongUI(canvasContainer.value, onTileClick);
+    threeUI = new MahjongUI(canvasContainer.value, onTileClick, onReorder);
     render();
   }
 });
@@ -318,7 +368,7 @@ onUnmounted(() => {
   threeUI = null;
 });
 
-watch(() => [props.hand, selectableTiles.value], render, { deep: true });
+watch(() => [props.hand, selectableTiles.value, viewerHand.value], render, { deep: true });
 // 手番が変わったら立直モードは解除する
 watch(
   () => [props.hand.turnIndex, props.hand.phase],
@@ -498,6 +548,12 @@ const formatDelta = (delta: number) =>
 
 .order-label:first-child {
   margin-top: 0;
+}
+
+.order-hint {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  margin: 4px 0 0;
 }
 
 .order-reset {

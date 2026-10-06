@@ -17,6 +17,8 @@
     "select_riichi_tile": "Choose the tile to declare riichi with",
     "hand_order": {
       "title": "Tile order",
+      "auto": "Sort automatically",
+      "manual_hint": "Drag tiles to rearrange them (click to discard)",
       "suits": "Suit order",
       "honors": "Honor tiles",
       "honors_first": "Left",

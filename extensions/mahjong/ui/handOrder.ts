@@ -8,6 +8,8 @@ import type { Tile } from "@engine/ext-mahjong/rules/MahjongTiles";
 export type Suit = "m" | "p" | "s";
 
 export interface HandOrder {
+  /** 自動で並べるか。false なら自分でドラッグして並べる（手動の理牌） */
+  auto: boolean;
   /** 数牌の並び（萬子 m・筒子 p・索子 s の順番） */
   suits: [Suit, Suit, Suit];
   /** 字牌を左（first）と右（last）のどちらに置くか */
@@ -18,6 +20,7 @@ export interface HandOrder {
 
 /** 既定はサーバーの並び（萬子 → 筒子 → 索子 → 字牌、赤五は五の前）と同じ */
 export const DEFAULT_HAND_ORDER: HandOrder = {
+  auto: true,
   suits: ["m", "p", "s"],
   honors: "last",
   red: "before",
@@ -45,6 +48,7 @@ export function loadHandOrder(): HandOrder {
     if (!raw) return { ...DEFAULT_HAND_ORDER };
     const parsed = JSON.parse(raw) as Partial<Record<keyof HandOrder, unknown>>;
     return {
+      auto: parsed.auto !== false,
       suits: isSuitOrder(parsed.suits) ? parsed.suits : DEFAULT_HAND_ORDER.suits,
       honors: parsed.honors === "first" ? "first" : "last",
       red: parsed.red === "after" ? "after" : "before",
@@ -78,4 +82,45 @@ function rank(tile: Tile | "?", order: HandOrder): number {
 /** 手牌を好みの順に並べる（元の配列は変えない） */
 export function sortHand<T extends Tile | "?">(tiles: readonly T[], order: HandOrder): T[] {
   return [...tiles].sort((a, b) => rank(a, order) - rank(b, order));
+}
+
+// --- 手動の理牌 ---
+
+/** 自分で並べた手牌。loose は末尾の牌（自摸牌）をまだ右端に離して置いているか */
+export interface ManualHand {
+  order: Tile[];
+  loose: boolean;
+}
+
+export const EMPTY_MANUAL_HAND: ManualHand = { order: [], loose: false };
+
+/**
+ * サーバーから届いた手牌に、自分で並べた順を引き継ぐ。
+ * 残っている牌は並べた順のまま、新しく来た牌（自摸牌・嶺上牌）は右端に離して置く。
+ * 並べた牌が 1 枚も残っていなければ（配牌）、サーバーの並びから始める
+ */
+export function arrangeHand(prev: ManualHand, served: readonly Tile[]): ManualHand {
+  const hasTsumo = served.length % 3 === 2;
+  const rest = [...served];
+  const kept: Tile[] = [];
+  for (const tile of prev.order) {
+    const index = rest.indexOf(tile);
+    if (index < 0) continue;
+    kept.push(tile);
+    rest.splice(index, 1);
+  }
+  if (kept.length === 0) return { order: [...served], loose: hasTsumo };
+  if (rest.length > 0) return { order: [...kept, ...rest], loose: hasTsumo };
+  // 牌が減っただけ（打牌・鳴き）。同じ手牌を描き直すときは、離している自摸牌もそのまま
+  return { order: kept, loose: hasTsumo && prev.loose && kept.length === prev.order.length };
+}
+
+/** from 番目の牌を to 番目へ動かす。離していた自摸牌を動かすか、その後ろへ入れたら離すのをやめる */
+export function moveTile(hand: ManualHand, from: number, to: number): ManualHand {
+  const order = [...hand.order];
+  if (from < 0 || from >= order.length || from === to) return hand;
+  const [tile] = order.splice(from, 1);
+  order.splice(Math.max(0, Math.min(to, order.length)), 0, tile!);
+  const last = hand.order.length - 1;
+  return { order, loose: hand.loose && from !== last && to < last };
 }
