@@ -13,6 +13,8 @@ import {
   type BaseGameAction,
   type BaseGameState,
   type ActionRejection,
+  effectiveDeadline,
+  isAsyncGame,
 } from "@engine/sdk";
 import { InMemoryDummyRepository } from "@engine/backend/infra/InMemoryDummyRepository";
 import { HybridGameRepository } from "@engine/backend/infra/HybridGameRepository";
@@ -29,6 +31,8 @@ import { createBotPlayer } from "@engine/backend/ai/botFactory";
 import { fetchLocalSockets, publishClusterEvent, getIoInstance } from "@engine/backend/network/io";
 import { processSessionRatings } from "@engine/backend/rating/ratingService";
 import { ensureGameType } from "@engine/backend/extensions/installedBundles";
+import { sendTurnNotices, type TurnNotice } from "@engine/backend/asyncPlay/turnNotifier";
+import { ASYNC_ROOM_TIMEOUT_MS } from "@engine/backend/config";
 
 export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-/g, "_");
 
@@ -104,6 +108,8 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
   private isRecordSaved: boolean = false;
   // 終局時のレーティング更新が済んだか（重複適用を避けるためのフラグ）
   public isRatingProcessed: boolean = false;
+  // 非同期対局で最後に通知した手番（同じ手番を二度知らせない。SessionRecord.turnNoticeKey）
+  public turnNoticeKey?: string;
 
   /** 何手溜まったらリプレイ記録へ追記して履歴を切り詰めるか（テストで差し替え可能） */
   public static replayFlushSize = REPLAY_FLUSH_SIZE;
@@ -145,6 +151,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       replay: this.engine.getReplayData(),
       isRatingProcessed: this.isRatingProcessed,
       rulesVersion: this.rulesVersion,
+      ...(this.turnNoticeKey !== undefined ? { turnNoticeKey: this.turnNoticeKey } : {}),
     };
   }
 
@@ -167,6 +174,43 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
     if (saved.isRatingProcessed !== undefined) {
       this.isRatingProcessed = saved.isRatingProcessed;
     }
+    this.turnNoticeKey = saved.turnNoticeKey;
+  }
+
+  /**
+   * 非同期対局の通知: 新しい手番が始まっていれば手番の人（ボットを除く）に、終局していれば全プレイヤーに。
+   * 知らせた手番を turnNoticeKey に記録する（保存の前に呼ぶ）
+   */
+  private collectTurnNotices(state: BaseGameState): TurnNotice[] {
+    if (!isAsyncGame(state)) return [];
+    const finished = state.status === "FINISHED";
+    // 手番は締切を引き直した回数で区別する（同じミリ秒に手番が 2 回変わっても取りこぼさない）
+    const sequence = state.turnClock?.sequence;
+    const key = finished
+      ? "finished"
+      : state.status === "PLAYING" && sequence !== undefined
+        ? `turn:${sequence}`
+        : undefined;
+    if (key === undefined || key === this.turnNoticeKey) return [];
+    this.turnNoticeKey = key;
+
+    const bots = new Set(this.bots.map((b) => b.playerId));
+    const humans = (ids: Iterable<string | null>) =>
+      [...new Set(ids)].filter((id): id is string => typeof id === "string" && !bots.has(id));
+    const base = { gameId: this.roomId, gameType: this.gameType };
+    if (finished) {
+      return humans(Object.values(state.players ?? {})).map((userId) => ({
+        ...base,
+        kind: "finished",
+        userId,
+      }));
+    }
+    return humans(state.activePlayers ?? []).map((userId) => ({
+      ...base,
+      kind: "turn",
+      userId,
+      deadline: state.turnClock?.deadline,
+    }));
   }
 
   /**
@@ -214,16 +258,26 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       }
     }
 
-    // 3. 保存と締切予約（期限が来たら deadlineSweeper が TIMEOUT を dispatch する）
+    // 2.7 非同期対局の通知先（知らせた手番を記録に残すので、保存より前に決める）
+    const notices = this.collectTurnNotices(state);
+
+    // 3. 保存と締切予約（期限が来たら deadlineSweeper が TIMEOUT を dispatch する）。
+    //    締切はルールセットの turnDeadline と部屋の持ち時間（turnClock）の早い方
+    const deadline = effectiveDeadline(state);
     await Promise.all([
       repo.saveSession(this.roomId, this.toRecord(), finished),
-      state.status === "PLAYING" && state.turnDeadline !== undefined
-        ? repo.scheduleDeadline(this.roomId, state.turnDeadline)
+      state.status === "PLAYING" && deadline !== undefined
+        ? repo.scheduleDeadline(this.roomId, deadline)
         : repo.cancelDeadline(this.roomId),
+      // 終局した非同期対局は、結果を見に来られるように長めに残してから掃除する（居れば消さない）
+      finished && isAsyncGame(state)
+        ? repo.scheduleCleanup(this.roomId, Date.now() + ASYNC_ROOM_TIMEOUT_MS)
+        : Promise.resolve(),
     ]);
 
     // 4. 保存済みになったので他インスタンスへ知らせ、AI の手番があれば進める
     this.notifySaved(action);
+    if (notices.length > 0) void sendTurnNotices(notices);
   }
 
   /**

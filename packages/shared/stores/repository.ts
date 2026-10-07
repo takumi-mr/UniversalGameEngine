@@ -29,6 +29,11 @@ export interface SessionRecord<TState extends BaseGameState> {
   /** 終局時のレーティング更新が完了済みか */
   isRatingProcessed?: boolean;
   /**
+   * 非同期対局で最後に通知した手番（`turn:<turnClock.sequence>` / 終局は `finished`）。
+   * 同じ手番を二度知らせないための目印（apps/backend/asyncPlay/turnNotifier.ts）
+   */
+  turnNoticeKey?: string;
+  /**
    * 部屋を作ったときのルールのバージョン（GameDefinition.version）。
    * 復元時に今のルールとメジャーが違えば復元しない。無ければ LEGACY_RULES_VERSION
    */
@@ -94,7 +99,8 @@ export interface IGameRepository<TState extends BaseGameState> {
    */
   claimDueCleanups(now: number): Promise<string[]>;
 
-  // --- 手番の締切（state.turnDeadline）の予約。期限が来たら組み込みの TIMEOUT を dispatch する ---
+  // --- 手番の締切（state.turnDeadline と部屋の持ち時間 state.turnClock の早い方）の予約。
+  //     期限が来たら組み込みの TIMEOUT を dispatch する ---
   /** at（epoch ms）に締切を予約する。既存の予約は上書き */
   scheduleDeadline(gameId: string, at: number): Promise<void>;
   cancelDeadline(gameId: string): Promise<void>;

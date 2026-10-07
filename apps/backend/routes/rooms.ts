@@ -7,6 +7,7 @@ import {
 import { repo } from "@engine/backend/store/sessionStore";
 import { countRoomSockets } from "@engine/backend/network/io";
 import type { BotSpec } from "@engine/shared/stores/repository";
+import { effectiveDeadline, isAsyncGame } from "@engine/sdk";
 
 const router = Router();
 
@@ -20,6 +21,17 @@ interface RoomSummary {
   playerCount: number;
   /** 着席している AI ボット（外部の gRPC ボットが自分の席を見つけるために使う） */
   bots: BotSpec[];
+}
+
+/** 自分が着席している部屋（/rooms/my）。非同期対局で「どこが自分の番か」を一覧で出すための項目つき */
+interface MyRoomSummary extends RoomSummary {
+  status: "WAITING" | "PLAYING" | "FINISHED";
+  /** 非同期対局（1 手 N 日）か */
+  async: boolean;
+  /** 自分が手番か */
+  isMyTurn: boolean;
+  /** 今の手番の締切（epoch ms） */
+  deadline?: number;
 }
 
 /**
@@ -56,23 +68,33 @@ router.get("/my", requireAuth, async (_req, res) => {
 
   try {
     const all = await repo.listSessions();
-    const mine: RoomSummary[] = [];
+    const mine: MyRoomSummary[] = [];
+    const isMe = (p: unknown) => typeof p === "string" && p.toLowerCase() === userId.toLowerCase();
     for (const { gameId, type } of all) {
       const record = await repo.loadSession(gameId);
-      const players = record?.state?.players ? Object.values(record.state.players) : [];
+      const state = record?.state;
+      const players = state?.players ? Object.values(state.players) : [];
       // Case-insensitive comparison
-      const isMember = players.some(
-        (p) => typeof p === "string" && p.toLowerCase() === userId.toLowerCase(),
-      );
-      if (isMember) {
-        mine.push({
-          id: gameId,
-          type,
-          playerCount: await countRoomSockets(gameId),
-          bots: record?.bots ?? [],
-        });
-      }
+      if (!state || !players.some(isMe)) continue;
+      const playing = state.status === "PLAYING";
+      const deadline = playing ? effectiveDeadline(state) : undefined;
+      mine.push({
+        id: gameId,
+        type,
+        playerCount: await countRoomSockets(gameId),
+        bots: record?.bots ?? [],
+        status: state.status,
+        async: isAsyncGame(state),
+        isMyTurn: playing && (state.activePlayers ?? []).some(isMe),
+        ...(deadline !== undefined ? { deadline } : {}),
+      });
     }
+    // 自分の番の部屋を先に、その中では締切の近い順
+    mine.sort(
+      (a, b) =>
+        Number(b.isMyTurn) - Number(a.isMyTurn) ||
+        (a.deadline ?? Infinity) - (b.deadline ?? Infinity),
+    );
     res.json({ rooms: mine });
   } catch (err) {
     console.error("[/rooms/my] Error:", err);

@@ -128,6 +128,8 @@ const ACTION_MAP = {
 
 ゲームの進行状態（例：`AUCTION`, `MAIN_GAME`, `ROUND_END`）ごとに Reducer やバリデーションを分割することで、複雑な状態遷移を整理できます。
 
+新しいゲームで手番・フェーズの切り替えが主な仕事になるなら、SDK の `defineFlowRuleset`（ターン・フェーズを設定として書くヘルパー。boardgame.io の turn / phases 相当）を使うと、`activePlayers` の管理・手番の順番・同時手番・フェーズの遷移を書かずに済みます。書き方は [packages/sdk/README.md](../packages/sdk/README.md) の「ターン・フェーズのヘルパー」。
+
 ### 3. Atomic State Mutators
 
 状態の深い階層を更新する処理をユーティリティ化し、バグの混入を防ぎます。

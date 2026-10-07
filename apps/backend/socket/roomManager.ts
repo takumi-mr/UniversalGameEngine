@@ -5,7 +5,14 @@
 // 各インスタンスが定期的に「期限の来た予約」を取り出して掃除する。これにより
 //   - 予約したインスタンスが落ちても別のインスタンスが掃除する
 //   - 在室判定はクラスタ全体のソケット数で行うので、別インスタンスに人が居る部屋を消さない
-import { repo, EMPTY_ROOM_TIMEOUT, destroySession } from "@engine/backend/store/sessionStore";
+import { isAsyncGame, type BaseGameState } from "@engine/sdk";
+import {
+  repo,
+  EMPTY_ROOM_TIMEOUT,
+  destroySession,
+  ensureSession,
+} from "@engine/backend/store/sessionStore";
+import { ASYNC_ROOM_TIMEOUT_MS } from "@engine/backend/config";
 import { streamManager } from "@engine/backend/network/StreamManager";
 import { getIoInstance, setIoInstance, countRoomSockets } from "@engine/backend/network/io";
 
@@ -14,9 +21,26 @@ export { setIoInstance, getIoInstance };
 /** 予約を確認する間隔 */
 export const CLEANUP_SWEEP_INTERVAL = 15 * 1000;
 
+/**
+ * 誰も居なくなった部屋を消すまでの時間。null なら消さない。
+ * 非同期対局（turnClock.async）は対局中なら消さず（締切が来れば時間切れで終わる）、
+ * 開始前（相手待ち）・終局後は ASYNC_ROOM_TIMEOUT_MS だけ残す
+ */
+export const cleanupDelayFor = (state: BaseGameState | undefined): number | null => {
+  if (!state || !isAsyncGame(state)) return EMPTY_ROOM_TIMEOUT;
+  return state.status === "PLAYING" ? null : ASYNC_ROOM_TIMEOUT_MS;
+};
+
 export const scheduleRoomCleanup = async (gameId: string) => {
-  console.log(`[Cleanup] Scheduling cleanup for room ${gameId} in 5 minutes`);
-  await repo.scheduleCleanup(gameId, Date.now() + EMPTY_ROOM_TIMEOUT);
+  const session = await ensureSession(gameId);
+  const delay = cleanupDelayFor(session?.server.engine.getState());
+  if (delay === null) {
+    // 対局中の非同期対局: 誰も居なくても残す
+    await repo.cancelCleanup(gameId);
+    return;
+  }
+  console.log(`[Cleanup] Scheduling cleanup for room ${gameId} in ${Math.round(delay / 1000)}s`);
+  await repo.scheduleCleanup(gameId, Date.now() + delay);
 };
 
 export const clearRoomCleanup = async (gameId: string) => {
@@ -34,6 +58,12 @@ export const sweepRoomCleanups = async (now = Date.now()): Promise<string[]> => 
     try {
       if ((await countRoomSockets(gameId)) > 0) {
         console.log(`[Cleanup] Room ${gameId} is occupied again — skipped`);
+        continue;
+      }
+      // 予約した後で非同期対局が始まっていたら消さない（ストアの最新の状態で確かめる）
+      const record = await repo.loadSession(gameId);
+      if (record && cleanupDelayFor(record.state) === null) {
+        console.log(`[Cleanup] Room ${gameId} is an async game in progress — skipped`);
         continue;
       }
       console.log(`[Cleanup] Cleaning up room ${gameId}`);

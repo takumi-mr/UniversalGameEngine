@@ -25,6 +25,8 @@
 | [`IAITensorAdapter.ts`](./IAITensorAdapter.ts)               | `IAITensorAdapter` — 状態 ⇄ テンソル・行動 ID の変換（強化学習・gRPC の外部ボット用。任意）。`GameDefinition.tensorAdapter` に付けると、ホストが `aiTensorRegistry` に登録する                                                                                                                                              | ゲーム作者・AI                       |
 | [`rulesVersion.ts`](./rulesVersion.ts)                       | `isRulesVersionCompatible` / `parseRulesVersion` / `LEGACY_RULES_VERSION` — ルールのバージョン（semver）の互換判定（メジャーが同じなら互換。0.x はマイナー）                                                                                                                                                                | ホスト                               |
 | [`options.ts`](./options.ts)                                 | `OptionValidator` / `CreateOptionsSchema` と `integerOption` / `numberOption` / `booleanOption` / `booleanOptionWith` / `oneOfOption` / `stringOption` / `withOptionField` — 部屋作成時の options の検証と、部屋作成画面の入力欄の形（`CreateOptionField`）。`applyCreateOptionsSchema` / `visibleCreateOptions` はホスト用 | ゲーム作者・ホスト                   |
+| [`flow.ts`](./flow.ts)                                       | `defineFlowRuleset` — ターン・フェーズを宣言的に書いて `GameRuleset` を作るヘルパー（boardgame.io の turn / phases 相当）。`TurnOrder`（`DEFAULT` / `RESET` / `ONCE`）、`FlowState` / `FlowContext`、手の中で呼ぶ `ctx.events`（`endTurn` / `endPhase` / `setPhase`）                                                       | ゲーム作者                           |
+| [`turnClock.ts`](./turnClock.ts)                             | `effectiveDeadline(state)`（ルールセットの `turnDeadline` と部屋の持ち時間 `turnClock` の早い方）、`isAsyncGame`、`DAY_MS` / `HOUR_MS`。持ち時間の型 `TurnClock` は `GameRules.ts`                                                                                                                                          | ホスト・ゲーム作者                   |
 | [`subGame.ts`](./subGame.ts)                                 | `resolveSubGame` / `setSubGameResolver` — 他のゲームを種目として遊ぶメタ系（Decathlon）がホストのレジストリからゲームを引く窓口                                                                                                                                                                                             | ゲーム作者・ホスト                   |
 | [`validateClientAction.ts`](./validateClientAction.ts)       | クライアント由来のアクションの構造検査 + actionSchema（ホストが適用前に通す。メタ系は種目のアクションの検証にも使う）                                                                                                                                                                                                       | ホスト・メタ系のゲーム               |
 | [`IAIStateDeterminizer.ts`](./IAIStateDeterminizer.ts)       | 不完全情報ゲームの決定化（入力はマスク済みの状態、出力は `Secret` を包み直した完全な状態）。`GameDefinition.determinizer` に付けると、ホストの探索 AI が相手の手札などを覗かずに読む（任意）                                                                                                                                | ゲーム作者・AI                       |
@@ -107,6 +109,94 @@ export default defineGame({
 - 着席・開始・離席・時間切れはエンジンの組み込みアクション（`BuiltinAction`）が扱う。
 - 状態・アクションの形や遷移を変えたら `version` のメジャーを上げる（記録済みの部屋・リプレイは、その版を読み込んでいるホストでだけ復元・再生される。拡張機能の更新では古い版がホストに残る）。
 - 任意で `explainInvalidAction(state, action)` を書くと、拒否した手の理由（`{ code, params? }`。文言は `rejections.<code>`）がプレイヤーに出る。ヘルプ（図解・チュートリアル・用語集など）は [extensions/README.md](../../extensions/README.md) の「ヘルプの書き方」。
+
+## ターン・フェーズのヘルパー（`defineFlowRuleset`）
+
+手番の回し方（席順・一巡したら次のフェーズ・同時手番）を毎回 `reduce` に書く代わりに、設定として書けます。
+`defineFlowRuleset(config)` は**普通の `GameRuleset` を返すだけ**で、エンジン・サーバーからは他のゲームと区別がつきません。
+ヘルパーが受け持つのは `activePlayers`・手番の順番・フェーズの切り替え・開始（組み込みの `START`）で、作者は手ごとに
+「合法か（`isValid`）」と「状態がどう変わるか（`apply`）」だけを書きます。
+
+```ts
+import { z } from "zod";
+import { TurnOrder, defineFlowRuleset, type FlowState } from "@engine/sdk";
+
+interface DraftState extends FlowState {
+  pool: number[];
+  hands: Record<string, number[]>;
+  bids: Record<string, number>;
+}
+type DraftAction =
+  | { type: "BID"; amount: number; playerId?: string }
+  | { type: "PICK"; index: number; playerId?: string };
+
+export const DraftRuleset = defineFlowRuleset<DraftState, DraftAction>({
+  // flow（手番の情報）はヘルパーが足す
+  setup: () => ({
+    status: "WAITING",
+    players: { "1": null, "2": null },
+    pool: [1, 2, 3, 4],
+    hands: {},
+    bids: {},
+  }),
+  actionSchema: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("BID"), amount: z.number().int().min(0) }),
+    z.object({ type: z.literal("PICK"), index: z.number().int().min(0) }),
+  ]),
+  phases: {
+    // 全員が同時に 1 回ずつ入札し、そろったら取り合いへ
+    bid: {
+      turn: { active: "all" },
+      moves: {
+        BID: {
+          enumerate: () => [{ type: "BID", amount: 0 }],
+          apply: (s, a, ctx) => ({ ...s, bids: { ...s.bids, [ctx.playerId]: a.amount } }),
+        },
+      },
+      endIf: (s) => Object.keys(s.bids).length === s.flow.playOrder.length,
+      next: "pick",
+    },
+    // 席順に 1 枚ずつ取る（1 手で手番が終わる）
+    pick: {
+      turn: { order: TurnOrder.DEFAULT, maxMoves: 1 },
+      moves: {
+        PICK: {
+          isValid: (s, a) => a.index < s.pool.length,
+          enumerate: (s) => s.pool.map((_, index) => ({ type: "PICK" as const, index })),
+          apply: (s, a, ctx) => ({
+            ...s,
+            pool: s.pool.filter((_, i) => i !== a.index),
+            hands: {
+              ...s.hands,
+              [ctx.playerId]: [...(s.hands[ctx.playerId] ?? []), s.pool[a.index]!],
+            },
+          }),
+        },
+      },
+    },
+  },
+  checkWinCondition: (s) => ({ isFinished: s.pool.length === 0 }),
+});
+```
+
+- 状態の `flow`（`FlowContext`）に、フェーズ・何番目の手番か・手番の順番（`playOrder`）・今の手番の人・この手番で指した数が入る（全員に見える）。
+- **手番の終わり**: `turn.maxMoves` に達した / `turn.endIf` が true / 手の中で `ctx.events.endTurn()`。同時手番（`active: "all"` / `"others"`）では指し終えた人から手番を外し、全員そろうと手番が終わる（`maxMoves` の既定は 1）。
+- **フェーズの終わり**: `phase.endIf` が true / `ctx.events.endPhase()` / `ctx.events.setPhase(name)` / 手番の順番の `next` が `undefined`（`TurnOrder.ONCE` の一巡）/ 全員が `turn.skip` で飛ばされた。次は `phase.next`（無ければ同じフェーズを始め直す）。
+- 手番の順番は `TurnOrder.DEFAULT`（席順に続きから）・`RESET`（フェーズごとに先頭から）・`ONCE`（一巡でフェーズを終える）か、`{ first, next }` を自分で書く。
+- 開始は組み込みの `START`。着席が `minPlayers`（既定は全席）にそろうと受け付け、`onStart` → 最初のフェーズの `onBegin` → 最初の手番の `onBegin` の順に呼ぶ。`minPlayers` は `GameDefinition.minPlayers` と合わせる。
+- `getLegalActions` は各手の `enumerate` の候補を手番・フェーズ・`isValid` で絞ったもの。`enumerate` を書かない手は AI・ヒントの候補に入らない。`anytime: true` の手（投了など）は手番でなくても指せ、手数に数えない。`checkWinCondition` が決着を返した手の後は手番を進めない。
+- 今あるゲームはこのヘルパーを使っていません（状態の形が変わるので、移すならルールのメジャーを上げる）。新しいゲームから使ってください。
+
+## 部屋の持ち時間（`turnClock`）と非同期対局
+
+部屋を作るとき、ホストはエンジンに 1 手あたりの持ち時間を渡せます（`UniversalEngineOptions.turnClock`）。エンジンは状態の
+`turnClock`（`TurnClock`）に記録し、**手番に新しいプレイヤーが加わるたびに** `deadline = アクションの timestamp + limitMs` に引き直します
+（同じプレイヤーが続けて指す間・同時手番で誰かが指し終えたときは延ばしません）。締切を過ぎるとホストが組み込みの `TIMEOUT` を送り、
+ルールセットの `getTimeoutAction` → `RESIGN` → 強制終了の順に解決されます。締切は timestamp から決まるので、リプレイでも同じ値になります。
+
+ルールセットは `turnClock` を書きません。ルールセット自身の締切（`turnDeadline`）と部屋の持ち時間の両方があるときは早い方が効くので、
+締切を読む側（画面・ホスト）は `effectiveDeadline(state)` を使います。`turnClock.async` が true の部屋は**非同期対局**（1 手 N 日。
+ホストは誰も居なくても部屋を消さず、手番が回ってきたプレイヤーに通知する。`apps/backend/README.md` の「非同期対局」）です。
 
 ## 配布（`@takumi-mr/uge-sdk`）
 

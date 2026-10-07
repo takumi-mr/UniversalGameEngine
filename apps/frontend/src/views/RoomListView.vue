@@ -65,6 +65,12 @@
                       </template>
                       <v-list-item-title>Quick AI Match (Random)</v-list-item-title>
                     </v-list-item>
+                    <v-list-item data-testid="create-async" @click="requestAsyncCreate()">
+                      <template #prepend>
+                        <v-icon icon="mdi-calendar-clock" class="mr-2" />
+                      </template>
+                      <v-list-item-title>{{ $t("common.async_play.menu") }}</v-list-item-title>
+                    </v-list-item>
                     <v-divider class="my-1" />
                     <v-list-item @click="openCustomSetup()">
                       <template #prepend>
@@ -221,6 +227,7 @@
           {{ $t("common.create_new_room") }}
         </v-card-title>
         <v-card-text>
+          <TimeControlField v-if="asyncDialog" v-model="asyncTurnDays" class="mt-2" />
           <CreateOptionsForm
             v-model="ruleOptions"
             :game-type="gameType"
@@ -332,6 +339,8 @@
             </v-btn>
           </div>
 
+          <TimeControlField v-model="asyncTurnDays" class="mt-6" />
+
           <CreateOptionsForm
             v-model="ruleOptions"
             :game-type="gameType"
@@ -396,6 +405,8 @@ import {
 } from "@/games/registry";
 import { createOptionDefaults, filledCreateOptions } from "@/games/createOptions";
 import CreateOptionsForm from "@/components/CreateOptionsForm.vue";
+import TimeControlField from "@/components/TimeControlField.vue";
+import { ASYNC_TURN_DAYS_OPTION } from "@/asyncPlay/timeControl";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
@@ -471,11 +482,22 @@ const invalidOptionKeys = computed(() =>
 const resetRuleOptions = () => {
   ruleOptions.value = createOptionDefaults(optionFields.value);
 };
+// 非同期対局の 1 手あたりの持ち時間（日）。null はリアルタイム
+const asyncTurnDays = ref<number | null>(null);
+// クイック作成のダイアログを「非同期対局」から開いたか（持ち時間の欄を出す）
+const asyncDialog = ref(false);
 
-/** 部屋作成時に送る options: ルールの設定 + 拡張機能が用意するもの（数独の問題生成など。ui.prepareCreateOptions） */
+/**
+ * 部屋作成時に送る options: ルールの設定 + 拡張機能が用意するもの（数独の問題生成など。ui.prepareCreateOptions）
+ * + 非同期対局の持ち時間（サーバーがエンジンの turnClock にする）
+ */
 const buildGameOptions = async (): Promise<Record<string, unknown>> => {
   const options = filledCreateOptions(ruleOptions.value);
-  return { ...options, ...(await prepareCreateOptions(gameType.value, options)) };
+  return {
+    ...options,
+    ...(await prepareCreateOptions(gameType.value, options)),
+    ...(asyncTurnDays.value !== null ? { [ASYNC_TURN_DAYS_OPTION]: asyncTurnDays.value } : {}),
+  };
 };
 
 const slotTypeIcon = (slotType: string) => {
@@ -497,6 +519,7 @@ const openCustomSetup = () => {
   createError.value = "";
   customSeed.value = "";
   resetRuleOptions();
+  asyncTurnDays.value = null;
   showCustomSetup.value = true;
   // 選べる登録済みボット（オンラインのもの）を取り直す。失敗しても組み込み AI だけで作れる
   botStore.fetchAvailable(gameType.value).catch((err) => {
@@ -529,11 +552,23 @@ onMounted(fetchRooms);
 // 作成メニューから: ルールの設定があるゲーム・乱数を使うゲームはダイアログを挟み、どちらも無ければすぐ作る
 const requestCreate = (aiType?: string) => {
   resetRuleOptions();
+  asyncTurnDays.value = null;
+  asyncDialog.value = false;
   if (!usesRng.value && optionFields.value.length === 0) {
     createNewRoom(aiType);
     return;
   }
   pendingCreateAi.value = aiType;
+  createSeed.value = "";
+  showCreateDialog.value = true;
+};
+
+// 非同期対局（1 手 N 日）: 持ち時間を選ぶので必ずダイアログを出す。既定は 1 手 1 日
+const requestAsyncCreate = () => {
+  resetRuleOptions();
+  asyncTurnDays.value = 1;
+  asyncDialog.value = true;
+  pendingCreateAi.value = undefined;
   createSeed.value = "";
   showCreateDialog.value = true;
 };

@@ -9,7 +9,10 @@
 import { ENGINE_RESERVED_OPTION_KEYS } from "@engine/shared/UniversalEngine";
 import { gameRegistry } from "@engine/extension-host";
 import { BOT_TYPES } from "@engine/backend/ai/botFactory";
+import { ASYNC_TURN_DAY_CHOICES } from "@engine/backend/config";
 import {
+  DAY_MS,
+  type TurnClock,
   applyCreateOptionsSchema,
   oneOfOption,
   stringOption,
@@ -50,7 +53,24 @@ const COMMON_SCHEMA: CreateOptionsSchema = {
   clientSeed: stringOption(128),
   playersConfig,
   addAi: oneOfOption(BOT_TYPES),
+  // 非同期対局: 1 手あたりの持ち時間（日）。指定するとエンジンの turnClock になる（engineOptionsFor）
+  asyncTurnDays: oneOfOption(ASYNC_TURN_DAY_CHOICES),
 };
+
+/**
+ * 検疫済みの部屋作成 options から、エンジンに渡す options を作る。
+ * サーバーが解釈するキー（asyncTurnDays）をエンジンの設定（turnClock）に置き換える。
+ * ルールセットの getInitialState にもこの options が渡るが、ルールセットは知らないキーを無視する
+ */
+export function engineOptionsFor(options: Record<string, unknown>): Record<string, unknown> {
+  const { asyncTurnDays, ...rest } = options;
+  if (typeof asyncTurnDays !== "number") return rest;
+  const turnClock: Pick<TurnClock, "limitMs" | "async"> = {
+    limitMs: asyncTurnDays * DAY_MS,
+    async: true,
+  };
+  return { ...rest, turnClock };
+}
 
 /**
  * join-game で各プレイヤーが提出する clientSeed の検証（部屋作成オプションとは別の入口）。

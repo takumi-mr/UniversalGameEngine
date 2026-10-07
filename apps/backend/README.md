@@ -139,7 +139,7 @@ Socket.io の接続には `auth.token` にログインで得た JWT が必要で
 - **チャットの配信は `chat.ts` の `deliverChat` に集約**（Socket.io `send-chat` / gRPC `SendChat` 共通）。`private` はプレイヤーだけが送れ、宛先指定なら送信者と宛先だけ、未指定ならプレイヤー全員（`:players` ルーム / プレイヤーの gRPC ストリーム）に届く。
 - **クライアント由来のアクションは適用前に検証する**: `dispatchAction()` は `engine.validateClientAction()`（`packages/shared/utils/validateClientAction.ts`）で、プレーンな JSON オブジェクトであること（`__proto__` / `constructor` / `prototype` キー、関数・Buffer・NaN 等を拒否）、16KB / 深さ 8 の上限、`type` が文字列であることを確認し、`playerId` / `timestamp` を捨てたうえで、ルールセットに `actionSchema`（zod）があればそれで型・必須項目・範囲を検証する。通った値（未知のキーを落としたもの）だけが `engine.dispatch` に渡り履歴に残る。**着席していないユーザー（観戦者）の着手もここで落とす**（`state.players` に席があるゲームのみ。Novel / サンドボックスのように席の概念がないゲームは誰でも操作できる。ルールセットは playerId が着席済みである前提で `state.hands[playerId]` 等を引いてよい）。拒否は理由つきで `console.warn` し、呼び出し側には「不正な手」として `false` を返す。`{ internal: true }`（deadlineSweeper の TIMEOUT）は対象外。
 - **クライアント由来のアクションに組み込みアクションは効かない**: `dispatchAction()` は `engine.dispatch(action, { builtin: false })` で呼ぶので、JOIN の着席・START のフォールバック（ルールセットが START を持たないゲームを PLAYING にする）・TIMEOUT はルールセットの `isValidAction` を通らない限り拒否される。着席は `join-game` / gRPC `Reset` が、時間切れは `deadlineSweeper` が（`{ internal: true }` で）サーバー側から行う。
-- **部屋作成の `options` は許可リストを通す**: `gameOptions.ts` の `sanitizeCreateOptions(gameType, options)` が、共通キー（`clientSeed` / `playersConfig` / `addAi`）とゲームごとに登録したキーだけを型・範囲を確かめて通す。`serverSeed` などエンジンの予約キーや `playerIds` / `initialScores` は捨てる（作成者が乱数を固定したり席・点数を決めたりできないように）。
+- **部屋作成の `options` は許可リストを通す**: `gameOptions.ts` の `sanitizeCreateOptions(gameType, options)` が、共通キー（`clientSeed` / `playersConfig` / `addAi` / 非同期対局の `asyncTurnDays`）とゲームごとに登録したキーだけを型・範囲を確かめて通す。`serverSeed` などエンジンの予約キーや `playerIds` / `initialScores` は捨てる（作成者が乱数を固定したり席・点数を決めたりできないように）。
 - **部屋作成のレート制限・サイズ制限**: `rateLimiter.ts` の `createGameLimiter`（ユーザー ID ごと、既定 20 回/分。インスタンスローカルなインメモリ計数なので厳密ではなく乱造の抑止用）と `isCreateOptionsWithinLimit`（`options` の JSON が既定 16 KiB 以下）を Socket.io `request-create-game` / gRPC `CreateGame` の両方で通す。上限は環境変数 `CREATE_GAME_RATE_LIMIT` / `CREATE_GAME_OPTIONS_MAX_BYTES`。gRPC は RL_MODE のとき（学習ループが環境の数だけ一斉に部屋を作る）レート制限を掛けない。部屋 ID は `crypto.randomUUID()` で発行する。
 - **gRPC ボット（`WaitForTurn`）へ流す局面はボット視点でマスク済み**: `botFactory.ts` の `encodeBotTurn` が `state_json` を `engine.getMaskedState(botId)` から作る（他のプレイヤーへの配信と同じ条件。観測テンソル・合法手はマスク前の状態から計算）。呼び出し元がボットのオーナーかの確認は未実装（TODO）。
 - **配信される状態にサーバーシードは含まれない**: `engine.getMaskedState()` が `prngSecret` を取り除く。終局後の開示はリプレイ記録の `finalServerSeed` で行う。
@@ -153,6 +153,17 @@ Socket.io の接続には `auth.token` にログインで得た JWT が必要で
 - **終了**: SIGTERM で接続を閉じて終了する。状態はストアにあるので、クライアントは別のインスタンスへ再接続すれば続きから遊べる。
 
 ローカルで試す: `PORT=3001 bun server.ts` と `PORT=3002 bun server.ts` を同じ Redis に向けて起動し、片方で作った部屋にもう片方から参加する。
+
+## ⏳ 非同期対局（1 手 N 日。`asyncPlay/`）
+
+BoardGameArena の「ターン制」のように、接続していなくても何日もかけて 1 局を指せる部屋。
+
+- **作り方**: 部屋作成の `options.asyncTurnDays`（`1 / 2 / 3 / 5 / 7 / 14`。`config.ts` の `ASYNC_TURN_DAY_CHOICES`）。どのゲームでも使える共通キーで、`gameOptions.ts` の `engineOptionsFor` がエンジンの持ち時間 `turnClock: { limitMs: 日数 × 24h, async: true }` に置き換える（Socket.io `request-create-game` / gRPC `CreateGame`）。ルールセットには何も書かなくてよい。
+- **締切**: エンジンが状態の `turnClock`（`@engine/sdk` の `TurnClock`）に記録し、手番に新しいプレイヤーが加わるたびに引き直す。`commit()` は `effectiveDeadline(state)`（ルールセットの `turnDeadline` と早い方）を `game:deadline` に予約し、`deadlineSweeper` が期限の来たものに `TIMEOUT` を送る（`getTimeoutAction` → `RESIGN` → 強制終了）。同時手番でまだ指していない人が何人もいれば、同じ掃除で続けて時間切れになる。
+- **通知**: `commit()` が保存の前に「新しい手番が始まったか」（`turnClock.sequence`）を見て、手番のプレイヤー（ボットを除く）に `kind: "turn"`、終局したら全プレイヤーに `kind: "finished"` を送る（`asyncPlay/turnNotifier.ts`）。送った手番は `SessionRecord.turnNoticeKey` に残すので、別インスタンス・再接続で二度送らない。既定の送り先は Socket.IO のユーザーごとのルーム `user:<userId>`（接続時に入る）の `turn-notification { kind, gameId, gameType, userId, deadline? }` で、フロントは対局画面を開いていなくても画面の上のバーと OS の通知（許可されていれば）で知らせる。**接続していない人への通知（Web Push・メールなど）はまだ無い**。`registerTurnNotifier(notifier)` で送り先を足せる。
+- **部屋を消さない**: 誰も居なくなった部屋は通常 5 分で消えるが、対局中の非同期対局は消さない（`socket/roomManager.ts` の `cleanupDelayFor`。掃除の直前にもストアの状態で確かめる）。開始前（相手待ち）と終局後は `ASYNC_ROOM_TIMEOUT_MS`（既定 7 日）残す。Redis のセッションの TTL は 24h ではなく持ち時間 + 7 日（`HybridGameRepository` の `sessionTtlSec`。手を指すたびに延びる）。
+- **一覧**: `GET /rooms/my` の各部屋に `status` / `async` / `isMyTurn` / `deadline` が入り、自分の番の部屋・締切の近い部屋から並ぶ。フロントのゲーム一覧の「参加中のゲーム」に出る。
+- **切断しても負けにならない**のは通常の部屋と同じ（離席の `LEAVE` を送ったときだけ敗北）。
 
 ## ⚡ 高度な機能
 

@@ -60,12 +60,14 @@
         </div>
 
         <!-- 手番の締切カウントダウン -->
+        <!-- 非同期対局（1 手 N 日）では日・時間で出す -->
         <div
-          v-if="remainingSeconds !== null && gameState.status === 'PLAYING'"
+          v-if="remaining !== null && gameState.status === 'PLAYING'"
           class="deadline-badge"
-          :class="{ urgent: remainingSeconds <= 5 }"
+          :class="{ urgent: remaining.totalMs <= 5000 }"
+          data-testid="deadline-badge"
         >
-          ⏱ {{ remainingSeconds }}s
+          {{ isAsync ? "📅" : "⏱" }} {{ formatRemaining(remaining, t) }}
         </div>
 
         <!-- Your Turn Notification -->
@@ -173,7 +175,13 @@ import { useI18n } from "vue-i18n";
 import { useGameSound } from "@/sound/useGameSound";
 import { useAuthStore } from "@/store/auth";
 import { API_BASE_URL } from "@/config";
-import type { BaseGameState, BaseGameAction } from "@engine/sdk";
+import {
+  effectiveDeadline,
+  isAsyncGame,
+  type BaseGameState,
+  type BaseGameAction,
+} from "@engine/sdk";
+import { formatRemaining, remainingUntil } from "@/asyncPlay/timeControl";
 
 // この画面はゲーム種別を問わず動くので、エンジン共通の型で扱う。
 // 具体的な State / Action 型は各盤面コンポーネント側が持つ。
@@ -222,12 +230,14 @@ const hintLoading = ref(false);
 // 締切カウントダウン（サーバー時計との差を補正）
 const now = ref(Date.now());
 let clockTimer: ReturnType<typeof setInterval> | null = null;
-const remainingSeconds = computed(() => {
-  const deadline = gameState.value?.turnDeadline;
+// 締切はルールセットの turnDeadline と部屋の持ち時間（turnClock）の早い方
+const remaining = computed(() => {
+  const deadline = gameState.value ? effectiveDeadline(gameState.value) : undefined;
   if (deadline === undefined || !client) return null;
   const serverNow = now.value - clockSkew.value;
-  return Math.max(0, Math.ceil((deadline - serverNow) / 1000));
+  return remainingUntil(deadline, serverNow);
 });
+const isAsync = computed(() => !!gameState.value && isAsyncGame(gameState.value));
 const connectionStatus = ref("Connecting");
 const showSnackbar = ref(false);
 const snackbarMsg = ref("");
