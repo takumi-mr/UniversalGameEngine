@@ -12,11 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@takumi-mr/uge-sdk": "~0.1.0",
+    "@takumi-mr/uge-sdk": "~0.1.5",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@takumi-mr/uge-extension-builder": "~0.1.0",
+    "@takumi-mr/uge-extension-builder": "~0.1.6",
     "typescript": "~5.9.3",
     "vitest": "^4.1.0",
     "vue": "^3.5.30",
