@@ -13,7 +13,9 @@ import {
   type EngineReplayData,
   type ClientActionResult,
   type ActionRejection,
+  type TurnClock,
   validateClientAction,
+  effectiveDeadline,
 } from "@engine/sdk";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 import { sha256, generateRandomSeed } from "@engine/shared/utils/crypto";
@@ -36,6 +38,11 @@ export interface UniversalEngineOptions {
    * 未指定（既定 false）なら、コンストラクタ時点の clientSeed をそのまま使う従来動作のまま。
    */
   combineClientSeedOnStart?: boolean;
+  /**
+   * 部屋の持ち時間（1 手あたり）。指定すると状態の turnClock に記録し、手番が変わるたびに締切を引き直す
+   * （締切を過ぎるとホストが組み込みの TIMEOUT を dispatch する）。async は非同期対局（日単位）の印
+   */
+  turnClock?: Pick<TurnClock, "limitMs" | "async">;
 }
 
 /**
@@ -48,6 +55,7 @@ export const ENGINE_RESERVED_OPTION_KEYS = [
   "autoHash",
   "hashInterval",
   "maxHistorySize",
+  "turnClock",
 ] as const;
 
 // --- 2. 汎用エンジン本体 ---
@@ -104,6 +112,18 @@ export class UniversalEngine<
 
     if (this.state.version === undefined) {
       this.state.version = 0;
+    }
+
+    // 4. 部屋の持ち時間（締切は開始してから引く）
+    const clock = this.engineOptions.turnClock;
+    if (clock) {
+      if (!Number.isFinite(clock.limitMs) || clock.limitMs <= 0) {
+        throw new Error(`[UniversalEngine] turnClock.limitMs must be positive: ${clock.limitMs}`);
+      }
+      this.state.turnClock = {
+        limitMs: clock.limitMs,
+        ...(clock.async ? { async: true } : {}),
+      };
     }
 
     // 初期状態をディープコピーして保存
@@ -484,6 +504,9 @@ export class UniversalEngine<
       this.ensureActivePlayers();
     }
 
+    // 部屋の持ち時間: 手番が変わったら締切を引き直す（勝敗判定で終局したら下で取り除く）
+    this.updateTurnClock(prev, action);
+
     // nonceを同期
     if (rng) {
       this.updateStateNonce(rng);
@@ -509,6 +532,9 @@ export class UniversalEngine<
         };
       }
       console.log("Game Finished!", this.state.message);
+    }
+    if (this.state.status !== "PLAYING" && this.state.turnClock?.deadline !== undefined) {
+      this.state = { ...this.state, turnClock: this.idleClock(this.state.turnClock) };
     }
 
     // 3.5 状態のバージョンをインクリメント
@@ -574,9 +600,58 @@ export class UniversalEngine<
    */
   private isTimeoutDue(state: TState, action: TAction): boolean {
     if (state.status !== "PLAYING") return false;
-    if (state.turnDeadline === undefined || action.timestamp === undefined) return false;
-    if (action.timestamp < state.turnDeadline) return false;
+    // ルールセットの締切（turnDeadline）と部屋の持ち時間（turnClock）の早い方
+    const deadline = effectiveDeadline(state);
+    if (deadline === undefined || action.timestamp === undefined) return false;
+    if (action.timestamp < deadline) return false;
     return !!action.playerId && !!state.activePlayers?.includes(action.playerId);
+  }
+
+  /** 締切を持たない持ち時間（開始前・終局後）。引き直した回数は残す */
+  private idleClock(clock: TurnClock): TurnClock {
+    return {
+      limitMs: clock.limitMs,
+      ...(clock.async ? { async: true } : {}),
+      ...(clock.sequence !== undefined ? { sequence: clock.sequence } : {}),
+    };
+  }
+
+  /**
+   * 部屋の持ち時間の締切を引き直す。新しく手番になったプレイヤーがいる（開始・手番の交代）か、
+   * 時間切れを処理した後もそのプレイヤーの手番が続くなら `deadline = action.timestamp + limitMs`。同じプレイヤーが続けて指す間
+   * （1 手番に複数の手、同時手番で誰かが指し終えた）は締切を延ばさない。
+   * 締切は timestamp から決まるので、リプレイでも同じ値になる（timestamp の無いアクションでは引き直さない）
+   */
+  private updateTurnClock(prev: TState, action: TAction): void {
+    // ルールセットが状態を作り直して落としても引き継ぐ（prngConfig と同じくエンジンの管轄）
+    const clock = this.state.turnClock ?? prev.turnClock;
+    if (!clock) return;
+    if (this.state.status !== "PLAYING") {
+      this.state = { ...this.state, turnClock: this.idleClock(clock) };
+      return;
+    }
+    const before = prev.status === "PLAYING" ? (prev.activePlayers ?? []) : [];
+    const newcomer = (this.state.activePlayers ?? []).some((p) => !before.includes(p));
+    // 時間切れの処理の後もまだ手番に残っている人には、新しい持ち時間を渡す（同じ締切で何度も切れないように）。
+    // 同時手番で他の人がまだ指していなければ、その人たちの締切は過ぎたまま（同じ掃除で続けて時間切れになる）
+    const stillOnTurn =
+      action.type === "TIMEOUT" &&
+      !!action.playerId &&
+      (this.state.activePlayers ?? []).includes(action.playerId);
+    const restart = newcomer || stillOnTurn || clock.deadline === undefined;
+    if (!restart || action.timestamp === undefined) {
+      this.state = { ...this.state, turnClock: clock };
+      return;
+    }
+    this.state = {
+      ...this.state,
+      turnClock: {
+        ...this.idleClock(clock),
+        deadline: action.timestamp + clock.limitMs,
+        startedAt: action.timestamp,
+        sequence: (clock.sequence ?? 0) + 1,
+      },
+    };
   }
 
   /** TIMEOUT を実際のアクションに解決する: getTimeoutAction → RESIGN → 強制終了 */

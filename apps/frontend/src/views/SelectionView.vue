@@ -133,6 +133,21 @@
               class="ml-2"
               @click="fetchJoinedRooms"
             />
+            <v-spacer />
+            <!-- 非同期対局の手番を OS の通知で受け取る（許可はボタンを押したときだけ求める） -->
+            <v-btn
+              v-if="hasAsyncRooms && notificationPermission !== 'unsupported'"
+              :disabled="notificationPermission !== 'default'"
+              variant="text"
+              size="small"
+              :prepend-icon="
+                notificationPermission === 'granted' ? 'mdi-bell-check' : 'mdi-bell-outline'
+              "
+              data-testid="enable-turn-notifications"
+              @click="requestNotificationPermission"
+            >
+              {{ notificationLabel }}
+            </v-btn>
           </div>
           <v-row>
             <v-col v-for="room in joinedRooms" :key="room.id" cols="12" sm="6" md="4" lg="3">
@@ -149,6 +164,34 @@
                       ID: {{ room.id.slice(0, 8) }}
                     </div>
                   </div>
+                </div>
+                <div v-if="room.async || room.isMyTurn" class="d-flex flex-wrap gap-2 mb-3">
+                  <v-chip
+                    v-if="room.isMyTurn"
+                    color="primary"
+                    size="small"
+                    variant="flat"
+                    prepend-icon="mdi-hand-pointing-right"
+                    data-testid="my-turn-chip"
+                  >
+                    {{ $t("common.async_play.your_turn") }}
+                  </v-chip>
+                  <v-chip
+                    v-if="room.async"
+                    size="small"
+                    variant="tonal"
+                    prepend-icon="mdi-calendar-clock"
+                  >
+                    {{ $t("common.async_play.badge") }}
+                  </v-chip>
+                  <v-chip
+                    v-if="room.async && room.deadline !== undefined"
+                    size="small"
+                    variant="tonal"
+                    prepend-icon="mdi-timer-sand"
+                  >
+                    {{ formatRemaining(remainingUntil(room.deadline, now), t) }}
+                  </v-chip>
                 </div>
                 <div class="d-flex gap-2">
                   <v-btn
@@ -254,7 +297,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { getGameCatalog } from "@/games/registry";
@@ -268,6 +311,12 @@ import GameCardBackground from "@/components/GameCardBackground.vue";
 import { AuthError, useAuthStore } from "@/store/auth";
 import { API_BASE_URL } from "@/config";
 import type { RoomSummary } from "@/store/room";
+import { formatRemaining, remainingUntil } from "@/asyncPlay/timeControl";
+import {
+  notificationPermission,
+  onTurnNotice,
+  requestNotificationPermission,
+} from "@/asyncPlay/useTurnNotifications";
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -313,6 +362,15 @@ const selectCategory = (cat: string) => {
   if (mobile.value) drawer.value = false;
 };
 const joinedRooms = ref<RoomSummary[]>([]);
+const hasAsyncRooms = computed(() => joinedRooms.value.some((r) => r.async));
+// 一覧を開いた時刻（締切の残りの表示用。日・時間単位なので開き直すまで更新しない）
+const now = ref(Date.now());
+const notificationLabel = computed(() => {
+  if (notificationPermission.value === "granted")
+    return t("common.async_play.notifications_enabled");
+  if (notificationPermission.value === "denied") return t("common.async_play.notifications_denied");
+  return t("common.async_play.enable_notifications");
+});
 const leavingId = ref<string | null>(null);
 
 const categories = computed(() => {
@@ -334,10 +392,15 @@ const fetchJoinedRooms = async () => {
     });
     const data = await res.json();
     joinedRooms.value = data.rooms || [];
+    now.value = Date.now();
   } catch (err) {
     console.error("Failed to fetch joined rooms:", err);
   }
 };
+
+// 手番が回ってきた・終局した通知が届いたら一覧を取り直す
+const offTurnNotice = onTurnNotice(() => void fetchJoinedRooms());
+onUnmounted(offTurnNotice);
 
 onMounted(() => {
   void fetchJoinedRooms();

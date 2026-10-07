@@ -63,6 +63,24 @@
       "verifying": "検証中...",
       "verified": "✅ 検証成功: サーバーシードがコミット済みハッシュと一致しました",
       "mismatch": "❌ 不一致: サーバーシードがコミット済みハッシュと一致しません"
+    },
+    "async_play": {
+      "title": "対局の形式",
+      "realtime": "リアルタイム（その場で対局）",
+      "days": "非同期（1 手 {n} 日）",
+      "menu": "非同期対局（1 手 数日）...",
+      "hint": "接続していなくても対局が続きます。手番が回ってきたら通知し、持ち時間を過ぎると時間切れで負けになります。",
+      "badge": "非同期",
+      "your_turn": "あなたの番",
+      "remaining_days": "残り {d} 日 {h} 時間",
+      "remaining_hours": "残り {h} 時間 {m} 分",
+      "remaining_minutes": "残り {m} 分 {s} 秒",
+      "notify_turn": "{game} であなたの番です",
+      "notify_finished": "{game} の対局が終わりました",
+      "open": "開く",
+      "enable_notifications": "手番を OS の通知で受け取る",
+      "notifications_enabled": "OS の通知: オン",
+      "notifications_denied": "OS の通知はブラウザの設定で拒否されています"
     }
   },
   "auth": {

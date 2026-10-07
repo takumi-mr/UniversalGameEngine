@@ -25,6 +25,7 @@ import { streamManager } from "@engine/backend/network/StreamManager";
 import { setIoInstance, onClusterEvent } from "@engine/backend/network/io";
 import { isBotType } from "@engine/backend/ai/botFactory";
 import {
+  engineOptionsFor,
   registeredBotIdOf,
   sanitizeCreateOptions,
   sanitizeJoinSeed,
@@ -33,6 +34,7 @@ import { resolveBotForSeat } from "@engine/backend/bots/service";
 import type { BotRecord } from "@engine/backend/bots/types";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
 import { deliverChat } from "@engine/backend/chat";
+import { userRoom } from "@engine/backend/asyncPlay/turnNotifier";
 import {
   ensureGameType,
   isGameTypeCreatable,
@@ -84,6 +86,8 @@ export const setupSocketIO = (io: Server) => {
   io.on("connection", (socket) => {
     const userId = socket.data.userId;
     console.log(`User connected: ${socket.id} (User ID: ${userId})`);
+    // ユーザーごとのルーム: 非同期対局の手番の通知（turn-notification）を対局画面の外でも受け取る
+    socket.join(userRoom(userId));
 
     /**
      * 手を拒否したことを送った本人に知らせる。画面は scope / code から文言を選ぶ
@@ -154,8 +158,9 @@ export const setupSocketIO = (io: Server) => {
         // （join-game で各プレイヤーが提出した clientSeed を START 時に合成する）
         // Record<string, unknown> に型注釈することで、combineClientSeedOnStart が
         // オブジェクトリテラルの推論により必須プロパティ化されるのを避ける
+        // 非同期対局の持ち時間（asyncTurnDays）はエンジンの turnClock になる
         const engineOptions: Record<string, unknown> = {
-          ...options,
+          ...engineOptionsFor(options),
           combineClientSeedOnStart: true,
         };
         const engine = new UniversalEngine(def.ruleset, engineOptions);

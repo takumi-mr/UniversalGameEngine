@@ -63,6 +63,24 @@
       "verifying": "Verifying...",
       "verified": "✅ Verified: server seed matches the committed hash",
       "mismatch": "❌ Mismatch: server seed does not match the committed hash"
+    },
+    "async_play": {
+      "title": "Time control",
+      "realtime": "Real-time (play now)",
+      "days": "Async ({n} days per move)",
+      "menu": "Async Match (days per move)...",
+      "hint": "The game continues while you are offline. You are notified when it is your turn, and you lose on time if the deadline passes.",
+      "badge": "Async",
+      "your_turn": "Your turn",
+      "remaining_days": "{d}d {h}h left",
+      "remaining_hours": "{h}h {m}m left",
+      "remaining_minutes": "{m}m {s}s left",
+      "notify_turn": "It's your turn in {game}",
+      "notify_finished": "Your {game} game has finished",
+      "open": "Open",
+      "enable_notifications": "Get turn alerts as OS notifications",
+      "notifications_enabled": "OS notifications: on",
+      "notifications_denied": "OS notifications are blocked in the browser settings"
     }
   },
   "auth": {

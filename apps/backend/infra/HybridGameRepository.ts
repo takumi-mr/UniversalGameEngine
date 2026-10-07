@@ -10,11 +10,23 @@ import type {
 import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/sdk";
 
 // Redis のキー設計
-//   game:session:{gameId}  セッション本体（SessionRecord の JSON、TTL 24h）
+//   game:session:{gameId}  セッション本体（SessionRecord の JSON、TTL 24h。非同期対局は持ち時間 + 7 日）
 //   game:sessions          gameId → type の HASH（ルーム一覧用インデックス）
 //   game:lock:{gameId}     アクション処理の排他ロック（SET NX PX）
 //   game:cleanup           空室クリーンアップ予約の ZSET（score = 実行予定時刻 epoch ms）
 const SESSION_TTL_SEC = 86400;
+/** 非同期対局の TTL に足す余裕（相手待ち・終局後の部屋を残す間も消えないように） */
+const ASYNC_SESSION_MARGIN_SEC = 7 * 86400;
+
+/**
+ * セッション本体の TTL（秒）。非同期対局（1 手 N 日）は 1 手の間に 24h を超えて保存されないことがあるので、
+ * 持ち時間 + 余裕にする（手を指すたびに保存し直すので延びる）
+ */
+export function sessionTtlSec(record: Pick<SessionRecord<BaseGameState>, "state">): number {
+  const clock = record.state.turnClock;
+  if (!clock?.async) return SESSION_TTL_SEC;
+  return Math.max(SESSION_TTL_SEC, Math.ceil(clock.limitMs / 1000) + ASYNC_SESSION_MARGIN_SEC);
+}
 const SESSIONS_INDEX_KEY = "game:sessions";
 const CLEANUP_ZSET_KEY = "game:cleanup";
 const DEADLINE_ZSET_KEY = "game:deadline";
@@ -118,7 +130,7 @@ export class HybridGameRepository<TState extends BaseGameState> implements IGame
     const payload = JSON.stringify(record);
     await this.redis
       .multi()
-      .set(`game:session:${gameId}`, payload, "EX", SESSION_TTL_SEC)
+      .set(`game:session:${gameId}`, payload, "EX", sessionTtlSec(record))
       .hset(SESSIONS_INDEX_KEY, gameId, record.type)
       .exec();
 

@@ -7,6 +7,14 @@ export interface RoomSummary {
   id: string;
   type: string;
   playerCount: number;
+  // 以下は /rooms/my（自分が着席している部屋）だけが返す
+  status?: "WAITING" | "PLAYING" | "FINISHED";
+  /** 非同期対局（1 手 N 日）か */
+  async?: boolean;
+  /** 自分が手番か */
+  isMyTurn?: boolean;
+  /** 今の手番の締切（epoch ms） */
+  deadline?: number;
 }
 
 export const useRoomStore = defineStore("room", {

@@ -12,6 +12,11 @@ export interface BaseGameState {
   activePlayers?: string[];
   // ターンの制限時間（タイムスタンプ）。麻雀などの割り込みアクション（ポン・チー）待機時間に有用
   turnDeadline?: number;
+  /**
+   * 部屋の持ち時間（1 手あたり）。エンジンが管理する（ルールセットは書かない）。
+   * 締切はルールセットの turnDeadline と早い方（`effectiveDeadline`）
+   */
+  turnClock?: TurnClock;
   // 状態のバージョン（差分更新の一貫性チェック用）
   version?: number;
   // 状態のハッシュ値（デスキンス検知用）
@@ -29,6 +34,31 @@ export interface BaseGameState {
   };
   // 過去のアクションによって生成された状態のハッシュ履歴 (リプレイ検証用)
   stateHashes?: string[];
+}
+
+/**
+ * 部屋の持ち時間（1 手あたり）。部屋を作るときにホストがエンジンに渡し（`UniversalEngineOptions.turnClock`）、
+ * エンジンが状態に記録して締切を引き直す。手番に新しいプレイヤーが加わったとき（と時間切れの処理の後）に
+ * `deadline = そのアクションの timestamp + limitMs` になる。同じプレイヤーが続けて指す間（1 手番に複数の手、
+ * 同時手番で誰かが指し終えた）は締切を延ばさない。締切は timestamp から決まるので、リプレイでも同じ値になる
+ */
+export interface TurnClock {
+  /** 1 手（手番が回ってきてから指し終えるまで）の持ち時間（ms） */
+  limitMs: number;
+  /**
+   * 非同期対局（日単位の持ち時間で、接続していなくても対局が続く）。
+   * ホストは誰も居ない部屋を消さず、手番が回ってきたプレイヤーに通知する
+   */
+  async?: boolean;
+  /** 今の手番の締切（epoch ms）。開始前・終局後は無い */
+  deadline?: number;
+  /** 今の手番が始まった時刻（epoch ms） */
+  startedAt?: number;
+  /**
+   * 締切を引き直した回数（1 始まり）。ホストが「この手番の通知を送ったか」の目印に使う
+   * （同じミリ秒に手番が 2 回変わっても区別できるように、時刻ではなく回数で見る）
+   */
+  sequence?: number;
 }
 
 // エンジンがアクションを識別するための最低限の約束
@@ -177,7 +207,8 @@ export interface GameRuleset<
   maskAction?: (state: TState, action: TAction, viewerId: string) => TAction | null;
 
   /**
-   * 制限時間切れ（state.turnDeadline 経過）の際に、playerId の代わりに自動実行するアクションを返す (オプショナル)。
+   * 制限時間切れ（state.turnDeadline か部屋の持ち時間 state.turnClock の締切の経過）の際に、
+   * playerId の代わりに自動実行するアクションを返す (オプショナル)。
    * エンジンは組み込みの TIMEOUT アクションを受け取るとこれを呼び、null なら RESIGN（受け付けなければ強制終了）にする。
    * 純粋関数であること（時刻は action.timestamp で渡される）
    */

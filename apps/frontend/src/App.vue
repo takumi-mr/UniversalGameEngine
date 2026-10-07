@@ -1,9 +1,35 @@
 <template>
   <router-view />
+  <TurnNotificationBar />
 </template>
 
 <script setup lang="ts">
-// Logic moved to views and router
+// 画面ごとの処理は views と router にある。ここでは画面をまたぐもの（非同期対局の通知）だけを扱う
+import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { storeToRefs } from "pinia";
+import TurnNotificationBar from "@/components/TurnNotificationBar.vue";
+import { useTurnNotifications } from "@/asyncPlay/useTurnNotifications";
+import { useAuthStore } from "@/store/auth";
+
+const route = useRoute();
+const router = useRouter();
+const { t } = useI18n();
+const { token } = storeToRefs(useAuthStore());
+
+useTurnNotifications(token, {
+  currentGameId: computed(() =>
+    route.name === "Game" && typeof route.params.roomId === "string" ? route.params.roomId : null,
+  ),
+  titleOf: (notice) => {
+    const game = t(`games.${notice.gameType}.name`);
+    return notice.kind === "finished"
+      ? t("common.async_play.notify_finished", { game })
+      : t("common.async_play.notify_turn", { game });
+  },
+  open: (notice) => void router.push(`/game/${notice.gameType}/${notice.gameId}`),
+});
 </script>
 
 <style>

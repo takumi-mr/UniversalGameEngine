@@ -22,7 +22,7 @@ import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import type { BaseGameAction, BaseGameState, AnyRuleset } from "@engine/sdk";
 import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { encodeBotTurn } from "@engine/backend/ai/botFactory";
-import { sanitizeCreateOptions } from "@engine/backend/gameOptions";
+import { engineOptionsFor, sanitizeCreateOptions } from "@engine/backend/gameOptions";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
 import { deliverChat } from "@engine/backend/chat";
 import type { ProtoGrpcType } from "@engine/shared/network/generated/game";
@@ -287,7 +287,7 @@ const gameServiceHandlers: GameServiceHandlers = {
       const gameType = normalizeGameType(rawGameType);
       // クライアントの options は許可リストを通す（serverSeed や initialScores 等は捨てる）
       const options = sanitizeCreateOptions(gameType, JSON.parse(rawOptionsJson || "{}"));
-      const engine = new UniversalEngine(def.ruleset, options);
+      const engine = new UniversalEngine(def.ruleset, engineOptionsFor(options));
       const { server } = createSession(gameId, engine, gameType);
       // 他のインスタンスからも見えるように保存する
       await server.commit();

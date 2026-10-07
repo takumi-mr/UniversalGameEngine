@@ -160,3 +160,15 @@ export const EXTENSION_CONFORMANCE_TIMEOUT_MS = Math.max(
   1000,
   Number(process.env.EXTENSION_CONFORMANCE_TIMEOUT_MS) || 30_000,
 );
+
+/** 非同期対局（1 手 N 日）で選べる持ち時間（日） */
+export const ASYNC_TURN_DAY_CHOICES = [1, 2, 3, 5, 7, 14] as const;
+
+/**
+ * 非同期対局の部屋を、誰も居ないまま残しておく時間（ms）。開始前（相手を待っている）と終局後の部屋に効く。
+ * 対局中の非同期の部屋は誰も居なくても消さない（締切が来れば時間切れで終わる）
+ */
+export const ASYNC_ROOM_TIMEOUT_MS = Math.max(
+  60_000,
+  Number(process.env.ASYNC_ROOM_TIMEOUT_MS) || 7 * 24 * 60 * 60 * 1000,
+);

@@ -79,6 +79,28 @@ describe("Rooms Routes", () => {
     expect(response.body.rooms[0].id).toBe("room1");
   });
 
+  test("GET /my は手番・締切・非同期かを返し、自分の番の部屋を先に並べる", async () => {
+    // 非同期対局（1 手 1 日）で user1 の手番の部屋
+    const options: Record<string, unknown> = { turnClock: { limitMs: 86_400_000, async: true } };
+    const engine = new UniversalEngine(TicTacToeRuleset, options);
+    engine.dispatch({ type: "JOIN", playerId: "user2" });
+    engine.dispatch({ type: "JOIN", playerId: "user1" });
+    engine.dispatch({ type: "START", playerId: "user2", timestamp: 1_000 });
+    if (!engine.getState().activePlayers?.includes("user1")) {
+      const other = engine.getState().activePlayers![0]!;
+      engine.dispatch({ type: "PLACE", index: 0, playerId: other, timestamp: 2_000 });
+    }
+    createSession("async1", engine, "tictactoe");
+    await sessions.get("async1")!.server.commit();
+
+    const response = await request(app).get("/my").set("Authorization", authed());
+    expect(response.status).toBe(200);
+    const [first, second] = response.body.rooms;
+    expect(first).toMatchObject({ id: "async1", status: "PLAYING", async: true, isMyTurn: true });
+    expect(first.deadline).toBe(engine.getState().turnClock!.deadline);
+    expect(second).toMatchObject({ id: "room1", status: "WAITING", async: false, isMyTurn: false });
+  });
+
   test("GET /my should return 401 without token", async () => {
     const response = await request(app).get("/my");
     expect(response.status).toBe(401);
