@@ -19,9 +19,9 @@ const minesweeperExtension = defineGameExtension({
   rules:
     "数字をヒントに地雷がないマスを開けていくパズルゲームです。全ての安全なマスを開けるとクリア、地雷を開けるとゲームオーバーです。",
   createOptions: {
-    rows: integerOption(2, 50),
-    cols: integerOption(2, 50),
-    mineCount: integerOption(1, 2499),
+    rows: integerOption(2, 50, { default: 10 }),
+    cols: integerOption(2, 50, { default: 10 }),
+    mineCount: integerOption(1, 2499, { default: 10 }),
   },
   // 地雷は盤面より少なくないと初期化が終わらない
   refineCreateOptions: (options) => {

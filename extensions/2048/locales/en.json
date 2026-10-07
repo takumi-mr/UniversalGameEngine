@@ -3,6 +3,15 @@
     "name": "2048",
     "description": "A sliding puzzle: push the tiles in one direction and merge equal numbers. Make 2048 to clear it.",
     "rules": "Use the arrow keys, swipes or the buttons to slide every tile in one direction. Two equal tiles that collide merge into their sum, which is added to your score. After every move a new 2 or 4 appears. Make the target tile (2048 by default) to clear; the game ends when no move is possible.",
+    "options": {
+      "size": {
+        "label": "Board size",
+        "hint": "Tiles per side"
+      },
+      "target": {
+        "label": "Target tile"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "Summary",

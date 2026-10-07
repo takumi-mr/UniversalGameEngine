@@ -50,8 +50,36 @@ extensions/<name>/
   画面から import するだけなので、バックエンド（サーバー向けのビルド）には入らない。
 - **新しく作るとき**は [packages/sdk/templates/game-extension/](../packages/sdk/templates/game-extension/README.md) の雛形をコピーする。
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
+- **ルールの設定**（部屋を作るときに選べる盤のサイズ・ハウスルールなど）: 下の「ルールの設定の書き方」。
 - **ヘルプ**: 下の「ヘルプの書き方」。
 - **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・契約（version / 文言 / 作成時オプション）・ヘルプ（`help.test.ts`）を検証する。
+
+## ルールの設定の書き方
+
+部屋を作るときに選べるルール（盤のサイズ・ハウスルール・持ち点など）は `GameDefinition.createOptions` に書く。
+キーごとの検証関数で、サーバーはここに無いキー・検証を通らない値を捨ててから `getInitialState(options)` に渡す。
+`@engine/sdk` の部品で書いた項目は、部屋作成画面（クイック作成・カスタムマッチ）に入力欄が出る。
+
+```ts
+import { booleanOptionWith, integerOption, oneOfOption } from "@engine/sdk";
+
+createOptions: {
+  // 書いた順に並ぶ。default はルールセットが options を省いたときの値と同じにする（適合性テストが確かめる）
+  size: integerOption(4, 16, { default: 8, step: 2 }), // 候補が 12 個以下の整数は選択式、多ければ数値の入力欄
+  mode: oneOfOption(["TONPU", "HANCHAN"], { default: "HANCHAN" }), // 選択式
+  akaDora: booleanOptionWith({ default: true }), // スイッチ（既定が false なら booleanOption）
+  stageId: oneOfOption(stageIds, { hidden: true }), // 画面に出さない（盤面の中で選ぶもの）
+},
+// キーをまたぐ制約（例: 地雷の数 < マスの数）。画面はこれで落ちる組み合わせのとき作成ボタンを押せなくする
+refineCreateOptions: (options) => options,
+```
+
+- 文言は `locales/<ja|en>.json` の `<type>.options.<key>` に `label`（必須）・`hint`（任意）・`choices`（選択肢の値 → 表示名。書くなら全部）。
+  無ければキー・値をそのまま出す。`{}` や `|` はそのまま表示される（vue-i18n の構文として解釈しない）。
+- 自作の検証関数は画面に出ない（検証だけ）。出したいときは `withOptionField(validate, { kind: ..., ... })` で入力欄の形を付ける。
+- 画面で選んだ値は `ui.prepareCreateOptions(options)` にも渡るので、選んだ難易度で問題を作る、のようにできる。
+- 適合性テスト（`gameConformance.ts` の `createOptionDefaults`。`uge-ext check` も同じ）が、既定値が自分の検証を通ること・
+  既定値を渡した初期状態と省いた初期状態が同じことを確かめる。`extensions.test.ts` は ja / en の `label` がそろっていることを確かめる。
 
 ## ヘルプの書き方
 

@@ -30,6 +30,11 @@
     "name": "High-Low Match",
     "description": "Play High-Low game after game. First to win the set number of games takes the match.",
     "rules": "Each game is first to 5 points (or the higher score when the deck runs out). The first player to win 2 games (best of 3) wins the match. The first guesser alternates each game, and drawn games don't count.",
+    "options": {
+      "targetWins": {
+        "label": "Wins needed to take the match"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "How to Play",

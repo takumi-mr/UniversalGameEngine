@@ -73,7 +73,20 @@ export interface GameMessages {
   name: string;
   description: string;
   rules?: string;
+  /**
+   * 部屋作成画面の入力欄の文言（GameDefinition.createOptions のキーごと）。
+   * choices は選択肢（oneOfOption）の値 → 表示名。無ければ値をそのまま出す
+   */
+  options?: Record<string, CreateOptionMessages>;
   [key: string]: unknown;
+}
+
+/** 部屋作成画面の入力欄 1 つの文言 */
+export interface CreateOptionMessages {
+  label: string;
+  /** 入力欄の下に出す説明 */
+  hint?: string;
+  choices?: Record<string, string>;
 }
 
 /**
@@ -121,9 +134,12 @@ export interface GameUIDefinition<
   messages?: Record<string, GameMessages>;
   /**
    * 部屋を作る直前にクライアントで作成時 options を用意する (オプショナル)。
-   * 例: 数独の問題を生成して `initialBoard` に入れる。返した値は GameDefinition.createOptions で検証される
+   * 例: 数独の問題を生成して `initialBoard` に入れる。返した値は GameDefinition.createOptions で検証される。
+   * options は部屋作成画面で選んだルールの設定（createOptions の入力欄の値。未入力の項目は無い）
    */
-  prepareCreateOptions?: () => Promise<Record<string, unknown> | undefined>;
+  prepareCreateOptions?: (
+    options: Readonly<Record<string, unknown>>,
+  ) => Promise<Record<string, unknown> | undefined>;
   /**
    * ヘルプのうち、コードで書くもの (オプショナル): 図解の局面・チュートリアル・部屋ごとのルール・ヒントの対応。
    * 文言は messages に書く（`@engine/sdk/ui/help`）

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import type { AnyGameDefinition, BaseGameState } from "@engine/sdk";
+import { integerOption, type AnyGameDefinition, type BaseGameState } from "@engine/sdk";
 import { gameRegistry } from "@engine/extension-host";
 import { runGameConformance } from "@engine/shared/conformance/gameConformance";
 
@@ -71,6 +71,7 @@ describe("runGameConformance", () => {
       "noMathRandom",
       "legalActionsMatchSchema",
       "masking",
+      "createOptionDefaults",
     ]);
   });
 
@@ -133,6 +134,37 @@ describe("runGameConformance", () => {
       reduce: (state, action, rng) => ({ ...base.reduce(state, action, rng), noise: n++ }),
     });
     expect(failed(def)).toEqual(["determinism"]);
+  });
+
+  describe("作成時オプションの既定値", () => {
+    // 目標の数（options.goal、省くと 5）まで足すゲーム
+    const goalGame = (defaultGoal: number) => {
+      const base = counterGame();
+      const getInitialState = base.ruleset.getInitialState;
+      return {
+        ...base,
+        createOptions: { goal: integerOption(1, 9, { default: defaultGoal }) },
+        ruleset: {
+          ...base.ruleset,
+          getInitialState: (options?: { goal?: number }, rng?: never) => ({
+            ...getInitialState(options, rng),
+            goal: options?.goal ?? 5,
+          }),
+        },
+      } as unknown as AnyGameDefinition;
+    };
+
+    it("ルールセットの既定と一致すれば通る", () => {
+      expect(failed(goalGame(5))).toEqual([]);
+    });
+
+    it("ルールセットの既定とずれていれば落ちる", () => {
+      expect(failed(goalGame(3))).toEqual(["createOptionDefaults"]);
+    });
+
+    it("既定値が自分の検証を通らなければ落ちる", () => {
+      expect(failed(goalGame(42))).toEqual(["createOptionDefaults"]);
+    });
   });
 
   it("組み込みのゲームはすべて通る（適合性テストが厳しすぎないこと）", () => {

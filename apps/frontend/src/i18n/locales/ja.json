@@ -43,6 +43,13 @@
       "bgm": "BGM",
       "se": "効果音"
     },
+    "room_options": {
+      "title": "ルールの設定",
+      "invalid": "この値は使えません",
+      "invalid_combination": "他の設定と組み合わせて使えない値です",
+      "range": "{min}〜{max}",
+      "reset": "既定に戻す"
+    },
     "provably_fair": {
       "title": "Provably Fair",
       "seed_input_label": "自分のseed（任意）",

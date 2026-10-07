@@ -2,7 +2,7 @@
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { numberOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
-import { GoRuleset } from "@engine/ext-go/rules/GoRuleset";
+import { DEFAULT_KOMI, GoRuleset } from "@engine/ext-go/rules/GoRuleset";
 import { GoTensorAdapter } from "@engine/ext-go/ai/GoTensorAdapter";
 import { goHelp } from "@engine/ext-go/help";
 import ja from "@engine/ext-go/locales/ja.json";
@@ -20,7 +20,7 @@ const goExtension = defineGameExtension({
   rules: "石で盤面の囲いを広げ、陣地の広さを競います。",
   tensorAdapter: GoTensorAdapter,
   // 盤は 19 路に固定（大きさは選べない）。コミだけ部屋ごとに決められる
-  createOptions: { komi: numberOption(0, 100) },
+  createOptions: { komi: numberOption(0, 100, { default: DEFAULT_KOMI, step: 0.5 }) },
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-go/ui/Go.vue")),

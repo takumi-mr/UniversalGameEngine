@@ -27,7 +27,8 @@ const tsumeShogiExtension = defineGameExtension({
   rules:
     "攻め方（先手）を指して、決められた手数以内に相手の玉を詰ませればクリアです。攻め方は毎手王手をかけなければならず、玉方は残りの駒をすべて持ち駒にして、いちばん長く逃げる手を自動で指します。",
   // 最初から遊ぶ問題（省略すると部屋に入ってから選ぶ）
-  createOptions: { stageId: oneOfOption(stageIds) },
+  // ステージは盤面の中で選ぶので部屋作成画面には出さない
+  createOptions: { stageId: oneOfOption(stageIds, { hidden: true }) },
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-tsume-shogi/ui/TsumeShogi.vue")),

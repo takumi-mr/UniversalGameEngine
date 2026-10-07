@@ -3,6 +3,12 @@
     "name": "Mahjong",
     "description": "Authentic 4-player Mahjong experience.",
     "rules": "A traditional game where 4 players draw and discard tiles to complete a winning hand.",
+    "options": {
+      "akaDora": {
+        "label": "Red fives",
+        "hint": "Include one red five of each suit as dora"
+      }
+    },
     "waiting_players": "Waiting for Players",
     "empty_slot": "Empty Slot",
     "round": "{wind} {round}",
@@ -169,6 +175,19 @@
     "name": "Riichi Mahjong Match",
     "description": "Riichi mahjong match with East-only and half-game modes.",
     "rules": "Hands are played in order, tracking the dealer, honba and renchan. The match ends when someone goes below zero or the dealer loses the final hand.",
+    "options": {
+      "mode": {
+        "label": "Length",
+        "choices": {
+          "TONPU": "East round only",
+          "HANCHAN": "East and South rounds"
+        }
+      },
+      "akaDora": {
+        "label": "Red fives",
+        "hint": "Include one red five of each suit as dora"
+      }
+    },
     "modes": {
       "TONPU": "East only",
       "HANCHAN": "Half game"

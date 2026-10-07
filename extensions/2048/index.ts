@@ -1,8 +1,10 @@
 // @engine/ext-2048 のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { integerOption } from "@engine/sdk";
+import { integerOption, oneOfOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import {
+  DEFAULT_SIZE,
+  DEFAULT_TARGET,
   Game2048Ruleset,
   MAX_SIZE,
   MIN_SIZE,
@@ -23,9 +25,9 @@ const game2048Extension = defineGameExtension({
   emoji: "🔢",
   rules: ja.game_2048.rules,
   createOptions: {
-    size: integerOption(MIN_SIZE, MAX_SIZE),
+    size: integerOption(MIN_SIZE, MAX_SIZE, { default: DEFAULT_SIZE }),
     // 目標の数字（256〜8192 の 2 のべき）
-    target: (v) => ((TARGETS as readonly unknown[]).includes(v) ? v : undefined),
+    target: oneOfOption(TARGETS, { default: DEFAULT_TARGET }),
   },
   ui: {
     category: "Puzzles",

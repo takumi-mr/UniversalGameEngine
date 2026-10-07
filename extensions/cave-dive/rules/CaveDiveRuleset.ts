@@ -69,6 +69,8 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 export const TOTAL_ROUNDS = 5;
 export const DEFAULT_DECISION_TIME_MS = 30_000;
+/** 部屋作成時に選べる制限時間（ミリ秒。0 は無制限） */
+export const DECISION_TIME_CHOICES_MS = [0, 10_000, 20_000, 30_000, 60_000, 120_000] as const;
 export const TRAP_TYPES: TrapType[] = ["SNAKE", "SPIDER", "ROCKFALL", "FLOOD", "FIRE"];
 export const TRAP_COPIES = 3;
 export const TREASURE_VALUES = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 7, 7, 9, 11, 14];

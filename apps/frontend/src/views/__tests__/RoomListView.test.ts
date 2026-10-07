@@ -1,5 +1,5 @@
-// 部屋作成の seed 入力: 乱数を使うゲームはクイック作成でも seed を聞いてから作り、
-// 使わないゲーム（リバーシ等）は聞かずにすぐ作る
+// 部屋作成のダイアログ: 乱数を使うゲームはクイック作成でも seed を聞き、ルールの設定があるゲームは設定を選んでから作る。
+// どちらも無いゲーム（チェス等）は聞かずにすぐ作る
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -99,12 +99,71 @@ describe("RoomListView の部屋作成", () => {
     wrapper.unmount();
   });
 
-  it("乱数を使わないゲームは seed を聞かずにすぐ作る", async () => {
-    const wrapper = mountView("reversi");
+  it("ルールの設定も乱数も無いゲームはダイアログを出さずにすぐ作る", async () => {
+    const wrapper = mountView("chess");
     await clickCreateItem(wrapper, "create-human");
 
     expect(document.querySelector("[data-testid=create-seed-input]")).toBeNull();
-    expect(createGame).toHaveBeenCalledWith({ type: "REVERSI", gameOptions: {} });
+    expect(createGame).toHaveBeenCalledWith({ type: "CHESS", gameOptions: {} });
+    wrapper.unmount();
+  });
+
+  it("ルールの設定があるゲームは既定値を入れたダイアログを出し、選んだ値で作る（乱数を使わなければ seed は聞かない）", async () => {
+    const wrapper = mountView("reversi");
+    await clickCreateItem(wrapper, "create-human");
+
+    expect(createGame).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-testid=create-options]")).not.toBeNull();
+    expect(document.querySelector("[data-testid=create-seed-input]")).toBeNull();
+    // 盤のサイズの選択肢（偶数だけ）から 10 を選ぶ
+    const select = wrapper.findComponent({ name: "VSelect" });
+    expect(select.props("modelValue")).toBe(8);
+    expect((select.props("items") as { value: number }[]).map((i) => i.value)).toEqual([
+      4, 6, 8, 10, 12, 14, 16,
+    ]);
+    select.vm.$emit("update:modelValue", 10);
+    await flushPromises();
+    (document.querySelector("[data-testid=create-confirm]") as HTMLElement).click();
+    await flushPromises();
+
+    expect(createGame).toHaveBeenCalledWith({ type: "REVERSI", gameOptions: { size: 10 } });
+    wrapper.unmount();
+  });
+
+  it("サーバーが受け付けない組み合わせでは作成ボタンを押せない", async () => {
+    const wrapper = mountView("minesweeper");
+    await clickCreateItem(wrapper, "create-human");
+
+    const field = (key: string) =>
+      document.querySelector(`[data-testid=create-option-${key}] input`) as HTMLInputElement;
+    const confirm = () =>
+      document.querySelector("[data-testid=create-confirm]") as HTMLButtonElement;
+    expect(field("rows").value).toBe("10");
+    expect(confirm().disabled).toBe(false);
+
+    // 3×3 の盤に地雷 9 個は置けない
+    for (const [key, value] of [
+      ["rows", "3"],
+      ["cols", "3"],
+      ["mineCount", "9"],
+    ] as const) {
+      field(key).value = value;
+      field(key).dispatchEvent(new Event("input"));
+    }
+    await flushPromises();
+    expect(confirm().disabled).toBe(true);
+    expect(document.body.textContent).toContain("他の設定と組み合わせて使えない値です");
+
+    field("mineCount").value = "8";
+    field("mineCount").dispatchEvent(new Event("input"));
+    await flushPromises();
+    expect(confirm().disabled).toBe(false);
+    confirm().click();
+    await flushPromises();
+    expect(createGame).toHaveBeenCalledWith({
+      type: "MINESWEEPER",
+      gameOptions: { rows: 3, cols: 3, mineCount: 8 },
+    });
     wrapper.unmount();
   });
 });

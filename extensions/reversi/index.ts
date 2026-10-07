@@ -6,7 +6,7 @@ import { Reversi3DRuleset } from "@engine/ext-reversi/rules/Reversi3DRuleset";
 import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { ReversiTensorAdapter } from "@engine/ext-reversi/ai/ReversiTensorAdapter";
 import { reversiHelp } from "@engine/ext-reversi/help";
-import { MIN_SIZE, MAX_SIZE } from "@engine/ext-reversi/rules/ReversiRuleset";
+import { DEFAULT_SIZE, MIN_SIZE, MAX_SIZE } from "@engine/ext-reversi/rules/ReversiRuleset";
 import ja from "@engine/ext-reversi/locales/ja.json";
 import en from "@engine/ext-reversi/locales/en.json";
 
@@ -21,7 +21,8 @@ const reversiExtension = defineGameExtension({
   emoji: "⚫",
   rules: "相手の石を挟んで自分の色に変える、伝統的なボードゲームです。最後に石が多いほうが勝ち。",
   tensorAdapter: ReversiTensorAdapter,
-  createOptions: { size: integerOption(MIN_SIZE, MAX_SIZE) },
+  // 盤のサイズは偶数だけ
+  createOptions: { size: integerOption(MIN_SIZE, MAX_SIZE, { default: DEFAULT_SIZE, step: 2 }) },
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-reversi/ui/Reversi.vue")),
@@ -42,7 +43,7 @@ const reversi3dExtension = defineGameExtension({
   emoji: "🟦",
   rules:
     "石を置いて、上下左右、斜めに加えて、高さ（Z軸）方向も含む26方向に相手の石を挟んで自分の色に変えます。",
-  createOptions: { size: integerOption(2, 8) },
+  createOptions: { size: integerOption(2, 8, { default: 4, step: 2 }) },
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-reversi/ui/Reversi3D.vue")),

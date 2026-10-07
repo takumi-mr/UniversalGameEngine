@@ -2,8 +2,15 @@
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
 import { integerOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
-import { TexasHoldemRuleset } from "@engine/ext-texas-holdem/rules/TexasHoldemRuleset";
-import { TexasHoldemMatchRuleset } from "@engine/ext-texas-holdem/rules/TexasHoldemMatchRuleset";
+import {
+  DEFAULT_BIG_BLIND,
+  DEFAULT_INITIAL_CHIPS,
+  TexasHoldemRuleset,
+} from "@engine/ext-texas-holdem/rules/TexasHoldemRuleset";
+import {
+  DEFAULT_BLIND_INCREASE_EVERY,
+  TexasHoldemMatchRuleset,
+} from "@engine/ext-texas-holdem/rules/TexasHoldemMatchRuleset";
 import ja from "@engine/ext-texas-holdem/locales/ja.json";
 import en from "@engine/ext-texas-holdem/locales/en.json";
 
@@ -37,10 +44,10 @@ const texasHoldemMatchExtension = defineGameExtension({
   emoji: "🏆",
   rules: "チップが無くなった人は脱落し、最後まで残った人が優勝します。",
   createOptions: {
-    initialChips: integerOption(100, 100_000),
-    bigBlind: integerOption(2, 10_000),
-    blindIncreaseEvery: integerOption(0, 100),
-    maxHands: integerOption(0, 1_000),
+    initialChips: integerOption(100, 100_000, { default: DEFAULT_INITIAL_CHIPS }),
+    bigBlind: integerOption(2, 10_000, { default: DEFAULT_BIG_BLIND }),
+    blindIncreaseEvery: integerOption(0, 100, { default: DEFAULT_BLIND_INCREASE_EVERY }),
+    maxHands: integerOption(0, 1_000, { default: 0 }),
   },
   ui: {
     category: "Card Games",

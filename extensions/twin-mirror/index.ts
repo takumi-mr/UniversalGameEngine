@@ -27,7 +27,8 @@ const twinMirrorExtension = defineGameExtension({
   rules:
     "上下左右を1つ選ぶと、青いコマはその向きへ、赤いコマは左右を入れ替えた向きへ同時に1マス進みます。壁に向かうコマはその場に止まります。2つのコマを同時にそれぞれのゴールへ乗せたらクリアです。",
   // 最初から遊ぶステージ（省略すると部屋に入ってから選ぶ）
-  createOptions: { stageId: oneOfOption(stageIds) },
+  // ステージは盤面の中で選ぶので部屋作成画面には出さない
+  createOptions: { stageId: oneOfOption(stageIds, { hidden: true }) },
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-twin-mirror/ui/TwinMirror.vue")),

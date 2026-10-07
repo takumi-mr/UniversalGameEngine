@@ -3,6 +3,12 @@
     "name": "囲碁",
     "description": "伝統的な囲碁ゲーム。",
     "rules": "石で盤面の囲いを広げ、陣地の広さを競います。",
+    "options": {
+      "komi": {
+        "label": "コミ",
+        "hint": "後手（白）に足す目数"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "どんなゲーム？",
