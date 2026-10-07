@@ -3,6 +3,12 @@
     "name": "麻雀",
     "description": "本格的な四人麻雀。",
     "rules": "4人で牌を引き合い、特定の役を揃える伝統的なゲームです。",
+    "options": {
+      "akaDora": {
+        "label": "赤ドラ",
+        "hint": "赤い 5 の牌を 1 枚ずつ入れる"
+      }
+    },
     "waiting_players": "対局準備中",
     "empty_slot": "空き",
     "round": "{wind}{round}局",
@@ -178,6 +184,19 @@
     "name": "リーチ麻雀（対局）",
     "description": "東風戦・半荘戦に対応したリーチ麻雀の対局。",
     "rules": "局を順番に進め、親・本場・連荘と最終順位を管理します。誰かの点数がマイナスになるか、最終局で親が流れると終了です。",
+    "options": {
+      "mode": {
+        "label": "長さ",
+        "choices": {
+          "TONPU": "東風戦",
+          "HANCHAN": "半荘戦"
+        }
+      },
+      "akaDora": {
+        "label": "赤ドラ",
+        "hint": "赤い 5 の牌を 1 枚ずつ入れる"
+      }
+    },
     "modes": {
       "TONPU": "東風戦",
       "HANCHAN": "半荘戦"

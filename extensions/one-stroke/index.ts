@@ -27,7 +27,8 @@ const oneStrokeExtension = defineGameExtension({
   rules:
     "スタートのマスから上下左右のとなりへ線をのばし、通れるマスをすべて1回ずつ通ったらクリアです。同じマスを2回通ることはできません。",
   // 最初から遊ぶステージ（省略すると部屋に入ってから選ぶ）
-  createOptions: { stageId: oneOfOption(stageIds) },
+  // ステージは盤面の中で選ぶので部屋作成画面には出さない
+  createOptions: { stageId: oneOfOption(stageIds, { hidden: true }) },
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-one-stroke/ui/OneStroke.vue")),

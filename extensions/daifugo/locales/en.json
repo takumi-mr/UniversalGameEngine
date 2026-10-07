@@ -3,6 +3,16 @@
     "name": "Daifugo",
     "description": "Popular Japanese card game.",
     "rules": "Get rid of your cards first and become the Daifugo (Grand Millionaire). 2–4 players, 54 cards including two Jokers. Depending on the room, the Revolution and Eight-stop house rules may apply.",
+    "options": {
+      "kakumei": {
+        "label": "Revolution",
+        "hint": "Playing four or more of a kind reverses card strength"
+      },
+      "eightGiri": {
+        "label": "Eight stop",
+        "hint": "Playing an 8 clears the table and you lead again"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "How to Play",

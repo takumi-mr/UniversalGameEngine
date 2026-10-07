@@ -1,6 +1,6 @@
 // @engine/ext-mahjong のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面・効果音は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { booleanOption, oneOfOption } from "@engine/sdk";
+import { booleanOptionWith, oneOfOption } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { MahjongMatchRuleset } from "@engine/ext-mahjong/rules/MahjongMatchRuleset";
 import { MahjongRuleset } from "@engine/ext-mahjong/rules/MahjongRuleset";
@@ -17,7 +17,7 @@ const mahjongExtension = defineGameExtension({
   description: "4人麻雀。役・符・点数計算対応。",
   emoji: "🀄",
   rules: "4つの面子（メンツ）と1つの雀頭（ジャントウ）を揃えて和了（あがり）を目指します。",
-  createOptions: { akaDora: booleanOption },
+  createOptions: { akaDora: booleanOptionWith({ default: true }) },
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-mahjong/ui/Mahjong.vue")),
@@ -37,7 +37,10 @@ const mahjongMatchExtension = defineGameExtension({
   description: "東風戦・半荘戦に対応したリーチ麻雀の対局。",
   emoji: "🀄",
   rules: "局を順番に進め、親・本場・連荘と最終順位を管理します。",
-  createOptions: { akaDora: booleanOption, mode: oneOfOption(["TONPU", "HANCHAN"]) },
+  createOptions: {
+    mode: oneOfOption(["TONPU", "HANCHAN"], { default: "HANCHAN" }),
+    akaDora: booleanOptionWith({ default: true }),
+  },
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-mahjong/ui/MahjongMatch.vue")),

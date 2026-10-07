@@ -43,6 +43,13 @@
       "bgm": "BGM",
       "se": "SFX"
     },
+    "room_options": {
+      "title": "Rules",
+      "invalid": "This value is not allowed",
+      "invalid_combination": "This value does not work with the other settings",
+      "range": "{min} to {max}",
+      "reset": "Reset to defaults"
+    },
     "provably_fair": {
       "title": "Provably Fair",
       "seed_input_label": "Your seed (optional)",

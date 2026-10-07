@@ -12,6 +12,8 @@ import {
   type GameImage,
   type GameUIDefinition,
 } from "@engine/sdk/ui";
+import { applyCreateOptionsSchema, visibleCreateOptions } from "@engine/sdk";
+import type { CreateOptionEntry } from "@/games/createOptions";
 
 // 登録済みの拡張機能（組み込み + サーバーから読み込んだバンドル）の画面定義を集める。ゲーム追加時にこのファイルを触る必要はない。
 // ルール（GameDefinition）と同じ拡張機能から取るので、画面だけ・ルールだけのずれは起きない。
@@ -36,6 +38,8 @@ export interface GameCatalogEntry {
   usesRng: boolean;
   /** ルールのバージョン（GameDefinition.version） */
   version: string;
+  /** 部屋作成画面に出すルールの設定（GameDefinition.createOptions のうち入力欄を持つもの。書いた順） */
+  createOptions: readonly CreateOptionEntry[];
 }
 
 interface Snapshot {
@@ -68,6 +72,7 @@ function buildSnapshot(): Snapshot {
         category: u.category,
         usesRng: def.ruleset.usesRng !== false,
         version: def.version,
+        createOptions: visibleCreateOptions(def.createOptions),
       },
     ];
   });
@@ -152,7 +157,22 @@ export function loadGameBoard(type: string, rulesVersion?: string): Promise<AnyG
 /**
  * 部屋を作る直前にクライアントで用意する作成時 options（数独の問題生成など）。
  * 拡張機能の ui.prepareCreateOptions が無ければ空
+ * @param options 部屋作成画面で選んだルールの設定
  */
-export async function prepareCreateOptions(type: string): Promise<Record<string, unknown>> {
-  return (await getGameUI(type)?.prepareCreateOptions?.()) ?? {};
+export async function prepareCreateOptions(
+  type: string,
+  options: Readonly<Record<string, unknown>> = {},
+): Promise<Record<string, unknown>> {
+  return (await getGameUI(type)?.prepareCreateOptions?.(options)) ?? {};
+}
+
+/**
+ * 部屋作成画面で入れたルールの設定のうち、サーバーが受け付けないもの（範囲外・キーをまたぐ制約に反する）のキー。
+ * サーバーの検疫（sanitizeCreateOptions）と同じ判定なので、送る前に知らせられる。値が undefined のキーは見ない
+ */
+export function invalidCreateOptionKeys(type: string, values: Record<string, unknown>): string[] {
+  const def = gameRegistry.getDefinition(type);
+  if (!def?.createOptions) return [];
+  const raw = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+  return applyCreateOptionsSchema(def.createOptions, raw, def.refineCreateOptions).dropped;
 }

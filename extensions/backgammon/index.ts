@@ -1,6 +1,6 @@
 // @engine/ext-backgammon のエントリ。含むゲーム（ルール + 画面）の一覧を default export する。
 // ホストはこれをゲームレジストリに登録する。画面は遅延ロードなので、バックエンドが読んでも Vue は実行されない。
-import { booleanOption } from "@engine/sdk";
+import { booleanOptionWith } from "@engine/sdk";
 import { defineGameExtension, type AnyGameExtension, vueBoard } from "@engine/sdk/ui/GameUI";
 import { BackgammonRuleset } from "@engine/ext-backgammon/rules/BackgammonRuleset";
 import { backgammonHelp } from "@engine/ext-backgammon/help";
@@ -17,7 +17,7 @@ const backgammonExtension = defineGameExtension({
   description: "5000年の歴史をもつ、ダイスと戦略のすごろく。15個の駒を先にゴールさせよう。",
   emoji: "🎲",
   // ダブリングキューブを使うか（既定は使う）
-  createOptions: { doublingCube: booleanOption },
+  createOptions: { doublingCube: booleanOptionWith({ default: true }) },
   rules:
     "2つのダイスを振り、出た目の数だけ自分の駒を進めます。駒を全部自分のホームに集めてから盤の外へ出し、先に15個を出しきった人の勝ちです。",
   ui: {

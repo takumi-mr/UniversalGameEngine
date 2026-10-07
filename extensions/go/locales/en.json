@@ -3,6 +3,12 @@
     "name": "Go",
     "description": "Strategy board game of territory.",
     "rules": "Surround more territory than your opponent to win.",
+    "options": {
+      "komi": {
+        "label": "Komi",
+        "hint": "Points added to White's score"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "How to Play",

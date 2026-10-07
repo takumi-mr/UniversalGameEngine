@@ -39,7 +39,9 @@ export interface GameDefinition<TState extends BaseGameState, TAction extends Ba
   /**
    * 部屋作成時にクライアントが指定できる options (オプショナル)。キーごとの検証関数で、
    * ここに無いキー・検証を通らない値はホストが捨てる（`options.ts` の integerOption など）。
-   * 共通キー（clientSeed / playersConfig / addAi）はホストが扱うので書かない
+   * 共通キー（clientSeed / playersConfig / addAi）はホストが扱うので書かない。
+   * 部品で作った項目は部屋作成画面に入力欄が出る（並びはここに書いた順。文言は `games.<type>.options.<key>`、
+   * 既定値は部品の `default` に書き、ルールセットが options を省いたときの値と合わせる。出さないものは `hidden: true`）
    */
   createOptions?: CreateOptionsSchema;
   /**

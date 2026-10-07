@@ -11,7 +11,8 @@
 // - Math.random を使わない（乱数は IGameRNG 経由のみ）
 // - ルールセット自身が合法と認める手は actionSchema を通る（AI の着手も同じ検証を通るため）
 // - 全員分のマスクした状態を作れて、JSON にできる（配信できる）
-import type { AnyGameDefinition, BaseGameAction } from "@engine/sdk";
+// - 作成時オプションの既定値（部屋作成画面の初期値）が自分の検証を通り、省いたときと同じ初期状態になる
+import { applyCreateOptionsSchema, type AnyGameDefinition, type BaseGameAction } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { deepFreeze } from "@engine/shared/utils/freeze";
 
@@ -118,6 +119,44 @@ function playout(
   return result;
 }
 
+/**
+ * 作成時オプションの既定値の確認。部屋作成画面は既定値を初期値として送るので、
+ * 既定値が検証で落ちたり、ルールセットが省いたときに使う値とずれていたりすると、既定のまま作った部屋のルールが変わってしまう
+ */
+function checkCreateOptionDefaults(
+  def: AnyGameDefinition,
+  seed: { clientSeed: string; serverSeed: string },
+): string | undefined {
+  const schema = def.createOptions ?? {};
+  const defaults = Object.fromEntries(
+    Object.entries(schema).flatMap(([key, validate]) =>
+      validate.field?.default !== undefined ? [[key, validate.field.default] as const] : [],
+    ),
+  );
+  if (Object.keys(defaults).length === 0) return undefined;
+  const { dropped } = applyCreateOptionsSchema(schema, defaults, def.refineCreateOptions);
+  if (dropped.length > 0) return `The default value of ${dropped.join(", ")} is rejected`;
+
+  const playerIds = Array.from(
+    { length: Math.max(1, def.minPlayers) },
+    (_, i) => `player-${i + 1}`,
+  );
+  // hash は自動で計算されないことがあるので、状態そのものを比べる
+  const initial = (options: Record<string, unknown>) =>
+    JSON.stringify(
+      new UniversalEngine(def.ruleset, {
+        ...options,
+        ...seed,
+        players: playerIds,
+        playerIds,
+      }).getState(),
+    );
+  if (initial(defaults) !== initial({})) {
+    return `The defaults (${JSON.stringify(defaults)}) give a different initial state from omitting them`;
+  }
+  return undefined;
+}
+
 /** Math.random を呼ぶと例外にする（呼ばれた回数も数える）。戻り値で元に戻す */
 function forbidMathRandom(): { calls: () => number; restore: () => void } {
   const original = Math.random;
@@ -179,6 +218,13 @@ export function runGameConformance(
   );
   add("legalActionsMatchSchema", def.ruleset.actionSchema ? schemaError : undefined);
   add("masking", maskError);
+  let defaultsError: string | undefined;
+  try {
+    defaultsError = checkCreateOptionDefaults(def, seeds[0] ?? DEFAULT_SEEDS[0]!);
+  } catch (err) {
+    defaultsError = errorText(err);
+  }
+  add("createOptionDefaults", defaultsError);
 
   return { type: def.type, ok: checks.every((c) => c.ok), checks };
 }

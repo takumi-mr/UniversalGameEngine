@@ -77,6 +77,22 @@
     "name": "Texas Hold'em Tournament",
     "description": "Chips carry over from hand to hand. The last player standing wins.",
     "rules": "Chips carry over to the next hand and the button moves left every hand. Players who run out of chips are eliminated; the last one left wins. Blinds double every 10 hands.",
+    "options": {
+      "initialChips": {
+        "label": "Starting chips"
+      },
+      "bigBlind": {
+        "label": "Starting big blind"
+      },
+      "blindIncreaseEvery": {
+        "label": "Raise blinds every (hands)",
+        "hint": "0 keeps the blinds fixed"
+      },
+      "maxHands": {
+        "label": "Hand limit",
+        "hint": "0 for no limit. The chip leader wins when it is reached"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "How to Play",

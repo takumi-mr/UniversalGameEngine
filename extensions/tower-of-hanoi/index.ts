@@ -18,7 +18,7 @@ const towerOfHanoiExtension = defineGameExtension({
   emoji: "🗼",
   rules:
     "3本の杭があり、最初は1本の杭に全ての円盤が小さい順に積まれています。一度に1枚しか動かせず、大きな円盤を小さな円盤の上に置くことはできません。全ての円盤を別の杭に移動させればクリアです。",
-  createOptions: { diskCount: integerOption(1, 12) },
+  createOptions: { diskCount: integerOption(1, 12, { default: 3 }) },
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-tower-of-hanoi/ui/TowerOfHanoi.vue")),

@@ -6,7 +6,10 @@ import { HighLowRuleset } from "@engine/ext-high-low/rules/HighLowRuleset";
 import ja from "@engine/ext-high-low/locales/ja.json";
 import en from "@engine/ext-high-low/locales/en.json";
 import { HighLowDeterminizer } from "@engine/ext-high-low/ai/HighLowDeterminizer";
-import { HighLowMatchRuleset } from "@engine/ext-high-low/rules/HighLowMatchRuleset";
+import {
+  DEFAULT_TARGET_WINS,
+  HighLowMatchRuleset,
+} from "@engine/ext-high-low/rules/HighLowMatchRuleset";
 import { HighLowMatchDeterminizer } from "@engine/ext-high-low/ai/HighLowMatchDeterminizer";
 
 const highLowExtension = defineGameExtension({
@@ -39,7 +42,7 @@ const highLowMatchExtension = defineGameExtension({
   description: "ハイ＆ローを何ゲームも続け、先に決められた数だけ勝った人の勝ち。",
   emoji: "🃏",
   rules: "1 ゲームは 5 点先取。先に 2 勝（3 本勝負）した人が試合の勝者です。",
-  createOptions: { targetWins: integerOption(1, 5) },
+  createOptions: { targetWins: integerOption(1, 5, { default: DEFAULT_TARGET_WINS }) },
   determinizer: new HighLowMatchDeterminizer(),
   ui: {
     category: "Card Games",

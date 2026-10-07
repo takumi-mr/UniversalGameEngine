@@ -2,7 +2,7 @@
 // 各ゲームのルールの振る舞いは同じディレクトリの他の適合性テスト（actionSchema / determinism など）が見る。
 import { describe, expect, it } from "bun:test";
 import { gameRegistry, installedExtensions } from "@engine/extension-host";
-import { parseRulesVersion } from "@engine/sdk";
+import { parseRulesVersion, visibleCreateOptions } from "@engine/sdk";
 
 describe("インストール済みの拡張機能", () => {
   it("すべて gameRegistry に登録されている（type の重複なし）", () => {
@@ -37,6 +37,29 @@ describe("インストール済みの拡張機能", () => {
     for (const validate of Object.values(ext.createOptions ?? {})) {
       for (const bad of [undefined, null, "x".repeat(10_000), { __proto__: {} }, Number.NaN]) {
         expect(validate(bad)).toBeUndefined();
+      }
+    }
+  });
+
+  it.each(
+    installedExtensions
+      .filter((ext) => ext.ui && visibleCreateOptions(ext.createOptions).length > 0)
+      .map((ext) => [ext.type, ext] as const),
+  )("%s: 部屋作成画面に出す設定には ja / en の名前がある", (_type, ext) => {
+    for (const locale of ["ja", "en"]) {
+      const options = ext.ui?.messages?.[locale]?.options ?? {};
+      for (const { key, field } of visibleCreateOptions(ext.createOptions)) {
+        expect(options[key]?.label, `${locale}: options.${key}.label`).toBeTruthy();
+        // 選択肢の表示名は全部書くか、全く書かない（値をそのまま出す）
+        const names = options[key]?.choices;
+        if (field.kind === "choice" && names) {
+          for (const choice of field.choices) {
+            expect(
+              names[String(choice)],
+              `${locale}: options.${key}.choices.${choice}`,
+            ).toBeTruthy();
+          }
+        }
       }
     }
   });

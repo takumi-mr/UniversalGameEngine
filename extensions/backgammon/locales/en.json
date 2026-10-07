@@ -3,6 +3,12 @@
     "name": "Backgammon",
     "description": "A 5,000-year-old race of dice and strategy. Be the first to bring all 15 checkers home and off the board.",
     "rules": "Roll two dice and move your checkers by the numbers rolled. Gather all your checkers in your home board, then bear them off. The first to bear off all 15 wins.",
+    "options": {
+      "doublingCube": {
+        "label": "Doubling cube",
+        "hint": "Allow players to offer a double"
+      }
+    },
     "ui": {
       "pip": "Pips {n}",
       "off": "Off",

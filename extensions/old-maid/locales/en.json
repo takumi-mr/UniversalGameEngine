@@ -3,6 +3,12 @@
     "name": "Old Maid",
     "description": "Draw a card from your neighbor and discard matching pairs. Whoever is left holding the Joker loses.",
     "rules": "Deal all 53 cards (52 + one Joker) and discard any pairs of the same rank. On your turn, pick one face-down card from the next player's hand; if it makes a pair, discard it. Empty your hand to get out. The last player holding the Joker loses. The create option jiji switches to Jiji-nuki.",
+    "options": {
+      "jiji": {
+        "label": "Jiji variant",
+        "hint": "No joker; a hidden card decides which rank is left over"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "How to Play",

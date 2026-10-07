@@ -10,6 +10,7 @@ import { ENGINE_RESERVED_OPTION_KEYS } from "@engine/shared/UniversalEngine";
 import { gameRegistry } from "@engine/extension-host";
 import { BOT_TYPES } from "@engine/backend/ai/botFactory";
 import {
+  applyCreateOptionsSchema,
   oneOfOption,
   stringOption,
   type CreateOptionsSchema,
@@ -72,25 +73,12 @@ export function sanitizeCreateOptions(gameType: string, raw: unknown): Record<st
   const def = gameRegistry.getDefinition(gameType);
   // 共通キーはゲームに上書きさせない（playersConfig 等の検証を弱められないように）
   const schema: CreateOptionsSchema = { ...(def?.createOptions ?? {}), ...COMMON_SCHEMA };
-  let result: Record<string, unknown> = {};
-  const dropped: string[] = [];
-
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    const validator = schema[key];
-    const accepted = validator ? validator(value) : undefined;
-    if (accepted === undefined) {
-      dropped.push(key);
-      continue;
-    }
-    result[key] = accepted;
-  }
-
   // キーをまたぐ制約（例: 地雷の数 < マス数）は拡張機能に任せる。落とされたキーも記録する
-  if (def?.refineCreateOptions) {
-    const refined = def.refineCreateOptions(result);
-    for (const key of Object.keys(result)) if (!(key in refined)) dropped.push(key);
-    result = refined;
-  }
+  const { options: result, dropped } = applyCreateOptionsSchema(
+    schema,
+    raw as Record<string, unknown>,
+    def?.refineCreateOptions,
+  );
 
   if (dropped.length > 0) {
     const reserved = dropped.filter((k) =>

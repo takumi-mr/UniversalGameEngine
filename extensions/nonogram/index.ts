@@ -27,7 +27,8 @@ const nonogramExtension = defineGameExtension({
   rules:
     "行と列の数字は、つながって塗られるマスの長さです。すべての行・列が数字どおりになるようにマスを塗ると、絵が完成してクリアです。",
   // 最初から遊ぶ問題（省略すると部屋に入ってから選ぶ）
-  createOptions: { puzzleId: oneOfOption(puzzleIds) },
+  // ステージは盤面の中で選ぶので部屋作成画面には出さない
+  createOptions: { puzzleId: oneOfOption(puzzleIds, { hidden: true }) },
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-nonogram/ui/Nonogram.vue")),

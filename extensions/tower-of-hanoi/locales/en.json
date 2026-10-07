@@ -3,6 +3,11 @@
     "name": "Tower of Hanoi",
     "description": "Classical mathematical puzzle.",
     "rules": "Move all disks from the source peg to the destination peg. You can only move one disk at a time and a larger disk cannot be placed onto a smaller one.",
+    "options": {
+      "diskCount": {
+        "label": "Number of disks"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "Overview",

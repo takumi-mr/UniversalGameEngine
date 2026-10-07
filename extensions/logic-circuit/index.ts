@@ -36,7 +36,8 @@ const logicLabExtension = defineGameExtension({
   emoji: "🧠",
   rules:
     "各レベルで提示される「入力」と「期待される出力」のパターン（真理値表）を満たすように回路を設計します。単純なゲートから始まり、徐々に複雑な回路（加算器やCPU等）を目指します。",
-  createOptions: { levelId: integerOption(1, 100) },
+  // レベルは盤面の中で選ぶので部屋作成画面には出さない
+  createOptions: { levelId: integerOption(1, 100, { hidden: true }) },
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-logic-circuit/ui/LogicLab.vue")),

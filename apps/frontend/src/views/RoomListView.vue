@@ -214,14 +214,22 @@
       </v-card>
     </v-dialog>
 
-    <!-- Quick Create Dialog（乱数を使うゲームだけ。作成者も seed を提出できるようにする） -->
-    <v-dialog v-model="showCreateDialog" max-width="400">
+    <!-- Quick Create Dialog（ルールの設定があるゲーム・乱数を使うゲームだけ。乱数を使うなら作成者も seed を提出できる） -->
+    <v-dialog v-model="showCreateDialog" max-width="480" scrollable>
       <v-card class="rounded-xl pa-4">
         <v-card-title class="text-h5 font-weight-bold text-center">
           {{ $t("common.create_new_room") }}
         </v-card-title>
         <v-card-text>
+          <CreateOptionsForm
+            v-model="ruleOptions"
+            :game-type="gameType"
+            :fields="optionFields"
+            :invalid-keys="invalidOptionKeys"
+            class="mt-2"
+          />
           <v-text-field
+            v-if="usesRng"
             v-model="createSeed"
             :label="$t('common.provably_fair.seed_input_label')"
             :hint="$t('common.provably_fair.seed_input_hint')"
@@ -241,6 +249,7 @@
             class="rounded-lg font-weight-bold"
             prepend-icon="mdi-plus"
             :loading="creating"
+            :disabled="invalidOptionKeys.length > 0"
             data-testid="create-confirm"
             @click="confirmCreate"
           >
@@ -254,7 +263,7 @@
     </v-dialog>
 
     <!-- Custom Match Setup Dialog -->
-    <v-dialog v-model="showCustomSetup" max-width="560" persistent>
+    <v-dialog v-model="showCustomSetup" max-width="560" persistent scrollable>
       <v-card class="rounded-xl pa-4">
         <v-card-title class="text-h5 font-weight-bold text-center">
           ⚙️ Custom Match Setup
@@ -323,6 +332,14 @@
             </v-btn>
           </div>
 
+          <CreateOptionsForm
+            v-model="ruleOptions"
+            :game-type="gameType"
+            :fields="optionFields"
+            :invalid-keys="invalidOptionKeys"
+            class="mt-6"
+          />
+
           <v-text-field
             v-if="usesRng"
             v-model="customSeed"
@@ -356,6 +373,8 @@
             class="rounded-lg font-weight-bold"
             prepend-icon="mdi-play"
             :loading="creating"
+            :disabled="invalidOptionKeys.length > 0"
+            data-testid="custom-start"
             @click="startCustomMatch"
           >
             Start Match
@@ -370,7 +389,13 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getGameCatalogEntry, prepareCreateOptions } from "@/games/registry";
+import {
+  getGameCatalogEntry,
+  invalidCreateOptionKeys,
+  prepareCreateOptions,
+} from "@/games/registry";
+import { createOptionDefaults, filledCreateOptions } from "@/games/createOptions";
+import CreateOptionsForm from "@/components/CreateOptionsForm.vue";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
@@ -436,6 +461,23 @@ const usesRng = computed(() => gameInfo.value?.usesRng ?? true);
 const customMinPlayers = computed(() => gameInfo.value?.minPlayers ?? 2);
 const customMaxPlayers = computed(() => gameInfo.value?.maxPlayers ?? 2);
 
+// ルールの設定（ゲームの createOptions のうち入力欄を持つもの）。クイック作成・カスタムマッチで共通
+const optionFields = computed(() => gameInfo.value?.createOptions ?? []);
+const ruleOptions = ref<Record<string, unknown>>({});
+// サーバーが受け付けない値（範囲外・組み合わせ）。あれば作成ボタンを押せない
+const invalidOptionKeys = computed(() =>
+  invalidCreateOptionKeys(gameType.value, filledCreateOptions(ruleOptions.value)),
+);
+const resetRuleOptions = () => {
+  ruleOptions.value = createOptionDefaults(optionFields.value);
+};
+
+/** 部屋作成時に送る options: ルールの設定 + 拡張機能が用意するもの（数独の問題生成など。ui.prepareCreateOptions） */
+const buildGameOptions = async (): Promise<Record<string, unknown>> => {
+  const options = filledCreateOptions(ruleOptions.value);
+  return { ...options, ...(await prepareCreateOptions(gameType.value, options)) };
+};
+
 const slotTypeIcon = (slotType: string) => {
   if (isBotSlot(slotType)) return "🛰️";
   const map: Record<string, string> = {
@@ -454,6 +496,7 @@ const openCustomSetup = () => {
   customSlots.value = Array.from({ length: min }, () => "human");
   createError.value = "";
   customSeed.value = "";
+  resetRuleOptions();
   showCustomSetup.value = true;
   // 選べる登録済みボット（オンラインのもの）を取り直す。失敗しても組み込み AI だけで作れる
   botStore.fetchAvailable(gameType.value).catch((err) => {
@@ -483,9 +526,10 @@ const fetchRooms = () => roomStore.fetchRooms(gameType.value);
 
 onMounted(fetchRooms);
 
-// 作成メニューから: 乱数を使うゲームは seed 入力のダイアログを挟み、使わないゲームはすぐ作る
+// 作成メニューから: ルールの設定があるゲーム・乱数を使うゲームはダイアログを挟み、どちらも無ければすぐ作る
 const requestCreate = (aiType?: string) => {
-  if (!usesRng.value) {
+  resetRuleOptions();
+  if (!usesRng.value && optionFields.value.length === 0) {
     createNewRoom(aiType);
     return;
   }
@@ -504,8 +548,7 @@ const confirmCreate = async () => {
 const createNewRoom = async (aiType?: string, seed?: string) => {
   creating.value = true;
   try {
-    // 拡張機能が部屋作成前に用意する options（数独の問題生成など。ui.prepareCreateOptions）
-    const gameOptions = await prepareCreateOptions(gameType.value);
+    const gameOptions = await buildGameOptions();
 
     if (aiType) {
       gameOptions.addAi = aiType;
@@ -531,8 +574,7 @@ const createNewRoom = async (aiType?: string, seed?: string) => {
 const startCustomMatch = async () => {
   creating.value = true;
   try {
-    // 拡張機能が部屋作成前に用意する options（数独の問題生成など。ui.prepareCreateOptions）
-    const gameOptions = await prepareCreateOptions(gameType.value);
+    const gameOptions = await buildGameOptions();
     gameOptions.playersConfig = customSlots.value;
     if (customSeed.value) gameOptions.clientSeed = customSeed.value;
 

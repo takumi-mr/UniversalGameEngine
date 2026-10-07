@@ -3,6 +3,18 @@
     "name": "Minesweeper",
     "description": "Classic logic puzzle game.",
     "rules": "The numbers on the board indicate the number of mines in the adjacent 8 squares. Use them to uncover all safe squares to win.",
+    "options": {
+      "rows": {
+        "label": "Rows"
+      },
+      "cols": {
+        "label": "Columns"
+      },
+      "mineCount": {
+        "label": "Mines",
+        "hint": "Must be fewer than the number of cells"
+      }
+    },
     "tabs": {
       "summary": {
         "label": "About",
