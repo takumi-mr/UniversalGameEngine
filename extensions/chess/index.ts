@@ -22,6 +22,7 @@ const chessExtension = defineGameExtension({
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-chess/ui/Chess.vue")),
+    sound: () => import("@engine/ext-chess/ui/sound/chess"),
     messages: { ja: ja.chess, en: en.chess },
     help: chessHelp,
   },

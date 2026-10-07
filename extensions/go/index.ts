@@ -24,6 +24,7 @@ const goExtension = defineGameExtension({
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-go/ui/Go.vue")),
+    sound: () => import("@engine/ext-go/ui/sound/go"),
     messages: { ja: ja.go, en: en.go },
     help: goHelp,
   },
