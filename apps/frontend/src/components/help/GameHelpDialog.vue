@@ -17,7 +17,13 @@
         <v-btn icon="mdi-close" variant="text" :aria-label="$t('help.close')" @click="close" />
       </v-card-title>
 
-      <v-tabs v-model="activeTab" color="primary" show-arrows density="comfortable">
+      <v-tabs
+        v-model="activeTab"
+        class="help-tabs"
+        color="primary"
+        show-arrows
+        density="comfortable"
+      >
         <v-tab
           v-for="tab in tabs"
           :key="tab.key"
@@ -250,6 +256,11 @@ watch(
 }
 .help-card-title {
   min-width: 0;
+}
+/* カードは高さが決まった縦の flex なので、本文（チュートリアルの盤面・結果の表示）が伸びると
+   overflow: hidden のタブまで縮められて、選択中の下線や文字が隠れる。タブは縮めず本文だけをスクロールさせる */
+.help-tabs {
+  flex-shrink: 0;
 }
 .help-body {
   padding: 20px 24px !important;
