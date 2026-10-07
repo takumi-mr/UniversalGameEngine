@@ -21,6 +21,7 @@ const shogiExtension = defineGameExtension({
   ui: {
     category: "Board Games",
     board: vueBoard(() => import("@engine/ext-shogi/ui/Shogi.vue")),
+    sound: () => import("@engine/ext-shogi/ui/sound/shogi"),
     messages: { ja: ja.shogi, en: en.shogi },
     help: shogiHelp,
   },

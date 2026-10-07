@@ -98,6 +98,6 @@ src/sound/SoundDriver.ts    Web Audio: デコードキャッシュ、同時発�
 - **アクションはサーバーが同梱する**: `state-update` の第 2 引数 / `state-patch` の `action` に「その更新を生んだアクション」が入る（`dispatchAction` 経由のみ。JOIN / START / 離席には付かない）。自分・相手・AI の手がすべて同じ経路で届くので、プロファイルは `onAction(action, prev, next)` の表として書ける。アクションからは分からない結果（流局など）は `onStateChange(prev, next)` で状態差分から拾う。
 - **共通音**（`game_start` / `my_turn` / `victory` / `defeat` / `draw` / `game_end`）はプロファイルを書かなくても鳴る。ゲーム側の `se` に同じキーを定義するとそのゲームだけ差し替わる（解決順: ゲーム → 共通）。
 - **リプレイ**でも同じプロファイルが使われる（1 手ずつ進んだときだけ。シークでは鳴らさない。BGM は流さない）。
-- **音源はリポジトリに含めていない。** 共通音は `public/sounds/common/README.md`、ゲームの音は拡張機能の `ui/assets/sounds/README.md` のファイル名で置く。ゲームの音は置いたものだけが定義に入り（`import.meta.glob`）、置いていない音は鳴らない。共通音の未配置は src ごとに 1 回だけ警告して無音（ゲームは止まらない）。
+- **音源はリポジトリに含める**（ogg か mp3。今の音源は Kenney の CC0 素材で、出典は各ディレクトリの README）。共通音は `public/sounds/common/README.md`、ゲームの音は拡張機能の `ui/assets/sounds/README.md` のファイル名で置く。ゲームの音は置いたものだけが定義に入り（`import.meta.glob`、同じ名前なら ogg を優先）、置いていない音は鳴らない。共通音が見つからないときは src ごとに 1 回だけ警告して無音（ゲームは止まらない）。
 - 効果音は `{ key, delayMs }` で遅らせられる（盤面アニメーションに合わせるため。リバーシの裏返しなど）。
 - 画面から直接鳴らしたいときは `useSoundStore().playSE(key)`。

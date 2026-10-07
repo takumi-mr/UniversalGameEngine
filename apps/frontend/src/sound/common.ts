@@ -24,12 +24,12 @@ export const CommonSound = {
 } as const;
 
 export const commonSounds: Record<string, SoundAssetDef> = {
-  [CommonSound.GAME_START]: { src: "/sounds/common/game_start.mp3", cooldownMs: 500 },
-  [CommonSound.MY_TURN]: { src: "/sounds/common/my_turn.mp3", cooldownMs: 300 },
-  [CommonSound.VICTORY]: { src: "/sounds/common/victory.mp3" },
-  [CommonSound.DEFEAT]: { src: "/sounds/common/defeat.mp3" },
-  [CommonSound.DRAW]: { src: "/sounds/common/draw.mp3" },
-  [CommonSound.GAME_END]: { src: "/sounds/common/game_end.mp3" },
+  [CommonSound.GAME_START]: { src: "/sounds/common/game_start.ogg", cooldownMs: 500 },
+  [CommonSound.MY_TURN]: { src: "/sounds/common/my_turn.ogg", cooldownMs: 300 },
+  [CommonSound.VICTORY]: { src: "/sounds/common/victory.ogg" },
+  [CommonSound.DEFEAT]: { src: "/sounds/common/defeat.ogg" },
+  [CommonSound.DRAW]: { src: "/sounds/common/draw.ogg" },
+  [CommonSound.GAME_END]: { src: "/sounds/common/game_end.ogg" },
 };
 
 /**

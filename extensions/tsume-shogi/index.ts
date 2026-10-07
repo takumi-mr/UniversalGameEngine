@@ -31,6 +31,7 @@ const tsumeShogiExtension = defineGameExtension({
   ui: {
     category: "Puzzles",
     board: vueBoard(() => import("@engine/ext-tsume-shogi/ui/TsumeShogi.vue")),
+    sound: () => import("@engine/ext-tsume-shogi/ui/sound/tsumeShogi"),
     messages: { ja: ja.tsume_shogi, en: en.tsume_shogi },
     help: tsumeShogiHelp,
   },

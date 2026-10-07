@@ -17,15 +17,15 @@ export function loadGltf(loader: GLTFLoader, name: string): Promise<GLTF> {
   return url ? loader.loadAsync(url) : Promise.reject(new Error(`model not found: ${name}.glb`));
 }
 
-const sounds = import.meta.glob<string>("./assets/sounds/*.mp3", {
+const sounds = import.meta.glob<string>("./assets/sounds/*.{ogg,mp3}", {
   eager: true,
   query: "?url&no-inline",
   import: "default",
 });
 
-/** 音源の URL（`deal` → ui/assets/sounds/deal.mp3）。音源はリポジトリに含めていないので、置いていなければ undefined */
+/** 音源の URL（`deal` → ui/assets/sounds/deal.ogg。無ければ .mp3）。どちらも置いていなければ undefined */
 export function soundUrl(name: string): string | undefined {
-  return sounds[`./assets/sounds/${name}.mp3`];
+  return sounds[`./assets/sounds/${name}.ogg`] ?? sounds[`./assets/sounds/${name}.mp3`];
 }
 
 /** 音源を置いてある定義だけを残す（無い音は鳴らさない） */
