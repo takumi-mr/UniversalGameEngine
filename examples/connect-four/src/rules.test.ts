@@ -16,9 +16,9 @@ const A = "alice"; // 席 1（先手）
 const B = "bob"; // 席 2
 
 /** 対局中の初期状態 */
-function start(): ConnectFourState {
+function start(options?: { connect?: number }): ConnectFourState {
   return {
-    ...R.getInitialState(),
+    ...R.getInitialState(options),
     status: "PLAYING",
     players: { "1": A, "2": B },
     activePlayers: [A],
@@ -99,5 +99,25 @@ describe("ConnectFourRuleset", () => {
     const snapshot = JSON.stringify(before);
     play([2], before);
     expect(JSON.stringify(before)).toBe(snapshot);
+  });
+
+  describe("並べる数（作成時オプション connect）", () => {
+    it("3 にすると 3 つ並べた時点で勝ち", () => {
+      const s = play([0, 0, 1, 1, 2], start({ connect: 3 }));
+      expect(s.winner?.seat).toBe("1");
+      expect(s.winner?.cells).toHaveLength(3);
+    });
+
+    it("5 にすると 4 つ並べてもまだ続き、5 つで勝ち", () => {
+      const four = play([0, 0, 1, 1, 2, 2, 3], start({ connect: 5 }));
+      expect(four.winner).toBeUndefined();
+      expect(four.activePlayers).toEqual([B]);
+      expect(play([3, 4], four).winner?.cells).toHaveLength(5);
+    });
+
+    it("connect の無い 1.0.0 の状態は 4 として動く", () => {
+      const { connect: _connect, ...legacy } = start();
+      expect(play([0, 0, 1, 1, 2, 2, 3], legacy).winner?.seat).toBe("1");
+    });
   });
 });

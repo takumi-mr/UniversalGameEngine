@@ -2,13 +2,22 @@
 //
 // 縦 6 × 横 7 の盤に、交互に列を選んで石を落とす。石はその列のいちばん下の空きマスに入る。
 // 縦・横・斜めのどれかに自分の石を 4 つ並べた人の勝ち。盤が埋まったら引き分け。
+// 並べる数は部屋を作るときに 3〜6 から選べる（作成時オプション connect。index.ts の createOptions）。
 import { z } from "zod";
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@takumi-mr/uge-sdk";
 
 export const COLUMNS = 7;
 export const ROWS = 6;
-/** 並べれば勝ちになる数 */
-const CONNECT = 4;
+/** 並べれば勝ちになる数（既定） */
+export const DEFAULT_CONNECT = 4;
+/** 部屋作成時に選べる並べる数の範囲 */
+export const MIN_CONNECT = 3;
+export const MAX_CONNECT = 6;
+
+/** 部屋作成時の options（ホストが createOptions で検証してから渡す） */
+export interface ConnectFourOptions {
+  connect?: number;
+}
 
 /** 着席の席名。state.players のキーになり、盤のマスにも入る */
 export type Seat = "1" | "2";
@@ -20,6 +29,8 @@ export interface ConnectFourState extends BaseGameState {
   board: Cell[][];
   /** 手番の席 */
   turn: Seat;
+  /** 並べれば勝ちになる数。1.0.0 の記録には無いので、無ければ DEFAULT_CONNECT */
+  connect?: number;
   /** 直前に置いたマス（盤面で強調する） */
   lastMove?: { row: number; col: number };
   /** 勝った席と、並んだ 4 つのマス（盤面で強調する） */
@@ -65,11 +76,12 @@ const DIRECTIONS = [
   [1, -1], // 左下がり
 ] as const;
 
-/** (row, col) に置いた石を含む 4 つ並びがあれば、そのマスを返す */
+/** (row, col) に置いた石を含む connect 個以上の並びがあれば、そのマスを返す */
 export function findLine(
   board: Cell[][],
   row: number,
   col: number,
+  connect = DEFAULT_CONNECT,
 ): { row: number; col: number }[] | null {
   const seat = board[row]![col];
   if (!seat) return null;
@@ -85,20 +97,25 @@ export function findLine(
         c += dc * sign;
       }
     }
-    if (cells.length >= CONNECT) return cells;
+    if (cells.length >= connect) return cells;
   }
   return null;
 }
 
 const isFull = (board: Cell[][]) => board[0]!.every((cell) => cell !== null);
 
-export const ConnectFourRuleset: GameRuleset<ConnectFourState, ConnectFourAction> = {
-  getInitialState: () => ({
+export const ConnectFourRuleset: GameRuleset<
+  ConnectFourState,
+  ConnectFourAction,
+  ConnectFourOptions
+> = {
+  getInitialState: (options) => ({
     status: "WAITING",
     players: { "1": null, "2": null },
     activePlayers: [],
     board: Array.from({ length: ROWS }, () => Array<Cell>(COLUMNS).fill(null)),
     turn: "1",
+    connect: options?.connect ?? DEFAULT_CONNECT,
   }),
 
   // 乱数を使わない（フロントはシードの入力欄を出さない）
@@ -122,7 +139,7 @@ export const ConnectFourRuleset: GameRuleset<ConnectFourState, ConnectFourAction
     const board = state.board.map((cells, r) =>
       r === row ? cells.map((cell, c) => (c === action.col ? state.turn : cell)) : cells,
     );
-    const line = findLine(board, row, action.col);
+    const line = findLine(board, row, action.col, state.connect ?? DEFAULT_CONNECT);
     const turn = other(state.turn);
     const next = state.players?.[turn];
     return {
