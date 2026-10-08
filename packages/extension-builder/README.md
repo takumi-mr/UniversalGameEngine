@@ -1,5 +1,8 @@
 # @engine/extension-builder — 拡張機能のビルダー（`uge-ext`）
 
+> **このリポジトリの外でゲームを作る方へ**: これはワークスペースの中でビルダーを開発する人向けの文書です。
+> 公開版 `@takumi-mr/uge-extension-builder` の使い方は [README.npm.md](https://github.com/takumi-mr/UniversalGameEngine/blob/main/packages/extension-builder/README.npm.md)（npm でインストールしたパッケージの README と同じ）を見てください。
+
 ゲームの拡張機能（`extensions/<name>/`、SDK の雛形など。`package.json` と `index.ts` のあるパッケージ）を、
 ホストが**実行時に読み込めるビルド済みのバンドル**にします。バンドルを置いたサーバーは、再ビルドせずにそのゲームを提供できます。
 

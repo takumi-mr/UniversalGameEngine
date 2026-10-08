@@ -82,6 +82,7 @@ describe("runGameConformance", () => {
       "noMathRandom",
       "legalActionsMatchSchema",
       "masking",
+      "finishedResult",
       "createOptionDefaults",
     ]);
   });

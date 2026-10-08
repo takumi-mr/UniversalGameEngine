@@ -1,5 +1,8 @@
 # @engine/sdk — Universal Game Engine SDK
 
+> **このリポジトリの外でゲームを作る方へ**: これはワークスペースの中で SDK を開発する人向けの文書です（名前は `@engine/sdk`）。
+> 公開版 `@takumi-mr/uge-sdk` の使い方は [README.npm.md](https://github.com/takumi-mr/UniversalGameEngine/blob/main/packages/sdk/README.npm.md)（npm でインストールしたパッケージの README と同じ）を見てください。
+
 エンジンに追加するゲーム（拡張機能）と、エンジン本体・ホストの画面との**契約**だけを収めたパッケージです。2 層に分かれています。
 
 - **`@engine/sdk`（コア）**: ルールセットとエンジンの契約。実行時の依存はありません（zod も不要。`actionSchema` は `safeParse` を持つ構造的な型）。バックエンドとルールセットはここだけを使います。

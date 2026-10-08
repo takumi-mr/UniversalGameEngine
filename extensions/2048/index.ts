@@ -16,7 +16,8 @@ import en from "@engine/ext-2048/locales/en.json";
 
 const game2048Extension = defineGameExtension({
   type: "game_2048",
-  version: "1.0.0",
+  // 1.0.1: 終局した状態でも checkWinCondition が決着を返す（勝者の記録・レーティングが取れる）
+  version: "1.0.1",
   name: "2048",
   ruleset: Game2048Ruleset,
   minPlayers: 1,

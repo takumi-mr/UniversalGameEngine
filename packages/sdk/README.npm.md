@@ -55,6 +55,7 @@ vue / vue-i18n / vuetify / three / zod もホストが提供します（バン�
 - 乱数は `requireRng(rng)` で受け取った乱数だけを使います（`Math.random` は `uge-ext check` が落とします）。
 - `actionSchema`（zod）を必ず書きます。ホストはクライアントから届いた手をこれで検証してから `isValidAction` に渡します。`playerId` / `timestamp` は含めません（ホストが付けます）。
 - 決着は `checkWinCondition` が `{ isFinished, winnerIds, message }` を返すだけで、エンジンが `status: "FINISHED"` にします（点数の精算などが要るときだけ `applyWinResult`）。
+- `checkWinCondition` は**状態だけから**判定します。`status` を見て決着なしを返さないでください。終局した後の状態でも（勝者の記録・レーティング・テストの `result` のために）呼ばれ、そこで `isFinished: false` を返すと勝者が分からなくなります。
 - 拒否した手の理由は `explainInvalidAction(state, action) => { code, params }`（文言は `messages.<locale>.rejections.<code>`）。
 - テストは、ビルダーのテストの道具 `@takumi-mr/uge-extension-builder/testing` の `createTestMatch` が、ホストと同じ経路で手を指します。
 
@@ -128,10 +129,126 @@ export const DraftRuleset = defineFlowRuleset<DraftState, DraftAction>({
 - **手番の終わり**: `turn.maxMoves` に達した / `turn.endIf` / 手の中で `ctx.events.endTurn()`。同時手番（`active: "all" | "others"`）では指し終えた人から手番を外し、全員そろうと手番が終わります。
 - **フェーズの終わり**: `phase.endIf` / `ctx.events.endPhase()` / `ctx.events.setPhase(name)` / 手番の順番が尽きた（`TurnOrder.ONCE`）。次は `phase.next`（関数も可。無ければ同じフェーズを始め直す）。
 - 手番の順番は `TurnOrder.DEFAULT` / `RESET` / `ONCE` か、`{ first, next }` を自分で書きます（`next` が `undefined` を返すとフェーズを終える）。
+- **人数が変わるゲーム**（2〜4 人など）: `setup` の `players` に最大人数ぶんの席（`null`）を作り、`minPlayers` に開始に要る人数を書きます（`GameDefinition.minPlayers` / `maxPlayers` と合わせる）。手番の順番（`flow.playOrder`）は着席した人だけになります。
 - **開始**: 着席が `minPlayers`（既定は全席）にそろうと開始し、`onStart` → フェーズの `onBegin` → 手番の `onBegin` の順に呼びます。`onStart` の時点で `status` は `"PLAYING"`、`flow.playOrder` は決まっています。`minPlayers` は `GameDefinition.minPlayers` と合わせます（`uge-ext check` の `start` が確かめます）。
 - **決着**: `checkWinCondition` が決着を返すと、ヘルパーは手番を進めず `activePlayers` を空にし、エンジンが `status: "FINISHED"` にします。`applyWinResult` は書かなくてよいです。
 - `anytime: true` の手（投了など）は手番でなくても指せ、手数に数えません。`enumerate` を書かない手は AI・ヒントの候補に入りません。
+- **1 手を指したときの順番**: 手の `apply` → 決着していれば（`checkWinCondition`）手番を止めて終わり → 手番の手数を数える → `phase.endIf` が true（か `endPhase()` / `setPhase()`）ならフェーズの `onEnd` → 決着していれば終わり → 次のフェーズの `onBegin` → 次のフェーズの `endIf`（true ならまた終える）→ 最初の手番の `onBegin`。フェーズを終えないときは、`turn.endIf` か手数で手番を終え、次の手番の `onBegin`。最後にエンジンが `checkWinCondition` で決着を確かめます。全員の手がそろったときの精算は `phase.onEnd` に書けば、決着の判定に間に合います（下のレシピ）。
 - **設定の誤りは呼んだ時点で分かります**: 存在しないフェーズ名・関数でない `apply`・不正な `turn` の値・手番の人が指せる手も `endIf` も無いフェーズは、`FlowConfigError`（`problems` に 1 行ずつ）になります。
+
+### レシピ: 全員が同時に伏せて選び、そろったら開く
+
+入札・同時の行動選択など、よくある形です。伏せた選択は `createSecret` で本人にだけ見せ、手そのものは `maskAction` で他の人に配らず、全員がそろったら `phase.onEnd` で開いて精算します。探索 AI に読ませるための決定化も付けています（`GameDefinition.determinizer` に渡す）。席は 3 つ作り、2 人から始められるようにしています。
+
+<!-- recipe:sealed-picks -->
+
+```ts
+// 全員が同時に伏せて選び、そろったら開く（2〜3 人。1〜3 を選び、他の人と重ならなければその数が点になる）
+import { z } from "zod";
+import {
+  createSecret,
+  defineFlowRuleset,
+  type FlowState,
+  type IAIStateDeterminizer,
+  type Secret,
+} from "@takumi-mr/uge-sdk";
+
+export const ROUNDS = 3;
+
+export interface SealedState extends FlowState {
+  /** 今のラウンド（1 始まり。ROUNDS を超えたら終局） */
+  round: number;
+  /** 今のラウンドの伏せた選択（本人にだけ見える） */
+  picks: Record<string, Secret<number>>;
+  /** 開いた選択（ラウンドごと。全員に見える） */
+  revealed: Record<string, number>[];
+  scores: Record<string, number>;
+}
+
+export type SealedAction = { type: "PICK"; value: number; playerId?: string };
+
+export const SealedRuleset = defineFlowRuleset<SealedState, SealedAction>({
+  // 席は最大人数ぶん作り、開始に要る人数を minPlayers に書く（GameDefinition.minPlayers と同じにする）
+  setup: () => ({
+    status: "WAITING",
+    players: { "1": null, "2": null, "3": null },
+    round: 1,
+    picks: {},
+    revealed: [],
+    scores: {},
+  }),
+  minPlayers: 2,
+  actionSchema: z.object({ type: z.literal("PICK"), value: z.number().int().min(1).max(3) }),
+  // onStart の時点で flow.playOrder（着席した人）は決まっている
+  onStart: (s) => ({ ...s, scores: Object.fromEntries(s.flow.playOrder.map((id) => [id, 0])) }),
+  phases: {
+    pick: {
+      // 全員が同時に 1 回ずつ。指した人から手番を外す
+      turn: { active: "all" },
+      // ラウンドの始めに前の選択を片付ける（endIf はこの後にも確かめられるので、空にしておけばすぐには終わらない）
+      onBegin: (s) => ({ ...s, picks: {} }),
+      moves: {
+        PICK: {
+          enumerate: () => [1, 2, 3].map((value) => ({ type: "PICK" as const, value })),
+          // 選んだ数は本人にだけ見える Secret にする
+          apply: (s, a, ctx) => ({
+            ...s,
+            picks: { ...s.picks, [ctx.playerId]: createSecret(a.value, [ctx.playerId]) },
+          }),
+        },
+      },
+      // 全員がそろったらフェーズを終える → onEnd で開いて精算する
+      endIf: (s) => Object.keys(s.picks).length === s.flow.playOrder.length,
+      onEnd: (s) => {
+        const picks = Object.fromEntries(Object.entries(s.picks).map(([id, p]) => [id, p.value]));
+        const counts = new Map<number, number>();
+        for (const v of Object.values(picks)) counts.set(v, (counts.get(v) ?? 0) + 1);
+        const scores = { ...s.scores };
+        for (const [id, v] of Object.entries(picks)) if (counts.get(v) === 1) scores[id]! += v;
+        return { ...s, picks: {}, revealed: [...s.revealed, picks], scores, round: s.round + 1 };
+      },
+      // 同じフェーズを次のラウンドとして始め直す（onBegin が呼ばれる）
+      next: "pick",
+    },
+  },
+  // 選んだ数は手そのものに入っているので、他の人・観戦者には手を配らない（伏せた札は状態の "?" で分かる）
+  maskAction: (_s, a) => (a.type === "PICK" ? null : a),
+  // 状態だけから判定する（status は見ない。終局した後の状態でも呼ばれる）
+  checkWinCondition: (s) => {
+    if (s.round <= ROUNDS) return { isFinished: false };
+    const best = Math.max(...Object.values(s.scores));
+    return {
+      isFinished: true,
+      winnerIds: Object.keys(s.scores).filter((id) => s.scores[id] === best),
+    };
+  },
+});
+
+/**
+ * 決定化: 探索 AI は見えない情報をここで埋めた状態で読む。マスク済みの状態では、自分の選択には数が、
+ * 他の人の選択には "?" が入っている。"?" をありうる値で埋め、全員の選択を元と同じ visibleTo の Secret に包み直す
+ */
+export const SealedDeterminizer: IAIStateDeterminizer<SealedState> = {
+  determinize(masked, _viewer, rng) {
+    const picks = Object.fromEntries(
+      Object.entries(masked.picks).map(([id, pick]) => {
+        const seen: unknown = pick;
+        // 探索 AI は必ず rng を渡す（直接呼んだときに無ければ決まった値で埋める）
+        const value = typeof seen === "number" ? seen : 1 + Math.floor((rng?.nextFloat() ?? 0) * 3);
+        return [id, createSecret(value, [id])];
+      }),
+    );
+    return { ...masked, picks };
+  },
+};
+```
+
+```ts
+// index.ts
+defineGameExtension({ type: "sealed_picks", ruleset: SealedRuleset, determinizer: SealedDeterminizer, minPlayers: 2, maxPlayers: 3, ... });
+```
+
+このコードは、そのまま動くことを CI で確かめています（適合性テスト・`createTestMatch` での対局・決定化の検査）。
 
 ### 隠し情報（`Secret`）
 
@@ -170,6 +287,10 @@ createOptions: {
 部屋の持ち時間（非同期対局の 1 手 N 日など）はホストとエンジンが管理し、ルールセットには何も書きません。時間切れのときに代わりに指す手は `getTimeoutAction(state, playerId)`（無ければ `RESIGN`、それも無ければ負け）。締切を読むときは `effectiveDeadline(state)` を使います。
 
 ## 画面を書く
+
+### ゲームの定義の `ui`
+
+`defineGameExtension({ ..., ui: { category, board, messages, icon?, background?, sound?, help? } })`。`category` は `"Board Games"` / `"Card Games"` / `"Puzzles"` / `"Special"` のどれか（ホストのゲーム一覧の分類）です。
 
 ### 盤面の文言（i18n）
 

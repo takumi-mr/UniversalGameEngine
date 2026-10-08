@@ -30,6 +30,8 @@ export const playgroundMessages = {
       status_finished: "終局 — {message}",
       log: "ログ",
       log_empty: "まだ手はありません",
+      log_unmasked:
+        "全員の手をマスクせずに出します（開発用）。他の人への配られ方は、視点を切り替えた「状態」で確かめてください",
       rejected: "{player} の手を拒否: {reason}",
       replay_failed: "ルールが変わったため、{n} 手目（{reason}）から先を指し直せませんでした",
       replayed: "ビルド #{build} を読み込み、{n} 手を指し直しました",
@@ -110,6 +112,8 @@ export const playgroundMessages = {
       status_finished: "Finished — {message}",
       log: "Log",
       log_empty: "No moves yet",
+      log_unmasked:
+        "Shows every move unmasked (for development). Switch the view and check the state to see what others receive",
       rejected: "Rejected {player}'s move: {reason}",
       replay_failed: "The rules changed, so moves from #{n} ({reason}) could not be replayed",
       replayed: "Loaded build #{build} and replayed {n} moves",
