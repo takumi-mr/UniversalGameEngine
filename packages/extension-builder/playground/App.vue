@@ -302,6 +302,7 @@ import {
 import type { AnyGameExtension } from "@engine/sdk/ui";
 import { SPECTATOR } from "@engine/extension-builder/testing";
 import BoardMount from "@engine/extension-builder/playground/BoardMount.vue";
+import { playgroundMessages } from "@engine/extension-builder/playground/messages";
 import HelpPreview from "@engine/extension-builder/playground/help/HelpPreview.vue";
 import { PlaygroundSound, type PlayedCue } from "@engine/extension-builder/playground/sound";
 import {
@@ -322,7 +323,7 @@ import {
   type Step,
 } from "@engine/extension-builder/playground/session";
 
-const { t, te, locale, mergeLocaleMessage } = useI18n();
+const { t, te, locale, setLocaleMessage } = useI18n();
 
 const status = ref<DevBuildStatus | null>(null);
 const extensions = shallowRef<AnyGameExtension[]>([]);
@@ -559,8 +560,8 @@ function onBoardAction(action: BaseGameAction) {
   act(viewer.value, toClientAction(action));
 }
 
-/** 対局を作り、記録した手を指し直す。restored はビルドし直した後の復元（指し直した手数をログに出す） */
-function begin(next: MatchSetup, recorded: Step[] = [], restored = false) {
+/** 対局を作り、記録した手を指し直す。rebuilt はビルドし直した後の復元（そのビルド番号と指し直した手数をログに出す） */
+function begin(next: MatchSetup, recorded: Step[] = [], rebuilt?: number) {
   const e = extensions.value.find((x) => x.type === next.type);
   if (!e) return;
   thinking.clear();
@@ -572,8 +573,11 @@ function begin(next: MatchSetup, recorded: Step[] = [], restored = false) {
     kind: "move" as const,
     text: s.kind === "act" ? `${s.playerId}: ${JSON.stringify(s.action)}` : "TIMEOUT",
   }));
-  if (restored && recorded.length > 0) {
-    log.value.push({ kind: "info", text: t("playground.replayed", { n: replay.steps.length }) });
+  if (rebuilt !== undefined) {
+    log.value.push({
+      kind: "info",
+      text: t("playground.replayed", { build: rebuilt, n: replay.steps.length }),
+    });
   }
   if (replay.failed) {
     log.value.push({
@@ -655,21 +659,82 @@ function removeSeat() {
 
 // --- ビルドの読み込み ---
 
+/**
+ * 文言を差し替える（ホストと同じく games.<type> の下に取り込む）。拡張機能の文言から消したキーが残らないよう、
+ * 足すのではなく置き換える
+ */
+function setMessages(list: AnyGameExtension[]) {
+  for (const lang of ["ja", "en"] as const) {
+    const games = Object.fromEntries(list.map((e) => [e.type, messagesOf(e, lang)]));
+    setLocaleMessage(lang, { ...playgroundMessages[lang], games });
+  }
+}
+
+// 読み込みは 1 つずつ。読み込み中に次のビルドが来たら、終わってから最新のものだけを読む
+let loadingBundle = false;
+let pendingStatus: DevBuildStatus | null = null;
+// ページを読み込み直さずに差し替えた回数。古いモジュールはメモリに残るので、多くなったら読み込み直す
+let softReloads = 0;
+const SOFT_RELOAD_LIMIT = 50;
+
 async function onStatus(next: DevBuildStatus) {
   status.value = next;
-  if (next.state !== "ok" || next.build === loadedBuild) return;
-  // ビルドし直したらページを読み込み直す（古いモジュールを残さない）。対局は保存した手から指し直す
-  if (loadedBuild !== 0) {
+  if (next.state !== "ok" || next.build <= loadedBuild) return;
+  if (loadingBundle) {
+    pendingStatus = next;
+    return;
+  }
+  loadingBundle = true;
+  try {
+    if (loadedBuild === 0) await firstLoad(next.build);
+    else await reloadBundle(next.build);
+  } finally {
+    loadingBundle = false;
+  }
+  const pending = pendingStatus;
+  pendingStatus = null;
+  if (pending) await onStatus(pending);
+}
+
+/**
+ * ビルドし直したとき: ページはそのままで、新しいバンドルを本番と同じ経路で読み込み直し、盤面を載せ直して
+ * 記録した手を新しいルールで指し直す（タブ・視点・ヘルプの章・スクロール位置は残る。盤面の中の一時的な状態は消える）
+ */
+async function reloadBundle(build: number) {
+  if (++softReloads > SOFT_RELOAD_LIMIT) {
+    persist();
     location.reload();
     return;
   }
-  loadedBuild = next.build;
+  let list: AnyGameExtension[];
   try {
-    const list = await loadBundle(next.build);
-    for (const e of list) {
-      for (const lang of ["ja", "en"])
-        mergeLocaleMessage(lang, { games: { [e.type]: messagesOf(e, lang) } });
-    }
+    list = await loadBundle(build);
+  } catch (err) {
+    // 新しいバンドルを読めなければ、前のビルドのまま動かし続ける
+    loadedBuild = build;
+    loadError.value = `${err instanceof Error ? err.message : String(err)} (${t("playground.kept_previous")})`;
+    return;
+  }
+  loadedBuild = build;
+  loadError.value = null;
+  setMessages(list);
+  extensions.value = list;
+  const current = setup.value && list.find((e) => e.type === setup.value!.type);
+  if (current && setup.value) {
+    begin(setup.value, steps.value, build);
+  } else if (list[0]) {
+    resetDraft(list[0].type);
+    startNew();
+  }
+  const e = ext.value;
+  if (e) void loadSound(e);
+}
+
+async function firstLoad(build: number) {
+  loadedBuild = build;
+  try {
+    const list = await loadBundle(build);
+    setMessages(list);
     extensions.value = list;
     void loadSound(list[0]!);
     const saved = loadSession();
@@ -678,7 +743,7 @@ async function onStatus(next: DevBuildStatus) {
     if (saved && saved.setup.type === first.type) {
       Object.assign(draft, { ...saved.setup, seats: saved.setup.seats.map((s) => ({ ...s })) });
       Object.assign(draftOptions, saved.setup.options);
-      begin(saved.setup, saved.steps, true);
+      begin(saved.setup, saved.steps, build);
     } else {
       startNew();
     }

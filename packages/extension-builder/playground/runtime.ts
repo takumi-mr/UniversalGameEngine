@@ -41,13 +41,24 @@ export async function loadBundle(build: number): Promise<AnyGameExtension[]> {
     // 遅延チャンクはファイル名にハッシュが入るので、エントリだけ番号を付ければ新しい中身が読まれる
     importEntry: (path) => import(/* @vite-ignore */ `/bundle/${path}?b=${build}`),
   });
-  // 画面のスタイル（manifest.styles）はホストと同じく <link> で読み込む
-  for (const style of loaded.manifest.styles ?? []) {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = `/bundle/${style}?b=${build}`;
-    document.head.appendChild(link);
-  }
+  // 画面のスタイル（manifest.styles）はホストと同じく <link> で読み込む。
+  // ビルドし直したときは、新しいスタイルを読み込んでから前のビルドのものを外す（盤面がちらつかないように）
+  const previous = [...document.querySelectorAll<HTMLLinkElement>("link[data-uge-bundle]")];
+  await Promise.all(
+    (loaded.manifest.styles ?? []).map(
+      (style) =>
+        new Promise<void>((done) => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = `/bundle/${style}?b=${build}`;
+          link.dataset.ugeBundle = String(build);
+          link.onload = () => done();
+          link.onerror = () => done();
+          document.head.appendChild(link);
+        }),
+    ),
+  );
+  for (const link of previous) link.remove();
   return loaded.extensions;
 }
 
