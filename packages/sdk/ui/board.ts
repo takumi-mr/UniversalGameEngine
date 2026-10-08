@@ -30,7 +30,7 @@ export interface GameBoardProps<S extends BaseGameState> {
 
 /**
  * ホストが盤面に提供するサービス。
- * 拡張機能はエンジンの実装（@engine/shared）を import できないので、ローカルでルールを進めるエンジンが要るとき
+ * 拡張機能はエンジンの実装を import できないので、ローカルでルールを進めるエンジンが要るとき
  * （クライアント側予測など）はホストに作ってもらう。
  */
 export interface GameHost {

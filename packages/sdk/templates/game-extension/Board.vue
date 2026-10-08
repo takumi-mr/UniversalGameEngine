@@ -1,18 +1,22 @@
 <!--
   盤面コンポーネント。ホスト（対局画面・リプレイ画面）が GameBoardProps を渡し、`action` イベントを受け取る。
   「自分は誰か・何ができるか」は useGameSession に任せ、ルール判定（手番・取れる数）をここに書かない。
-  ホストの UI ライブラリ（Vuetify 等）や i18n には依存せず、見た目はこのファイルの中で完結させる。
+  文言はホストの vue-i18n で読む（index.ts の ui.messages の board.* が games.<type>.board.* になる）。
+  見た目（CSS）はこのファイルの中で完結させる（ホストの UI ライブラリに頼らなくてよい）。
 -->
 <template>
   <div class="nim-board">
     <p class="nim-status">
       <template v-if="state.status === 'FINISHED'">{{ state.message }}</template>
-      <template v-else-if="isMyTurn">あなたの番です</template>
-      <template v-else-if="isPlayer">相手の番です</template>
-      <template v-else>観戦中</template>
+      <template v-else-if="isMyTurn">{{ t("games.nim_template.board.your_turn") }}</template>
+      <template v-else-if="isPlayer">{{ t("games.nim_template.board.their_turn") }}</template>
+      <template v-else>{{ t("games.nim_template.board.spectating") }}</template>
     </p>
 
-    <div class="nim-stones" :aria-label="`残り ${state.stones} 個`">
+    <div
+      class="nim-stones"
+      :aria-label="t('games.nim_template.board.stones_left', { n: state.stones })"
+    >
       <span v-for="i in state.stones" :key="i" class="nim-stone" />
     </div>
 
@@ -25,7 +29,7 @@
         :class="{ 'nim-hint': isHint((a) => a.type === 'TAKE' && a.count === n) }"
         @click="send({ type: 'TAKE', count: n })"
       >
-        {{ n }} 個取る
+        {{ t("games.nim_template.board.take", { n }) }}
       </button>
       <button
         type="button"
@@ -33,18 +37,21 @@
         :disabled="!isPlaying"
         @click="send({ type: 'RESIGN' })"
       >
-        投了
+        {{ t("games.nim_template.board.resign") }}
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { useGameSession, type GameBoardEmits, type GameBoardProps } from "@engine/sdk/ui";
 import { MAX_TAKE, NimRuleset, type NimAction, type NimState } from "./rules";
 
 const props = defineProps<GameBoardProps<NimState>>();
 const emit = defineEmits<GameBoardEmits<NimAction>>();
+// ホストの i18n（vue-i18n はホストが渡す共有モジュール。バンドルには入らない）
+const { t } = useI18n();
 
 // isHint: ホストが渡したおすすめの手（ヒント・ヘルプの図解）か
 const { isPlayer, isPlaying, isMyTurn, can, send, isHint } = useGameSession(

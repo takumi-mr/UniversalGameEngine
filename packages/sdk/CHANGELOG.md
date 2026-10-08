@@ -8,6 +8,18 @@
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-10-08
+
+### 追加
+
+- `vue-i18n` と `vuetify` を optional な peerDependencies にした（ホストが渡す版の範囲を示す。盤面の文言をホストの i18n で読むときは `vue-i18n` を devDependencies に入れる）。
+
+### 変更
+
+- npm 版の README に、ルールの書き方・`defineFlowRuleset`・`Secret`・`createOptions`・持ち時間・盤面の文言（i18n）の章と、最初に `~/.npmrc` を書く手順（404 のときの見分け方）を足した。
+- 型（`.d.ts`）のコメントを公開名（`@takumi-mr/uge-sdk`）で書き、外からは見えない内部のパス・ゲームの例を外した。
+- `defineFlowRuleset` の `checkWinCondition` / `applyWinResult` / `onStart` の説明に、決着の扱い（`applyWinResult` は書かなくてよい）と、`onStart` の時点で決まっていること（`flow.playOrder`）を足した。
+
 ## [0.1.8] - 2026-10-08
 
 ### 追加

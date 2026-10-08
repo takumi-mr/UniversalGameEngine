@@ -20,6 +20,7 @@ interface PackageJson {
   version?: string;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
 }
 const readPackageJson = async (path: string) =>
   JSON.parse(await readFile(join(REPO, path), "utf8")) as PackageJson;
@@ -85,6 +86,45 @@ describe("initExtension", () => {
     expect(await readFile(join(dir, ".npmrc"), "utf8")).toContain("_authToken=${GITHUB_TOKEN}");
   });
 
+  it("型名・CSS のクラス・表示名を作るゲームのものにする（ルールの中身は例として残す）", async () => {
+    const dir = join(tmp, "vault");
+    await initExtension({ dir, templateDir: TEMPLATE, type: "vault_duel" });
+    const index = await readFile(join(dir, "src", "index.ts"), "utf8");
+    const rules = await readFile(join(dir, "src", "rules.ts"), "utf8");
+    const board = await readFile(join(dir, "src", "Board.vue"), "utf8");
+    const test = await readFile(join(dir, "src", "rules.test.ts"), "utf8");
+    expect(index).toContain('name: "Vault Duel"');
+    expect(index).not.toContain("石取り（雛形）");
+    expect(index).not.toContain("Nim (template)");
+    expect(rules).toContain("export const VaultDuelRuleset");
+    expect(board).toContain('class="vault-duel-board"');
+    expect(test).toContain("import { VaultDuelRuleset }");
+    for (const source of [index, rules, board, test]) expect(source).not.toMatch(/\bNim[A-Z]/);
+    // 強化学習用の変換と効果音は既定では入る
+    expect(index).toContain("tensorAdapter: VaultDuelTensorAdapter");
+    expect(index).toContain('sound: () => import("./sound")');
+
+    const titled = join(tmp, "titled");
+    await initExtension({
+      dir: titled,
+      templateDir: TEMPLATE,
+      type: "vault_duel",
+      title: "金庫破り",
+    });
+    expect(await readFile(join(titled, "src", "index.ts"), "utf8")).toContain('name: "金庫破り"');
+  });
+
+  it("--minimal は強化学習用の変換と効果音を入れない", async () => {
+    const dir = join(tmp, "minimal");
+    const result = await initExtension({ dir, templateDir: TEMPLATE, type: "lean", minimal: true });
+    expect(result.files).not.toContain("src/tensorAdapter.ts");
+    expect(result.files).not.toContain("src/sound.ts");
+    const index = await readFile(join(dir, "src", "index.ts"), "utf8");
+    expect(index).not.toContain("tensorAdapter");
+    expect(index).not.toContain('import("./sound")');
+    expect(index).toContain("ruleset: LeanRuleset");
+  });
+
   it("--name を使い、type を省略したら name から作る", async () => {
     const result = await initExtension({
       dir: join(tmp, "x"),
@@ -123,5 +163,8 @@ describe("バージョン・依存の範囲はワークスペースと一致す�
     expect(sdk.devDependencies!.zod!).toBe(PROJECT_DEPENDENCY_RANGES.zod);
     expect(root.devDependencies!["vue-tsc"]!).toBe(PROJECT_DEPENDENCY_RANGES["vue-tsc"]);
     expect(frontend.devDependencies!.vitest!).toBe(PROJECT_DEPENDENCY_RANGES.vitest);
+    expect(frontend.dependencies!["vue-i18n"]!).toBe(PROJECT_DEPENDENCY_RANGES["vue-i18n"]);
+    // 雛形と SDK の peer も同じ範囲（作者に示す版とホストが渡す版をそろえる）
+    expect(sdk.peerDependencies!["vue-i18n"]).toBe(PROJECT_DEPENDENCY_RANGES["vue-i18n"]);
   });
 });

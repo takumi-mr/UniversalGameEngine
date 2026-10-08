@@ -174,6 +174,11 @@ async function showTerm(id: string) {
 </script>
 
 <style>
+/* 番号・記号が左にはみ出して切れないように余白を取る */
+.pg-help-markdown ol,
+.pg-help-markdown ul {
+  padding-left: 1.75rem;
+}
 .pg-help-markdown table,
 .pg-help-table {
   border-collapse: collapse;

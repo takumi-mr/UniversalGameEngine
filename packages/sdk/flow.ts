@@ -194,7 +194,10 @@ export interface FlowRulesetConfig<
   minPlayers?: number;
   /** 手番の順番に並べた playerId。既定は state.players のキー順の着席者 */
   playOrder?: (state: TState) => string[];
-  /** 開始時（最初のフェーズが始まる前）に呼ぶ（手札を配るなど） */
+  /**
+   * 開始時（最初のフェーズが始まる前）に呼ぶ（手札を配るなど）。この時点で status は "PLAYING"、
+   * state.flow.playOrder（手番の順番の playerId）は決まっていて、minPlayers（既定は全席）以上が着席している
+   */
   onStart?: (state: TState, ctx: HookContext) => TState;
   /** 全フェーズで指せる手 */
   moves?: FlowMoves<TState, TAction>;
@@ -204,12 +207,19 @@ export interface FlowRulesetConfig<
   phases?: Record<string, PhaseConfig<TState, TAction>>;
   /** 最初のフェーズ。省略すると phases の先頭（phases も無ければ "main"） */
   startPhase?: string;
-  /** 勝敗判定（GameRuleset と同じ） */
+  /**
+   * 勝敗判定（GameRuleset と同じ）。手を指すたびに呼び、決着したらヘルパーは手番を進めず activePlayers を空にする。
+   * status を "FINISHED" にして message を入れるのはエンジンなので、applyWinResult は書かなくてよい
+   */
   checkWinCondition: (state: TState) => GameResult;
 
   // --- 以下は GameRuleset にそのまま渡す ---
   actionSchema?: GameRuleset<TState, TAction, TOptions>["actionSchema"];
   usesRng?: boolean;
+  /**
+   * 決着したときに状態を整える（点数の精算など）。省くと、エンジンが status を "FINISHED" に、
+   * message を checkWinCondition の message にする
+   */
   applyWinResult?: (state: TState, result: GameResult) => TState;
   maskAction?: (state: TState, action: TAction, viewerId: string) => TAction | null;
   getTimeoutAction?: (state: TState, playerId: string) => TAction | null;

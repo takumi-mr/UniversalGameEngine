@@ -1,6 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { integerOption, type AnyGameDefinition, type BaseGameState } from "@engine/sdk";
+import {
+  createSecret,
+  defineFlowRuleset,
+  defineGame,
+  integerOption,
+  type AnyGameDefinition,
+  type BaseGameAction,
+  type BaseGameState,
+  type FlowState,
+  type Secret,
+} from "@engine/sdk";
 import { gameRegistry } from "@engine/extension-host";
 import { runGameConformance } from "@engine/shared/conformance/gameConformance";
 
@@ -175,5 +185,111 @@ describe("runGameConformance", () => {
       .filter((r) => !r.ok)
       .map((r) => `${r.type}: ${JSON.stringify(r.checks.filter((c) => !c.ok))}`);
     expect(failures).toEqual([]);
+  });
+});
+
+describe("決定化の検査（determinizer）", () => {
+  // 2 人がそれぞれ本人にだけ見える手札（1〜3 の札）を持ち、手番に 1 枚ずつ出す。出した札は全員に見える
+  interface HandState extends FlowState {
+    hands: Record<string, Secret<number[]>>;
+    played: number[];
+  }
+  type HandAction = BaseGameAction & { type: "PLAY"; card: number };
+  const ruleset = defineFlowRuleset<HandState, HandAction>({
+    setup: () => ({ status: "WAITING", players: { "1": null, "2": null }, hands: {}, played: [] }),
+    actionSchema: z.object({ type: z.literal("PLAY"), card: z.number().int() }),
+    onStart: (s) => ({
+      ...s,
+      hands: Object.fromEntries(s.flow.playOrder.map((id) => [id, createSecret([1, 2, 3], [id])])),
+    }),
+    turn: { maxMoves: 1 },
+    moves: {
+      PLAY: {
+        isValid: (s, a, ctx) => s.hands[ctx.playerId!]!.value.includes(a.card),
+        enumerate: (s, id) => s.hands[id]!.value.map((card) => ({ type: "PLAY" as const, card })),
+        apply: (s, a, ctx) => ({
+          ...s,
+          played: [...s.played, a.card],
+          hands: {
+            ...s.hands,
+            [ctx.playerId]: createSecret(
+              s.hands[ctx.playerId]!.value.filter((c) => c !== a.card),
+              [ctx.playerId],
+            ),
+          },
+        }),
+      },
+    },
+    checkWinCondition: (s) => ({ isFinished: s.played.length >= 6 }),
+  });
+  type Determinize = (masked: HandState, viewer: string) => HandState;
+  const withDeterminizer = (determinize: Determinize) =>
+    defineGame({
+      type: "hands",
+      version: "1.0.0",
+      name: "Hands",
+      ruleset,
+      minPlayers: 2,
+      maxPlayers: 2,
+      description: "",
+      emoji: "?",
+      determinizer: { determinize },
+    }) as unknown as AnyGameDefinition;
+  const report = (determinize: Determinize) =>
+    runGameConformance(withDeterminizer(determinize)).checks.find((c) => c.name === "determinizer");
+
+  // マスク済みの状態では、自分の手札は中身が、相手の手札は "?" が入っている
+  const seen = (masked: HandState, id: string) => masked.hands[id] as unknown as number[] | string;
+
+  it("見えない手札を埋めて Secret で包み直す決定化は通る", () => {
+    const good: Determinize = (masked) => ({
+      ...masked,
+      hands: Object.fromEntries(
+        masked.flow.playOrder.map((id) => {
+          const v = seen(masked, id);
+          return [id, createSecret(Array.isArray(v) ? v : [1, 2, 3].slice(0, 3), [id])];
+        }),
+      ),
+    });
+    expect(report(good)).toEqual({ name: "determinizer", ok: true, detail: undefined });
+  });
+
+  it("Secret で包み直さないと落ちる（マスクし直すと相手の手札が見えてしまう）", () => {
+    const unwrapped: Determinize = (masked) => ({
+      ...masked,
+      hands: Object.fromEntries(
+        masked.flow.playOrder.map((id) => {
+          const v = seen(masked, id);
+          return [
+            id,
+            Array.isArray(v) ? createSecret(v, [id]) : ([1, 2, 3] as unknown as Secret<number[]>),
+          ];
+        }),
+      ),
+    });
+    const check = report(unwrapped);
+    expect(check?.ok).toBe(false);
+    expect(check?.detail).toContain("does not give back what they saw");
+  });
+
+  it("見えている情報（自分の手札）を変えると落ちる", () => {
+    const changesOwn: Determinize = (masked, viewer) => ({
+      ...masked,
+      hands: Object.fromEntries(
+        masked.flow.playOrder.map((id) => [
+          id,
+          createSecret(id === viewer ? [9] : [1, 2, 3], [id]),
+        ]),
+      ),
+    });
+    const check = report(changesOwn);
+    expect(check?.ok).toBe(false);
+    expect(check?.detail).toContain("legal moves differ");
+  });
+
+  it("決定化が無いゲームには項目を出さない", () => {
+    expect(runGameConformance(counterGame()).checks.some((c) => c.name === "determinizer")).toBe(
+      false,
+    );
   });
 });

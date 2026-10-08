@@ -5,18 +5,26 @@ Universal Game Engine のゲーム拡張機能を作る・ビルドする・確�
 ## 必要なもの
 
 - Node.js 20.19 以上
-- GitHub Packages を読むトークン（`read:packages` 権限）。`.npmrc` に次のように書きます（`uge-ext init` が作るプロジェクトには入っています）。
+- GitHub Packages を読むトークン（`read:packages` 権限）。`npx ... init` を走らせる**前に**、ホームの `~/.npmrc` に次の 2 行を書いておきます（`init` が作るプロジェクトにも同じ `.npmrc` が入りますが、`init` 自体を取ってくる時点で要ります）。
 
   ```
   @takumi-mr:registry=https://npm.pkg.github.com
   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
   ```
 
+  ```bash
+  export GITHUB_TOKEN=$(gh auth token)   # gh を使っている場合
+  ```
+
+  `~/.npmrc` に書きたくなければ、レジストリをその場で指定して `npx --@takumi-mr:registry=https://npm.pkg.github.com @takumi-mr/uge-extension-builder init ...` としても動きます（トークンの行は `~/.npmrc` か環境変数 `NPM_CONFIG_USERCONFIG` で指す `.npmrc` に要ります）。
+
+  `npm error 404 ... '@takumi-mr/uge-extension-builder@*' could not be found` は、パッケージ名の誤りではなく、`@takumi-mr` を公開の npm（registry.npmjs.org）に探しに行っている（`.npmrc` が読まれていない）ことがほとんどです。`npm config get @takumi-mr:registry` が `https://npm.pkg.github.com` を返すか確かめてください。プロジェクトの中の `.npmrc` は、親のディレクトリに別の `node_modules` があると読まれないことがあります。
+
 ## 使い方
 
 ```bash
 # 雛形（石取り）からプロジェクトを作る
-npx @takumi-mr/uge-extension-builder init my-game --type my_game
+npx @takumi-mr/uge-extension-builder init my-game --type my_game --title "My Game" --minimal
 cd my-game
 npm install
 
@@ -27,16 +35,19 @@ npm run check       # uge-ext check .  … ビルドして、ホストがイン�
 npm run build       # uge-ext build . --pack  … dist/ と、管理画面からアップロードする .ugex を作る
 ```
 
-| コマンド                                                          | 内容                                                                                                                                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `uge-ext init <dir> [--name <package-name>] [--type <game_type>]` | 雛形からプロジェクトを作る                                                                                                                                   |
-| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`        | バンドル（ブラウザ向け・サーバー向け・manifest.json）を作る。`--pack` で `.ugex` も作る                                                                      |
-| `uge-ext check <dir> [--out <dir>]`                               | ビルドして適合性テスト（例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる）を走らせる。通らなければ終了コード 1 |
-| `uge-ext pack <bundle-dir> [--out <file.ugex>]`                   | ビルド済みのバンドルを `.ugex` にする                                                                                                                        |
+作られるプロジェクトのルールは、例として石取り（山から 1〜3 個ずつ取る）が入っています。名前・型名・文言は自分のゲームのものになっているので、`src/rules.ts` の状態と手を書き換えて始めてください（`npm run dev` を開いたまま書き換えると、保存のたびに画面が差し替わります）。
+
+| コマンド                                                                                       | 内容                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]` | 雛形からプロジェクトを作る。型名（`MyGameRuleset` など）・CSS のクラス・表示名は type と `--title` から作る。`--minimal` は強化学習用の変換（`tensorAdapter.ts`）と効果音（`sound.ts`）を入れない |
+| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`                                     | バンドル（ブラウザ向け・サーバー向け・manifest.json）を作る。`--pack` で `.ugex` も作る                                                                                                           |
+| `uge-ext check <dir> [--out <dir>]`                                                            | ビルドして適合性テスト（例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる）を走らせる。通らなければ終了コード 1                                      |
+| `uge-ext pack <bundle-dir> [--out <file.ugex>]`                                                | ビルド済みのバンドルを `.ugex` にする                                                                                                                                                             |
 
 できた `.ugex` は、ホストの管理者が管理画面（`/admin/extensions`）からアップロードします。同じ拡張機能を更新するときは `package.json` の `version` を上げてください。
 
 `uge-ext dev <dir> [--port <port>] [--host <host>]` で開発サーバーを開けます（既定 http://127.0.0.1:5170）。
+ビルドの状態は `GET /__uge/status`（JSON。`build`（何回目か）・`state`（`building` / `ok` / `error`）・`error`・`checks`（適合性テストの結果））で読めるので、スクリプトや CI から「ビルドと適合性テストが通ったか」を確かめられます（`/__uge/events` は同じ内容の Server-Sent Events）。
 
 `uge-ext check` は、適合性テストの結果に**見える範囲の一覧**を添えます。`Secret` で包んでいない項目は観戦者を含む全員に平文で届くので、手札・山札・正解などを包み忘れていないかをここで確かめてください（それらしい名前の項目が平文なら ⚠ が付きます。失敗にはなりません）。
 
@@ -48,7 +59,7 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
         deck (nobody)
 ```
 
-`uge-ext check` は、`GameDefinition.minPlayers` の人数で開始できるか（`start`）も確かめます。隠し情報があるのに決定化（`GameDefinition.determinizer`）が無いときは、探索系の AI とヒントが合法手からランダムに指すことを ℹ で知らせます（失敗にはなりません）。
+`uge-ext check` は、`GameDefinition.minPlayers` の人数で開始できるか（`start`）も確かめます。決定化（`GameDefinition.determinizer`）を書いたゲームでは、決定化した局面で合法手が本物と同じか・その視点でマスクし直すと元の見えている状態に戻るか（見えない部分を `createSecret` で包み直しているか）・ルールがそのまま動くかも確かめます（`determinizer`）。隠し情報があるのに決定化（`GameDefinition.determinizer`）が無いときは、探索系の AI とヒントが合法手からランダムに指すことを ℹ で知らせます（失敗にはなりません）。
 
 版ごとの変更は CHANGELOG.md にあります。
 

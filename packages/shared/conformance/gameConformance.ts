@@ -13,11 +13,13 @@
 // - 全員分のマスクした状態を作れて、JSON にできる（配信できる）
 // - 作成時オプションの既定値（部屋作成画面の初期値）が自分の検証を通り、省いたときと同じ初期状態になる
 // - GameDefinition.minPlayers の人数がそろえば開始できる（サーバーはその人数で START する）
+// - 決定化（GameDefinition.determinizer）があれば、探索 AI との契約を満たす（checkDeterminizer）
 // あわせて、状態のどの項目が誰に見えるか（visibility.ts）と、作者への知らせ（notes。決定化が無い等）を
 // 報告に載せる（どちらも失敗にはしない）
 import { applyCreateOptionsSchema, type AnyGameDefinition, type BaseGameAction } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { deepFreeze } from "@engine/shared/utils/freeze";
+import { createSearchRng } from "@engine/shared/ai/searchUtils";
 import { VisibilityCollector, type VisibilityReport } from "@engine/shared/conformance/visibility";
 
 export interface ConformanceCheck {
@@ -179,6 +181,92 @@ function checkCreateOptionDefaults(
   return undefined;
 }
 
+/** 合法手を比べられる形にする（時刻は比べない） */
+const legalKeys = (actions: BaseGameAction[]) =>
+  actions.map(({ timestamp: _t, ...rest }) => JSON.stringify(rest)).sort();
+
+/**
+ * 決定化（GameDefinition.determinizer）が探索 AI との契約を満たすか。対局を進めながら、見えない情報がある
+ * プレイヤーの視点ごとに確かめる:
+ * - 決定化した局面で、そのプレイヤーの合法手が本物の局面と同じ（見えている情報を変えていない）
+ * - 決定化した局面をそのプレイヤーの視点でマスクし直すと、元のマスク済みの状態に戻る
+ *   （見えない部分を Secret で包み直していて、見えている値を書き換えていない）
+ * - その合法手を reduce に渡しても例外にならない（ルールがそのまま動く）
+ * 決定化が無ければ undefined（確かめない）。誤りがあれば最初の 1 件を返す
+ */
+function checkDeterminizer(
+  def: AnyGameDefinition,
+  seed: { clientSeed: string; serverSeed: string },
+  maxSteps: number,
+): string | undefined {
+  const determinizer = def.determinizer;
+  if (!determinizer) return undefined;
+  const rng = createSearchRng(7);
+  const playerIds = Array.from(
+    { length: Math.max(1, def.minPlayers) },
+    (_, i) => `player-${i + 1}`,
+  );
+  const engine = new UniversalEngine(def.ruleset, { ...seed, players: playerIds, playerIds });
+  for (const playerId of playerIds) engine.dispatch({ type: "JOIN", playerId });
+  engine.dispatch({ type: "START", playerId: playerIds[0] });
+  // マスクし直すためのエンジン（決定化した局面を読み込むだけ）
+  const remask = new UniversalEngine(def.ruleset, { ...seed, players: playerIds, playerIds });
+
+  for (let step = 0; step < maxSteps && engine.getState().status === "PLAYING"; step++) {
+    for (const viewer of playerIds) {
+      if (!engine.hasHiddenInformationFor(viewer)) continue;
+      const masked = engine.getMaskedState(viewer);
+      const at = `step ${step}, ${viewer}`;
+      let determinized;
+      try {
+        determinized = determinizer.determinize(structuredClone(masked), viewer, rng);
+      } catch (err) {
+        return `${at}: determinize() threw: ${errorText(err)}`;
+      }
+      const real = engine.getLegalActions(viewer);
+      let legal: BaseGameAction[];
+      try {
+        legal = def.ruleset.getLegalActions(determinized, viewer);
+      } catch (err) {
+        return `${at}: getLegalActions() threw on the determinized state: ${errorText(err)}`;
+      }
+      if (JSON.stringify(legalKeys(legal)) !== JSON.stringify(legalKeys(real))) {
+        return (
+          `${at}: the legal moves differ from the real position on the determinized state ` +
+          "(the determinizer must not change what this player can see)"
+        );
+      }
+      remask.loadState(determinized);
+      const again = remask.getMaskedState(viewer);
+      const strip = (s: unknown) => {
+        const { version: _v, hash: _h, ...rest } = s as Record<string, unknown>;
+        return JSON.stringify(rest);
+      };
+      if (strip(again) !== strip(masked)) {
+        return (
+          `${at}: masking the determinized state for this player does not give back what they saw ` +
+          "(wrap the filled-in hidden parts in createSecret() with the same visibleTo, and keep the visible values)"
+        );
+      }
+      for (const action of real) {
+        try {
+          def.ruleset.reduce(structuredClone(determinized), action, rng);
+        } catch (err) {
+          return `${at}: reduce(${JSON.stringify(clientShape(action))}) threw on the determinized state: ${errorText(err)}`;
+        }
+      }
+    }
+    // 本物の局面を 1 手進める
+    const actor = (engine.getState().activePlayers ?? []).find(
+      (id) => engine.getLegalActions(id).length > 0,
+    );
+    if (!actor) break;
+    const actions = engine.getLegalActions(actor);
+    engine.dispatch(actions[Math.floor(rng.nextFloat() * actions.length)]!, { builtin: false });
+  }
+  return undefined;
+}
+
 /** Math.random を呼ぶと例外にする（呼ばれた回数も数える）。戻り値で元に戻す */
 function forbidMathRandom(): { calls: () => number; restore: () => void } {
   const original = Math.random;
@@ -274,6 +362,16 @@ export function runGameConformance(
     defaultsError = errorText(err);
   }
   add("createOptionDefaults", defaultsError);
+  // 決定化は、あるゲームだけ確かめる（無いゲームには項目を出さない）
+  if (def.determinizer) {
+    let determinizerError: string | undefined;
+    try {
+      determinizerError = checkDeterminizer(def, seeds[0] ?? DEFAULT_SEEDS[0]!, 30);
+    } catch (err) {
+      determinizerError = errorText(err);
+    }
+    add("determinizer", determinizerError);
+  }
 
   const report = visibility.report();
   return {

@@ -54,6 +54,23 @@ async function listFiles(dir: string): Promise<string[]> {
 // from "@engine/sdk/x" / import("@engine/sdk/x") / import "@engine/sdk/x"（.d.ts の import("...") 型も含む）
 const SELF_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])@engine\/sdk(\/[^"']*)?\2/g;
 
+/**
+ * 型（.d.ts）のコメントに書いたワークスペースの名前（@engine/sdk/...）を公開名に直す（作者はエディタでこれを読む）。
+ * 値としての "@engine/sdk"（共有モジュールの ID・SDK_WORKSPACE_NAME）はホストとの契約なので変えない。コメントの行だけを見る
+ */
+async function renameInComments(file: string): Promise<void> {
+  const code = await readFile(file, "utf8");
+  const renamed = code
+    .split("\n")
+    .map((line) =>
+      /^\s*(\/\*\*|\*|\/\/)/.test(line)
+        ? line.replaceAll(SDK_WORKSPACE_NAME, SDK_PACKAGE_NAME)
+        : line,
+    )
+    .join("\n");
+  if (renamed !== code) await writeFile(file, renamed);
+}
+
 /** 出力したファイル 1 つの、パッケージ内への import を相対パスにする */
 async function rewriteSelfImports(file: string, outDir: string): Promise<void> {
   const code = await readFile(file, "utf8");
@@ -102,6 +119,7 @@ export async function buildSdk(outDir: string = join(SDK_ROOT, "dist")): Promise
 
   const files = (await listFiles(outDir)).filter((f) => /\.(js|d\.ts)$/.test(f));
   for (const file of files) await rewriteSelfImports(file, outDir);
+  for (const file of files.filter((f) => f.endsWith(".d.ts"))) await renameInComments(file);
   for (const file of files) {
     // 値としての "@engine/sdk"（共有モジュールの ID）は残ってよい。import の形をしたものだけを見る
     if (new RegExp(SELF_IMPORT.source).test(await readFile(file, "utf8"))) {

@@ -36,7 +36,8 @@ const seatOf = (state: NimState, playerId: string | undefined): NimSeat | undefi
 const other = (seat: NimSeat): NimSeat => (seat === "1" ? "2" : "1");
 
 export const NimRuleset: GameRuleset<NimState, NimAction> = {
-  // 作成時オプション。クライアントに指定させるならバックエンドの許可リストにも登録する
+  // 作成時オプション。部屋を作るときにプレイヤーが選べるようにするには、index.ts の createOptions にも書く
+  // （書いていないキーはホストが捨てる）
   getInitialState: (options) => {
     const stones = typeof options?.stones === "number" ? options.stones : DEFAULT_STONES;
     return {
