@@ -174,7 +174,34 @@
 
       <!-- 盤面 -->
       <section class="pg-board">
-        <template v-if="match">
+        <nav class="pg-row pg-center-tabs">
+          <button
+            type="button"
+            class="pg-tab"
+            :class="{ 'pg-tab--on': centerTab === 'play' }"
+            data-testid="tab-play"
+            @click="centerTab = 'play'"
+          >
+            {{ t("playground.tab_play") }}
+          </button>
+          <button
+            type="button"
+            class="pg-tab"
+            :class="{ 'pg-tab--on': centerTab === 'help' }"
+            data-testid="tab-help"
+            @click="centerTab = 'help'"
+          >
+            {{ t("playground.tab_help") }}
+          </button>
+        </nav>
+        <HelpPreview
+          v-if="centerTab === 'help' && ext"
+          :key="`${ext.type}-${locale}`"
+          :ext="ext"
+          :locale="locale"
+          :state="viewState"
+        />
+        <template v-else-if="match">
           <div class="pg-row pg-views">
             <span>{{ t("playground.viewing_as") }}</span>
             <button
@@ -193,11 +220,28 @@
               {{ t("playground.follow_turn") }}
             </label>
           </div>
-          <p class="pg-status" data-testid="match-status">{{ statusText }}</p>
+          <div class="pg-row">
+            <p class="pg-status" data-testid="match-status">{{ statusText }}</p>
+            <span class="pg-spacer" />
+            <label class="pg-inline">
+              <input v-model="soundOn" type="checkbox" data-testid="sound-on" />
+              {{ t("playground.sound_on") }}
+            </label>
+            <button
+              type="button"
+              :disabled="!canHint || hintLoading"
+              data-testid="hint"
+              @click="requestHint"
+            >
+              💡 {{ hintLoading ? t("playground.hint_thinking") : t("playground.hint") }}
+            </button>
+          </div>
+          <p v-if="hintNote" class="pg-note">{{ hintNote }}</p>
           <BoardMount
             :ext="ext"
             :state="viewState!"
             :my-player-id="viewer === SPECTATOR ? undefined : viewer"
+            :hint="shownHint"
             @action="onBoardAction"
           />
         </template>
@@ -212,6 +256,25 @@
             {{ entry.text }}
           </li>
         </ol>
+        <h3>{{ t("playground.sound") }}</h3>
+        <p v-if="soundError" class="pg-ng">{{ soundError }}</p>
+        <p v-else-if="!hasSoundProfile" class="pg-note">{{ t("playground.sound_none") }}</p>
+        <template v-else>
+          <p class="pg-note">{{ t("playground.sound_bgm", { key: bgmKey ?? "—" }) }}</p>
+          <ol class="pg-log" data-testid="sound-log">
+            <li v-if="soundLog.length === 0" class="pg-note">{{ t("playground.sound_empty") }}</li>
+            <li
+              v-for="(entry, i) in soundLog"
+              :key="i"
+              :class="{ 'pg-log--reject': !entry.defined }"
+            >
+              🔊 {{ entry.key }}
+              <small>({{ entry.from }}{{ entry.delayMs ? `, +${entry.delayMs} ms` : "" }})</small>
+              <span v-if="!entry.defined"> — {{ t("playground.sound_undefined") }}</span>
+            </li>
+          </ol>
+          <p class="pg-note">{{ t("playground.sound_common") }}</p>
+        </template>
         <h3>{{ t("playground.state") }}</h3>
         <label class="pg-inline">
           <input v-model="showFull" type="checkbox" />
@@ -239,6 +302,8 @@ import {
 import type { AnyGameExtension } from "@engine/sdk/ui";
 import { SPECTATOR } from "@engine/extension-builder/testing";
 import BoardMount from "@engine/extension-builder/playground/BoardMount.vue";
+import HelpPreview from "@engine/extension-builder/playground/help/HelpPreview.vue";
+import { PlaygroundSound, type PlayedCue } from "@engine/extension-builder/playground/sound";
 import {
   loadBundle,
   messagesOf,
@@ -273,6 +338,19 @@ const viewer = ref<string>(SPECTATOR);
 const follow = ref(true);
 const showFull = ref(false);
 const log = ref<{ kind: "move" | "reject" | "info"; text: string }[]>([]);
+const centerTab = ref<"play" | "help">("play");
+
+// 効果音（ui.sound）。手が進むたびに、表示している視点で onAction / onStateChange を評価して鳴らす
+const sound = new PlaygroundSound();
+const soundOn = ref(true);
+const hasSoundProfile = ref(false);
+const soundError = ref<string | null>(null);
+const soundLog = ref<PlayedCue[]>([]);
+const bgmKey = ref<string | null>(null);
+
+// ヒント（ホストと同じく MCTS。見えない情報があればその視点でマスクした局面を読む）
+const hint = ref<{ tick: number; viewer: string; action: BaseGameAction } | null>(null);
+const hintLoading = ref(false);
 
 // 設定の下書き（「新しい対局」で setup になる）
 const draft = reactive<MatchSetup>({
@@ -344,6 +422,72 @@ const visibility = computed(
   () => status.value?.checks?.find((r) => r.type === ext.value?.type)?.visibility ?? null,
 );
 
+const shownHint = computed(() =>
+  hint.value && hint.value.tick === tick.value && hint.value.viewer === viewer.value
+    ? hint.value.action
+    : undefined,
+);
+const canHint = computed(() => {
+  void tick.value;
+  const m = match.value;
+  return (
+    !!m && viewer.value !== SPECTATOR && !m.finished && m.legalActions(viewer.value).length > 0
+  );
+});
+const hintNote = computed(() =>
+  ext.value && ext.value.ui?.help?.hints !== true ? t("playground.hint_not_enabled") : "",
+);
+
+async function requestHint() {
+  const m = match.value;
+  const e = ext.value;
+  if (!m || !e || !canHint.value) return;
+  const playerId = viewer.value;
+  const at = tick.value;
+  hintLoading.value = true;
+  try {
+    const { view, hiddenInformation } = m.aiView(playerId);
+    const action = await createSeatAi(e, "mcts", playerId, hiddenInformation).computeNextMove(
+      view,
+      m.legalActions(playerId),
+      { hiddenInformation },
+    );
+    if (action && tick.value === at) {
+      hint.value = { tick: at, viewer: playerId, action };
+      log.value.push({
+        kind: "info",
+        text: `💡 ${playerId}: ${JSON.stringify(toClientAction(action))}`,
+      });
+    }
+  } finally {
+    hintLoading.value = false;
+  }
+}
+
+/** 手が進んだ後の効果音（prev は手の前に、表示している視点で取ったマスク済みの状態） */
+function playSounds(prev: BaseGameState) {
+  const m = match.value;
+  if (!m || !hasSoundProfile.value) return;
+  const ctx = { myPlayerId: viewer.value, mode: "live" as const };
+  const next = m.view(viewer.value);
+  const last = m.history.at(-1);
+  const action = last ? m.actionSeenBy(last, viewer.value) : null;
+  const played = sound.onMove(action, prev, next, ctx);
+  soundLog.value = [...played, ...soundLog.value].slice(0, 30);
+  bgmKey.value = sound.syncBgm(next, ctx);
+}
+
+async function loadSound(e: AnyGameExtension) {
+  await sound.load(e);
+  hasSoundProfile.value = !!sound.profile;
+  soundError.value = sound.error;
+  soundLog.value = [];
+  const m = match.value;
+  if (m && sound.profile) {
+    bgmKey.value = sound.syncBgm(m.view(viewer.value), { myPlayerId: viewer.value, mode: "live" });
+  }
+}
+
 const kindOf = (playerId: string) =>
   setup.value?.seats.find((s) => s.id === playerId)?.kind ?? "human";
 
@@ -393,10 +537,12 @@ function scheduleAi() {
 function act(playerId: string, action: Record<string, unknown>) {
   const m = match.value;
   if (!m || !ext.value) return;
+  const before = m.view(viewer.value);
   const result = m.tryAct(playerId, action);
   if (result.ok) {
     steps.value.push({ kind: "act", playerId, action, now: m.now });
     log.value.push({ kind: "move", text: `${playerId}: ${JSON.stringify(action)}` });
+    playSounds(before);
     changed();
     return;
   }
@@ -478,7 +624,9 @@ function undo() {
 function timeOut() {
   const m = match.value;
   if (!m) return;
+  const before = m.view(viewer.value);
   const players = m.timeout();
+  playSounds(before);
   steps.value.push({ kind: "timeout", now: m.now });
   log.value.push({ kind: "info", text: `TIMEOUT: ${players.join(", ")}` });
   changed();
@@ -523,6 +671,7 @@ async function onStatus(next: DevBuildStatus) {
         mergeLocaleMessage(lang, { games: { [e.type]: messagesOf(e, lang) } });
     }
     extensions.value = list;
+    void loadSound(list[0]!);
     const saved = loadSession();
     const first = list.find((e) => e.type === saved?.setup.type) ?? list[0]!;
     resetDraft(first.type);
@@ -545,6 +694,20 @@ onMounted(() => {
 onBeforeUnmount(() => unsubscribe());
 
 watch(follow, (on) => on && changed());
+watch(soundOn, (on) => {
+  sound.enabled = on;
+  if (!on) sound.stopBgm();
+  const m = match.value;
+  if (on && m)
+    bgmKey.value = sound.syncBgm(m.view(viewer.value), { myPlayerId: viewer.value, mode: "live" });
+});
+watch(
+  () => draft.type,
+  (type) => {
+    const e = extensions.value.find((x) => x.type === type);
+    if (e) void loadSound(e);
+  },
+);
 watch(locale, (l) => {
   try {
     localStorage.setItem("uge-playground-locale", l);
@@ -601,6 +764,62 @@ body {
   border-color: #2563eb;
   color: #fff;
 }
+/* 画面全体で使う共通のクラス（子の部品からも使う） */
+.pg-spacer {
+  flex: 1;
+}
+.pg-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.pg-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.pg-note {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.pg-warn {
+  color: #d97706;
+  font-size: 0.8rem;
+}
+.pg-tab {
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.pg-tab--on {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.pg-tab--turn::after {
+  content: " ●";
+  color: #f59e0b;
+}
+/* 子の部品（ヘルプのプレビュー）のボタン。盤面のボタンには当てない */
+.pg-btn {
+  border: 1px solid rgba(127, 127, 127, 0.5);
+  border-radius: 6px;
+  padding: 0.3rem 0.6rem;
+  background: rgba(127, 127, 127, 0.08);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pg-btn.pg-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
 </style>
 
 <style scoped>
@@ -632,9 +851,6 @@ body {
 .pg-build--error {
   background: #fee2e2;
   color: #991b1b;
-}
-.pg-spacer {
-  flex: 1;
 }
 .pg-error {
   margin: 0;
@@ -678,28 +894,12 @@ body {
   flex-direction: column;
   gap: 0.3rem;
 }
-.pg-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.pg-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
 .pg-seat-id {
   min-width: 2.5rem;
   font-family: ui-monospace, monospace;
 }
 .pg-primary {
   font-weight: 600;
-}
-.pg-note {
-  margin: 0;
-  font-size: 0.8rem;
-  opacity: 0.7;
 }
 .pg-checks h3,
 .pg-side h3 {
@@ -717,10 +917,6 @@ body {
 .pg-ng {
   color: #dc2626;
 }
-.pg-warn {
-  color: #d97706;
-  font-size: 0.8rem;
-}
 .pg-board {
   min-width: 0;
   padding: 0.75rem;
@@ -729,22 +925,23 @@ body {
 .pg-views {
   margin-bottom: 0.25rem;
 }
-.pg-tab {
-  border: 1px solid rgba(127, 127, 127, 0.4);
-  border-radius: 999px;
-  padding: 0.15rem 0.7rem;
-  background: transparent;
+.pg-center-tabs {
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+.pg-board > .pg-row > button {
+  border: 1px solid rgba(127, 127, 127, 0.5);
+  border-radius: 6px;
+  padding: 0.2rem 0.6rem;
+  background: rgba(127, 127, 127, 0.08);
   color: inherit;
+  font: inherit;
   cursor: pointer;
 }
-.pg-tab--on {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
-}
-.pg-tab--turn::after {
-  content: " ●";
-  color: #f59e0b;
+.pg-board > .pg-row > button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .pg-status {
   margin: 0.25rem 0;

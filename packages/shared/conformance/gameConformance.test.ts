@@ -66,6 +66,7 @@ describe("runGameConformance", () => {
     expect(report.ok).toBe(true);
     expect(report.checks.map((c) => c.name)).toEqual([
       "actionSchema",
+      "start",
       "playout",
       "determinism",
       "noMathRandom",

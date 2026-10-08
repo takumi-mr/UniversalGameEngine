@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  FlowConfigError,
   TurnOrder,
   defineFlowRuleset,
   type BaseGameAction,
@@ -265,7 +266,9 @@ describe("defineFlowRuleset", () => {
     expect(state.flow.phase).toBe("main");
     state = rules.reduce(state, { type: "INC", playerId: "p" });
     expect(state.activePlayers).toEqual(["q"]);
-    expect(() => rules.reduce(state, { type: "JUMP", playerId: "q" })).toThrow(/Unknown phase/);
+    expect(() => rules.reduce(state, { type: "JUMP", playerId: "q" })).toThrow(
+      'setPhase() in the JUMP move of phase "main": unknown phase "nowhere"',
+    );
   });
 
   test("フェーズが終わり続ける設定は上限で止める", () => {
@@ -277,5 +280,87 @@ describe("defineFlowRuleset", () => {
     });
     const state: S = { ...rules.getInitialState(), players: { "1": "p" } };
     expect(() => rules.reduce(state, { type: "START" })).toThrow(/Too many/);
+  });
+});
+
+describe("設定の検査（defineFlowRuleset を呼んだ時点）", () => {
+  type S = FlowState;
+  type A = BaseGameAction;
+  const base = {
+    setup: () => ({ status: "WAITING" as const, players: { "1": null } }),
+    checkWinCondition: () => ({ isFinished: false }),
+  };
+  const problemsOf = (config: unknown): string[] => {
+    try {
+      defineFlowRuleset<S, A>(config as Parameters<typeof defineFlowRuleset<S, A>>[0]);
+      return [];
+    } catch (err) {
+      expect(err).toBeInstanceOf(FlowConfigError);
+      return (err as FlowConfigError).problems;
+    }
+  };
+
+  test("存在しないフェーズ名・関数でない apply・不正な手番の設定をまとめて知らせる", () => {
+    const problems = problemsOf({
+      ...base,
+      startPhase: "setup",
+      phases: {
+        draft: {
+          next: "plya",
+          turn: { active: "everyone", maxMoves: 0, order: { first: () => 0 } },
+          moves: { PICK: { apply: "nope" }, PASS: { apply: () => ({}), enumerate: 1 } },
+        },
+        play: { moves: { MOVE: { apply: (s: S) => s } } },
+      },
+    });
+    expect(problems).toEqual([
+      'startPhase: unknown phase "setup" (phases: "draft", "play")',
+      "phases.draft.moves.PICK.apply must be a function",
+      "phases.draft.moves.PASS.enumerate must be a function",
+      'phases.draft.turn.active must be "current", "all" or "others" (got "everyone")',
+      "phases.draft.turn.maxMoves must be a positive integer (got 0)",
+      "phases.draft.turn.order must have first() and next() (see TurnOrder)",
+      'phases.draft.next: unknown phase "plya" (phases: "draft", "play")',
+    ]);
+  });
+
+  test("手番の人が指せる手も終わる条件も無いフェーズは、対局が止まるので知らせる", () => {
+    const problems = problemsOf({
+      ...base,
+      moves: { RESIGN: { anytime: true, apply: (s: S) => s } },
+      phases: { waiting: {}, play: { moves: { MOVE: { apply: (s: S) => s } } } },
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("phases.waiting has no moves for the player on turn");
+    // 終わる条件があれば手が無くてもよい（onBegin で準備して次へ進むフェーズなど）
+    expect(
+      problemsOf({
+        ...base,
+        phases: {
+          deal: { endIf: () => true, next: "play" },
+          play: { moves: { MOVE: { apply: (s: S) => s } } },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  test("関数で書いた next が存在しないフェーズを返したら、どこの誤りかを添えて失敗する", () => {
+    const rules = defineFlowRuleset<S, A>({
+      ...base,
+      turn: { maxMoves: 1 },
+      phases: {
+        main: {
+          moves: { GO: { apply: (s: S, _a, ctx) => (ctx.events.endPhase(), s) } },
+          next: () => "missing",
+        },
+      },
+    });
+    const state = rules.reduce(
+      { ...rules.getInitialState(), players: { "1": "p" } },
+      { type: "START" },
+    );
+    expect(() => rules.reduce(state, { type: "GO", playerId: "p" })).toThrow(
+      'phases.main.next returned: unknown phase "missing"',
+    );
   });
 });

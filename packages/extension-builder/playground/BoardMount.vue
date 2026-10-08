@@ -18,6 +18,8 @@ const props = defineProps<{
   ext: AnyGameExtension;
   state: BaseGameState;
   myPlayerId?: string;
+  /** おすすめの手（ヒント・ヘルプの図解）。ui.help.hints の盤面が描く */
+  hint?: BaseGameAction;
 }>();
 const emit = defineEmits<{ action: [action: BaseGameAction] }>();
 
@@ -31,6 +33,8 @@ const boardProps = (): GameBoardProps<BaseGameState> => ({
   myPlayerId: props.myPlayerId,
   gameId: "playground",
   clockSkew: 0,
+  // ホストと同じく、hint があるときだけ渡す
+  ...(props.hint ? { hint: props.hint } : {}),
 });
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -69,7 +73,7 @@ onMounted(mount);
 onBeforeUnmount(() => mounted?.unmount());
 watch(() => props.ext, mount);
 watch(
-  () => [props.state, props.myPlayerId] as const,
+  () => [props.state, props.myPlayerId, props.hint] as const,
   () => {
     try {
       mounted?.update(boardProps());

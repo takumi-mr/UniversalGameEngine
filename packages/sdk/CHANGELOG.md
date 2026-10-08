@@ -8,6 +8,16 @@
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-10-08
+
+### 追加
+
+- `defineFlowRuleset` が設定を呼んだ時点で検査し、誤りをまとめて `FlowConfigError`（`problems` に 1 行ずつ）で投げる。存在しないフェーズ名（`startPhase` / `phase.next`）、関数でない `apply` / `isValid` / `enumerate` / フック、不正な `turn.active` / `maxMoves` / `order`、手番の人が指せる手も `endIf` も無いフェーズ（そこで対局が止まる）。検査だけを行う `validateFlowConfig` も公開する。
+
+### 変更
+
+- 関数で書いた `phase.next` や `ctx.events.setPhase()` が存在しないフェーズを返したときの例外に、どこから来た名前かを添える（`phases.<name>.next returned: unknown phase "x" (phases: ...)`）。
+
 ## [0.1.7] - 2026-10-08
 
 ### 追加

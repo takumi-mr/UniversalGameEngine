@@ -8,7 +8,7 @@
 // （共有モジュールの窓口・loadExtensionBundle）。ビルドし直すとページを読み込み直し、それまでの手を指し直して局面を戻す。
 import { createHash } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, relative, resolve, sep } from "node:path";
@@ -96,6 +96,24 @@ export const isWatchedPath = (path: string): boolean => {
 /** 拡張機能ごとの既定の出力先（OS の一時ディレクトリ。作者のプロジェクトを汚さない） */
 export const defaultDevOutDir = (root: string): string =>
   join(tmpdir(), "uge-dev", createHash("sha256").update(resolve(root)).digest("hex").slice(0, 16));
+
+/** 見張るファイルの「更新時刻:大きさ」（読んだだけの通知を変更と見分けるため） */
+async function snapshotFiles(root: string): Promise<Map<string, string>> {
+  const seen = new Map<string, string>();
+  const entries = await readdir(root, { withFileTypes: true, recursive: true });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const file = join(entry.parentPath, entry.name);
+    if (!isWatchedPath(relative(root, file))) continue;
+    try {
+      const info = await stat(file);
+      seen.set(file, `${info.mtimeMs}:${info.size}`);
+    } catch {
+      // 調べている間に消えたファイルは、次の通知で扱う
+    }
+  }
+  return seen;
+}
 
 /** base の下にあるファイルだけを返す（../ で外に出られないように） */
 function safeJoin(base: string, urlPath: string): string | null {
@@ -244,14 +262,25 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   let watcher: FSWatcher | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   if (options.watch !== false) {
+    // 中身が変わったファイルだけでビルドし直す。OS によっては読んだだけ（ビルドが画像を読むなど）でも
+    // 変更の通知が来るので、更新時刻と大きさが前と同じなら無視する
+    const seen = await snapshotFiles(root);
     watcher = watch(root, { recursive: true }, (_event, filename) => {
       if (!filename || !isWatchedPath(String(filename))) return;
-      if (timer) clearTimeout(timer);
-      // 保存がまとめて起きる（エディタの一時ファイルなど）ので少し待つ
-      timer = setTimeout(() => {
-        log(`↻ ${filename} changed`);
-        void rebuild();
-      }, 150);
+      const file = join(root, String(filename));
+      void stat(file)
+        .then((info) => (info.isFile() ? `${info.mtimeMs}:${info.size}` : null))
+        .catch(() => "deleted")
+        .then((signature) => {
+          if (signature === null || seen.get(file) === signature) return;
+          seen.set(file, signature);
+          if (timer) clearTimeout(timer);
+          // 保存がまとめて起きる（エディタの一時ファイルなど）ので少し待つ
+          timer = setTimeout(() => {
+            log(`↻ ${filename} changed`);
+            void rebuild();
+          }, 150);
+        });
     });
   }
 

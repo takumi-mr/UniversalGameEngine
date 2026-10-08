@@ -12,7 +12,9 @@
 // - ルールセット自身が合法と認める手は actionSchema を通る（AI の着手も同じ検証を通るため）
 // - 全員分のマスクした状態を作れて、JSON にできる（配信できる）
 // - 作成時オプションの既定値（部屋作成画面の初期値）が自分の検証を通り、省いたときと同じ初期状態になる
-// あわせて、状態のどの項目が誰に見えるか（visibility.ts）を報告に載せる（失敗にはしない）
+// - GameDefinition.minPlayers の人数がそろえば開始できる（サーバーはその人数で START する）
+// あわせて、状態のどの項目が誰に見えるか（visibility.ts）と、作者への知らせ（notes。決定化が無い等）を
+// 報告に載せる（どちらも失敗にはしない）
 import { applyCreateOptionsSchema, type AnyGameDefinition, type BaseGameAction } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { deepFreeze } from "@engine/shared/utils/freeze";
@@ -31,6 +33,15 @@ export interface ConformanceReport {
   checks: ConformanceCheck[];
   /** 状態のどの項目が誰に見えるか（対局を進めて調べたもの。情報で、ok には影響しない） */
   visibility?: VisibilityReport;
+  /** 作者への知らせ（失敗ではないが、知っておくとよいこと。ok には影響しない） */
+  notes?: ConformanceNote[];
+}
+
+/** 作者への知らせ */
+export interface ConformanceNote {
+  /** NO_DETERMINIZER: 隠し情報があるのに決定化が無い */
+  code: "NO_DETERMINIZER";
+  message: string;
 }
 
 export interface ConformanceOptions {
@@ -60,6 +71,8 @@ interface PlayoutResult {
   /** 検証した手のうち、スキーマに通らなかった最初のもの */
   schemaFailure?: string;
   maskFailure?: string;
+  /** 着席して START しても開始しなかった（WAITING のまま） */
+  startFailure?: boolean;
 }
 
 function playout(
@@ -93,6 +106,8 @@ function playout(
   engine.dispatch({ type: "START", playerId: playerIds[0] });
 
   const result: PlayoutResult = { hashes: [engine.getState().hash ?? ""] };
+  // サーバーは GameDefinition.minPlayers の人数がそろうと START する。それで開始しないと部屋が始まらない
+  if (engine.getState().status === "WAITING") result.startFailure = true;
   for (let step = 0; step < maxSteps; step++) {
     const state = engine.getState();
     visibility?.collect(state, playerIds);
@@ -175,6 +190,24 @@ function forbidMathRandom(): { calls: () => number; restore: () => void } {
   return { calls: () => calls, restore: () => (Math.random = original) };
 }
 
+/**
+ * 作者への知らせ。隠し情報（全員には見えない Secret）があるのに決定化（GameDefinition.determinizer）が無いと、
+ * 探索系の AI（MCTS / Minimax）とヒントは見えない情報を覗かずに読む手段が無く、合法手からランダムに指す
+ */
+function notesFor(def: AnyGameDefinition, visibility: VisibilityReport): ConformanceNote[] {
+  const hidden = visibility.secret.filter((s) => s.audience.some((a) => a !== "everyone"));
+  if (hidden.length === 0 || def.determinizer) return [];
+  return [
+    {
+      code: "NO_DETERMINIZER",
+      message:
+        `This game has hidden information (${hidden.map((s) => s.path).join(", ")}) but no determinizer: ` +
+        "the search AIs (MCTS / Minimax) and hints play random legal moves while information is hidden. " +
+        "Add GameDefinition.determinizer to let them search.",
+    },
+  ];
+}
+
 /** ゲーム 1 つの適合性テスト。同期的に走る（呼び出し側が Worker と制限時間で守る） */
 export function runGameConformance(
   def: AnyGameDefinition,
@@ -194,6 +227,7 @@ export function runGameConformance(
   let determinismError: string | undefined;
   let schemaError: string | undefined;
   let maskError: string | undefined;
+  let startError: string | undefined;
   try {
     for (const count of counts) {
       for (const seed of seeds) {
@@ -212,12 +246,19 @@ export function runGameConformance(
         }
         if (first.schemaFailure) schemaError ??= `${label}: ${first.schemaFailure}`;
         if (first.maskFailure) maskError ??= `${label}: ${first.maskFailure}`;
+        if (first.startFailure) {
+          startError ??=
+            `${count} players joined and START was refused, so the game never starts ` +
+            "(the server starts a room once GameDefinition.minPlayers have joined; " +
+            "for defineFlowRuleset, make its minPlayers match)";
+        }
       }
     }
   } finally {
     guard.restore();
   }
 
+  add("start", startError);
   add("playout", playoutError);
   add("determinism", determinismError);
   add(
@@ -234,10 +275,12 @@ export function runGameConformance(
   }
   add("createOptionDefaults", defaultsError);
 
+  const report = visibility.report();
   return {
     type: def.type,
     ok: checks.every((c) => c.ok),
     checks,
-    visibility: visibility.report(),
+    visibility: report,
+    notes: notesFor(def, report),
   };
 }

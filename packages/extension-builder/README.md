@@ -26,6 +26,10 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 - できること: 全員の席を 1 画面で切り替える（手番の人に自動で切り替える）、席を AI（ランダム / MCTS。隠し情報はサーバーと同じく AI 視点でマスク）にする、一手戻す、時間切れにする（1 手の持ち時間を付けた対局）、ルールの設定（`createOptions`）・シードを変える、状態（完全な状態 / その視点で見える状態）を見る。
 - 保存するとページを読み込み直し、記録した手（`sessionStorage`）を新しいルールで指し直して同じ局面に戻します。ルールが変わって指し直せない手があれば、そこまでで止めてログに出します。
 - 状態は JSON を通して盤面に渡します（サーバーから届くのと同じ形。JSON にできない値に頼る盤面を見つけるため）。
+- **ヘルプのプレビュー**（「ヘルプ」タブ。`playground/help/`）: 章・用語集・チュートリアル（実際に遊べる）・図解（本文から参照していないものも）・部屋のルール（今の対局の状態から）・拒否の理由。本文の構文木（`@engine/sdk/ui/helpMarkdown`）・図解の局面（`buildHelpScene`）・チュートリアル（`TutorialRunner`）はホストと同じ部品を使い、画面だけをプレイグラウンド用に作っています。参照先の無い `[[用語]]` / `::board` は赤く出します。
+- **効果音**（`playground/sound.ts`）: `ui.sound` の `onAction` / `onStateChange` / `bgmFor` を、表示している視点（マスクした状態・`maskAction` した手）で評価して鳴らし、鳴らしたキーと BGM を一覧に出します（`se` に無いキーは警告）。開始・手番・勝敗の共通音はホストのものなので鳴らしません。
+- **ヒント**: 表示している視点の手番で、ホストと同じく MCTS（見えない情報があればその視点でマスクした局面）のおすすめの手を盤面の `hint` に渡します。`ui.help.hints` が無いと本番ではボタンが出ないことも知らせます。
+- 見張りは、更新時刻と大きさが変わったファイルだけでビルドし直します（読んだだけの通知を無視する）。
 - 公開版はビルド済みのプレイグラウンドを `dist/playground-dist/` に同梱します（`scripts/build.ts`）。ワークスペースでは、無いか古ければ `node_modules/.cache/uge-playground/` にビルドします（`playground/build.ts`）。
 
 ## テストの道具（`testing.ts`、公開名 `@takumi-mr/uge-extension-builder/testing`）
@@ -63,6 +67,7 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
 - **manifest の `sdk`** は作者のプロジェクトに入っている `@takumi-mr/uge-sdk` の版です（ワークスペースの中では同梱した `SDK_VERSION`）。
   ビルダーは同梱した SDK でバンドルを確かめるので、それより新しい（互換でない）SDK のプロジェクトは断ります（`sdkVersion.ts`）。
 - バージョンは `package.json` の `version` と `BUILDER_VERSION`（`init.ts`）を一緒に上げ、[CHANGELOG.md](./CHANGELOG.md) に節を足します（テストで照合。CHANGELOG は公開するパッケージにも入る）。
+- `uge-ext check` は `start`（`GameDefinition.minPlayers` の人数で開始できるか）も確かめ、隠し情報があるのに決定化が無いと知らせます（`ConformanceReport.notes` の `NO_DETERMINIZER`。失敗にはしない）。
 - `uge-ext check` の出力には、適合性テストのほかに**見える範囲の一覧**が付きます（`@engine/shared/conformance/visibility`）。対局を進めながら状態を調べ、`Secret` で包んでいない項目（観戦者を含む全員に平文で届く）と、`Secret` の項目（本人だけ / 誰にも見えない / 一部 / 全員）を並べます。手札・山札・正解のような名前の項目が平文なら ⚠ を付けます。失敗にはしません（開発サーバーの画面にも出ます）。
 - 公開は GitHub Actions（`.github/workflows/publish-packages.yml`）: `package.json` の `version` と `BUILDER_VERSION` を上げて main にマージし、
   `git tag builder-v<version> && git push origin builder-v<version>`。SDK を上げたときは SDK を先に公開する（ビルダーは SDK を peer に持つ）。
