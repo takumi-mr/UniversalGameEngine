@@ -2,9 +2,10 @@
 //
 // 探索系 AI（MCTS / Minimax）が、どのルールセットでも同じように動くための共通部品。
 // - 乱数: ルールセットは rng 必須（requireRng）なので、探索中の reduce にも探索用の乱数を渡す。
-//         乱数で決まる展開（山札・ダイス）は「その 1 回分のサンプル」として扱う
+//         MCTS / ISMCTS は反復ごとにルートから手を適用し直すので、乱数で決まる展開は反復ごとに引き直される（searchTree.ts）
 // - 勝敗: GameResult.winnerIds で判定する（message の文言には依存しない）
-// - 手番: activePlayers のうち合法手を持つプレイヤーを順に扱う（複数人・同時手番のゲームも 1 人ずつ進める近似）
+// - 手番: activePlayers のうち合法手を持つプレイヤー。MCTS / ISMCTS は同時手番を互いの手を見ずに選ぶものとして読む
+//         （searchTree.ts の moversOf）。chooseActor（1 人を選ぶ）はロールアウトと Minimax が使う
 import type { BaseGameAction, BaseGameState, GameResult, GameRuleset, IGameRNG } from "@engine/sdk";
 import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
 
