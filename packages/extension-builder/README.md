@@ -8,13 +8,13 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 # = bun packages/extension-builder/cli.ts build <拡張機能のディレクトリ> [--out <出力先>]（既定 <拡張機能>/dist）
 ```
 
-| コマンド                                                          | 内容                                                                                                |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `uge-ext init <dir> [--name <package-name>] [--type <game_type>]` | SDK の雛形（石取り）から、`@takumi-mr/uge-sdk` を使うプロジェクトを作る（リポジトリの外の作者向け） |
-| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`        | バンドルを作る。`--pack` で管理画面からアップロードする `.ugex` も                                  |
-| `uge-ext check <dir> [--out <dir>]`                               | ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）    |
-| `uge-ext pack <bundle-dir> [--out <file.ugex>]`                   | ビルド済みのバンドルを `.ugex` にする                                                               |
-| `uge-ext dev <dir> [--port <port>] [--host <host>]`               | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`        |
+| コマンド                                                                                       | 内容                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]` | SDK の雛形（石取り）から、`@takumi-mr/uge-sdk` を使うプロジェクトを作る（リポジトリの外の作者向け）。型名・CSS のクラス・表示名は type（と `--title`）から作る。`--minimal` は強化学習用の変換と効果音を入れない |
+| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`                                     | バンドルを作る。`--pack` で管理画面からアップロードする `.ugex` も                                                                                                                                               |
+| `uge-ext check <dir> [--out <dir>]`                                                            | ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）                                                                                                                 |
+| `uge-ext pack <bundle-dir> [--out <file.ugex>]`                                                | ビルド済みのバンドルを `.ugex` にする                                                                                                                                                                            |
+| `uge-ext dev <dir> [--port <port>] [--host <host>]`                                            | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`                                                                                                                     |
 
 ## 開発サーバー（`uge-ext dev`、`dev.ts` + `playground/`）
 
@@ -67,7 +67,7 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
 - **manifest の `sdk`** は作者のプロジェクトに入っている `@takumi-mr/uge-sdk` の版です（ワークスペースの中では同梱した `SDK_VERSION`）。
   ビルダーは同梱した SDK でバンドルを確かめるので、それより新しい（互換でない）SDK のプロジェクトは断ります（`sdkVersion.ts`）。
 - バージョンは `package.json` の `version` と `BUILDER_VERSION`（`init.ts`）を一緒に上げ、[CHANGELOG.md](./CHANGELOG.md) に節を足します（テストで照合。CHANGELOG は公開するパッケージにも入る）。
-- `uge-ext check` は `start`（`GameDefinition.minPlayers` の人数で開始できるか）も確かめ、隠し情報があるのに決定化が無いと知らせます（`ConformanceReport.notes` の `NO_DETERMINIZER`。失敗にはしない）。
+- `uge-ext check` は `start`（`GameDefinition.minPlayers` の人数で開始できるか）と、決定化があれば `determinizer`（決定化した局面で合法手が同じ・マスクし直すと元に戻る・`reduce` が動く。`checkDeterminizer`）も確かめ、隠し情報があるのに決定化が無いと知らせます（`ConformanceReport.notes` の `NO_DETERMINIZER`。失敗にはしない）。
 - `uge-ext check` の出力には、適合性テストのほかに**見える範囲の一覧**が付きます（`@engine/shared/conformance/visibility`）。対局を進めながら状態を調べ、`Secret` で包んでいない項目（観戦者を含む全員に平文で届く）と、`Secret` の項目（本人だけ / 誰にも見えない / 一部 / 全員）を並べます。手札・山札・正解のような名前の項目が平文なら ⚠ を付けます。失敗にはしません（開発サーバーの画面にも出ます）。
 - 公開は GitHub Actions（`.github/workflows/publish-packages.yml`）: `package.json` の `version` と `BUILDER_VERSION` を上げて main にマージし、
   `git tag builder-v<version> && git push origin builder-v<version>`。SDK を上げたときは SDK を先に公開する（ビルダーは SDK を peer に持つ）。

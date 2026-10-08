@@ -276,10 +276,14 @@
           <p class="pg-note">{{ t("playground.sound_common") }}</p>
         </template>
         <h3>{{ t("playground.state") }}</h3>
+        <!-- ラベルは固定（チェックを入れると何をするか）。今どちらを出しているかは下に書く -->
         <label class="pg-inline">
-          <input v-model="showFull" type="checkbox" />
-          {{ showFull ? t("playground.state_full") : t("playground.state_view") }}
+          <input v-model="showFull" type="checkbox" data-testid="show-full-state" />
+          {{ t("playground.show_full_state") }}
         </label>
+        <p class="pg-note">
+          {{ showFull ? t("playground.state_full") : t("playground.state_view") }}
+        </p>
         <pre class="pg-json" data-testid="state-json">{{ stateJson }}</pre>
       </aside>
     </main>

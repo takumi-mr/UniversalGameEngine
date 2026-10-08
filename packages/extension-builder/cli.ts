@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // packages/extension-builder/cli.ts
 //
-// uge-ext init <ディレクトリ> [--name <package name>] [--type <game_type>]
+// uge-ext init <ディレクトリ> [--name <package name>] [--type <game_type>] [--title <表示名>] [--minimal]
 //   SDK の雛形（石取り）から拡張機能のプロジェクトを作る（@takumi-mr/uge-sdk を使う、リポジトリの外の作者向け）。
+//   型名・CSS のクラス・表示名は type から作る。--minimal は強化学習用の変換と効果音を入れない。
 // uge-ext build <拡張機能のディレクトリ> [--out <出力先>] [--pack [<.ugex のパス>]]
 //   拡張機能をホストが実行時に読み込めるバンドル（manifest.json + index.js + chunks/ + css + server/）にする。
 //   出力先の既定は <拡張機能のディレクトリ>/dist。--pack を付けると、管理画面からアップロードする .ugex も作る
@@ -19,7 +20,7 @@
 // ワークスペースの中では `bun run ext:build`、公開版（@takumi-mr/uge-extension-builder）は Node で動く。
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildExtension } from "@engine/extension-builder/build";
 import { checkExtension, formatReports } from "@engine/extension-builder/check";
@@ -30,16 +31,17 @@ import { startDevServer } from "@engine/extension-builder/dev";
 const COMMANDS = ["init", "build", "check", "pack", "dev"] as const;
 type Command = (typeof COMMANDS)[number];
 
-function usage(): never {
-  console.error(
+/** 使い方を出して終わる。--help で求められたときは標準出力・終了コード 0、引数の誤りなら標準エラー・2 */
+function usage(requested = false): never {
+  (requested ? console.log : console.error)(
     `uge-ext ${BUILDER_VERSION}\n` +
-      "usage: uge-ext init <dir> [--name <package-name>] [--type <game_type>]\n" +
+      "usage: uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]\n" +
       "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]]\n" +
       "       uge-ext check <extension-dir> [--out <dir>]\n" +
       "       uge-ext pack <bundle-dir> [--out <file.ugex>]\n" +
       "       uge-ext dev <extension-dir> [--port <port>] [--host <host>]",
   );
-  process.exit(2);
+  process.exit(requested ? 0 : 2);
 }
 
 /**
@@ -80,6 +82,7 @@ if (rawCommand === "--version" || rawCommand === "-v") {
   console.log(BUILDER_VERSION);
   process.exit(0);
 }
+if (rawCommand === "--help" || rawCommand === "-h" || rawCommand === "help") usage(true);
 if (!COMMANDS.includes(rawCommand as Command)) usage();
 const command = rawCommand as Command;
 
@@ -89,6 +92,8 @@ let pack = false;
 let packPath: string | undefined;
 let name: string | undefined;
 let type: string | undefined;
+let title: string | undefined;
+let minimal = false;
 let port: number | undefined;
 let host: string | undefined;
 for (let i = 0; i < rest.length; i++) {
@@ -96,6 +101,8 @@ for (let i = 0; i < rest.length; i++) {
   if (arg === "--out" && command !== "init") outPath = rest[++i] ?? usage();
   else if (arg === "--name" && command === "init") name = rest[++i] ?? usage();
   else if (arg === "--type" && command === "init") type = rest[++i] ?? usage();
+  else if (arg === "--title" && command === "init") title = rest[++i] ?? usage();
+  else if (arg === "--minimal" && command === "init") minimal = true;
   else if (arg === "--port" && command === "dev") port = Number(rest[++i] ?? usage());
   else if (arg === "--host" && command === "dev") host = rest[++i] ?? usage();
   else if (arg === "--pack" && command === "build") {
@@ -111,10 +118,20 @@ if (!target) usage();
 try {
   switch (command) {
     case "init": {
-      const result = await initExtension({ dir: target, templateDir: templateDir(), name, type });
+      const result = await initExtension({
+        dir: target,
+        templateDir: templateDir(),
+        name,
+        type,
+        title,
+        minimal,
+      });
       console.log(`✅ ${result.name}（game: ${result.type}）→ ${result.dir}`);
       for (const file of result.files) console.log(`   ${file}`);
-      console.log("\n次に: cd <dir> && npm install && npm run check");
+      // 次の手順は、作ったディレクトリの名前を入れて出す（今いる場所からの相対パス）
+      const dir = relative(process.cwd(), result.dir) || ".";
+      console.log(`\n次に: cd ${dir} && npm install && npm run dev`);
+      console.log("     （npm test / npm run check / npm run build も使えます）");
       break;
     }
     case "pack": {

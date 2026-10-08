@@ -1,8 +1,15 @@
 // SDK の拡張機能の雛形（packages/sdk/templates/game-extension）を、ホストが扱えることの確認。
 // 拡張機能から画面の定義を取り出し、盤面をホストと同じ契約（GameBoard の mount / update / unmount）で載せて action を受け取る。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { nextTick } from "vue";
-import { getExtensionUI, type AnyGameBoard, type MountedBoard } from "@engine/sdk/ui";
+import { createApp, nextTick } from "vue";
+import { createI18n } from "vue-i18n";
+import {
+  getExtensionUI,
+  type AnyGameBoard,
+  type GameMessages,
+  type MountedBoard,
+} from "@engine/sdk/ui";
+import type { VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
 import extension from "@engine/sdk/templates/game-extension/index";
 import type { NimState } from "@engine/sdk/templates/game-extension/rules";
 import { gameHost } from "@/gameHost";
@@ -19,6 +26,27 @@ async function loadBoard(): Promise<AnyGameBoard> {
   return (await getExtensionUI(extension)!.board!()).default;
 }
 
+/**
+ * ホスト（GameBoardHost）と同じく、盤面にはホストの appContext を渡す。雛形の盤面は文言をホストの vue-i18n で読むので、
+ * 拡張機能の文言を games.<type> の下に取り込んだ i18n を入れておく
+ */
+function hostVue(): VueBoardIntegration {
+  const messages = getExtensionUI(extension)!.messages as Record<string, GameMessages>;
+  const app = createApp({});
+  app.use(
+    createI18n({
+      legacy: false,
+      locale: "ja",
+      fallbackLocale: "en",
+      messages: {
+        ja: { games: { [extension.type]: messages.ja } },
+        en: { games: { [extension.type]: messages.en } },
+      },
+    }),
+  );
+  return { appContext: app._context };
+}
+
 let mounted: MountedBoard<NimState> | null = null;
 let el: HTMLElement;
 
@@ -27,7 +55,7 @@ async function mountBoard(props: { state: NimState; myPlayerId?: string }) {
   document.body.appendChild(el);
   const send = vi.fn();
   const board = await loadBoard();
-  mounted = board.mount(el, { props, send, host: gameHost, integrations: {} });
+  mounted = board.mount(el, { props, send, host: gameHost, integrations: { vue: hostVue() } });
   return { send };
 }
 

@@ -9,7 +9,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.11";
+export const BUILDER_VERSION = "0.1.12";
 
 /** 作ったプロジェクトが使う依存の範囲（ホストが提供するものはホストに合わせる） */
 export const PROJECT_DEPENDENCY_RANGES = {
@@ -18,6 +18,8 @@ export const PROJECT_DEPENDENCY_RANGES = {
   typescript: "~5.9.3",
   "vue-tsc": "^3.2.6",
   vitest: "^4.1.11",
+  // 盤面の文言をホストの i18n で読む（ホストが渡す。型と手元の開発のために入れる）
+  "vue-i18n": "^11.3.0",
 } as const;
 
 /**
@@ -108,6 +110,13 @@ export interface InitOptions {
   name?: string;
   /** ゲームの type（小文字スネークケース）。既定はディレクトリ名から作る */
   type?: string;
+  /** 表示名（ゲーム一覧に出る名前）。既定は type から作る（my_game → "My Game"） */
+  title?: string;
+  /**
+   * 強化学習・外部ボット用の変換（tensorAdapter.ts）と効果音（sound.ts）を入れない。
+   * 最初は要らないことが多いので、ルールと盤面だけで始めたいときに使う
+   */
+  minimal?: boolean;
 }
 
 export interface InitResult {
@@ -141,11 +150,64 @@ async function isEmptyOrMissing(dir: string): Promise<boolean> {
   }
 }
 
-/** 雛形のソースを作るプロジェクト用に書き換える */
-export function adaptTemplateSource(source: string, type: string): string {
-  return source
+/** my_game → MyGame（型名・識別子の頭に付ける） */
+export const pascalOf = (type: string): string =>
+  type
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+    .join("");
+
+/** my_game → "My Game"（表示名の既定） */
+export const titleOf = (type: string): string =>
+  type
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+    .join(" ");
+
+/** --minimal のときに雛形から外すファイル */
+const OPTIONAL_TEMPLATE_FILES: readonly string[] = ["tensorAdapter.ts", "sound.ts"];
+
+export interface AdaptOptions {
+  /** 表示名 */
+  title?: string;
+  /** tensorAdapter / sound の参照を外す */
+  minimal?: boolean;
+}
+
+/**
+ * 雛形のソースを作るプロジェクト用に書き換える: SDK の名前を公開名に、type・型名（Nim〜 → <Pascal>〜）・
+ * CSS のクラス（nim-〜）・表示名を作るゲームのものにする。ルールの中身（石取り）は、書き換えて使う例として残す
+ */
+export function adaptTemplateSource(
+  source: string,
+  type: string,
+  options: AdaptOptions = {},
+): string {
+  const pascal = pascalOf(type);
+  const kebab = type.replaceAll("_", "-");
+  const title = options.title ?? titleOf(type);
+  let out = source
     .replaceAll(`"${SDK_WORKSPACE_NAME}`, `"${SDK_PACKAGE_NAME}`)
-    .replaceAll(TEMPLATE_TYPE, type);
+    .replaceAll(TEMPLATE_TYPE, type)
+    // NimRuleset / NimState / NimAction / NimTensorAdapter → <Pascal>Ruleset など
+    .replace(/\bNim(?=[A-Z])/g, pascal)
+    .replace(/\bnim-/g, `${kebab}-`)
+    // 表示名（ゲームの定義と、ロケールごとの文言）
+    .replace(/^(\s*)name: "Nim",$/m, `$1name: ${JSON.stringify(title)},`)
+    .replace(/^(\s*)name: "石取り（雛形）",$/m, `$1name: ${JSON.stringify(title)},`)
+    .replace(/^(\s*)name: "Nim \(template\)",$/m, `$1name: ${JSON.stringify(title)},`);
+  if (options.minimal) {
+    out = out
+      .replace(/^import \{ \w+TensorAdapter \} from "\.\/tensorAdapter";\n/m, "")
+      .replace(
+        /^\s*\/\/ 強化学習・外部ボットの対象にしないなら省略する\n\s*tensorAdapter: \w+,\n/m,
+        "",
+      )
+      .replace(/^\s*sound: \(\) => import\("\.\/sound"\),\n/m, "");
+  }
+  return out;
 }
 
 const projectReadme = (name: string, type: string) => `# ${name}
@@ -186,10 +248,12 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     throw new InitError(`${dir} is not empty`);
   }
 
+  const adapt = { title: options.title, minimal: options.minimal };
   const files: Record<string, string> = {};
   for (const file of TEMPLATE_FILES) {
+    if (options.minimal && OPTIONAL_TEMPLATE_FILES.includes(file)) continue;
     const source = await readFile(join(options.templateDir, file), "utf8");
-    files[`src/${file}`] = adaptTemplateSource(source, type);
+    files[`src/${file}`] = adaptTemplateSource(source, type, adapt);
   }
   files["package.json"] = `${JSON.stringify(
     {
@@ -215,12 +279,13 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
         vue: PROJECT_DEPENDENCY_RANGES.vue,
         "vue-tsc": PROJECT_DEPENDENCY_RANGES["vue-tsc"],
         vitest: PROJECT_DEPENDENCY_RANGES.vitest,
+        "vue-i18n": PROJECT_DEPENDENCY_RANGES["vue-i18n"],
       },
     },
     null,
     2,
   )}\n`;
-  files["src/rules.test.ts"] = PROJECT_RULES_TEST;
+  files["src/rules.test.ts"] = adaptTemplateSource(PROJECT_RULES_TEST, type, adapt);
   files["tsconfig.json"] = `${JSON.stringify(
     {
       compilerOptions: {

@@ -53,6 +53,16 @@ describe("SDK の公開用のビルド", () => {
     expect(files.some((f) => /test|templates|scripts/.test(f))).toBe(false);
   });
 
+  it("型のコメント（作者がエディタで読む）は公開名で書かれている", async () => {
+    const types = (await readdir(OUT, { recursive: true })).filter((f) => f.endsWith(".d.ts"));
+    for (const file of types) {
+      const comments = (await readFile(join(OUT, file), "utf8"))
+        .split("\n")
+        .filter((line) => /^\s*(\/\*\*|\*|\/\/)/.test(line));
+      for (const line of comments) expect(line).not.toContain("@engine/");
+    }
+  });
+
   it("各エントリの .js を読み込め、.d.ts がある", async () => {
     for (const target of Object.values(packageJson.exports as Record<string, unknown>)) {
       if (typeof target === "string") continue;

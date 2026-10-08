@@ -63,6 +63,15 @@ export default defineGameExtension({
           },
         },
         rejections: { TOO_MANY: "残りは {stones} 個しかありません。" },
+        // 盤面の文言。盤面からは t("games.nim_template.board.xxx") で読む
+        board: {
+          your_turn: "あなたの番です",
+          their_turn: "相手の番です",
+          spectating: "観戦中",
+          stones_left: "残り {n} 個",
+          take: "{n} 個取る",
+          resign: "投了",
+        },
       },
       en: {
         name: "Nim (template)",
@@ -99,6 +108,14 @@ export default defineGameExtension({
           },
         },
         rejections: { TOO_MANY: "Only {stones} stones are left." },
+        board: {
+          your_turn: "Your turn",
+          their_turn: "Opponent's turn",
+          spectating: "Spectating",
+          stones_left: "{n} stones left",
+          take: "Take {n}",
+          resign: "Resign",
+        },
       },
     },
     // ヘルプのうちコードで書くもの（省略可）。局面は ctx.start()（全員が着席して開始した状態）を書き換えて作る。

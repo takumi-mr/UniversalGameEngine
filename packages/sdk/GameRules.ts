@@ -95,7 +95,7 @@ export interface ActionSchema<TAction extends BaseGameAction> {
  * エンジンが全ゲーム共通で受け付ける組み込みアクション（UniversalEngine.dispatch 参照）。
  * ルールセットの TAction に含まれていなくても dispatch できる。
  * - JOIN   : state.players の空席（slot 指定があればその席）に着席する。
- *            対局中（PLAYING）の着席はルールセットが JOIN を受け付ける場合だけ（CyberStrike の CPU 交代等）
+ *            対局中（PLAYING）の着席はルールセットが JOIN を受け付ける場合だけ（途中で席を交代できるゲームなど）
  * - START  : 対局を開始する（ルールセットが START を扱わなければ status を PLAYING にする）
  * - TIMEOUT: 制限時間切れ。getTimeoutAction → RESIGN → 強制終了 の順に解決される
  * - LEAVE  : 離席。開始前・終局後は席を空けるだけ。対局中は敗北として扱い、
@@ -168,14 +168,14 @@ export interface GameRuleset<
    * （zod の `z.object` なら未知のキーを落とした値）をアクションとして使うので、履歴・リプレイにも
    * 余計な項目は残らない。`playerId` / `timestamp` はサーバーが検証後に付けるのでスキーマに含めない。
    * スキーマが現在の状態に依存するとき（サブゲームの種類が状態で決まるメタ系ルールセット）は、
-   * state を受け取ってスキーマを返す関数にする（`rules/subGameSchema.ts` の `delegateSubAction`）。
+   * state を受け取ってスキーマを返す関数にする（他のゲームを種目に持つメタ系のゲームなど）。
    */
   actionSchema?: ActionSchema<TAction> | ((state: TState) => ActionSchema<TAction>);
 
   /**
    * rng を一切使わない（展開がシードに依存しない）ルールセットは false にする (オプショナル。既定は使う扱い)。
    * フロントはこれを見てクライアントシードの入力欄を出さない。宣言したのに rng を呼ぶと
-   * `packages/shared/__tests__/conformance/determinism.test.ts` が落ちる。サブゲームを持つメタ系は種目次第なので付けない。
+   * `uge-ext check`（適合性テストの `noMathRandom`）が落とす。サブゲームを持つメタ系は種目次第なので付けない。
    */
   usesRng?: boolean;
 
