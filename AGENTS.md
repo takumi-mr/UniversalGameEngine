@@ -88,7 +88,7 @@ SDK はリポジトリの外の作者には **`@takumi-mr/uge-sdk`**（GitHub Pa
 
 ビルダーは **`@takumi-mr/uge-extension-builder`**（`uge-ext init / build / check / pack`。`bun run builder:build`）として配る。ワークスペースのコード（SDK・エンジン・適合性テスト）を 1 本に同梱するので、**ビルダーはホスト（`@engine/extension-host`）を import しない**（バンドルの読み込み・検査は `@engine/sdk/extension/loader`、共有モジュールの窓口は `@engine/sdk/extension/sharedModules`、ビルダーが渡す中身は `packages/extension-builder/sharedModules.ts`）。manifest の `sdk` は作者のプロジェクトの SDK の版（`sdkVersion.ts`）。詳細は [packages/extension-builder/README.md](./packages/extension-builder/README.md) の「配布」。
 
-**`examples/connect-four/`** は公開版の SDK とビルダーだけで作ったサンプル（四目並べ）。**ワークスペースに入っておらず**（`bun install` の対象外、CI も実行しない）、npm で GitHub Packages から `@takumi-mr/*` を入れる（`GITHUB_TOKEN` が要る）。SDK・ビルダーを公開し直したら、ここで `npm install` → `npm test` → `npm run check` → `npm run build` を確かめる。ルートの eslint / prettier は対象にする。
+**`examples/connect-four/`** と **`examples/bid-and-pick/`** は公開版の SDK とビルダーだけで作ったサンプル（四目並べ / ターン・フェーズのヘルパー `defineFlowRuleset` で書いたカードゲーム「せり取り」）。**ワークスペースに入っておらず**（`bun install` の対象外、CI も実行しない）、npm で GitHub Packages から `@takumi-mr/*` を入れる（`GITHUB_TOKEN` が要る）。SDK・ビルダーを公開し直したら、ここで `npm install` → `npm test` → `npm run check` → `npm run build` を確かめる。ルートの eslint / prettier は対象にする。
 
 ゲームはワークスペースの組み込み（`installed.ts`）に加えて、**ビルド済みのバンドルを実行時に足せる**（[packages/extension-builder/README.md](./packages/extension-builder/README.md)）。
 
