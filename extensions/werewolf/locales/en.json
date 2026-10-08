@@ -1,0 +1,176 @@
+{
+  "werewolf": {
+    "name": "Werewolf",
+    "description": "A hidden-role party game: the village against the werewolves hiding among them.",
+    "rules": "By day, the village discusses and votes to execute a suspect (a tie is broken at random; if everyone abstains, nobody is executed). By night, the werewolves attack a villager. The roles of the dead stay hidden until the game ends. The village wins when every werewolf is dead; the werewolves win when they are at least as many as everyone else alive.",
+    "options": {
+      "seats": {
+        "label": "Seats",
+        "hint": "You can start with empty seats once 5 players have joined"
+      }
+    },
+    "ui": {
+      "day": "Day {n}",
+      "alive": "Alive",
+      "waiting": "Waiting for",
+      "werewolf_win": "🐺 The werewolves win",
+      "village_win": "🧑‍🌾 The village wins",
+      "your_role": "Your role",
+      "you_are_dead": "You are dead. Watch the village to the end.",
+      "you": "You",
+      "mark_black": "● Werewolf",
+      "mark_white": "○ Village",
+      "status_thinking": "Thinking",
+      "status_done": "Done",
+      "wolf_pick": "attack {target}",
+      "abstained": "Abstained",
+      "votes_received": "{n} votes",
+      "spectating": "Spectating",
+      "dead_watching": "The dead cannot speak. Watch over the village",
+      "choose_player": "Choose a player from the list above",
+      "abstain": "Abstain",
+      "do_nothing": "Do nothing tonight",
+      "sleep": "Sleep",
+      "end_discussion": "End the discussion and vote",
+      "waiting_others": "Waiting for {n} other players",
+      "first_night": "The first night falls. Everyone, choose your night action.",
+      "executed": "{target} was executed by yesterday's vote.",
+      "no_execution": "Nobody was executed yesterday.",
+      "attacked": "Morning comes. {target} was found dead.",
+      "peaceful": "Morning comes. Nobody was attacked last night (a peaceful morning).",
+      "allies": "Fellow werewolves: {list}",
+      "lone_wolf": "You are the only werewolf. Fool the village on your own.",
+      "seer_result": "Night {day}: {target} is {team}",
+      "medium_result": "The executed {target} was {team}",
+      "last_guard": "You guarded {target} last night, so you cannot guard them tonight"
+    },
+    "roles": {
+      "villager": "Villager",
+      "werewolf": "Werewolf",
+      "seer": "Seer",
+      "guard": "Guard",
+      "medium": "Medium"
+    },
+    "teams": {
+      "village": "Village",
+      "werewolf": "Werewolves"
+    },
+    "role_desc": {
+      "villager": "You have no special power. Find the werewolves through discussion and execute them by vote.",
+      "werewolf": "Each night, you and your fellow werewolves attack one player. By day, pretend to be a villager.",
+      "seer": "Each night, divine one player to learn whether they are a werewolf. Only you see the results.",
+      "guard": "Each night, protect one other player from the werewolves. You cannot protect the same player two nights in a row.",
+      "medium": "Each night, learn whether the player executed the day before was a werewolf."
+    },
+    "phase": {
+      "NIGHT_ACTION": "Night",
+      "DAY_DISCUSSION": "Day discussion",
+      "DAY_VOTE": "Vote",
+      "DAY_VOTE_RESULT": "Vote result",
+      "FINISHED": "Game over"
+    },
+    "prompt": {
+      "werewolf": "Choose who to attack tonight",
+      "seer": "Choose who to divine tonight",
+      "guard": "Choose who to protect tonight",
+      "villager": "Choose a player",
+      "medium": "Choose a player",
+      "vote": "Vote for the player you want to execute",
+      "sleep": "You have nothing to do at night. Wait for the morning",
+      "discuss": "Talk it over in the chat. The vote starts when everyone is done"
+    },
+    "confirm": {
+      "werewolf": "Attack {target}",
+      "seer": "Divine {target}",
+      "guard": "Protect {target}",
+      "villager": "Choose {target}",
+      "medium": "Choose {target}",
+      "vote": "Vote for {target}"
+    },
+    "death": {
+      "attacked": "Attacked on night {day}",
+      "executed": "Executed on day {day}",
+      "left": "Left on day {day}"
+    },
+    "tabs": {
+      "summary": {
+        "label": "How to Play",
+        "title": "Find the werewolves among you",
+        "content": "A few **werewolves** pretending to be villagers are hiding in the village (5–15 players).\n\nEveryone knows only their own role. By day, the village discusses and votes to [[execution|execute]] a suspect; by night, the werewolves secretly attack someone.\n\nThe [[village_team]] wins by finding every werewolf; the [[werewolf_team]] wins by taking over the village."
+      },
+      "flow": {
+        "label": "Flow",
+        "title": "Night → day discussion → vote, again and again",
+        "content": "1. **Night**: every living player acts. Werewolves choose who to attack, the [[seer]] chooses who to divine, and the [[guard]] chooses who to protect. Villagers and the [[medium]] press \"Sleep\" (everyone presses something, so nobody can tell roles from who is still acting).\n2. **Morning**: the attacked player is announced. If the guard protected them, it is a [[peaceful_morning]].\n3. **Day discussion**: talk in the chat. When everyone presses \"End the discussion and vote\", the vote starts.\n4. **Vote**: everyone casts one vote (or abstains). The player with the most votes is executed.\n5. Night falls again until one side wins.\n\n> On a tie, one of the tied players is executed at random. If everyone abstains, nobody is executed.\n\n> The roles of the dead stay hidden until the game ends.\n\n::board vote"
+      },
+      "roles": {
+        "label": "Roles",
+        "title": "Five roles",
+        "content": "| Role | Team | At night |\n|---|---|---|\n| 🐺 Werewolf | Werewolves | Attack one player with your allies (werewolves know each other) |\n| 🔮 Seer | Village | Divine one player to learn whether they are a werewolf |\n| 🛡️ Guard | Village | Protect one other player (not the same player two nights in a row) |\n| 👻 Medium | Village | Learn whether yesterday's executed player was a werewolf |\n| 🧑‍🌾 Villager | Village | Nothing |\n\nOnly the seer sees the seer's results.\n\n::board seer\n\nWerewolves can see the targets their allies picked before choosing. If they disagree, the most-picked player is attacked (a tie is broken at random).\n\n::board wolf"
+      },
+      "win": {
+        "label": "Winning",
+        "title": "Kill every werewolf, or take over the village",
+        "content": "- **Village**: wins when no werewolf is alive.\n- **Werewolves**: win when the living werewolves are **at least as many** as everyone else alive.\n\nTeams win together, so dead players also win if their team does."
+      },
+      "tips": {
+        "label": "Tips",
+        "title": "Three tips for winning",
+        "content": "1. As the **seer**, decide whether to reveal a werewolf you found or stay hidden. Coming out makes you a target for the werewolves.\n2. Werewolves may **pretend** to be the seer. If two players claim to be the seer, one of them is lying.\n3. Votes are public. Who voted for whom becomes a big clue later on."
+      }
+    },
+    "glossary": {
+      "seer": {
+        "term": "Seer",
+        "body": "A village role. Each night, divines one player to learn whether they are a werewolf or on the village team."
+      },
+      "medium": {
+        "term": "Medium",
+        "body": "A village role. Each night, learns whether the player [[execution|executed]] the day before was a werewolf. The roles of the dead are not revealed, so only the medium gets this clue."
+      },
+      "guard": {
+        "term": "Guard",
+        "body": "A village role. Each night, protects one other player, who survives if attacked. Cannot protect the same player two nights in a row."
+      },
+      "execution": {
+        "term": "Execution",
+        "body": "The player with the most votes in the day vote is removed from the village."
+      },
+      "peaceful_morning": {
+        "term": "Peaceful morning",
+        "body": "A morning when nobody died during the night. You cannot tell whether the guard protected someone or the werewolves did not attack."
+      },
+      "village_team": {
+        "term": "Village team",
+        "body": "Villagers, the [[seer]], the [[guard]] and the [[medium]]. They win by executing every werewolf."
+      },
+      "werewolf_team": {
+        "term": "Werewolf team",
+        "body": "The werewolves. They win when the living werewolves are at least as many as everyone else alive."
+      }
+    },
+    "tutorials": {
+      "first_day": {
+        "title": "A day as the seer",
+        "intro": "In a village of 8, you are the [[seer]]. Divine at night, discuss by day, and execute a werewolf by vote.",
+        "steps": {
+          "intro": "You are the **seer**. Two werewolves are hiding in the village. It is night first: divine one player.",
+          "divine": "Choose the highlighted **cpu1** and press \"Divine\".",
+          "morning": "Morning comes: cpu5 was attacked. And your divination shows that **cpu1 is a werewolf**! Share it in the discussion, then press \"End the discussion and vote\".",
+          "vote": "Time to vote. Vote for **cpu1**, the werewolf you found."
+        },
+        "done": "cpu1 was executed! One werewolf remains. Lead the village to victory with your power."
+      }
+    },
+    "roomRules": {
+      "composition": "A village of **{n} players**: werewolves {werewolf}, seer {seer}, guard {guard}, medium {medium}, villagers {villager}"
+    },
+    "rejections": {
+      "TARGET_DEAD": "That player is already dead. Choose a living player.",
+      "NO_NIGHT_TARGET": "Your role cannot choose a player at night. Press \"Sleep\".",
+      "WOLF_TARGET": "You cannot attack a fellow werewolf.",
+      "SELF_TARGET": "You cannot choose yourself.",
+      "GUARD_REPEAT": "You cannot protect the same player two nights in a row."
+    }
+  }
+}
