@@ -1,6 +1,6 @@
 {
   "name": "@engine/ext-werewolf",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Universal Game Engine の拡張機能: Werewolf",
   "type": "module",
@@ -10,6 +10,14 @@
     "zod": "^4.6.5"
   },
   "peerDependencies": {
-    "@engine/sdk": "workspace:*"
+    "@engine/sdk": "workspace:*",
+    "vue": "^3.5.30",
+    "vue-i18n": "^11.3.0"
+  },
+  "devDependencies": {
+    "@vue/test-utils": "^2.4.6",
+    "vitest": "^4.1.11",
+    "vue": "^3.5.30",
+    "vue-i18n": "^11.3.0"
   }
 }
