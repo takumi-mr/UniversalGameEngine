@@ -9,7 +9,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.7";
+export const BUILDER_VERSION = "0.1.8";
 
 /** 作ったプロジェクトが使う依存の範囲（ホストが提供するものはホストに合わせる） */
 export const PROJECT_DEPENDENCY_RANGES = {
@@ -17,9 +17,60 @@ export const PROJECT_DEPENDENCY_RANGES = {
   vue: "^3.5.30",
   typescript: "~5.9.3",
   "vue-tsc": "^3.2.6",
+  vitest: "^4.1.11",
 } as const;
 
-/** 雛形のうち、作るプロジェクトに入れるファイル（テストは bun:test 前提なので入れない。README は作り直す） */
+/**
+ * 作るプロジェクトのルールのテスト（vitest）。テストの道具（@takumi-mr/uge-extension-builder/testing）で
+ * サーバーと同じ経路を通して指す（雛形の rules.test.ts は workspace の bun:test 用なので入れない）
+ */
+export const PROJECT_RULES_TEST = `// ルールのテスト（vitest）。テストの道具 createTestMatch は、ビルダーが同梱しているエンジンでルールを動かし、
+// サーバーと同じ経路（着席の確認 → actionSchema → isValidAction → 拒否の理由）で手を指す。
+// 状態は凍結されるので、reduce が state を書き換えるとここで落ちる。
+import { describe, expect, it } from "vitest";
+import { createTestMatch } from "@takumi-mr/uge-extension-builder/testing";
+import { NimRuleset } from "./rules";
+
+const start = () => createTestMatch(NimRuleset, { players: ["alice", "bob"], options: { stones: 5 } });
+
+describe("NimRuleset", () => {
+  it("手番の人だけが取れる", () => {
+    const match = start();
+    const [first] = match.activePlayers;
+    const other = first === "alice" ? "bob" : "alice";
+    expect(match.tryAct(other, { type: "TAKE", count: 1 })).toMatchObject({
+      ok: false,
+      rejection: { code: "NOT_YOUR_TURN" },
+    });
+    match.act(first!, { type: "TAKE", count: 2 });
+    expect(match.state.stones).toBe(3);
+  });
+
+  it("残りより多くは取れず、拒否の理由（explainInvalidAction）が返る", () => {
+    const match = start();
+    const [first] = match.activePlayers;
+    match.act(first!, { type: "TAKE", count: 3 });
+    const [next] = match.activePlayers;
+    match.act(next!, { type: "TAKE", count: 1 });
+    expect(match.tryAct(match.activePlayers[0]!, { type: "TAKE", count: 3 })).toMatchObject({
+      ok: false,
+      rejection: { scope: "game", code: "TOO_MANY", params: { stones: 1 } },
+    });
+  });
+
+  it("最後まで遊べて、リプレイで同じ展開になる", () => {
+    const match = start().playRandom();
+    expect(match.finished).toBe(true);
+    expect(match.result.winnerIds).toHaveLength(1);
+    match.verifyReplay();
+  });
+});
+`;
+
+/**
+ * 雛形のうち、作るプロジェクトに入れるファイル（雛形のテストは bun:test 前提なので入れず、vitest のテスト
+ * PROJECT_RULES_TEST を作る。README は作り直す）
+ */
 export const TEMPLATE_FILES = [
   "index.ts",
   "rules.ts",
@@ -103,6 +154,8 @@ Universal Game Engine のゲーム拡張機能（ゲーム \`${type}\`）。\`ug
 
 \`\`\`bash
 npm install
+npm run dev         # 開発サーバー: ブラウザで全員の席を切り替えて遊べる。保存するとビルドし直して同じ局面に戻る
+npm test            # ルールのテスト（vitest。src/rules.test.ts。テストの道具 createTestMatch を使う）
 npm run typecheck   # 型チェック（vue-tsc）
 npm run check       # ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる
 npm run build       # dist/ と、管理画面からアップロードする .ugex を作る
@@ -146,6 +199,8 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
       type: "module",
       main: "src/index.ts",
       scripts: {
+        dev: "uge-ext dev .",
+        test: "vitest run",
         build: "uge-ext build . --pack",
         check: "uge-ext check .",
         typecheck: "vue-tsc --noEmit",
@@ -159,11 +214,13 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
         typescript: PROJECT_DEPENDENCY_RANGES.typescript,
         vue: PROJECT_DEPENDENCY_RANGES.vue,
         "vue-tsc": PROJECT_DEPENDENCY_RANGES["vue-tsc"],
+        vitest: PROJECT_DEPENDENCY_RANGES.vitest,
       },
     },
     null,
     2,
   )}\n`;
+  files["src/rules.test.ts"] = PROJECT_RULES_TEST;
   files["tsconfig.json"] = `${JSON.stringify(
     {
       compilerOptions: {

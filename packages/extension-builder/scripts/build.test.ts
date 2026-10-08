@@ -22,7 +22,8 @@ let tmp: string;
 beforeAll(async () => {
   ({ packageJson } = await buildBuilder(OUT));
   tmp = await mkdtemp(join(tmpdir(), "uge-builder-dist-"));
-}, 60_000);
+  // プレイグラウンド（Vue・Vuetify を含む静的ページ）のビルドに時間がかかる
+}, 180_000);
 
 afterAll(async () => {
   await rm(OUT, { recursive: true, force: true });
@@ -67,6 +68,26 @@ describe("ビルダーの公開用のビルド", () => {
     expect((await readFile(join(OUT, "cli.js"), "utf8")).startsWith("#!/usr/bin/env node\n")).toBe(
       true,
     );
+  });
+
+  it("テストの道具（./testing）を型つきで公開し、型は SDK の公開名だけを参照する", async () => {
+    expect(packageJson.exports).toMatchObject({
+      "./testing": { types: "./testing.d.ts", default: "./testing.js" },
+    });
+    const types = await readFile(join(OUT, "testing.d.ts"), "utf8");
+    expect(types).toContain(`from "${SDK_PACKAGE_NAME}"`);
+    expect(types).toContain("export declare function createTestMatch");
+    expect(types).not.toContain("@engine/");
+    const testing = (await import(join(OUT, "testing.js"))) as Record<string, unknown>;
+    expect(typeof testing.createTestMatch).toBe("function");
+  });
+
+  it("uge-ext dev のプレイグラウンド（静的ページ）を同梱している", async () => {
+    const html = await readFile(join(OUT, "playground-dist", "index.html"), "utf8");
+    expect(html).toContain('<div id="app">');
+    expect(
+      (await readdir(join(OUT, "playground-dist", "assets"))).some((f) => f.endsWith(".js")),
+    ).toBe(true);
   });
 
   it("init に使う雛形と README・LICENSE がある", async () => {

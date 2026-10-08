@@ -445,7 +445,13 @@ export class UniversalEngine<
     }
 
     if (!valid) {
-      if (builtin && action.type === "START" && base.status === "WAITING") {
+      // 開始を自分で扱うルールセット（ownsStart）が受け付けない START は、組み込みでも開始しない
+      if (
+        builtin &&
+        action.type === "START" &&
+        base.status === "WAITING" &&
+        !this.rules.ownsStart
+      ) {
         base.status = "PLAYING";
         builtinApplied = true;
       } else if (timeoutResolution === "FORFEIT") {
@@ -489,7 +495,12 @@ export class UniversalEngine<
 
     // START を受け付けたのに WAITING のままなら開始扱いにする
     // （未知のアクションを素通しするルールセットや、status を持たない実装のため）
-    if (builtin && action.type === "START" && this.state.status === "WAITING") {
+    if (
+      builtin &&
+      action.type === "START" &&
+      this.state.status === "WAITING" &&
+      !this.rules.ownsStart
+    ) {
       this.state = { ...this.state, status: "PLAYING" };
       builtinApplied = true;
     }

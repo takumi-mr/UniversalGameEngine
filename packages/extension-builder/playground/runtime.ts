@@ -1,0 +1,72 @@
+// packages/extension-builder/playground/runtime.ts
+//
+// プレイグラウンドがビルドされたバンドル（/bundle/...）を読み込む。ホストのフロントと同じ方法:
+// 共有モジュール（SDK・Vue・i18n・Vuetify・three・zod）をこのページの実体で渡し、loadExtensionBundle で検査して読む。
+import { loadExtensionBundle } from "@engine/sdk/extension/loader";
+import {
+  installSharedModules,
+  type SharedModuleLoaders,
+} from "@engine/sdk/extension/sharedModules";
+import type { AnyGameExtension, GameMessages } from "@engine/sdk/ui";
+import type { DevBuildStatus } from "@engine/extension-builder/dev";
+
+/** ホストのフロント（apps/frontend/src/extensionBundles/sharedModules.ts）と同じものを渡す */
+const playgroundSharedModules: SharedModuleLoaders = {
+  "@engine/sdk": () => import("@engine/sdk"),
+  "@engine/sdk/extension/bundle": () => import("@engine/sdk/extension/bundle"),
+  "@engine/sdk/helpers/ScenarioEngine": () => import("@engine/sdk/helpers/ScenarioEngine"),
+  "@engine/sdk/prediction": () => import("@engine/sdk/prediction"),
+  "@engine/sdk/ui": () => import("@engine/sdk/ui"),
+  "@engine/sdk/ui/GameUI": () => import("@engine/sdk/ui/GameUI"),
+  "@engine/sdk/ui/board": () => import("@engine/sdk/ui/board"),
+  "@engine/sdk/ui/vueBoard": () => import("@engine/sdk/ui/vueBoard"),
+  "@engine/sdk/ui/three/BaseThreeUI": () => import("@engine/sdk/ui/three/BaseThreeUI"),
+  vue: () => import("vue"),
+  "vue-i18n": () => import("vue-i18n"),
+  vuetify: () => import("vuetify"),
+  three: () => import("three"),
+  zod: () => import("zod"),
+};
+
+/** 開発サーバーが配るビルドの状態 */
+export type { DevBuildStatus };
+
+/** n 回目のビルドのバンドルを読み込む（エントリにビルド番号を付けて、ブラウザのモジュールのキャッシュを避ける） */
+export async function loadBundle(build: number): Promise<AnyGameExtension[]> {
+  installSharedModules(playgroundSharedModules);
+  const manifest: unknown = await (await fetch(`/bundle/manifest.json?b=${build}`)).json();
+  const loaded = await loadExtensionBundle<AnyGameExtension>({
+    manifest,
+    target: "browser",
+    // 遅延チャンクはファイル名にハッシュが入るので、エントリだけ番号を付ければ新しい中身が読まれる
+    importEntry: (path) => import(/* @vite-ignore */ `/bundle/${path}?b=${build}`),
+  });
+  // 画面のスタイル（manifest.styles）はホストと同じく <link> で読み込む
+  for (const style of loaded.manifest.styles ?? []) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `/bundle/${style}?b=${build}`;
+    document.head.appendChild(link);
+  }
+  return loaded.extensions;
+}
+
+/** 拡張機能の文言（ホストと同じく、そのロケールが無ければ en、文言を持たなければ定義の name など） */
+export function messagesOf(ext: AnyGameExtension, locale: string): GameMessages {
+  const messages = ext.ui?.messages as Record<string, GameMessages | undefined> | undefined;
+  return (
+    messages?.[locale] ??
+    messages?.en ?? {
+      name: ext.name,
+      description: ext.description,
+      ...(ext.rules ? { rules: ext.rules } : {}),
+    }
+  );
+}
+
+/** 開発サーバーからビルドの状態を受け取る */
+export function subscribeBuildStatus(onStatus: (status: DevBuildStatus) => void): () => void {
+  const source = new EventSource("/__uge/events");
+  source.onmessage = (event) => onStatus(JSON.parse(event.data) as DevBuildStatus);
+  return () => source.close();
+}

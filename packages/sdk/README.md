@@ -183,7 +183,7 @@ export const DraftRuleset = defineFlowRuleset<DraftState, DraftAction>({
 - **手番の終わり**: `turn.maxMoves` に達した / `turn.endIf` が true / 手の中で `ctx.events.endTurn()`。同時手番（`active: "all"` / `"others"`）では指し終えた人から手番を外し、全員そろうと手番が終わる（`maxMoves` の既定は 1）。
 - **フェーズの終わり**: `phase.endIf` が true / `ctx.events.endPhase()` / `ctx.events.setPhase(name)` / 手番の順番の `next` が `undefined`（`TurnOrder.ONCE` の一巡）/ 全員が `turn.skip` で飛ばされた。次は `phase.next`（無ければ同じフェーズを始め直す）。
 - 手番の順番は `TurnOrder.DEFAULT`（席順に続きから）・`RESET`（フェーズごとに先頭から）・`ONCE`（一巡でフェーズを終える）か、`{ first, next }` を自分で書く。
-- 開始は組み込みの `START`。着席が `minPlayers`（既定は全席）にそろうと受け付け、`onStart` → 最初のフェーズの `onBegin` → 最初の手番の `onBegin` の順に呼ぶ。`minPlayers` は `GameDefinition.minPlayers` と合わせる。
+- 開始は組み込みの `START`（ヘルパーが作るルールセットは `ownsStart: true` なので、席がそろわない START をエンジンが組み込みで開始することはない）。着席が `minPlayers`（既定は全席）にそろうと受け付け、`onStart` → 最初のフェーズの `onBegin` → 最初の手番の `onBegin` の順に呼ぶ。`minPlayers` は `GameDefinition.minPlayers` と合わせる。
 - `getLegalActions` は各手の `enumerate` の候補を手番・フェーズ・`isValid` で絞ったもの。`enumerate` を書かない手は AI・ヒントの候補に入らない。`anytime: true` の手（投了など）は手番でなくても指せ、手数に数えない。`checkWinCondition` が決着を返した手の後は手番を進めない。
 - 今あるゲームはこのヘルパーを使っていません（状態の形が変わるので、移すならルールのメジャーを上げる）。新しいゲームから使ってください。
 

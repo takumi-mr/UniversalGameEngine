@@ -179,6 +179,14 @@ export interface GameRuleset<
    */
   usesRng?: boolean;
 
+  /**
+   * 開始（組み込みの START）をルールセットが扱う (オプショナル)。true なら、ルールセットが START を受け付けないとき
+   * （人数がそろっていない等）にエンジンは組み込みの開始（status を PLAYING にする）をせず、START を拒否する。
+   * 開始時に手番などを準備するルールセット（defineFlowRuleset で書いたもの）は、準備されないまま対局中に
+   * ならないように true にする（defineFlowRuleset は常に true）
+   */
+  ownsStart?: boolean;
+
   // そのアクションが現在の状態で「合法手」かどうかを判定する関数
   isValidAction: (state: TState, action: TAction) => boolean;
 

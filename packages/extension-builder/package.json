@@ -1,8 +1,8 @@
 {
   "name": "@engine/extension-builder",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
-  "description": "ゲーム拡張機能を、ホストが実行時に読み込めるビルド済みバンドル（manifest.json + ESM）・.ugex にするビルダー uge-ext（init / build / check / pack）",
+  "description": "ゲーム拡張機能を、ホストが実行時に読み込めるビルド済みバンドル（manifest.json + ESM）・.ugex にするビルダー uge-ext（init / build / check / pack / dev）・テストの道具（testing）",
   "license": "MIT",
   "type": "module",
   "main": "index.ts",
@@ -24,6 +24,12 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@mdi/font": "^7.4.47",
+    "@types/bun": "latest",
+    "@types/three": "^0.183.1",
+    "three": "^0.183.2",
+    "typescript": "~5.9.3",
+    "vue-i18n": "^11.3.0",
+    "vuetify": "3.7.15"
   }
 }

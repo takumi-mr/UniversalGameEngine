@@ -628,7 +628,7 @@
     },
     "packages/extension-builder": {
       "name": "@engine/extension-builder",
-      "version": "0.1.3",
+      "version": "0.1.7",
       "bin": {
         "uge-ext": "cli.ts",
       },
@@ -643,7 +643,13 @@
         "zod": "^4.6.5",
       },
       "devDependencies": {
+        "@mdi/font": "^7.4.47",
         "@types/bun": "latest",
+        "@types/three": "^0.183.1",
+        "three": "^0.183.2",
+        "typescript": "~5.9.3",
+        "vue-i18n": "^11.3.0",
+        "vuetify": "3.7.15",
       },
     },
     "packages/extension-host": {
@@ -690,7 +696,7 @@
     },
     "packages/sdk": {
       "name": "@engine/sdk",
-      "version": "0.1.3",
+      "version": "0.1.6",
       "devDependencies": {
         "@types/bun": "latest",
         "@types/three": "^0.183.1",

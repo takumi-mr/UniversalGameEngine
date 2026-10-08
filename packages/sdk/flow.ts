@@ -535,6 +535,8 @@ export function defineFlowRuleset<
     getInitialState,
     actionSchema: config.actionSchema,
     usesRng: config.usesRng,
+    // 開始時に手番・フェーズを準備するので、席がそろわない START をエンジンに組み込みで開始させない
+    ownsStart: true,
     isValidAction,
     reduce,
     checkWinCondition: config.checkWinCondition,
