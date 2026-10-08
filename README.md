@@ -54,6 +54,7 @@ bun run dev  # または task dev
 - **[`packages/sdk`](./packages/sdk/README.md)**: ゲーム（拡張機能）とエンジンの契約（`GameRuleset` / `GameDefinition` / `IGameEngine` など）を公開する SDK。
 - **[`extensions/*`](./extensions/README.md)**: ゲーム（拡張機能）。1 ゲーム = 1 パッケージで、ルール・画面・文言・AI 変換を持つ。ルールにはバージョン（semver）があり、部屋とリプレイに記録される。
 - **[`examples/connect-four`](./examples/connect-four/README.md)**: 公開版の SDK（`@takumi-mr/uge-sdk`）とビルダー（`uge-ext`）だけで作った四目並べの拡張機能のサンプル。ワークスペースの外の作者と同じ作り方で、`.ugex` を管理画面からアップロードして動かす。
+- **[`examples/bid-and-pick`](./examples/bid-and-pick/README.md)**: 同じく公開版だけで作ったカードゲーム「せり取り」。ルールを SDK のターン・フェーズのヘルパー（`defineFlowRuleset`）で書いた例で、同時手番の伏せ入札 → 勝った人だけの選択、の 2 フェーズを設定として書く。
 - **[`packages/extension-host`](./packages/extension-host/installed.ts)**: インストール済みの拡張機能の一覧と、ホストのレジストリへの登録。
 - **[`packages/shared`](./packages/shared/README.md)**: コアエンジン（ゲームは持たない）と AI プレイヤー。
 - **[`apps/ml`](./apps/ml/README.md)**: Python (PyTorch)。gRPC の `Reset`/`Step` を使った強化学習クライアントと Google Colab ノートブック。
