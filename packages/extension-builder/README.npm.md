@@ -48,6 +48,8 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
         deck (nobody)
 ```
 
+`uge-ext check` は、`GameDefinition.minPlayers` の人数で開始できるか（`start`）も確かめます。隠し情報があるのに決定化（`GameDefinition.determinizer`）が無いときは、探索系の AI とヒントが合法手からランダムに指すことを ℹ で知らせます（失敗にはなりません）。
+
 版ごとの変更は CHANGELOG.md にあります。
 
 ## 開発サーバー（`uge-ext dev`）
@@ -58,6 +60,8 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 - 一手戻す・同じ設定でやり直す・ルールの設定（`createOptions`）とシードを変える・1 手の持ち時間を付けて時間切れにする、ができます。
 - 手はサーバーと同じ経路で検証されるので、着席していない・`actionSchema` に合わない・手番でない手は本番と同じ理由で拒否され、ログに出ます（`explainInvalidAction` の文言も）。
 - 状態（完全な状態 / その視点で見える状態）と、適合性テスト（`uge-ext check` と同じ）の結果を画面で見られます。ビルドに失敗するとエラーが画面に出ます。
+- 「ヘルプ」タブで、章・用語集・チュートリアル（実際に遊べる）・図解・部屋のルール・拒否の理由をホストと同じ部品で確かめられます（参照先の無い `[[用語]]` / `::board` は赤く出ます）。
+- 効果音（`ui.sound`）は手が進むたびに鳴り、鳴らしたキーと BGM が一覧に出ます（`se` に無いキーは警告）。「ヒント」ボタンで MCTS のおすすめの手を盤面に出せます。
 
 ## テストの道具（`@takumi-mr/uge-extension-builder/testing`）
 

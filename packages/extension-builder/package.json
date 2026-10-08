@@ -1,6 +1,6 @@
 {
   "name": "@engine/extension-builder",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "ゲーム拡張機能を、ホストが実行時に読み込めるビルド済みバンドル（manifest.json + ESM）・.ugex にするビルダー uge-ext（init / build / check / pack / dev）・テストの道具（testing）",
   "license": "MIT",

@@ -185,6 +185,7 @@ export const DraftRuleset = defineFlowRuleset<DraftState, DraftAction>({
 - 手番の順番は `TurnOrder.DEFAULT`（席順に続きから）・`RESET`（フェーズごとに先頭から）・`ONCE`（一巡でフェーズを終える）か、`{ first, next }` を自分で書く。
 - 開始は組み込みの `START`（ヘルパーが作るルールセットは `ownsStart: true` なので、席がそろわない START をエンジンが組み込みで開始することはない）。着席が `minPlayers`（既定は全席）にそろうと受け付け、`onStart` → 最初のフェーズの `onBegin` → 最初の手番の `onBegin` の順に呼ぶ。`minPlayers` は `GameDefinition.minPlayers` と合わせる。
 - `getLegalActions` は各手の `enumerate` の候補を手番・フェーズ・`isValid` で絞ったもの。`enumerate` を書かない手は AI・ヒントの候補に入らない。`anytime: true` の手（投了など）は手番でなくても指せ、手数に数えない。`checkWinCondition` が決着を返した手の後は手番を進めない。
+- **設定の誤りは呼んだ時点で分かる**: `defineFlowRuleset` は設定を検査し、存在しないフェーズ名・関数でない `apply`・不正な `turn` の値・手番の人が指せる手も `endIf` も無いフェーズ（対局が止まる）をまとめて `FlowConfigError`（`problems`）で投げます。拡張機能を読み込んだ時点で落ちるので、`uge-ext build` / `dev` / テストで気づけます。関数で書いた `next` / `setPhase()` が返した名前は実行時に確かめ、どこから来た名前かを例外に添えます。
 - 今あるゲームはこのヘルパーを使っていません（状態の形が変わるので、移すならルールのメジャーを上げる）。新しいゲームから使ってください。
 
 ## 部屋の持ち時間（`turnClock`）と非同期対局

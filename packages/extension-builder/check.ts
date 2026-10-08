@@ -69,6 +69,8 @@ export function formatReports(reports: readonly ConformanceReport[]): string {
         ...r.checks.map((c) => `   ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `: ${c.detail}`}`),
         // どの項目が誰に見えるか（失敗にはしない。Secret の包み忘れを見つける手がかり）
         ...(r.visibility ? formatVisibility(r.visibility) : []),
+        // 失敗ではないが知っておくとよいこと（決定化が無い等）
+        ...(r.notes ?? []).map((n) => `   ℹ ${n.message}`),
       ].join("\n"),
     )
     .join("\n");

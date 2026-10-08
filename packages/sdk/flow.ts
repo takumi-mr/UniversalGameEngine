@@ -226,6 +226,149 @@ const MAX_TRANSITIONS = 100;
 type AnyMove<TState extends FlowState> = MoveConfig<TState, BaseGameAction>;
 
 /**
+ * 設定の誤り（存在しないフェーズ名・関数でない apply など）。defineFlowRuleset を呼んだ時点で、
+ * 見つかった誤りをまとめて投げる（拡張機能を読み込んだ時点・uge-ext build / dev / テストで分かる）
+ */
+export class FlowConfigError extends Error {
+  /** 見つかった誤り（1 行ずつ。どの設定かのパスつき） */
+  readonly problems: string[];
+  constructor(problems: string[]) {
+    super(
+      `[defineFlowRuleset] invalid configuration:\n${problems.map((p) => `  - ${p}`).join("\n")}`,
+    );
+    this.name = "FlowConfigError";
+    this.problems = problems;
+  }
+}
+
+const ACTIVE_MODES: readonly string[] = ["current", "all", "others"];
+const isFunction = (v: unknown): boolean => typeof v === "function";
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * 設定を検査して、誤りを返す（無ければ空）。defineFlowRuleset が呼ぶ。
+ * 関数で書いたもの（next の戻り値など）の中身は実行するまで分からないので、ここでは形だけを見る
+ */
+export function validateFlowConfig(config: unknown): string[] {
+  const problems: string[] = [];
+  if (!isPlainObject(config)) return ["the configuration must be an object"];
+  if (!isFunction(config.setup)) problems.push("setup must be a function");
+  if (!isFunction(config.checkWinCondition)) problems.push("checkWinCondition must be a function");
+  if (
+    config.minPlayers !== undefined &&
+    !(Number.isInteger(config.minPlayers) && (config.minPlayers as number) >= 1)
+  ) {
+    problems.push(
+      `minPlayers must be a positive integer (got ${JSON.stringify(config.minPlayers)})`,
+    );
+  }
+
+  const phases = config.phases === undefined ? { [DEFAULT_PHASE]: {} } : config.phases;
+  if (!isPlainObject(phases) || Object.keys(phases).length === 0) {
+    problems.push("phases must be an object with at least one phase");
+    return problems;
+  }
+  const names = Object.keys(phases);
+  const known = names.map((n) => `"${n}"`).join(", ");
+  const startPhase = config.startPhase ?? names[0];
+  if (typeof startPhase !== "string" || !names.includes(startPhase)) {
+    problems.push(`startPhase: unknown phase ${JSON.stringify(startPhase)} (phases: ${known})`);
+  }
+
+  const checkMoves = (moves: unknown, path: string) => {
+    if (moves === undefined) return;
+    if (!isPlainObject(moves)) {
+      problems.push(`${path} must be an object of moves keyed by action type`);
+      return;
+    }
+    for (const [type, move] of Object.entries(moves)) {
+      if (move === undefined) continue;
+      if (!isPlainObject(move)) {
+        problems.push(`${path}.${type} must be an object with apply()`);
+        continue;
+      }
+      if (!isFunction(move.apply)) problems.push(`${path}.${type}.apply must be a function`);
+      for (const key of ["isValid", "enumerate"] as const) {
+        if (move[key] !== undefined && !isFunction(move[key])) {
+          problems.push(`${path}.${type}.${key} must be a function`);
+        }
+      }
+    }
+  };
+  const checkTurn = (turn: unknown, path: string) => {
+    if (turn === undefined) return;
+    if (!isPlainObject(turn)) {
+      problems.push(`${path} must be an object`);
+      return;
+    }
+    if (turn.active !== undefined && !ACTIVE_MODES.includes(turn.active as string)) {
+      problems.push(
+        `${path}.active must be "current", "all" or "others" (got ${JSON.stringify(turn.active)})`,
+      );
+    }
+    if (
+      turn.maxMoves !== undefined &&
+      !(Number.isInteger(turn.maxMoves) && (turn.maxMoves as number) >= 1)
+    ) {
+      problems.push(
+        `${path}.maxMoves must be a positive integer (got ${JSON.stringify(turn.maxMoves)})`,
+      );
+    }
+    if (turn.order !== undefined) {
+      const order = turn.order as Record<string, unknown> | null;
+      if (!isPlainObject(order) || !isFunction(order.first) || !isFunction(order.next)) {
+        problems.push(`${path}.order must have first() and next() (see TurnOrder)`);
+      }
+    }
+    for (const key of ["endIf", "onBegin", "onEnd", "skip"] as const) {
+      if (turn[key] !== undefined && !isFunction(turn[key])) {
+        problems.push(`${path}.${key} must be a function`);
+      }
+    }
+  };
+
+  checkMoves(config.moves, "moves");
+  checkTurn(config.turn, "turn");
+  // anytime でない手（手番の人が指せる手）が全体の moves にあるか
+  const progressing = (moves: unknown) =>
+    isPlainObject(moves) &&
+    Object.values(moves).some((m) => isPlainObject(m) && m.anytime !== true);
+  for (const name of names) {
+    const phase = phases[name];
+    const path = `phases.${name}`;
+    if (!isPlainObject(phase)) {
+      problems.push(`${path} must be an object`);
+      continue;
+    }
+    checkMoves(phase.moves, `${path}.moves`);
+    checkTurn(phase.turn, `${path}.turn`);
+    if (typeof phase.next === "string" && !names.includes(phase.next)) {
+      problems.push(`${path}.next: unknown phase "${phase.next}" (phases: ${known})`);
+    } else if (
+      phase.next !== undefined &&
+      typeof phase.next !== "string" &&
+      !isFunction(phase.next)
+    ) {
+      problems.push(`${path}.next must be a phase name or a function`);
+    }
+    for (const key of ["endIf", "onBegin", "onEnd"] as const) {
+      if (phase[key] !== undefined && !isFunction(phase[key])) {
+        problems.push(`${path}.${key} must be a function`);
+      }
+    }
+    // 手番の人が指せる手が無く、終わる条件も無いフェーズは、そこで対局が止まる
+    if (!progressing(phase.moves) && !progressing(config.moves) && phase.endIf === undefined) {
+      problems.push(
+        `${path} has no moves for the player on turn (only "anytime" moves or none) and no endIf: ` +
+          "the game would get stuck in this phase",
+      );
+    }
+  }
+  return problems;
+}
+
+/**
  * ターン・フェーズの設定から GameRuleset を作る。返り値は普通のルールセットなので、
  * `defineGameExtension({ ruleset })` にそのまま渡せる
  */
@@ -234,18 +377,26 @@ export function defineFlowRuleset<
   TAction extends BaseGameAction,
   TOptions = Record<string, unknown>,
 >(config: FlowRulesetConfig<TState, TAction, TOptions>): GameRuleset<TState, TAction, TOptions> {
+  // 設定の誤りは、遊んでいる最中ではなくここ（拡張機能を読み込んだ時点）でまとめて知らせる
+  const problems = validateFlowConfig(config);
+  if (problems.length > 0) throw new FlowConfigError(problems);
+
   const phases: Record<string, PhaseConfig<TState, TAction>> = config.phases ?? {
     [DEFAULT_PHASE]: {},
   };
   const phaseNames = Object.keys(phases);
   const startPhase = config.startPhase ?? phaseNames[0] ?? DEFAULT_PHASE;
-  if (!phases[startPhase]) {
-    throw new Error(`[defineFlowRuleset] Unknown start phase: ${startPhase}`);
-  }
+  const knownPhases = phaseNames.map((n) => `"${n}"`).join(", ");
 
-  const phaseOf = (name: string): PhaseConfig<TState, TAction> => {
+  /** context は、関数で書いた next / setPhase が返した名前のとき、どこから来たか */
+  const phaseOf = (name: string, context?: string): PhaseConfig<TState, TAction> => {
     const phase = phases[name];
-    if (!phase) throw new Error(`[defineFlowRuleset] Unknown phase: ${name}`);
+    if (!phase) {
+      throw new Error(
+        `[defineFlowRuleset] ${context ? `${context}: ` : ""}unknown phase ${JSON.stringify(name)} ` +
+          `(phases: ${knownPhases})`,
+      );
+    }
     return phase;
   };
 
@@ -376,10 +527,17 @@ export function defineFlowRuleset<
     const current = phaseOf(state.flow.phase);
     const next = current.onEnd ? current.onEnd(state, hook(state, rng)) : state;
     if (isFinished(next)) return finish(next);
-    const nextName =
-      target ??
-      (typeof current.next === "function" ? current.next(next) : current.next) ??
-      state.flow.phase;
+    let nextName: string;
+    if (target !== undefined) {
+      nextName = target;
+    } else if (typeof current.next === "function") {
+      const returned = current.next(next);
+      nextName = returned ?? state.flow.phase;
+      // 関数が返した名前は実行するまで分からないので、ここで確かめてどこの誤りかを知らせる
+      if (returned !== undefined) phaseOf(returned, `phases.${state.flow.phase}.next returned`);
+    } else {
+      nextName = current.next ?? state.flow.phase;
+    }
     return beginPhase(next, nextName, rng, budget);
   };
 
@@ -466,7 +624,8 @@ export function defineFlowRuleset<
         phaseEnded = true;
       },
       setPhase: (name: string) => {
-        phaseOf(name); // 存在しないフェーズは手を指した時点で失敗させる
+        // 存在しないフェーズは手を指した時点で失敗させる（どの手から呼んだかを添える）
+        phaseOf(name, `setPhase() in the ${action.type} move of phase "${phase}"`);
         phaseEnded = true;
         phaseTarget = name;
       },

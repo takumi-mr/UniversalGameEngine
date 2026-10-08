@@ -1,6 +1,14 @@
 // 見える範囲の一覧（conformance/visibility.ts）: どの項目が平文で全員に届き、どれが Secret で誰に見えるか
 import { describe, expect, it } from "bun:test";
-import { createSecret } from "@engine/sdk";
+import { z } from "zod";
+import {
+  createSecret,
+  defineFlowRuleset,
+  defineGame,
+  type AnyGameDefinition,
+  type BaseGameAction,
+  type FlowState,
+} from "@engine/sdk";
 import { gameRegistry } from "@engine/extension-host";
 import { runGameConformance } from "@engine/shared/conformance/gameConformance";
 import { formatVisibility, VisibilityCollector } from "@engine/shared/conformance/visibility";
@@ -69,5 +77,46 @@ describe("runGameConformance の報告", () => {
       "owner",
     );
     expect(report.visibility?.suspicious).toEqual([]);
+  });
+});
+
+describe("作者への知らせ・開始の検査", () => {
+  it("隠し情報があって決定化が無いゲームには NO_DETERMINIZER を知らせ、決定化があれば知らせない", () => {
+    const oldMaid = runGameConformance(gameRegistry.getDefinition("old_maid")!);
+    expect(oldMaid.ok).toBe(true);
+    expect(oldMaid.notes?.map((n) => n.code)).toEqual(["NO_DETERMINIZER"]);
+    expect(oldMaid.notes?.[0]?.message).toContain("hands.{player}");
+
+    const daifugo = runGameConformance(gameRegistry.getDefinition("daifugo")!);
+    expect(daifugo.notes).toEqual([]);
+    const tictactoe = runGameConformance(gameRegistry.getDefinition("tictactoe")!);
+    expect(tictactoe.notes).toEqual([]);
+  });
+
+  it("GameDefinition.minPlayers の人数で開始できないと start が落ちる", () => {
+    // 3 席あり、全席がそろうまで開始しないヘルパーのルールに、minPlayers 2 を宣言した定義
+    const ruleset = defineFlowRuleset<FlowState, BaseGameAction & { type: "GO" }>({
+      setup: () => ({ status: "WAITING", players: { "1": null, "2": null, "3": null } }),
+      actionSchema: z.object({ type: z.literal("GO") }),
+      turn: { maxMoves: 1 },
+      moves: { GO: { enumerate: () => [{ type: "GO" }], apply: (s) => s } },
+      checkWinCondition: () => ({ isFinished: false }),
+    });
+    const def = defineGame({
+      type: "start_mismatch",
+      version: "1.0.0",
+      name: "Start mismatch",
+      ruleset,
+      minPlayers: 2,
+      maxPlayers: 3,
+      description: "",
+      emoji: "?",
+    });
+    // ゲームごとの型はレジストリと同じく基底の型で扱う（登録時と同じ型の消し方）
+    const report = runGameConformance(def as unknown as AnyGameDefinition);
+    const start = report.checks.find((c) => c.name === "start");
+    expect(start?.ok).toBe(false);
+    expect(start?.detail).toContain("2 players joined and START was refused");
+    expect(report.ok).toBe(false);
   });
 });
