@@ -12,9 +12,11 @@
 // - ルールセット自身が合法と認める手は actionSchema を通る（AI の着手も同じ検証を通るため）
 // - 全員分のマスクした状態を作れて、JSON にできる（配信できる）
 // - 作成時オプションの既定値（部屋作成画面の初期値）が自分の検証を通り、省いたときと同じ初期状態になる
+// あわせて、状態のどの項目が誰に見えるか（visibility.ts）を報告に載せる（失敗にはしない）
 import { applyCreateOptionsSchema, type AnyGameDefinition, type BaseGameAction } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { deepFreeze } from "@engine/shared/utils/freeze";
+import { VisibilityCollector, type VisibilityReport } from "@engine/shared/conformance/visibility";
 
 export interface ConformanceCheck {
   name: string;
@@ -27,6 +29,8 @@ export interface ConformanceReport {
   type: string;
   ok: boolean;
   checks: ConformanceCheck[];
+  /** 状態のどの項目が誰に見えるか（対局を進めて調べたもの。情報で、ok には影響しない） */
+  visibility?: VisibilityReport;
 }
 
 export interface ConformanceOptions {
@@ -63,6 +67,7 @@ function playout(
   playerCount: number,
   seed: { clientSeed: string; serverSeed: string },
   maxSteps: number,
+  visibility?: VisibilityCollector,
 ): PlayoutResult {
   const playerIds = Array.from({ length: playerCount }, (_, i) => `player-${i + 1}`);
   // reduce に渡す状態を凍結し、書き換えるルールを例外にする（エンジンは本番では凍結しないので、ここで必ず行う。
@@ -90,6 +95,7 @@ function playout(
   const result: PlayoutResult = { hashes: [engine.getState().hash ?? ""] };
   for (let step = 0; step < maxSteps; step++) {
     const state = engine.getState();
+    visibility?.collect(state, playerIds);
     if (state.status === "FINISHED") break;
     const active = state.activePlayers?.length ? state.activePlayers : playerIds;
     let next: BaseGameAction | null = null;
@@ -108,6 +114,7 @@ function playout(
     engine.dispatch(next);
     result.hashes.push(engine.getState().hash ?? "");
   }
+  visibility?.collect(engine.getState(), playerIds);
 
   for (const pid of [...playerIds, "SPECTATOR"]) {
     try {
@@ -182,6 +189,7 @@ export function runGameConformance(
 
   const counts = [...new Set([Math.max(1, def.minPlayers), Math.max(1, def.maxPlayers)])];
   const guard = forbidMathRandom();
+  const visibility = new VisibilityCollector();
   let playoutError: string | undefined;
   let determinismError: string | undefined;
   let schemaError: string | undefined;
@@ -193,7 +201,7 @@ export function runGameConformance(
         let first: PlayoutResult;
         let second: PlayoutResult;
         try {
-          first = playout(def, count, seed, maxSteps);
+          first = playout(def, count, seed, maxSteps, visibility);
           second = playout(def, count, seed, maxSteps);
         } catch (err) {
           playoutError ??= `${label}: ${errorText(err)}`;
@@ -226,5 +234,10 @@ export function runGameConformance(
   }
   add("createOptionDefaults", defaultsError);
 
-  return { type: def.type, ok: checks.every((c) => c.ok), checks };
+  return {
+    type: def.type,
+    ok: checks.every((c) => c.ok),
+    checks,
+    visibility: visibility.report(),
+  };
 }

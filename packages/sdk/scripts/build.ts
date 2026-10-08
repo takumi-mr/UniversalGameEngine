@@ -7,7 +7,7 @@
 //    （公開名は @takumi-mr/uge-sdk なので、自分の名前での import は解決できない）。書き換え残しがあれば失敗させる
 // 3. dist/package.json を作る。exports は SDK_PUBLIC_ENTRIES（ホストが共有モジュールとして提供するエントリ）だけにする
 //    （それ以外のファイルを import したバンドルはホストで動かないので、import できないようにしておく）
-// 4. README.md（README.npm.md）と LICENSE を置く
+// 4. README.md（README.npm.md）・CHANGELOG.md・LICENSE を置く
 //
 // 公開は dist/ で `npm publish` する（手順は README.md の「公開」）。
 import { cp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -141,6 +141,7 @@ export async function buildSdk(outDir: string = join(SDK_ROOT, "dist")): Promise
   };
   await writeFile(join(outDir, "package.json"), `${JSON.stringify(packageJson, null, 2)}\n`);
   await cp(join(SDK_ROOT, "README.npm.md"), join(outDir, "README.md"));
+  await cp(join(SDK_ROOT, "CHANGELOG.md"), join(outDir, "CHANGELOG.md"));
   await cp(join(SDK_ROOT, "LICENSE"), join(outDir, "LICENSE"));
   return { outDir, packageJson };
 }

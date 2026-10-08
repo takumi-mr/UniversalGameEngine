@@ -65,6 +65,7 @@ describe("SDK の公開用のビルド", () => {
 
   it("README と LICENSE を置く", async () => {
     expect(await readFile(join(OUT, "LICENSE"), "utf8")).toContain("MIT License");
+    expect(await readFile(join(OUT, "CHANGELOG.md"), "utf8")).toContain("## [");
     expect(await readFile(join(OUT, "README.md"), "utf8")).toContain(SDK_PACKAGE_NAME);
   });
 });

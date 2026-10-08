@@ -1,0 +1,67 @@
+# 変更履歴 — `@takumi-mr/uge-sdk`
+
+この SDK の版ごとの変更です。書式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣います。
+
+**版の決まり**: 0.x の間は、**マイナー（0.x.0）を上げたら破壊的変更**、パッチ（0.1.x）は追加と修正だけ（下位互換）です。
+ビルダー（`@takumi-mr/uge-extension-builder`）は SDK を `~0.1.x` の peer に持つので、SDK を先に公開します。
+版を上げるときは `package.json` の `version`・`SDK_VERSION`（`extension/bundle.ts`）・この CHANGELOG を一緒に更新します（`changelog.test.ts` が照合します）。
+
+## [Unreleased]
+
+## [0.1.7] - 2026-10-08
+
+### 追加
+
+- `GameRuleset.ownsStart`: true なら、ルールセットが受け付けない `START` をエンジンが組み込みで開始しない（開始時に手番を準備するルールセット向け）。(#175)
+
+### 修正
+
+- `defineFlowRuleset` で書いたゲームは常に `ownsStart: true` にした。席がそろわないうちに組み込みの `START` が来ると、手番が準備されないまま `PLAYING` になり、誰も指せなくなっていた。(#175)
+
+## [0.1.6] - 2026-10-08
+
+### 追加
+
+- ターン・フェーズのヘルパー `defineFlowRuleset`（boardgame.io の turn / phases 相当）。`TurnOrder`（`DEFAULT` / `RESET` / `ONCE`）、同時手番（`active: "all" | "others"`）、`maxMoves`・`skip`・`endIf`・`onBegin` / `onEnd`、手の中で呼ぶ `ctx.events`（`endTurn` / `endPhase` / `setPhase`）。返り値は普通の `GameRuleset`。(#172)
+- 部屋の持ち時間 `BaseGameState.turnClock`（`TurnClock`。エンジンが管理する）と、締切を読む `effectiveDeadline(state)`・`isAsyncGame`・`DAY_MS` / `HOUR_MS`。非同期対局（1 手 N 日）で使う。(#172)
+
+## [0.1.5] - 2026-10-08
+
+### 追加
+
+- 部屋作成画面の入力欄: `integerOption` などの部品が入力欄の形（`CreateOptionField`）と既定値（`default`）を持つ。`visibleCreateOptions`、`hidden: true`、`booleanOptionWith`。検証は `applyCreateOptionsSchema` をサーバーと画面で共有する。(#170)
+
+## [0.1.4] - 2026-10-07
+
+### 追加
+
+- 拡張機能に 3D モデル・テクスチャ・音源を同梱できる（`import url from "./x.glb?url&no-inline"`。ビルダーがファイルのまま出力する）。(#165)
+
+### 修正
+
+- 版の番号をタグ `sdk-v0.1.4` に合わせた。(#166)
+
+## [0.1.3] - 2026-10-03
+
+### 変更
+
+- 拒否の理由（`explainInvalidAction`）・部屋のルールの `params` に `undefined` の項目を許し、分岐ごとに項目の違う値を戻り値の型を書かずに返せるようにした（`MessageParams`）。(#146)
+
+## [0.1.2] - 2026-10-01
+
+### 追加
+
+- ヘルプの契約 `@takumi-mr/uge-sdk/ui/help`（`ui.help`: 図解 `diagrams`・チュートリアル `tutorials`・部屋のルール `roomRules`・ヒント `hints`・章のアイコン `icons`）と、本文の Markdown のサブセット（`ui/helpMarkdown`）。(#142)
+- 拒否の理由 `GameRuleset.explainInvalidAction(state, action)` と、盤面のヒント（`GameBoardProps.hint`、`useGameSession` の `hint` / `isHint`）。(#142)
+
+## [0.1.1] - 2026-09-27
+
+### 追加
+
+- ゲームのアイコン・背景の画像（`ui.icon` / `ui.background`。URL か `() => import("./icon.png")`）。(#135)
+
+## [0.1.0] - 2026-09-27
+
+最初の公開版（GitHub Packages）。
+
+- ルールセットとエンジンの契約（`GameRuleset` / `GameDefinition` / `Secret` / `IGameRNG` / `requireRng` / `IGameEngine`）、画面の契約（`@takumi-mr/uge-sdk/ui`: `GameBoard` の `mount(el, ctx)`・`defineVueBoard`・`useGameSession`・`defineGameExtension`）、ビルド済みのバンドルの形式（`extension/bundle`）。(#123〜#134)
