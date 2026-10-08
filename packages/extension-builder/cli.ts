@@ -149,7 +149,7 @@ try {
       });
       console.log(`🎲 uge-ext dev → ${server.url}`);
       console.log(
-        "   ファイルを保存するとビルドし直し、ブラウザが同じ局面のまま読み込み直します（Ctrl+C で終了）",
+        "   ファイルを保存するとビルドし直し、ブラウザはページを読み込み直さずに同じ局面へ差し替えます（Ctrl+C で終了）",
       );
       const stop = () => void server.close().then(() => process.exit(0));
       process.once("SIGINT", stop);

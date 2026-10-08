@@ -1,7 +1,7 @@
 // packages/extension-builder/playground/session.ts
 //
 // プレイグラウンドの対局。テストの道具（TestMatch）でサーバーと同じ経路を通して手を指す。
-// 対局の設定と「指した手の記録（steps）」を sessionStorage に残し、ビルドし直してページを読み込み直したら
+// 対局の設定と「指した手の記録（steps）」を sessionStorage に残し、ビルドし直したとき（とページを読み込み直したとき）に
 // 新しいルールで最初から指し直して同じ局面に戻す（ルールが変わって指し直せなくなったら、そこまでで止める）。
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { AnyGameExtension } from "@engine/sdk/ui";

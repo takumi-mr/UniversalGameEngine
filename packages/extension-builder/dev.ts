@@ -5,7 +5,7 @@
 //   2. プレイグラウンド（playground/。ビルド済みの静的ページ）と、ビルドしたバンドル（/bundle/...）を配る
 //   3. ビルドの結果・適合性テスト（uge-ext check と同じ）の結果を Server-Sent Events（/__uge/events）で知らせる
 // プレイグラウンドはブラウザの中でエンジンを動かし、ホストと同じ方法でバンドルを読み込んで盤面を載せる
-// （共有モジュールの窓口・loadExtensionBundle）。ビルドし直すとページを読み込み直し、それまでの手を指し直して局面を戻す。
+// （共有モジュールの窓口・loadExtensionBundle）。ビルドし直すと、ページはそのままで新しいバンドルを同じ経路で読み込み直し、それまでの手を指し直して局面を戻す。
 import { createHash } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
