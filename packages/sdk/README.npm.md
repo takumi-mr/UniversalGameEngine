@@ -275,7 +275,17 @@ deck: createSecret(shuffled, []),                         // 誰にも見えな�
 - ルールの中の乱数（山札・ダイス）は、AI が読むたびに引き直されます。`reduce` は `requireRng(rng)` の乱数だけを使ってください。
 - AI は思考時間の上限の中で読むので、`getLegalActions` と `reduce` が重いほど読める手数が減ります。
 
-AI が強いかどうか（どの手が「まともな手」か）はゲームごとに違うので、エンジンは保証しません。
+**内蔵の AI の位置づけ**: ホストに内蔵した AI は、作者が何もしなくても、どのゲームにも対戦相手とヒントが付くようにするためのもので、強さは保証しません（どの手が「まともな手」かはゲームごとに違うため）。
+
+- 短いゲーム（三目並べ・リバーシなど）では、ひととおり筋の良い手を指します。
+- 長いゲーム（チェス・囲碁・将棋のように、ランダムに指すと数百手かかるもの）では、先読みが終局まで届かず、ほぼランダムに近い手になります。これは分かっている限界で、不具合ではありません。
+- 隠し情報があるゲームは、決定化を書けば相手の手札を覗かずに読めるようになります（書かなければランダム）。
+
+**強い AI が欲しいとき**は、外部の AI をつなぎます。
+
+1. 拡張機能にテンソルアダプタ（`IAITensorAdapter`。局面 ⇄ 数値の配列・手 ⇄ 番号の変換）を書き、`GameDefinition.tensorAdapter` に付けます。
+2. ホストの強化学習（AlphaZero 風・DQN）で学習させます: [apps/ml/README.md](https://github.com/takumi-mr/UniversalGameEngine/blob/main/apps/ml/README.md) の「別のゲームを学習させるには」。
+3. 学習したモデル（や自作のエンジン）を、gRPC ボットとして対局相手にします: 同じ README の「学習済みモデルと対局する」と、ホストの [登録済みボット](https://github.com/takumi-mr/UniversalGameEngine/blob/main/apps/backend/README.md)。
 
 ### 部屋を作るときのルール（`createOptions`）
 
