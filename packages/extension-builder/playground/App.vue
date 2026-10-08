@@ -146,6 +146,30 @@
             </ul>
           </template>
         </section>
+
+        <!-- どの項目が誰に見えるか（適合性テストが対局を進めて調べたもの） -->
+        <section v-if="visibility" class="pg-checks" data-testid="visibility">
+          <h3>{{ t("playground.visibility") }}</h3>
+          <p class="pg-note">{{ t("playground.visibility_public") }}</p>
+          <ul>
+            <li v-for="path in visibility.public" :key="path">
+              <code>{{ path }}</code>
+              <span v-if="visibility.suspicious.includes(path)" class="pg-warn">
+                ⚠ {{ t("playground.visibility_suspicious") }}
+              </span>
+            </li>
+          </ul>
+          <template v-if="visibility.secret.length > 0">
+            <p class="pg-note">{{ t("playground.visibility_secret") }}</p>
+            <ul>
+              <li v-for="s in visibility.secret" :key="s.path">
+                🔒 <code>{{ s.path }}</code> （{{
+                  s.audience.map((a) => t(`playground.audience_${a}`)).join(" / ")
+                }}）
+              </li>
+            </ul>
+          </template>
+        </section>
       </aside>
 
       <!-- 盤面 -->
@@ -314,6 +338,11 @@ const deadlineSeconds = computed(() => {
   const deadline = m && m.state.status === "PLAYING" ? effectiveDeadline(m.state) : undefined;
   return deadline === undefined || !m ? null : Math.max(0, Math.ceil((deadline - m.now) / 1000));
 });
+
+// 今のゲームの「見える範囲」（適合性テストの報告から）
+const visibility = computed(
+  () => status.value?.checks?.find((r) => r.type === ext.value?.type)?.visibility ?? null,
+);
 
 const kindOf = (playerId: string) =>
   setup.value?.seats.find((s) => s.id === playerId)?.kind ?? "human";
@@ -687,6 +716,10 @@ body {
 }
 .pg-ng {
   color: #dc2626;
+}
+.pg-warn {
+  color: #d97706;
+  font-size: 0.8rem;
 }
 .pg-board {
   min-width: 0;

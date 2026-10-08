@@ -1,7 +1,7 @@
 // packages/extension-builder/check.ts
 //
 // uge-ext check: 拡張機能をビルドし、ホストがインストール時に行うのと同じ適合性テスト
-// （@engine/shared/conformance。例外・決定論・Math.random・actionSchema・マスク）と、
+// （@engine/shared/conformance。例外・決定論・Math.random・actionSchema・マスク。あわせて、どの項目が誰に見えるかの一覧）と、
 // ヘルプの検査（文言のそろい・図解と用語の参照・チュートリアルを通して遊べるか）を手元で走らせる。
 // エンジンはビルダーに同梱しているので、作者はホストが無くても確かめられる。
 import { readFile } from "node:fs/promises";
@@ -15,6 +15,7 @@ import {
   type ConformanceReport,
 } from "@engine/shared/conformance/gameConformance";
 import { runHelpConformance } from "@engine/shared/conformance/helpConformance";
+import { formatVisibility } from "@engine/shared/conformance/visibility";
 import {
   buildExtension,
   freshFileUrl,
@@ -66,6 +67,8 @@ export function formatReports(reports: readonly ConformanceReport[]): string {
       [
         `${r.ok ? "✅" : "❌"} ${r.type}`,
         ...r.checks.map((c) => `   ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `: ${c.detail}`}`),
+        // どの項目が誰に見えるか（失敗にはしない。Secret の包み忘れを見つける手がかり）
+        ...(r.visibility ? formatVisibility(r.visibility) : []),
       ].join("\n"),
     )
     .join("\n");

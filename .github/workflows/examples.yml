@@ -1,0 +1,88 @@
+name: Examples
+
+# examples/*（公開版の SDK とビルダーだけで作ったサンプル）を、外部の作者と同じ手順で確かめる:
+#   npm ci → npm test → npm run typecheck → npm run check（適合性テスト）→ npm run build（.ugex まで）
+# サンプルはワークスペースに入っておらず、GitHub Packages から @takumi-mr/* を入れる（認証は Actions の GITHUB_TOKEN。
+# 同じリポジトリから公開したパッケージなので packages: read で読める）。
+#
+# - サンプルを変える PR・main への push: lockfile のまま（サンプルの変更を確かめる）
+# - SDK / ビルダーを公開した後（Publish Packages の完了）・毎日・手動: 依存を範囲内の最新に上げてから確かめる
+#   （新しく公開した版で、外部の作者のプロジェクトが壊れていないかを見張る）
+# フォークからの PR は GitHub Packages を読めないので走らせない。
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "examples/**"
+      - ".github/workflows/examples.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "examples/**"
+      - ".github/workflows/examples.yml"
+  workflow_run:
+    workflows: ["Publish Packages (SDK / Builder)"]
+    types: [completed]
+  schedule:
+    # 毎日 03:00（日本時間）
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: examples-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  example:
+    # 公開の完了を受けたときは、タグの push で公開に成功したときだけ（PR の dry-run は除く）
+    if: >-
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [connect-four, bid-and-pick]
+    defaults:
+      run:
+        working-directory: examples/${{ matrix.example }}
+    env:
+      # .npmrc が ${GITHUB_TOKEN} を GitHub Packages の認証に使う
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install
+        run: npm ci
+
+      - name: Update to the latest published SDK / builder in range
+        if: github.event_name == 'workflow_run' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          npm update @takumi-mr/uge-sdk @takumi-mr/uge-extension-builder
+          npm ls @takumi-mr/uge-sdk @takumi-mr/uge-extension-builder
+
+      - name: Test
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Conformance check
+        run: npm run check
+
+      - name: Build
+        run: npm run build

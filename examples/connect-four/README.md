@@ -44,4 +44,4 @@ npm run build       # uge-ext build --pack: dist/ と example-ext-connect-four-<
 - 拡張機能を更新してアップロードするたびに `package.json` の `version` を上げます（同じか古い版はアップロードできません）。
 - 状態やアクションの形を変えたら、`src/index.ts` の `version`（ルールのバージョン）のメジャーを上げます。作成済みの部屋とリプレイは、ホストに残る古い版で動き続けます。
 
-リポジトリの CI はこのサンプルを実行しません（GitHub Packages のトークンが要るため）。SDK やビルダーを変えて公開し直したら、ここで `npm install` → `npm test` → `npm run check` を確かめてください。
+リポジトリの CI（`.github/workflows/examples.yml`）が、このサンプルを外部の作者と同じ手順（`npm ci` → `npm test` → `npm run typecheck` → `npm run check` → `npm run build`）で確かめます。サンプルを変える PR では lockfile のまま、SDK やビルダーを公開した後と毎日は、依存を範囲内の最新に上げてから確かめます。

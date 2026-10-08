@@ -9,7 +9,7 @@
 // 2. testing.ts の型（testing.d.ts）を作る。公開する型は SDK の型だけなので、SDK の import を公開名に直す
 // 3. uge-ext dev のプレイグラウンド（静的ページ）を playground-dist/ にビルドする
 // 4. 雛形（packages/sdk/templates/game-extension の init で使うファイル）を template/ にコピーする
-// 5. dist/package.json（bin: uge-ext、exports: ./testing）、README.md（README.npm.md）、LICENSE を置く
+// 5. dist/package.json（bin: uge-ext、exports: ./testing）、README.md（README.npm.md）・CHANGELOG.md・LICENSE を置く
 //
 // 公開は dist/ で `npm publish` する（手順は README.md の「公開」）。
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -153,6 +153,7 @@ export async function buildBuilder(
   };
   await writeFile(join(outDir, "package.json"), `${JSON.stringify(packageJson, null, 2)}\n`);
   await cp(join(BUILDER_ROOT, "README.npm.md"), join(outDir, "README.md"));
+  await cp(join(BUILDER_ROOT, "CHANGELOG.md"), join(outDir, "CHANGELOG.md"));
   await cp(join(BUILDER_ROOT, "LICENSE"), join(outDir, "LICENSE"));
   return { outDir, packageJson };
 }

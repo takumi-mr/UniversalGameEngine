@@ -94,6 +94,7 @@ describe("ビルダーの公開用のビルド", () => {
     expect((await readdir(join(OUT, "template"))).sort()).toEqual([...TEMPLATE_FILES].sort());
     expect(await readFile(join(OUT, "README.md"), "utf8")).toContain(BUILDER_PACKAGE_NAME);
     expect(await readFile(join(OUT, "LICENSE"), "utf8")).toContain("MIT License");
+    expect(await readFile(join(OUT, "CHANGELOG.md"), "utf8")).toContain("## [");
   });
 
   it("まとめた CLI が --version と init を実行できる（雛形は同梱したものを使う）", async () => {

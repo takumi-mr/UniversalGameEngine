@@ -38,6 +38,18 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 
 `uge-ext dev <dir> [--port <port>] [--host <host>]` で開発サーバーを開けます（既定 http://127.0.0.1:5170）。
 
+`uge-ext check` は、適合性テストの結果に**見える範囲の一覧**を添えます。`Secret` で包んでいない項目は観戦者を含む全員に平文で届くので、手札・山札・正解などを包み忘れていないかをここで確かめてください（それらしい名前の項目が平文なら ⚠ が付きます。失敗にはなりません）。
+
+```
+   👁  visible to everyone (spectators included):
+        board
+        hands.{player}   ⚠ wrap it in createSecret() if it should be hidden
+   🔒 Secret:
+        deck (nobody)
+```
+
+版ごとの変更は CHANGELOG.md にあります。
+
 ## 開発サーバー（`uge-ext dev`）
 
 ホストを立てずに、ブラウザで遊びながら作れます。`npm run dev` を開いたまま `src/` を保存すると、ビルドし直して同じ局面のまま画面が読み込み直されます。

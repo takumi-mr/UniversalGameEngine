@@ -201,6 +201,7 @@ export const DraftRuleset = defineFlowRuleset<DraftState, DraftAction>({
 ## 配布（`@takumi-mr/uge-sdk`）
 
 `bun run sdk:build` で `packages/sdk/dist/` に公開用のパッケージを作ります（`scripts/build.ts`）。
+版ごとの変更は [CHANGELOG.md](./CHANGELOG.md) に書きます（公開するパッケージにも入ります。版を上げたら節を足す）。
 
 - `tsc`（`tsconfig.build.json`）で `.js` と `.d.ts` を出し、パッケージ内の import（`@engine/sdk/...`）を相対パスに書き換えます。テスト・雛形・スクリプトは含めません。
 - `exports` は `SDK_PUBLIC_ENTRIES`（`extension/bundle.ts` の `SHARED_MODULE_IDS` のうち SDK のもの＝ホストが共有モジュールとして提供するエントリ）だけです。それ以外を import したバンドルはホストで動かないので、外からは import できないようにしています。
