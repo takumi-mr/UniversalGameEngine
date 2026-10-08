@@ -20,6 +20,8 @@ npx @takumi-mr/uge-extension-builder init my-game --type my_game
 cd my-game
 npm install
 
+npm run dev         # uge-ext dev .   … 開発サーバー。ブラウザで遊びながら作る（下の「開発サーバー」）
+npm test            # vitest          … ルールのテスト（テストの道具 createTestMatch。下の「テストの道具」）
 npm run typecheck   # vue-tsc
 npm run check       # uge-ext check .  … ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる
 npm run build       # uge-ext build . --pack  … dist/ と、管理画面からアップロードする .ugex を作る
@@ -33,6 +35,41 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 | `uge-ext pack <bundle-dir> [--out <file.ugex>]`                   | ビルド済みのバンドルを `.ugex` にする                                                                                                                        |
 
 できた `.ugex` は、ホストの管理者が管理画面（`/admin/extensions`）からアップロードします。同じ拡張機能を更新するときは `package.json` の `version` を上げてください。
+
+`uge-ext dev <dir> [--port <port>] [--host <host>]` で開発サーバーを開けます（既定 http://127.0.0.1:5170）。
+
+## 開発サーバー（`uge-ext dev`）
+
+ホストを立てずに、ブラウザで遊びながら作れます。`npm run dev` を開いたまま `src/` を保存すると、ビルドし直して同じ局面のまま画面が読み込み直されます。
+
+- 全員の席を 1 画面で切り替えて遊べます（手番の人に自動で切り替えることもできます）。席を AI（ランダム / MCTS）にもできます。
+- 一手戻す・同じ設定でやり直す・ルールの設定（`createOptions`）とシードを変える・1 手の持ち時間を付けて時間切れにする、ができます。
+- 手はサーバーと同じ経路で検証されるので、着席していない・`actionSchema` に合わない・手番でない手は本番と同じ理由で拒否され、ログに出ます（`explainInvalidAction` の文言も）。
+- 状態（完全な状態 / その視点で見える状態）と、適合性テスト（`uge-ext check` と同じ）の結果を画面で見られます。ビルドに失敗するとエラーが画面に出ます。
+
+## テストの道具（`@takumi-mr/uge-extension-builder/testing`）
+
+ビルダーに同梱したエンジンで、サーバーと同じ経路を通してルールを動かします（`uge-ext init` が作る `src/rules.test.ts` が例です）。
+
+```ts
+import { createTestMatch, SPECTATOR } from "@takumi-mr/uge-extension-builder/testing";
+
+const match = createTestMatch(MyRuleset, { players: ["alice", "bob"], seed: "s1" });
+match.act("alice", { type: "PLACE", index: 4 }); // 拒否されたら TestMatchError（理由つき）
+expect(match.tryAct("bob", { type: "PLACE", index: 4 })).toMatchObject({ ok: false });
+expect(match.view("bob").hand).toBe("?"); // 閲覧者ごとにマスクした状態
+match.timeout(); // 締切まで時計を進めて時間切れにする（turnClock を付けた対局など）
+match.playRandom(); // 終局まで合法手からランダムに指す
+match.verifyReplay(); // リプレイで同じ展開になるか
+```
+
+- `createTestMatch(ruleset, { players, seed?, options?, turnClock?, start?, now? })`: 全員を着席させて開始した対局（`start: false` なら開始前で止める。`join()` / `start()` / `leave()` も呼べる）
+- `act` / `tryAct`: クライアントからの手として指す。`tryAct` は `{ ok, rejection? }`（`scope` / `code` / `params`）を返す
+- `state` / `view(viewer)` / `actionSeenBy(action, viewer)`: 完全な状態 / 閲覧者（プレイヤー ID か `SPECTATOR`）から見える状態 / その閲覧者に配られるアクション
+- `activePlayers` / `legalActions(id)` / `result` / `finished`、`advance(ms)` / `timeout()`、`playRandom()` / `verifyReplay()`
+- `createTestRng(seed)`: ルールセットを直接呼ぶテストの乱数
+
+状態は凍結されるので、`reduce` が `state` を書き換えるとそこで落ちます。
 
 ## 決まりごと
 

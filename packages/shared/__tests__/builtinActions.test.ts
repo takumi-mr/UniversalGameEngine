@@ -154,3 +154,35 @@ describe("UniversalEngine builtin JOIN / START", () => {
     }
   });
 });
+
+describe("ownsStart（開始をルールセットが扱う）", () => {
+  // 席が全部そろうまで開始しないルールセット。ownsStart の有無で、エンジンの組み込みの開始が効くかが変わる
+  const rules = (ownsStart: boolean) => ({
+    ...ReversiRuleset,
+    ownsStart,
+    isValidAction: (
+      state: Parameters<typeof ReversiRuleset.isValidAction>[0],
+      action: { type: string },
+    ) =>
+      action.type === "START"
+        ? Object.values(state.players ?? {}).every((p) => p !== null)
+        : ReversiRuleset.isValidAction(
+            state,
+            action as Parameters<typeof ReversiRuleset.isValidAction>[1],
+          ),
+  });
+
+  it("ownsStart なら、ルールセットが受け付けない START を組み込みでも開始しない", () => {
+    const engine = new UniversalEngine(rules(true), {});
+    engine.dispatch({ type: "JOIN", playerId: "a" });
+    expect(engine.dispatch({ type: "START", playerId: "a" })).toBe(false);
+    expect(engine.getState().status).toBe("WAITING");
+  });
+
+  it("ownsStart が無ければ従来どおり組み込みで開始する", () => {
+    const engine = new UniversalEngine(rules(false), {});
+    engine.dispatch({ type: "JOIN", playerId: "a" });
+    expect(engine.dispatch({ type: "START", playerId: "a" })).toBe(true);
+    expect(engine.getState().status).toBe("PLAYING");
+  });
+});

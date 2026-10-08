@@ -61,9 +61,21 @@ describe("initExtension", () => {
       name: "dice-game",
       main: "src/index.ts",
       dependencies: { [SDK_PACKAGE_NAME]: `~${SDK_VERSION}` },
-      devDependencies: { [BUILDER_PACKAGE_NAME]: `~${BUILDER_VERSION}` },
-      scripts: { build: "uge-ext build . --pack", check: "uge-ext check ." },
+      devDependencies: {
+        [BUILDER_PACKAGE_NAME]: `~${BUILDER_VERSION}`,
+        vitest: PROJECT_DEPENDENCY_RANGES.vitest,
+      },
+      scripts: {
+        dev: "uge-ext dev .",
+        test: "vitest run",
+        build: "uge-ext build . --pack",
+        check: "uge-ext check .",
+      },
     });
+    // ルールのテストはテストの道具（公開版のビルダーの testing エントリ）を使う
+    const test = await readFile(join(dir, "src", "rules.test.ts"), "utf8");
+    expect(test).toContain(`from "${BUILDER_PACKAGE_NAME}/testing"`);
+    expect(test).toContain('from "vitest"');
     // 雛形の画像の import（ui.icon）が型チェックを通るように、画像モジュールの型を置く
     const assetTypes = await readFile(join(dir, "src", "assets.d.ts"), "utf8");
     expect(assetTypes).toContain('declare module "*.svg"');
@@ -102,7 +114,7 @@ describe("バージョン・依存の範囲はワークスペースと一致す�
     );
   });
 
-  it("作るプロジェクトの vue / zod / typescript / vue-tsc はホストと同じ範囲", async () => {
+  it("作るプロジェクトの vue / zod / typescript / vue-tsc / vitest はホストと同じ範囲", async () => {
     const frontend = await readPackageJson("apps/frontend/package.json");
     const sdk = await readPackageJson("packages/sdk/package.json");
     const root = await readPackageJson("package.json");
@@ -110,5 +122,6 @@ describe("バージョン・依存の範囲はワークスペースと一致す�
     expect(frontend.devDependencies!.typescript!).toBe(PROJECT_DEPENDENCY_RANGES.typescript);
     expect(sdk.devDependencies!.zod!).toBe(PROJECT_DEPENDENCY_RANGES.zod);
     expect(root.devDependencies!["vue-tsc"]!).toBe(PROJECT_DEPENDENCY_RANGES["vue-tsc"]);
+    expect(frontend.devDependencies!.vitest!).toBe(PROJECT_DEPENDENCY_RANGES.vitest);
   });
 });

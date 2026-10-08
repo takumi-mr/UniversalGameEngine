@@ -3,16 +3,21 @@
 // ビルダーを公開用のパッケージ（@takumi-mr/uge-extension-builder、GitHub Packages）にする:
 // bun run builder:build → packages/extension-builder/dist/
 //
-// 1. cli.ts を Node 向けの ESM にまとめる（Bun.build）。ワークスペースのコード（SDK・エンジン・適合性テスト）は同梱し、
-//    外部のライブラリ（vite など）は依存として残す。作者のプロジェクトにはエンジンを入れずに uge-ext check が動く
-// 2. 雛形（packages/sdk/templates/game-extension の init で使うファイル）を template/ にコピーする
-// 3. dist/package.json（bin: uge-ext）、README.md（README.npm.md）、LICENSE を置く
+// 1. cli.ts と testing.ts（テストの道具。公開名 @takumi-mr/uge-extension-builder/testing）を Node 向けの ESM にまとめる
+//    （Bun.build）。ワークスペースのコード（SDK・エンジン・適合性テスト）は同梱し、外部のライブラリ（vite など）は
+//    依存として残す。作者のプロジェクトにはエンジンを入れずに uge-ext check とテストが動く
+// 2. testing.ts の型（testing.d.ts）を作る。公開する型は SDK の型だけなので、SDK の import を公開名に直す
+// 3. uge-ext dev のプレイグラウンド（静的ページ）を playground-dist/ にビルドする
+// 4. 雛形（packages/sdk/templates/game-extension の init で使うファイル）を template/ にコピーする
+// 5. dist/package.json（bin: uge-ext、exports: ./testing）、README.md（README.npm.md）、LICENSE を置く
 //
 // 公開は dist/ で `npm publish` する（手順は README.md の「公開」）。
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SDK_PACKAGE_NAME, SDK_VERSION } from "@engine/sdk/extension/bundle";
+import ts from "typescript";
+import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/extension/bundle";
+import { buildPlayground } from "@engine/extension-builder/playground/build";
 import {
   BUILDER_PACKAGE_NAME,
   BUILDER_VERSION,
@@ -37,6 +42,27 @@ async function listFiles(dir: string): Promise<string[]> {
   return entries.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
 }
 
+/**
+ * testing.ts の型（d.ts）。公開する型は SDK の型と自分の型だけで書いてあるので、1 ファイルだけを変換し、
+ * SDK の import（ワークスペースの名前）を公開名に直す。実装だけが使う import（エンジンなど）は型に残らない
+ */
+async function testingDeclarations(): Promise<string> {
+  const source = await readFile(join(BUILDER_ROOT, "testing.ts"), "utf8");
+  const { outputText, diagnostics } = ts.transpileDeclaration(source, {
+    fileName: "testing.ts",
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, strict: true },
+    reportDiagnostics: true,
+  });
+  if (diagnostics && diagnostics.length > 0) {
+    const text = diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+    throw new Error(`[builder build] testing.d.ts could not be generated:\n${text.join("\n")}`);
+  }
+  const rewritten = outputText.replaceAll(`"${SDK_WORKSPACE_NAME}"`, `"${SDK_PACKAGE_NAME}"`);
+  const left = /from\s*["'](@engine\/[^"']+)["']/.exec(rewritten);
+  if (left) throw new Error(`[builder build] testing.d.ts still imports ${left[1]}`);
+  return rewritten;
+}
+
 export interface BuildBuilderResult {
   outDir: string;
   packageJson: Record<string, unknown>;
@@ -59,7 +85,7 @@ export async function buildBuilder(
   // vue はプラグイン（@vitejs/plugin-vue）が作者のプロジェクトの vue/compiler-sfc を使うので外に出す
   const external = [...RUNTIME_DEPENDENCIES, "vue", "vue/*", "@vitejs/*"];
   const result = await Bun.build({
-    entrypoints: [join(BUILDER_ROOT, "cli.ts")],
+    entrypoints: [join(BUILDER_ROOT, "cli.ts"), join(BUILDER_ROOT, "testing.ts")],
     outdir: outDir,
     target: "node",
     format: "esm",
@@ -84,6 +110,9 @@ export async function buildBuilder(
   const code = await readFile(cli, "utf8");
   await writeFile(cli, `#!/usr/bin/env node\n${code.replace(/^#!.*\n/, "")}`);
 
+  await writeFile(join(outDir, "testing.d.ts"), await testingDeclarations());
+  await buildPlayground(join(outDir, "playground-dist"));
+
   await mkdir(join(outDir, "template"), { recursive: true });
   for (const file of TEMPLATE_FILES) {
     await cp(join(TEMPLATE_ROOT, file), join(outDir, "template", file));
@@ -103,6 +132,11 @@ export async function buildBuilder(
     license: "MIT",
     type: "module",
     bin: { "uge-ext": "cli.js" },
+    // テストの道具（作者のプロジェクトの vitest などから import する）
+    exports: {
+      "./testing": { types: "./testing.d.ts", default: "./testing.js" },
+      "./package.json": "./package.json",
+    },
     engines: { node: ">=20.19.0" },
     dependencies,
     // vue: 盤面（.vue）のコンパイルに作者の vue を使う。SDK: 作者のプロジェクトの型と、manifest に書く SDK の版

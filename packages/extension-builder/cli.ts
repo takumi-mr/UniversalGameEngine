@@ -11,18 +11,23 @@
 //   ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）。
 // uge-ext pack <バンドルのディレクトリ> [--out <.ugex のパス>]
 //   ビルド済みのバンドルを .ugex にする。
+// uge-ext dev <拡張機能のディレクトリ> [--port <番号>] [--host <ホスト>]
+//   開発サーバー。ホスト無しにブラウザで遊びながら作る（保存するとビルドし直して同じ局面に戻る。dev.ts）。
 //
 // インストールは、.ugex を管理画面（/admin/extensions）からアップロードするか、
 // 出力先のディレクトリをホストの EXTENSIONS_DIR（既定 <リポジトリ>/installed-extensions）の下に置いて再起動する。
 // ワークスペースの中では `bun run ext:build`、公開版（@takumi-mr/uge-extension-builder）は Node で動く。
 import { existsSync } from "node:fs";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildExtension } from "@engine/extension-builder/build";
 import { checkExtension, formatReports } from "@engine/extension-builder/check";
 import { BUILDER_VERSION, initExtension } from "@engine/extension-builder/init";
 import { packBundleToFile } from "@engine/extension-builder/pack";
+import { startDevServer } from "@engine/extension-builder/dev";
 
-const COMMANDS = ["init", "build", "check", "pack"] as const;
+const COMMANDS = ["init", "build", "check", "pack", "dev"] as const;
 type Command = (typeof COMMANDS)[number];
 
 function usage(): never {
@@ -31,7 +36,8 @@ function usage(): never {
       "usage: uge-ext init <dir> [--name <package-name>] [--type <game_type>]\n" +
       "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]]\n" +
       "       uge-ext check <extension-dir> [--out <dir>]\n" +
-      "       uge-ext pack <bundle-dir> [--out <file.ugex>]",
+      "       uge-ext pack <bundle-dir> [--out <file.ugex>]\n" +
+      "       uge-ext dev <extension-dir> [--port <port>] [--host <host>]",
   );
   process.exit(2);
 }
@@ -50,6 +56,25 @@ function templateDir(): string {
   return found;
 }
 
+/**
+ * プレイグラウンド（uge-ext dev が配る静的ページ）の場所: 公開版は cli.js の隣の playground-dist/
+ * （scripts/build.ts が作る）。ワークスペースでは、無いか古ければソースからビルドする
+ */
+async function playgroundDir(): Promise<string> {
+  const bundled = fileURLToPath(new URL("./playground-dist/", import.meta.url));
+  if (existsSync(join(bundled, "index.html"))) return bundled;
+  const { buildPlayground, newestSourceMtime } =
+    await import("@engine/extension-builder/playground/build");
+  const cache = fileURLToPath(new URL("./node_modules/.cache/uge-playground/", import.meta.url));
+  const index = join(cache, "index.html");
+  const built = existsSync(index) ? (await stat(index)).mtimeMs : 0;
+  if (built < (await newestSourceMtime())) {
+    console.log("🛠  building the playground (first run in the workspace)…");
+    await buildPlayground(cache);
+  }
+  return cache;
+}
+
 const [rawCommand, ...rest] = process.argv.slice(2);
 if (rawCommand === "--version" || rawCommand === "-v") {
   console.log(BUILDER_VERSION);
@@ -64,11 +89,15 @@ let pack = false;
 let packPath: string | undefined;
 let name: string | undefined;
 let type: string | undefined;
+let port: number | undefined;
+let host: string | undefined;
 for (let i = 0; i < rest.length; i++) {
   const arg = rest[i]!;
   if (arg === "--out" && command !== "init") outPath = rest[++i] ?? usage();
   else if (arg === "--name" && command === "init") name = rest[++i] ?? usage();
   else if (arg === "--type" && command === "init") type = rest[++i] ?? usage();
+  else if (arg === "--port" && command === "dev") port = Number(rest[++i] ?? usage());
+  else if (arg === "--host" && command === "dev") host = rest[++i] ?? usage();
   else if (arg === "--pack" && command === "build") {
     pack = true;
     // 次の引数が値（-- で始まらない）ならパス
@@ -109,6 +138,22 @@ try {
         process.exit(1);
       }
       console.log("✅ All games passed the conformance tests.");
+      break;
+    }
+    case "dev": {
+      const server = await startDevServer({
+        root: target,
+        playgroundDir: await playgroundDir(),
+        port: port !== undefined && Number.isInteger(port) ? port : undefined,
+        host,
+      });
+      console.log(`🎲 uge-ext dev → ${server.url}`);
+      console.log(
+        "   ファイルを保存するとビルドし直し、ブラウザが同じ局面のまま読み込み直します（Ctrl+C で終了）",
+      );
+      const stop = () => void server.close().then(() => process.exit(0));
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
       break;
     }
   }

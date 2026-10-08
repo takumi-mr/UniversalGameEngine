@@ -14,13 +14,48 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 | `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`        | バンドルを作る。`--pack` で管理画面からアップロードする `.ugex` も                                  |
 | `uge-ext check <dir> [--out <dir>]`                               | ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）    |
 | `uge-ext pack <bundle-dir> [--out <file.ugex>]`                   | ビルド済みのバンドルを `.ugex` にする                                                               |
+| `uge-ext dev <dir> [--port <port>] [--host <host>]`               | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`        |
+
+## 開発サーバー（`uge-ext dev`、`dev.ts` + `playground/`）
+
+ホスト（バックエンド・フロント）を立てずに、ブラウザで遊びながら拡張機能を作るための道具です。
+
+- 拡張機能を `uge-ext build` と同じ方法で一時ディレクトリにビルドし、ファイルが変わるたびにビルドし直します。ビルドの後に適合性テスト（`uge-ext check` と同じ）も走らせ、結果を画面に出します。
+- プレイグラウンド（`playground/`。Vue・vue-i18n・Vuetify・three を同梱した静的ページ）が、ホストのフロントと同じ方法（共有モジュールの窓口・`loadExtensionBundle`・`manifest.styles`）でバンドルを読み込み、盤面を `mount(el, ctx)` で載せます。
+- エンジンはブラウザの中で動き、手はテストの道具（下）でサーバーと同じ経路を通します。拒否された手は理由（`explainInvalidAction` の文言）をログに出します。
+- できること: 全員の席を 1 画面で切り替える（手番の人に自動で切り替える）、席を AI（ランダム / MCTS。隠し情報はサーバーと同じく AI 視点でマスク）にする、一手戻す、時間切れにする（1 手の持ち時間を付けた対局）、ルールの設定（`createOptions`）・シードを変える、状態（完全な状態 / その視点で見える状態）を見る。
+- 保存するとページを読み込み直し、記録した手（`sessionStorage`）を新しいルールで指し直して同じ局面に戻します。ルールが変わって指し直せない手があれば、そこまでで止めてログに出します。
+- 状態は JSON を通して盤面に渡します（サーバーから届くのと同じ形。JSON にできない値に頼る盤面を見つけるため）。
+- 公開版はビルド済みのプレイグラウンドを `dist/playground-dist/` に同梱します（`scripts/build.ts`）。ワークスペースでは、無いか古ければ `node_modules/.cache/uge-playground/` にビルドします（`playground/build.ts`）。
+
+## テストの道具（`testing.ts`、公開名 `@takumi-mr/uge-extension-builder/testing`）
+
+ビルダーが同梱しているエンジンでルールセットを動かすテストの道具です。SDK は実行時の依存を持たない決まりなので、エンジンを使う道具はビルダーに置いています（作者のプロジェクトでもビルダーは開発用の依存）。ワークスペースのテストからは `@engine/extension-builder/testing` で使えます。
+
+```ts
+import { createTestMatch, SPECTATOR } from "@takumi-mr/uge-extension-builder/testing";
+
+const match = createTestMatch(MyRuleset, { players: ["alice", "bob"], seed: "s1" });
+match.act("alice", { type: "PLACE", index: 4 }); // 拒否されたら TestMatchError（理由つき）
+expect(match.tryAct("bob", { type: "PLACE", index: 4 })).toMatchObject({ ok: false });
+expect(match.view("bob").hand).toBe("?"); // 閲覧者ごとにマスクした状態（SPECTATOR も）
+match.timeout(); // 締切まで時計を進めて、手番の全員を時間切れにする
+match.playRandom(); // 終局まで合法手からランダムに指す（終わらない・誰も指せないなら失敗）
+match.verifyReplay(); // リプレイで同じハッシュになるか
+```
+
+- 手はサーバーの `dispatchAction` と同じ経路で指します: 開始前の手の拒否 → 着席の確認 → `validateClientAction`（構造 + `actionSchema`）→ 組み込みアクションを無効にして dispatch → 拒否の理由（`explainInvalidAction`、無ければ `NOT_YOUR_TURN` など）。
+- 着席と開始はエンジンの組み込みの `JOIN` / `START`。`start: false` で開始前に止め、`join()` / `start()` を自分で呼べます。
+- 時刻は対局の中の時計（`now`、既定 `DEFAULT_TEST_NOW`）で決まるので、締切・時間切れも決まった値で確かめられます。`advance(ms)` で進めます。
+- 状態は開発時と同じく凍結されるので、`reduce` が `state` を書き換えるとそこで落ちます。ルールセットを直接呼ぶテストの乱数は `createTestRng(seed)`。
+- 公開する型（`testing.d.ts`）は SDK の型だけで書き、`scripts/build.ts` が `ts.transpileDeclaration` で作ります（ワークスペースの名前の SDK を公開名に直す）。
 
 ## 配布（`@takumi-mr/uge-extension-builder`）
 
 リポジトリの外の作者には `@takumi-mr/uge-extension-builder`（GitHub Packages、MIT、Node 20.19+）として配ります。
 `bun run builder:build` で `packages/extension-builder/dist/` に公開用のパッケージを作ります（`scripts/build.ts`）。
 
-- `cli.ts` を Bun.build で Node 向けの ESM 1 本（と遅延チャンク）にまとめ、**ワークスペースのコード（SDK・エンジン・適合性テスト）を同梱**します。
+- `cli.ts` と `testing.ts` を Bun.build で Node 向けの ESM（と遅延チャンク）にまとめ、**ワークスペースのコード（SDK・エンジン・適合性テスト）を同梱**します。
   作者のプロジェクトにエンジンを入れずに `uge-ext check` が動き、ビルダーはホスト（`@engine/extension-host`）に依存しません。
   外部の依存として残すのは vite・@vitejs/plugin-vue・es-module-lexer・fflate・zod だけで、vue と `@takumi-mr/uge-sdk` は peer（盤面のコンパイルと型に作者のものを使う）。
 - `uge-ext init` の雛形は `packages/sdk/templates/game-extension` から `TEMPLATE_FILES` を `dist/template/` にコピーしたもの。
