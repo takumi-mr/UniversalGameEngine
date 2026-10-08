@@ -13,6 +13,7 @@
 // - 全員分のマスクした状態を作れて、JSON にできる（配信できる）
 // - 作成時オプションの既定値（部屋作成画面の初期値）が自分の検証を通り、省いたときと同じ初期状態になる
 // - GameDefinition.minPlayers の人数がそろえば開始できる（サーバーはその人数で START する）
+// - 終局した状態でも checkWinCondition が決着を返す（勝者の記録・レーティングは終局した後に評価し直す）
 // - 決定化（GameDefinition.determinizer）があれば、探索 AI との契約を満たす（checkDeterminizer）
 // あわせて、状態のどの項目が誰に見えるか（visibility.ts）と、作者への知らせ（notes。決定化が無い等）を
 // 報告に載せる（どちらも失敗にはしない）
@@ -75,6 +76,8 @@ interface PlayoutResult {
   maskFailure?: string;
   /** 着席して START しても開始しなかった（WAITING のまま） */
   startFailure?: boolean;
+  /** 終局した状態で checkWinCondition が決着を返さなかった */
+  finishedResultFailure?: boolean;
 }
 
 function playout(
@@ -132,6 +135,11 @@ function playout(
     result.hashes.push(engine.getState().hash ?? "");
   }
   visibility?.collect(engine.getState(), playerIds);
+  // 終局した状態を評価し直しても決着になること（status を見て「決着なし」を返すと勝者が分からなくなる）
+  const last = engine.getState();
+  if (last.status === "FINISHED" && !def.ruleset.checkWinCondition(last).isFinished) {
+    result.finishedResultFailure = true;
+  }
 
   for (const pid of [...playerIds, "SPECTATOR"]) {
     try {
@@ -316,6 +324,7 @@ export function runGameConformance(
   let schemaError: string | undefined;
   let maskError: string | undefined;
   let startError: string | undefined;
+  let finishedResultError: string | undefined;
   try {
     for (const count of counts) {
       for (const seed of seeds) {
@@ -334,6 +343,12 @@ export function runGameConformance(
         }
         if (first.schemaFailure) schemaError ??= `${label}: ${first.schemaFailure}`;
         if (first.maskFailure) maskError ??= `${label}: ${first.maskFailure}`;
+        if (first.finishedResultFailure) {
+          finishedResultError ??=
+            `${label}: checkWinCondition() returned isFinished: false for the finished state ` +
+            "(decide from the state only; do not return 'not finished' because status is FINISHED — " +
+            "results and ratings are read from the finished state)";
+        }
         if (first.startFailure) {
           startError ??=
             `${count} players joined and START was refused, so the game never starts ` +
@@ -355,6 +370,7 @@ export function runGameConformance(
   );
   add("legalActionsMatchSchema", def.ruleset.actionSchema ? schemaError : undefined);
   add("masking", maskError);
+  add("finishedResult", finishedResultError);
   let defaultsError: string | undefined;
   try {
     defaultsError = checkCreateOptionDefaults(def, seeds[0] ?? DEFAULT_SEEDS[0]!);

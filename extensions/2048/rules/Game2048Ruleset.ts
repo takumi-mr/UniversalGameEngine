@@ -216,7 +216,9 @@ export const Game2048Ruleset: GameRuleset<Game2048State, Game2048Action, Game204
   },
 
   checkWinCondition: (state): GameResult => {
-    if (state.status !== "PLAYING") return { isFinished: false };
+    // 開始前だけは決着なし。終局した状態でも（勝者の記録・レーティングのために）評価し直されるので、
+    // status が FINISHED でも中身で判定する
+    if (state.status === "WAITING") return { isFinished: false };
     if (!state.ended && !isStuck(state)) return { isFinished: false };
     const player = Object.values(state.players ?? {}).find((p): p is string => !!p);
     return {

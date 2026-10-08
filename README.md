@@ -4,6 +4,34 @@
 
 ゲームのロジック（ルール）とエンジンの実行環境を分離することで、新しいゲームを迅速かつ一貫した方法で実装・提供できるように設計されています。
 
+## 🧩 ゲームを作る（外部の作者向けクイックスタート）
+
+このリポジトリを clone しなくても、公開している SDK（`@takumi-mr/uge-sdk`）とビルダー（`@takumi-mr/uge-extension-builder`）だけでゲームを作れます。どちらも GitHub Packages にあるので、**最初に**次の 2 行をホームの `~/.npmrc` に書きます（読むだけでも `read:packages` 権限のトークンが要ります）。
+
+```
+@takumi-mr:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+```bash
+export GITHUB_TOKEN=$(gh auth token)      # gh を使っている場合
+npx @takumi-mr/uge-extension-builder init my-game --type my_game --title "My Game" --minimal
+cd my-game && npm install
+npm run dev        # ホスト無しにブラウザで遊びながら作る（保存すると同じ局面のまま差し替わる）
+npm test           # ルールのテスト（ホストと同じ経路で指すテストの道具つき）
+npm run check      # ホストがインストール時に行う適合性テスト
+npm run build      # 管理画面からアップロードする .ugex を作る
+```
+
+`npm error 404 ... '@takumi-mr/...' could not be found` は、`.npmrc` が読まれず公開の npm を見に行っていることを表します（`npm config get @takumi-mr:registry` で確かめられます）。
+
+作者向けのドキュメントは次の 2 つです（このリポジトリの `packages/*/README.md` はワークスペースの中で開発する人向けです）。
+
+- [SDK（ルール・画面の書き方、ターン・フェーズのヘルパー、隠し情報、レシピ）](https://github.com/takumi-mr/UniversalGameEngine/blob/main/packages/sdk/README.npm.md)
+- [ビルダー（init / dev / check / build、テストの道具）](https://github.com/takumi-mr/UniversalGameEngine/blob/main/packages/extension-builder/README.npm.md)
+
+見本は [`examples/connect-four`](./examples/connect-four/README.md)（四目並べ）と [`examples/bid-and-pick`](./examples/bid-and-pick/README.md)（ターン・フェーズのヘルパーで書いた同時手番のカードゲーム）です。
+
 ## ✨ 主な特徴
 
 - **Reducerパターンによる状態管理**: 副作用のない予測可能な状態遷移。Undo/Redoやリプレイの実装が容易です。

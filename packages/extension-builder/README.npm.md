@@ -47,6 +47,9 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 できた `.ugex` は、ホストの管理者が管理画面（`/admin/extensions`）からアップロードします。同じ拡張機能を更新するときは `package.json` の `version` を上げてください。
 
 `uge-ext dev <dir> [--port <port>] [--host <host>]` で開発サーバーを開けます（既定 http://127.0.0.1:5170）。
+止めるときは、開いている端末で Ctrl+C を押します。バックグラウンドで動かしたときは、待ち受けているポート（既定 5170）のプロセスを止めます（macOS / Linux: `kill $(lsof -t -i :5170)`、Windows: `netstat -ano | findstr :5170` で PID を調べて `taskkill /PID <PID> /F`）。
+開発用の画面のログは、全員の手をマスクせずに出します（デバッグのため）。他の人にどう配られるかは、視点を切り替えた「状態」の欄と、テストの道具の `actionSeenBy` で確かめてください。
+
 ビルドの状態は `GET /__uge/status`（JSON。`build`（何回目か）・`state`（`building` / `ok` / `error`）・`error`・`checks`（適合性テストの結果））で読めるので、スクリプトや CI から「ビルドと適合性テストが通ったか」を確かめられます（`/__uge/events` は同じ内容の Server-Sent Events）。
 
 `uge-ext check` は、適合性テストの結果に**見える範囲の一覧**を添えます。`Secret` で包んでいない項目は観戦者を含む全員に平文で届くので、手札・山札・正解などを包み忘れていないかをここで確かめてください（それらしい名前の項目が平文なら ⚠ が付きます。失敗にはなりません）。

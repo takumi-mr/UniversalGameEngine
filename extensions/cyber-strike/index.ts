@@ -7,7 +7,8 @@ import en from "@engine/ext-cyber-strike/locales/en.json";
 
 const cyberStrikeExtension = defineGameExtension({
   type: "cyber_strike",
-  version: "1.0.0",
+  // 1.0.1: 終局した状態でも checkWinCondition が決着を返す（勝者の記録・レーティングが取れる）
+  version: "1.0.1",
   name: "Cyber Strike",
   ruleset: CyberStrikeRuleset,
   minPlayers: 1,

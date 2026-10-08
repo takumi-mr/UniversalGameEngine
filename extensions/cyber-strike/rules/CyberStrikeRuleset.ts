@@ -633,7 +633,9 @@ export const CyberStrikeRuleset: GameRuleset<CyberStrikeState, CyberStrikeAction
   },
 
   checkWinCondition: (state): GameResult => {
-    if (state.status !== "PLAYING") return { isFinished: false };
+    // 開始前だけは決着なし。終局した状態でも（勝者の記録・レーティングのために）評価し直されるので、
+    // status が FINISHED でも中身で判定する
+    if (state.status === "WAITING") return { isFinished: false };
     const players = Object.values(state.playersData);
     if (players.length < 2) return { isFinished: false };
     const [p1, p2] = players;

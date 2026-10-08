@@ -250,6 +250,7 @@
       <!-- ログと状態 -->
       <aside class="pg-panel pg-side">
         <h3>{{ t("playground.log") }}</h3>
+        <p class="pg-note">{{ t("playground.log_unmasked") }}</p>
         <ol class="pg-log" data-testid="log">
           <li v-if="log.length === 0" class="pg-note">{{ t("playground.log_empty") }}</li>
           <li v-for="(entry, i) in log" :key="i" :class="`pg-log--${entry.kind}`">

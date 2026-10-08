@@ -21,7 +21,8 @@ const help: GameHelp<OldMaidState, OldMaidAction> = {
 
 const oldMaidExtension = defineGameExtension({
   type: "old_maid",
-  version: "1.0.0",
+  // 1.0.1: 終局した状態でも checkWinCondition が決着を返す（勝者の記録・レーティングが取れる）
+  version: "1.0.1",
   name: "ババ抜き",
   ruleset: OldMaidRuleset,
   minPlayers: 2,
@@ -42,7 +43,8 @@ const oldMaidExtension = defineGameExtension({
 // ロビーからジジ抜きを選べるように、同じルールセットをジジ抜き固定で別の種類として並べる
 const jijinukiExtension = defineGameExtension({
   type: "old_maid_jiji",
-  version: "1.0.0",
+  // 1.0.1: 終局した状態でも checkWinCondition が決着を返す（勝者の記録・レーティングが取れる）
+  version: "1.0.1",
   name: "ジジ抜き",
   ruleset: JijinukiRuleset,
   minPlayers: 2,
