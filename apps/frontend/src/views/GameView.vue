@@ -13,6 +13,7 @@
       <!-- Sound / Theme -->
       <SoundMenu class="mr-sm-1" />
       <ThemeSwitcher class="mr-sm-2" />
+      <DevModeToggle class="mr-sm-2" />
 
       <v-menu>
         <template #activator="{ props }">
@@ -69,6 +70,7 @@ import { useRoute, useRouter } from "vue-router";
 import GenericGameView from "@/components/GenericGameView.vue";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import SoundMenu from "@/components/SoundMenu.vue";
+import DevModeToggle from "@/components/DevModeToggle.vue";
 import GameIcon from "@/components/GameIcon.vue";
 import { getGameCatalogEntry } from "@/games/registry";
 

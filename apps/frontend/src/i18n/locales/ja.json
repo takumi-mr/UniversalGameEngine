@@ -81,6 +81,11 @@
       "enable_notifications": "手番を OS の通知で受け取る",
       "notifications_enabled": "OS の通知: オン",
       "notifications_denied": "OS の通知はブラウザの設定で拒否されています"
+    },
+    "dev_mode": {
+      "label": "開発者モード",
+      "on": "開発者モード: オン（状態を表示）",
+      "off": "開発者モード: オフ"
     }
   },
   "auth": {

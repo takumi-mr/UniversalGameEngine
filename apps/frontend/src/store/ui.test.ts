@@ -31,4 +31,14 @@ describe("useUIStore", () => {
     expect(store.theme).toBe("cyberpunk");
     expect(store.locale).toBe("en");
   });
+
+  it("開発者モードは既定で off、setDevMode で切り替えて localStorage に保存する", () => {
+    const store = useUIStore();
+    expect(store.devMode).toBe(false);
+    store.setDevMode(true);
+    expect(store.devMode).toBe(true);
+    expect(localStorage.getItem("user-dev-mode")).toBe("true");
+    setActivePinia(createPinia());
+    expect(useUIStore().devMode).toBe(true);
+  });
 });

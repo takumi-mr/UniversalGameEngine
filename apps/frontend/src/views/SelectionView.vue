@@ -98,6 +98,7 @@
       </v-app-bar-title>
 
       <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
+      <DevModeToggle :class="{ 'mr-2': !mobile }" />
       <LanguageSwitcher />
 
       <div v-if="!mobile" class="px-4 text-body-2 text-medium-emphasis d-flex align-center">
@@ -304,6 +305,7 @@ import { getGameCatalog } from "@/games/registry";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
+import DevModeToggle from "@/components/DevModeToggle.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import GameIcon from "@/components/GameIcon.vue";
 import GameCardBackground from "@/components/GameCardBackground.vue";
