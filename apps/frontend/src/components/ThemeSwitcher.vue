@@ -21,17 +21,12 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
 import { useTheme } from "vuetify";
-import { useUIStore } from "@/store/ui";
+import { THEMES, useUIStore } from "@/store/ui";
 
 const theme = useTheme();
 const uiStore = useUIStore();
 
-const themes = [
-  { id: "light", name: "Light", icon: "mdi-white-balance-sunny" },
-  { id: "dark", name: "Dark", icon: "mdi-weather-night" },
-  { id: "cyberpunk", name: "Cyberpunk", icon: "mdi-robot" },
-  { id: "forest", name: "Forest", icon: "mdi-tree" },
-];
+const themes = THEMES;
 
 const currentTheme = computed(() => uiStore.theme);
 

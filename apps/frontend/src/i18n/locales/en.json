@@ -81,11 +81,6 @@
       "enable_notifications": "Get turn alerts as OS notifications",
       "notifications_enabled": "OS notifications: on",
       "notifications_denied": "OS notifications are blocked in the browser settings"
-    },
-    "dev_mode": {
-      "label": "Developer mode",
-      "on": "Developer mode: on (showing state)",
-      "off": "Developer mode: off"
     }
   },
   "auth": {
@@ -291,5 +286,14 @@
       "CANNOT_REVOKE_SELF": "You cannot remove yourself.",
       "NOT_ADMIN": "That user is not an administrator."
     }
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": "Appearance",
+    "theme": "Theme",
+    "language": "Language",
+    "developer": "Developer",
+    "dev_mode": "Developer mode",
+    "dev_mode_desc": "Show the raw game state (Debug panel) on the game screen."
   }
 }

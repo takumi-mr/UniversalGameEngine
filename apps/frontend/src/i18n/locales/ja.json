@@ -81,11 +81,6 @@
       "enable_notifications": "手番を OS の通知で受け取る",
       "notifications_enabled": "OS の通知: オン",
       "notifications_denied": "OS の通知はブラウザの設定で拒否されています"
-    },
-    "dev_mode": {
-      "label": "開発者モード",
-      "on": "開発者モード: オン（状態を表示）",
-      "off": "開発者モード: オフ"
     }
   },
   "auth": {
@@ -291,5 +286,14 @@
       "CANNOT_REVOKE_SELF": "自分自身は外せません。",
       "NOT_ADMIN": "そのユーザーは管理者ではありません。"
     }
+  },
+  "settings": {
+    "title": "設定",
+    "appearance": "表示",
+    "theme": "テーマ",
+    "language": "言語",
+    "developer": "開発者",
+    "dev_mode": "開発者モード",
+    "dev_mode_desc": "対局画面に、局面の生の状態（Debug パネル）を表示します。"
   }
 }

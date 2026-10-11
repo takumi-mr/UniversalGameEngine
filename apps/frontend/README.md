@@ -13,6 +13,7 @@ Vue 3 + Vite + TypeScript をベースとした、インタラクティブで高
 - `/src/network`: **gRPC-web** および Socket.io を統合したネットワーククライアント。
 - `/electron`: Electron メインプロセスおよび プリロードスクリプト。
 - `/src/i18n`: 多言語対応（日本語・英語など）。
+- `/src/views/SettingsView.vue`（`/settings`。ゲーム一覧のサイドバーの「設定」から）: テーマ・言語・開発者モード。設定は `store/ui.ts` が localStorage に保存する。開発者モード（`devMode`、既定 off）のときだけ対局画面に生の状態（Debug パネル）を出す。
 - `/src/store/bots.ts` + `/src/views/BotsView.vue`（`/bots`）: 登録済みボットの管理（登録・対応ゲーム・公開範囲・トークン再発行・削除。トークンは登録 / 再発行の直後に 1 回だけ表示）。部屋作成の「カスタムマッチ」では `store.fetchAvailable(gameType)` で取った**オンラインの**登録済みボットがスロットの選択肢（値は `bot:<id>`）に並ぶ。サーバーに拒否されたとき（オフラインになった等）は `SocketIoClient.createGame` が `error-message` で reject するのでダイアログに表示する。
 - `/src/store/auth.ts`: ログイン / アカウント登録（`POST /auth/login` / `POST /auth/register`）とトークンの保持（`localStorage` の `game_token` / `game_username`）。失敗は `AuthError { code }` で投げ、画面（`components/Login.vue`）が `auth.errors.<code>` で翻訳して表示する。ルーターの `beforeEach` はトークンの有無だけを見る（期限切れはサーバーへの接続時に 401 / `Invalid token` になるので、ログアウトして再ログイン）。
 

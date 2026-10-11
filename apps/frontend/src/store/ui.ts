@@ -1,5 +1,13 @@
 import { defineStore } from "pinia";
 
+/** 選べるテーマ（id は Vuetify のテーマ名） */
+export const THEMES = [
+  { id: "light", name: "Light", icon: "mdi-white-balance-sunny" },
+  { id: "dark", name: "Dark", icon: "mdi-weather-night" },
+  { id: "cyberpunk", name: "Cyberpunk", icon: "mdi-robot" },
+  { id: "forest", name: "Forest", icon: "mdi-tree" },
+] as const;
+
 const DEV_MODE_KEY = "user-dev-mode";
 
 export const useUIStore = defineStore("ui", {

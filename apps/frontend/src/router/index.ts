@@ -5,6 +5,7 @@ import RoomListView from "@/views/RoomListView.vue";
 import GameView from "@/views/GameView.vue";
 import ReplayView from "@/views/ReplayView.vue";
 import BotsView from "@/views/BotsView.vue";
+import SettingsView from "@/views/SettingsView.vue";
 import AdminExtensionsView from "@/views/AdminExtensionsView.vue";
 import AdminUsersView from "@/views/AdminUsersView.vue";
 import { gameRegistry } from "@engine/extension-host";
@@ -39,6 +40,11 @@ const routes = [
     path: "/bots",
     name: "Bots",
     component: BotsView,
+  },
+  {
+    path: "/settings",
+    name: "Settings",
+    component: SettingsView,
   },
   {
     path: "/admin/extensions",

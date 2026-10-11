@@ -9,7 +9,6 @@
       </v-app-bar-title>
 
       <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
-      <DevModeToggle :class="{ 'mr-2': !mobile }" />
       <LanguageSwitcher />
 
       <v-btn
@@ -412,7 +411,6 @@ import { SocketIoClient } from "../../network/SocketIoClient";
 import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
-import DevModeToggle from "@/components/DevModeToggle.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import GameIcon from "@/components/GameIcon.vue";
 import { useAuthStore } from "@/store/auth";
