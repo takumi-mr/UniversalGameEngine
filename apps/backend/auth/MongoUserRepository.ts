@@ -119,6 +119,15 @@ export class MongoUserRepository implements IUserRepository {
     return doc ? toRecord(doc) : null;
   }
 
+  async setPasswordHash(username: string, passwordHash: string): Promise<boolean> {
+    await this.ensureIndexes();
+    const result = await this.collection.updateOne(
+      { usernameLower: username.toLowerCase() },
+      { $set: { passwordHash } },
+    );
+    return result.matchedCount > 0;
+  }
+
   async linkIdentity(userId: string, identity: UserIdentity): Promise<boolean> {
     await this.ensureIndexes();
     const result = await this.collection.updateOne(

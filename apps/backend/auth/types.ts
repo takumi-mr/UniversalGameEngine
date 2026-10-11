@@ -91,6 +91,8 @@ export interface IUserRepository {
   findById(id: string): Promise<UserRecord | null>;
   /** OAuth 用: プロバイダのユーザー ID から引く */
   findByIdentity(provider: AuthProvider, subject: string): Promise<UserRecord | null>;
+  /** パスワードのハッシュを差し替える。ユーザーがいなければ false */
+  setPasswordHash(username: string, passwordHash: string): Promise<boolean>;
   /** OAuth 用: 既存ユーザーに認証手段を追加する。ユーザーがいなければ false */
   linkIdentity(userId: string, identity: UserIdentity): Promise<boolean>;
   /** ユーザーの各ゲームレーティングを取得。存在しない場合は空オブジェクト */

@@ -56,6 +56,8 @@ export const useAuthStore = defineStore("auth", {
     isGuest: localStorage.getItem("game_is_guest") === "true",
     /** 管理者か（GET /auth/me。管理画面への導線を出すかの判断にだけ使い、権限はサーバーが API ごとに確かめる） */
     isAdmin: false,
+    /** アカウントの登録日時（GET /auth/me。設定画面に出す） */
+    createdAt: null as string | null,
   }),
   getters: {
     isLoggedIn: (state) => !!state.token && !!state.username,
@@ -169,6 +171,29 @@ export const useAuthStore = defineStore("auth", {
       localStorage.setItem("game_display_name", dName);
       localStorage.setItem("game_token", body.token);
     },
+    /** `POST /auth/password` でパスワードを変える（登録ユーザーのみ）。トークンはそのまま使える */
+    async changePassword(currentPassword: string, newPassword: string) {
+      if (!this.token) throw new AuthError("NETWORK");
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE_URL}/auth/password`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.token}`,
+          },
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+      } catch {
+        throw new AuthError("NETWORK");
+      }
+      if (res.ok) return;
+      const data: unknown = await res.json().catch(() => null);
+      const body =
+        typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+      const message = typeof body.error === "string" ? body.error : undefined;
+      throw new AuthError(toErrorCode(body.code), message);
+    },
     /** GET /auth/me でプロフィール（管理者か、ゲストか）を取り直す。失敗したら管理者ではない扱い */
     async fetchProfile() {
       if (!this.token) {
@@ -181,8 +206,14 @@ export const useAuthStore = defineStore("auth", {
         });
         const body: unknown = res.ok ? await res.json() : null;
         if (typeof body === "object" && body !== null) {
-          const p = body as { isAdmin?: unknown; displayName?: unknown; isGuest?: unknown };
+          const p = body as {
+            isAdmin?: unknown;
+            displayName?: unknown;
+            isGuest?: unknown;
+            createdAt?: unknown;
+          };
           this.isAdmin = p.isAdmin === true;
+          this.createdAt = typeof p.createdAt === "string" ? p.createdAt : null;
           if (p.isGuest === true) {
             this.isGuest = true;
             localStorage.setItem("game_is_guest", "true");
@@ -200,6 +231,7 @@ export const useAuthStore = defineStore("auth", {
     },
     logout() {
       this.isAdmin = false;
+      this.createdAt = null;
       this.isGuest = false;
       this.username = null;
       this.displayName = null;

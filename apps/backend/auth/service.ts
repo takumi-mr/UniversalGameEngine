@@ -100,6 +100,29 @@ export async function loginWithPassword(
   return issueSession(user);
 }
 
+/**
+ * パスワードを変える（設定画面）。今のパスワードを確かめてから差し替える。
+ * JWT は署名だけで検証するので、変更前に発行したトークンは期限（JWT_EXPIRES_IN）まで有効なまま
+ */
+export async function changePassword(
+  userId: string,
+  currentPassword: unknown,
+  newPassword: unknown,
+): Promise<void> {
+  if (isGuestUserId(userId)) {
+    throw new AuthError("FORBIDDEN", 403, "Guest accounts have no password");
+  }
+  const invalid = () => new AuthError("INVALID_CREDENTIALS", 401, "Current password is incorrect");
+  if (typeof currentPassword !== "string" || currentPassword.length === 0) throw invalid();
+  const passwordError = validatePassword(newPassword);
+  if (passwordError) throw new AuthError(passwordError, 400, PASSWORD_MESSAGES[passwordError]);
+
+  const user = await userRepo.findByUsername(userId);
+  if (!user || !user.passwordHash) throw invalid();
+  if (!(await verifyPassword(currentPassword, user.passwordHash))) throw invalid();
+  await userRepo.setPasswordHash(user.username, await hashPassword(newPassword as string));
+}
+
 /** ゲスト（匿名）アカウントとしてログインし、トークンを発行する */
 export async function loginAsGuest(rawDisplayName?: unknown): Promise<AuthSession> {
   let name = "Guest";

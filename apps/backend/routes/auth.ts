@@ -4,10 +4,12 @@
 //   POST /auth/register { username, password } → 201 { token, userId }
 //   POST /auth/login    { username, password } → 200 { token, userId }
 //   GET  /auth/me       (Bearer)              → 200 { userId, createdAt }
+//   POST /auth/password (Bearer) { currentPassword, newPassword } → 204
 // エラーは { error: <人間向け>, code: <機械可読> }。code はフロントの i18n（auth.errors.<code>）に対応する。
 import { Router, type Request, type Response } from "express";
 import {
   AuthError,
+  changePassword,
   getProfile,
   loginAsGuest,
   loginWithPassword,
@@ -83,6 +85,26 @@ router.patch("/guest", requireAuth, async (req, res) => {
       ? (body as { displayName?: unknown }).displayName
       : undefined;
   await respond(res, 200, () => updateGuestDisplayName(authedUserId(res), displayName));
+});
+
+router.post("/password", requireAuth, async (req, res) => {
+  if (rateLimited(req, res)) return;
+  const body: unknown = req.body;
+  const { currentPassword, newPassword } =
+    typeof body === "object" && body !== null
+      ? (body as { currentPassword?: unknown; newPassword?: unknown })
+      : { currentPassword: undefined, newPassword: undefined };
+  try {
+    await changePassword(authedUserId(res), currentPassword, newPassword);
+    res.status(204).end();
+  } catch (err) {
+    if (err instanceof AuthError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error("[/auth/password] Error:", err);
+    res.status(500).json({ error: "Failed to change password", code: "INTERNAL" });
+  }
 });
 
 router.get("/me", requireAuth, async (_req, res) => {

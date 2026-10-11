@@ -55,6 +55,13 @@ export class InMemoryUserRepository implements IUserRepository {
     return null;
   }
 
+  async setPasswordHash(username: string, passwordHash: string): Promise<boolean> {
+    const record = this.byUsername.get(username.toLowerCase());
+    if (!record) return false;
+    record.passwordHash = passwordHash;
+    return true;
+  }
+
   async linkIdentity(userId: string, identity: UserIdentity): Promise<boolean> {
     for (const record of this.byUsername.values()) {
       if (record.id === userId) {

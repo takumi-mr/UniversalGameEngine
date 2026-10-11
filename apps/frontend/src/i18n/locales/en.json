@@ -294,6 +294,21 @@
     "language": "Language",
     "developer": "Developer",
     "dev_mode": "Developer mode",
-    "dev_mode_desc": "Show the raw game state (Debug panel) on the game screen."
+    "dev_mode_desc": "Show the raw game state (Debug panel) on the game screen.",
+    "account": "Account",
+    "username": "Username",
+    "display_name": "Display name",
+    "created_at": "Joined",
+    "admin_badge": "Admin",
+    "guest_desc": "Guest accounts live only in this browser and cannot be recovered after logging out. Ratings are not recorded.",
+    "change_password": "Change password",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "password_changed": "Your password has been changed.",
+    "display_name_changed": "Your display name has been changed.",
+    "sound": "Sound",
+    "notifications": "Notifications",
+    "notifications_desc": "Get an OS notification when it is your turn in an asynchronous game, even while the app is in the background.",
+    "notifications_unsupported": "This browser does not support notifications."
   }
 }
