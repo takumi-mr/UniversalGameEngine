@@ -122,8 +122,8 @@
         :auth-token="props.authToken"
       />
 
-      <!-- デバッグ情報 -->
-      <div class="sidebar-panel debug-panel">
+      <!-- デバッグ情報（開発者モードのときだけ） -->
+      <div v-if="uiStore.devMode" class="sidebar-panel debug-panel" data-test="debug-panel">
         <div class="sidebar-title">Debug</div>
         <details class="json-details">
           <summary>📋 Raw State</summary>
@@ -174,6 +174,7 @@ import { useHelpMessages } from "@/help/helpMessages";
 import { useI18n } from "vue-i18n";
 import { useGameSound } from "@/sound/useGameSound";
 import { useAuthStore } from "@/store/auth";
+import { useUIStore } from "@/store/ui";
 import { API_BASE_URL } from "@/config";
 import {
   effectiveDeadline,
@@ -244,6 +245,7 @@ const snackbarMsg = ref("");
 const snackbarColor = ref("info");
 
 const authStore = useAuthStore();
+const uiStore = useUIStore();
 const displayNames = ref<Record<string, string>>({});
 
 const chatMessages = ref<

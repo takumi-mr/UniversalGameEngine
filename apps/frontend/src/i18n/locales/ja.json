@@ -286,5 +286,29 @@
       "CANNOT_REVOKE_SELF": "自分自身は外せません。",
       "NOT_ADMIN": "そのユーザーは管理者ではありません。"
     }
+  },
+  "settings": {
+    "title": "設定",
+    "appearance": "表示",
+    "theme": "テーマ",
+    "language": "言語",
+    "developer": "開発者",
+    "dev_mode": "開発者モード",
+    "dev_mode_desc": "対局画面に、局面の生の状態（Debug パネル）を表示します。",
+    "account": "アカウント",
+    "username": "ユーザー名",
+    "display_name": "表示名",
+    "created_at": "登録日",
+    "admin_badge": "管理者",
+    "guest_desc": "ゲストのアカウントはこのブラウザだけのもので、ログアウトすると戻せません。レーティングは記録されません。",
+    "change_password": "パスワードを変更",
+    "current_password": "今のパスワード",
+    "new_password": "新しいパスワード",
+    "password_changed": "パスワードを変更しました。",
+    "display_name_changed": "表示名を変更しました。",
+    "sound": "サウンド",
+    "notifications": "通知",
+    "notifications_desc": "非同期対局で自分の番が来たとき、アプリが裏にあっても OS の通知で知らせます。",
+    "notifications_unsupported": "このブラウザは通知に対応していません。"
   }
 }

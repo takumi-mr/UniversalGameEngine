@@ -80,6 +80,16 @@
           >
             {{ $t("adminUsers.nav") }}
           </v-btn>
+          <v-btn
+            block
+            variant="tonal"
+            prepend-icon="mdi-cog"
+            class="mb-2"
+            data-testid="settings"
+            @click="router.push('/settings')"
+          >
+            {{ $t("common.settings") }}
+          </v-btn>
           <v-btn block color="error" variant="tonal" prepend-icon="mdi-logout" @click="logout">
             {{ $t("common.logout") }}
           </v-btn>

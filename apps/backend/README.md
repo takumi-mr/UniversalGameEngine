@@ -46,11 +46,12 @@ bun test                # bun:test（ルートからは `bun run test`）
 
 昔ながらの ID / パスワード認証。ユーザーは MongoDB の `game_platform.users` に保存され（`RL_MODE` / テストではインメモリ）、パスワードは Bun 組み込みの `Bun.password`（argon2id）でハッシュ化する。
 
-| エンドポイント                               | 内容                                                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `POST /auth/register { username, password }` | アカウントを作り、そのままログイン状態の `{ token, userId }` を返す（201）。ユーザー名の重複は 409 `USERNAME_TAKEN`        |
-| `POST /auth/login { username, password }`    | `{ token, userId }`（200）。ユーザー名の大文字小文字は問わない。失敗はユーザーの有無にかかわらず 401 `INVALID_CREDENTIALS` |
-| `GET /auth/me`（Bearer）                     | `{ userId, createdAt }`。アカウントが消えていれば 401 `ACCOUNT_NOT_FOUND`                                                  |
+| エンドポイント                                                   | 内容                                                                                                                                                                        |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/register { username, password }`                     | アカウントを作り、そのままログイン状態の `{ token, userId }` を返す（201）。ユーザー名の重複は 409 `USERNAME_TAKEN`                                                         |
+| `POST /auth/login { username, password }`                        | `{ token, userId }`（200）。ユーザー名の大文字小文字は問わない。失敗はユーザーの有無にかかわらず 401 `INVALID_CREDENTIALS`                                                  |
+| `GET /auth/me`（Bearer）                                         | `{ userId, createdAt }`。アカウントが消えていれば 401 `ACCOUNT_NOT_FOUND`                                                                                                   |
+| `POST /auth/password { currentPassword, newPassword }`（Bearer） | パスワードの変更（204。設定画面）。今のパスワードが違えば 401 `INVALID_CREDENTIALS`、ゲストは 403。レート制限はログインと共通。変更前に発行したトークンは期限まで有効なまま |
 
 - **エラーは `{ error, code }`**。`code`（`USERNAME_INVALID` / `USERNAME_RESERVED` / `USERNAME_TAKEN` / `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG` / `INVALID_CREDENTIALS` / `RATE_LIMITED`）はフロントの i18n（`auth.errors.<code>`）に対応する。
 - **ユーザー名 = プレイヤー ID**。JWT の `userId` はユーザー名で、対局の席（`state.players`）・チャットの送信者・`/rooms/my` の判定にそのまま使われる。ユーザー名は英数字とアンダースコア 3〜20 文字、大文字小文字を無視して一意（`usernameLower` の unique index）、変更不可。`spectator` / `anonymous` / `bot_*` はサーバー内部の ID と衝突するので登録できない（`auth/password.ts`）。パスワードは 8〜128 文字。

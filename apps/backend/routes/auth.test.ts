@@ -201,4 +201,38 @@ describe("Auth Routes", () => {
       .send({ displayName: "NewName" });
     expect(res.status).toBe(403);
   });
+
+  const changePassword = (token: string, currentPassword: unknown, newPassword: unknown) =>
+    request(app)
+      .post("/auth/password")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword, newPassword });
+
+  test("POST /auth/password は今のパスワードを確かめて変更し、新しいパスワードでログインできる", async () => {
+    const { token } = (await register("Alice")).body;
+    const res = await changePassword(token, PASSWORD, "new-password-1");
+    expect(res.status).toBe(204);
+    expect((await login("Alice")).status).toBe(401);
+    expect((await login("Alice", "new-password-1")).status).toBe(200);
+  });
+
+  test("POST /auth/password は今のパスワードが違えば 401、新しいパスワードが短ければ 400 で、変更しない", async () => {
+    const { token } = (await register("Alice")).body;
+    const wrong = await changePassword(token, "wrong-password", "new-password-1");
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.code).toBe("INVALID_CREDENTIALS");
+    const short = await changePassword(token, PASSWORD, "short");
+    expect(short.status).toBe(400);
+    expect(short.body.code).toBe("PASSWORD_TOO_SHORT");
+    expect((await login("Alice")).status).toBe(200);
+  });
+
+  test("POST /auth/password はゲストには 403、トークンなしは 401", async () => {
+    const guest = await request(app).post("/auth/guest").send({});
+    expect((await changePassword(guest.body.token, "x", "new-password-1")).status).toBe(403);
+    const anon = await request(app)
+      .post("/auth/password")
+      .send({ currentPassword: PASSWORD, newPassword: "new-password-1" });
+    expect(anon.status).toBe(401);
+  });
 });
