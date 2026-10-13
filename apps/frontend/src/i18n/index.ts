@@ -5,6 +5,7 @@ import {
   onExtensionRegistered,
 } from "@engine/extension-host";
 import type { AnyGameExtension, GameMessages } from "@engine/sdk/ui";
+import { initialLocale } from "@/store/ui";
 import en from "@/i18n/locales/en.json";
 import ja from "@/i18n/locales/ja.json";
 
@@ -41,7 +42,8 @@ export function messagesFor(locale: Locale): MessageSchema {
 
 const i18n = createI18n<[MessageSchema], Locale>({
   legacy: false, // Use Composition API
-  locale: navigator.language.startsWith("ja") ? "ja" : "en",
+  // 設定画面などで保存した言語（無ければブラウザの言語）で起動する
+  locale: initialLocale(),
   fallbackLocale: "en",
   messages: {
     en: messagesFor("en"),

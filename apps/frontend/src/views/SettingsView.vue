@@ -190,14 +190,26 @@
           >
             {{ $t("settings.notifications_unsupported") }}
           </div>
+          <!-- 許可済み・拒否済みはボタンにせず状態だけ出す（長い文言がボタンからはみ出さないように） -->
+          <div
+            v-else-if="notificationPermission !== 'default'"
+            class="d-flex align-start ga-2 text-body-2"
+            data-testid="notifications-status"
+          >
+            <v-icon
+              :icon="
+                notificationPermission === 'granted' ? 'mdi-bell-check' : 'mdi-bell-off-outline'
+              "
+              :color="notificationPermission === 'granted' ? 'success' : undefined"
+              size="small"
+            />
+            <span>{{ notificationLabel }}</span>
+          </div>
           <v-btn
             v-else
             variant="tonal"
             class="rounded-lg"
-            :disabled="notificationPermission !== 'default'"
-            :prepend-icon="
-              notificationPermission === 'granted' ? 'mdi-bell-check' : 'mdi-bell-outline'
-            "
+            prepend-icon="mdi-bell-outline"
             data-testid="enable-notifications"
             @click="requestNotificationPermission"
           >
