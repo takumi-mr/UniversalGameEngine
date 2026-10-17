@@ -93,6 +93,11 @@ export const BOT_PRESENCE_REFRESH_MS = Math.max(
  * ボットの ServeBot ストリームが切れてから、着席中の部屋を離席（対局中なら敗北）させるまでの猶予。
  * プロセスの再起動や瞬断で全対局を落とさないため。再接続すれば予約は取り消される。
  */
+/** 登録済みボットに評価（リプレイの解析）を依頼してから答えを待つ時間（ms、1 局面あたり） */
+export const BOT_EVALUATION_TIMEOUT_MS = Math.max(
+  100,
+  Number(process.env.BOT_EVALUATION_TIMEOUT_MS) || 30_000,
+);
 export const BOT_OFFLINE_GRACE_MS = Math.max(0, Number(process.env.BOT_OFFLINE_GRACE_MS) || 60_000);
 /** 1 ユーザーが登録できるボットの上限 */
 export const BOTS_PER_USER_LIMIT = Math.max(1, Number(process.env.BOTS_PER_USER_LIMIT) || 20);

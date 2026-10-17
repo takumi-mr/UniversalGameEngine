@@ -7,6 +7,7 @@ export interface BotTurn {
   stateTensor?: (number | string)[];
   legalActionIds?: number[];
   stateJson?: string;
+  evaluationId?: string;
 }
 
 export interface BotTurn__Output {
@@ -16,4 +17,5 @@ export interface BotTurn__Output {
   stateTensor: number[];
   legalActionIds: number[];
   stateJson: string;
+  evaluationId: string;
 }

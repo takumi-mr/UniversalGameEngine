@@ -1,4 +1,5 @@
 import { Server } from "socket.io";
+import { receiveBotEvaluation } from "@engine/backend/bots/evaluation";
 import { randomUUID } from "crypto";
 import { isClusterMode } from "@engine/backend/config";
 import { verifyUserTokenClaims } from "@engine/backend/auth/token";
@@ -52,6 +53,12 @@ const setupClusterHandlers = () => {
   onClusterEvent("uge:state-changed", ({ gameId, action }) => onRemoteStateChanged(gameId, action));
   onClusterEvent("uge:session-deleted", ({ gameId }) => dropLocalSession(gameId));
   onClusterEvent("uge:bot-turn", (turn) => streamManager.notifyBotTurn(turn));
+  onClusterEvent("uge:bot-evaluate", (req) => {
+    streamManager.notifyBotEvaluation(req);
+  });
+  onClusterEvent("uge:bot-evaluation-result", (result) => {
+    receiveBotEvaluation(result);
+  });
   onClusterEvent("uge:extensions-changed", () => syncStoredBundles());
 };
 

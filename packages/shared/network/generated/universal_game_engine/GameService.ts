@@ -39,6 +39,10 @@ import type {
   ServeBotRequest__Output as _universal_game_engine_ServeBotRequest__Output,
 } from "../universal_game_engine/ServeBotRequest";
 import type {
+  SubmitEvaluationRequest as _universal_game_engine_SubmitEvaluationRequest,
+  SubmitEvaluationRequest__Output as _universal_game_engine_SubmitEvaluationRequest__Output,
+} from "../universal_game_engine/SubmitEvaluationRequest";
+import type {
   SubmitTurnRequest as _universal_game_engine_SubmitTurnRequest,
   SubmitTurnRequest__Output as _universal_game_engine_SubmitTurnRequest__Output,
 } from "../universal_game_engine/SubmitTurnRequest";
@@ -213,6 +217,47 @@ export interface GameServiceClient extends grpc.Client {
     options?: grpc.CallOptions,
   ): grpc.ClientReadableStream<_universal_game_engine_GameEvent__Output>;
 
+  SubmitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    metadata: grpc.Metadata,
+    options: grpc.CallOptions,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  SubmitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    metadata: grpc.Metadata,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  SubmitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    options: grpc.CallOptions,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  SubmitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  submitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    metadata: grpc.Metadata,
+    options: grpc.CallOptions,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  submitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    metadata: grpc.Metadata,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  submitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    options: grpc.CallOptions,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+  submitEvaluation(
+    argument: _universal_game_engine_SubmitEvaluationRequest,
+    callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
+  ): grpc.ClientUnaryCall;
+
   SubmitTurn(
     argument: _universal_game_engine_SubmitTurnRequest,
     metadata: grpc.Metadata,
@@ -300,6 +345,11 @@ export interface GameServiceHandlers extends grpc.UntypedServiceImplementation {
     _universal_game_engine_GameEvent
   >;
 
+  SubmitEvaluation: grpc.handleUnaryCall<
+    _universal_game_engine_SubmitEvaluationRequest__Output,
+    _universal_game_engine_CommonResponse
+  >;
+
   SubmitTurn: grpc.handleUnaryCall<
     _universal_game_engine_SubmitTurnRequest__Output,
     _universal_game_engine_CommonResponse
@@ -341,6 +391,12 @@ export interface GameServiceDefinition extends grpc.ServiceDefinition {
     _universal_game_engine_GameEvent,
     _universal_game_engine_JoinGameRequest__Output,
     _universal_game_engine_GameEvent__Output
+  >;
+  SubmitEvaluation: MethodDefinition<
+    _universal_game_engine_SubmitEvaluationRequest,
+    _universal_game_engine_CommonResponse,
+    _universal_game_engine_SubmitEvaluationRequest__Output,
+    _universal_game_engine_CommonResponse__Output
   >;
   SubmitTurn: MethodDefinition<
     _universal_game_engine_SubmitTurnRequest,

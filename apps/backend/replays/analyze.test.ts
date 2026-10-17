@@ -4,8 +4,15 @@ import request from "supertest";
 import express from "express";
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "@engine/backend/config";
+import { repo } from "@engine/backend/store/sessionStore";
+import { registerBot } from "@engine/backend/bots/service";
 import replaysRoutes from "@engine/backend/routes/replays";
-import { analyzePositions, type AnalyzePlayerFactory } from "@engine/backend/replays/analyze";
+import {
+  analyzePositions,
+  botEvaluator,
+  builtinEvaluator,
+  type AnalyzePlayerFactory,
+} from "@engine/backend/replays/analyze";
 import { MCTSPlayer } from "@engine/shared/ai/AIPlayer/MCTSPlayer";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
@@ -52,7 +59,7 @@ const mcts: AnalyzePlayerFactory = (playerId) => {
 describe("analyzePositions", () => {
   test("勝ちが見える局面では、勝つ手の評価が他より高い", async () => {
     // 本線の 7 手目（p1:0, p2:3, p1:1, p2:4 の後）= p1 は 2 に置けば勝ち
-    const [res] = (await analyzePositions(record(), [{ step: 7 }], mcts))!;
+    const [res] = (await analyzePositions(record(), [{ step: 7 }], builtinEvaluator(mcts)))!;
     if (!res.ok || res.terminal || !res.supported) throw new Error("unexpected");
     expect(res.actor).toBe("p1");
     const value = (index: number) =>
@@ -70,7 +77,7 @@ describe("analyzePositions", () => {
         { step: 7, branch: [place(0, "p1")] },
         { step: 5, branch: [place(8, "p1")] },
       ],
-      mcts,
+      builtinEvaluator(mcts),
     ))!;
     expect(results[0]).toEqual({ ok: true, terminal: true });
     expect(results[1]).toEqual({ ok: false, code: "BAD_POSITION" });
@@ -80,8 +87,42 @@ describe("analyzePositions", () => {
 
   test("評価を返せない AI は supported: false", async () => {
     const none: AnalyzePlayerFactory = () => ({ analyzeMoves: async () => null, reset: () => {} });
-    const [res] = (await analyzePositions(record(), [{ step: 3 }], none))!;
+    const [res] = (await analyzePositions(record(), [{ step: 3 }], builtinEvaluator(none)))!;
     expect(res).toMatchObject({ ok: true, terminal: false, supported: false });
+  });
+
+  test("ボットの評価器には、マスクしていない局面・手番の人から見た局面・合法手を渡す", async () => {
+    const calls: { playerId: string; gameType: string; masked: unknown }[] = [];
+    const evaluator = botEvaluator("bot-1", async (input) => {
+      calls.push({
+        playerId: input.playerId,
+        gameType: input.gameType,
+        masked: input.maskedState.status,
+      });
+      return [{ action: place(4, "p1"), value: 1, visits: 1 }];
+    });
+    const [res] = (await analyzePositions(record(), [{ step: 3 }], evaluator))!;
+    expect(calls).toEqual([{ playerId: "p1", gameType: "tictactoe", masked: "PLAYING" }]);
+    expect(res).toMatchObject({ ok: true, supported: true, actor: "p1" });
+  });
+
+  test("評価器が答えなかったら、その局面は EVALUATOR_FAILED にし、残りは試さない", async () => {
+    let calls = 0;
+    const evaluator = botEvaluator("bot-1", async () => {
+      calls++;
+      throw new Error("timeout");
+    });
+    const results = (await analyzePositions(
+      record(),
+      [{ step: 3 }, { step: 4 }, { step: 8 }],
+      evaluator,
+    ))!;
+    expect(calls).toBe(1);
+    expect(results).toEqual([
+      { ok: false, code: "EVALUATOR_FAILED" },
+      { ok: false, code: "EVALUATOR_FAILED" },
+      { ok: true, terminal: true },
+    ]);
   });
 
   test("ゲームタイプの無い記録・入っていないゲームは null", async () => {
@@ -109,5 +150,34 @@ describe("POST /replays/:gameId/analyze", () => {
       (await post({ positions: Array.from({ length: 17 }, () => ({ step: 0 })) })).status,
     ).toBe(400);
     expect((await post({ positions: [{ step: 0 }] })).status).toBe(404);
+    expect((await post({ positions: [{ step: 0 }], evaluator: "gpt" })).status).toBe(400);
+    expect((await post({ positions: [{ step: 0 }], evaluator: "bot:../x" })).status).toBe(400);
+  });
+
+  test("評価器のボットは、存在し・そのゲームに対応し・評価を受け付けて待ち受けていること（409 と理由）", async () => {
+    const rec = record();
+    await repo.appendGameRecord("analyze-bot", {
+      initialState: rec.initialState,
+      serverSeedHash: rec.serverSeedHash,
+      clientSeed: rec.clientSeed,
+      fromVersion: 0,
+      actions: rec.actions,
+      stateHashes: [],
+      finalServerSeed: rec.finalServerSeed,
+      gameType: "tictactoe",
+      rulesVersion: "1.0.0",
+    });
+    const reversiBot = (await registerBot("viewer", { name: "R", gameTypes: ["reversi"] })).bot;
+    const post = (evaluator: string) =>
+      request(app)
+        .post("/replays/analyze-bot/analyze")
+        .set("Authorization", authed())
+        .send({ positions: [{ step: 3 }], evaluator });
+    const missing = await post("bot:00000000-0000-0000-0000-000000000000");
+    expect(missing.status).toBe(409);
+    expect(missing.body.code).toBe("BOT_NOT_FOUND");
+    const unsupported = await post(`bot:${reversiBot.id}`);
+    expect(unsupported.status).toBe(409);
+    expect(unsupported.body.code).toBe("BOT_UNSUPPORTED_GAME");
   });
 });

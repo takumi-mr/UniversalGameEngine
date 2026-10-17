@@ -8,7 +8,14 @@ import type { GameRecord } from "@engine/sdk";
 import { ensureGameType } from "@engine/backend/extensions/installedBundles";
 import { ANALYZE_MAX_POSITIONS } from "@engine/backend/config";
 import { analyzeLimiter } from "@engine/backend/rateLimiter";
-import { analyzePositions, type AnalyzePosition } from "@engine/backend/replays/analyze";
+import {
+  analyzePositions,
+  botEvaluator,
+  builtinEvaluator,
+  type AnalyzePosition,
+  type PositionEvaluator,
+} from "@engine/backend/replays/analyze";
+import { resolveBotEvaluator } from "@engine/backend/bots/service";
 
 const router = Router();
 
@@ -85,11 +92,21 @@ const isPosition = (p: unknown): p is AnalyzePosition => {
   );
 };
 
-// 局面ごとの AI 評価（リプレイの解析）。body: { positions: [{ step, branch? }] }（最大 ANALYZE_MAX_POSITIONS）。
-// 局面はサーバーが記録から組み立てる。取得と同じく終局した記録だけ
+// 局面ごとの AI 評価（リプレイの解析）。
+// body: { positions: [{ step, branch? }]（最大 ANALYZE_MAX_POSITIONS）, evaluator?: "builtin" | "bot:<id>" }。
+// 局面はサーバーが記録から組み立てる。取得と同じく終局した記録だけ。
+// evaluator が登録済みボットなら、部屋の席に選べるボットと同じ条件（公開か自分のもの・対応ゲーム）で、
+// 評価を受け付けて待ち受けていること
 router.post("/:gameId/analyze", express.json({ limit: "256kb" }), async (req, res) => {
   const { gameId } = req.params;
   const positions: unknown = req.body?.positions;
+  const evaluatorSpec: unknown = req.body?.evaluator ?? "builtin";
+  if (
+    typeof evaluatorSpec !== "string" ||
+    (evaluatorSpec !== "builtin" && !/^bot:[\w-]{1,64}$/.test(evaluatorSpec))
+  ) {
+    return res.status(400).json({ error: "Invalid evaluator", code: "INVALID_EVALUATOR" });
+  }
   if (
     !Array.isArray(positions) ||
     positions.length === 0 ||
@@ -105,10 +122,23 @@ router.post("/:gameId/analyze", express.json({ limit: "256kb" }), async (req, re
     if (!loaded.record.gameType) {
       return res.status(409).json({ error: "Record has no game type" });
     }
+    let evaluator: PositionEvaluator = builtinEvaluator();
+    if (evaluatorSpec.startsWith("bot:")) {
+      const resolved = await resolveBotEvaluator(
+        evaluatorSpec.slice("bot:".length),
+        authedUserId(res),
+        loaded.record.gameType,
+      );
+      if ("error" in resolved) {
+        return res.status(409).json({ error: "Evaluator is not available", code: resolved.error });
+      }
+      evaluator = botEvaluator(resolved.bot.id);
+    }
     if (!analyzeLimiter.tryAcquire(authedUserId(res))) {
+      evaluator.close();
       return res.status(429).json({ error: "RATE_LIMITED" });
     }
-    const results = await analyzePositions(loaded.record, positions);
+    const results = await analyzePositions(loaded.record, positions, evaluator);
     if (!results) return res.status(409).json({ error: "Game is not installed" });
     res.json({ results });
   } catch (err) {

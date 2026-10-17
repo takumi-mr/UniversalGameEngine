@@ -339,7 +339,12 @@
       "unsupported": "このゲームは解析できません（隠し情報があり、決定化が無いため）。",
       "chartLabel": "勝率の推移と手ごとの損失",
       "pointTitle": "{step} 手目（{actor}）: 最善 {best}、実際 {played}",
-      "disclaimer": "内蔵の探索 AI による推定です。目安であり、結論ではありません。"
+      "disclaimer": "内蔵の探索 AI による推定です。目安であり、結論ではありません。",
+      "evaluator": "評価器",
+      "builtin": "内蔵 AI",
+      "botDisclaimer": "ボット「{name}」による評価です（そのモデルの推定）。",
+      "evaluatorUnavailable": "選んだボットは評価器として使えません（オフライン、またはこのゲームに非対応）。",
+      "evaluatorFailed": "評価器のボットが答えませんでした。もう一度押すと解析し直します。"
     }
   }
 }

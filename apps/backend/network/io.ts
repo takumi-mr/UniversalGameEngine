@@ -49,6 +49,36 @@ export interface ClusterEvents {
     /** ボット視点でマスクした局面の JSON（ボットが Simulate で木探索するときの親局面） */
     stateJson: string;
   };
+  /**
+   * 登録済みボットへの評価の依頼（リプレイの解析）。評価を受け付ける ServeBot ストリームを持つインスタンスが転送する
+   */
+  "uge:bot-evaluate": BotEvaluationRequest;
+  /** 評価の依頼への答え（SubmitEvaluation）。依頼を待っているインスタンスが受け取る */
+  "uge:bot-evaluation-result": BotEvaluationResult;
+}
+
+/** 登録済みボットへの評価の依頼（ServeBot ストリームへは BotTurn.evaluation_id 付きで届く） */
+export interface BotEvaluationRequest {
+  evaluationId: string;
+  botId: string;
+  gameType: string;
+  /** 評価する視点（その局面で手番のプレイヤー） */
+  playerId: string;
+  stateTensor: number[];
+  legalActionIds: number[];
+  /** playerId 視点でマスクした局面の JSON */
+  stateJson: string;
+}
+
+/** 評価の依頼への答え。値は手番のプレイヤーから見た期待結果（勝ち 1 / 引き分け 0.5 / 負け 0） */
+export interface BotEvaluationResult {
+  evaluationId: string;
+  /** 答えたボット（依頼したボットと違えば捨てる） */
+  botId: string;
+  actionIds: number[];
+  values: number[];
+  visits: number[];
+  error?: string;
 }
 
 type ClusterPayload<E extends keyof ClusterEvents> = ClusterEvents[E] & { origin: string };

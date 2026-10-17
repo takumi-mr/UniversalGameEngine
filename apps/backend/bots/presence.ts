@@ -15,6 +15,7 @@ import {
 } from "@engine/backend/config";
 import { repo, withSession } from "@engine/backend/store/sessionStore";
 import { getIoInstance, updatePresence } from "@engine/backend/socket/roomManager";
+import { evaluatorPresenceKey } from "@engine/backend/bots/evaluation";
 
 export const BOT_FORFEIT_SWEEP_INTERVAL = 15 * 1000;
 
@@ -48,6 +49,39 @@ export async function startBotPresence(botId: string): Promise<() => Promise<voi
     localStreams.delete(botId);
     await botRepo.setOffline(botId);
     await botRepo.scheduleOfflineForfeit(botId, Date.now() + BOT_OFFLINE_GRACE_MS);
+  };
+}
+
+/** このインスタンスにある、評価を受け付ける ServeBot ストリームの数（ボットごと） */
+const localEvaluatorStreams = new Map<string, number>();
+
+/**
+ * 評価を受け付ける（ServeBotRequest.accept_evaluations）ボットのオンライン印を立て、延長を始める。
+ * ボット自身の印（startBotPresence）とは別のキーで、切れても離席の予約はしない。戻り値の stop() で消す
+ */
+export async function startEvaluatorPresence(botId: string): Promise<() => Promise<void>> {
+  const key = evaluatorPresenceKey(botId);
+  localEvaluatorStreams.set(botId, (localEvaluatorStreams.get(botId) ?? 0) + 1);
+  await botRepo.touchOnline(key, BOT_PRESENCE_TTL_MS);
+  const timer = setInterval(() => {
+    botRepo
+      .touchOnline(key, BOT_PRESENCE_TTL_MS)
+      .catch((err) => console.error(`[BotPresence] Failed to refresh evaluator ${botId}:`, err));
+  }, BOT_PRESENCE_REFRESH_MS);
+  timer.unref?.();
+
+  let stopped = false;
+  return async () => {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    const remaining = (localEvaluatorStreams.get(botId) ?? 1) - 1;
+    if (remaining > 0) {
+      localEvaluatorStreams.set(botId, remaining);
+      return;
+    }
+    localEvaluatorStreams.delete(botId);
+    await botRepo.setOffline(key);
   };
 }
 

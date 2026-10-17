@@ -10,6 +10,8 @@ export interface BotView {
   gameTypes: string[];
   visibility: "public" | "private";
   online: boolean;
+  /** 評価の依頼を受け付けて待ち受けている（リプレイの解析の評価器に選べる） */
+  evaluator: boolean;
   /** 自分が所有者か */
   mine: boolean;
   createdAt: string;

@@ -21,6 +21,10 @@ AlphaZero 風モデルの木探索は Simulate を使う。Simulate はゲーム
 --bot-token（または環境変数 UGE_BOT_TOKEN）を渡す。このモードでは部屋一覧のポーリングはせず、gRPC ServeBot
 ストリーム 1 本でこのボットが着席した全部屋の手番を受け取る。ストリームが生きている間はオンライン扱いになり、
 部屋作成画面の選択肢に出る（切れると猶予の後に着席中の部屋から離席させられるので、落ちたら自動で再接続する）。
+
+--evaluate を付けると、登録済みボットとして「局面の評価」の依頼も受け付け、リプレイの解析の評価器になる
+（リプレイ画面の「AI で解析する」で、このボットを評価器に選べる）。依頼には指さずに SubmitEvaluation で
+合法手ごとの値を返す: AlphaZero は木探索の根の Q と訪問回数（--sim-address が要る）、DQN は Q 値（uge_rl/evaluation.py）。
 """
 
 from __future__ import annotations
@@ -42,7 +46,9 @@ from proto import game_pb2, game_pb2_grpc
 from .auth import AuthError, TokenProvider, login, with_auth
 from .az_agent import AZAgent
 from .checkpoint import Agent, load_checkpoint
+from .dqn import DQNAgent
 from .env import GrpcGameEnv
+from .evaluation import Evaluation, EvaluationUnavailable, from_q_values, from_search_root
 
 BOT_AI_TYPE = "grpc_bot"
 RPC_TIMEOUT = 10.0
@@ -81,8 +87,11 @@ class ModelBotServer:
         game_id: str | None = None,
         credentials: tuple[str, str] | None = None,
         sim_address: str | None = None,
+        evaluate: bool = False,
     ) -> None:
         self.agent = agent
+        # 登録済みボットとして評価の依頼（リプレイの解析）も受け付けるか
+        self.evaluate = evaluate
         self.game_type = normalize_game_type(meta["game_type"])
         self.grpc_address = grpc_address
         self.http_base = http_base.rstrip("/")
@@ -139,6 +148,22 @@ class ModelBotServer:
                 return self.agent.raw_policy_action(obs, legal)
             # DQN は観測だけで決める（環境は使わない）
             return self.agent.select_action(obs, legal, state_json, player_id, sim_env)  # type: ignore[arg-type]
+
+    def evaluate_position(
+        self, obs: np.ndarray, legal: np.ndarray, state_json: str, player_id: str, sim_env: GrpcGameEnv | None
+    ) -> Evaluation:
+        """局面の合法手ごとの評価（手番のプレイヤー視点、0〜1）。評価できない設定なら EvaluationUnavailable。"""
+        with self._think_lock:
+            if isinstance(self.agent, AZAgent):
+                if sim_env is None or not state_json or self.simulations <= 0:
+                    raise EvaluationUnavailable("AlphaZero evaluation needs tree search (--sim-address and --simulations > 0)")
+                mcts = self.agent.mcts(sim_env, self.simulations)
+                root = mcts.make_root(state_json, player_id, legal, obs)
+                mcts.run(root, add_noise=False)
+                return from_search_root(root)
+            if isinstance(self.agent, DQNAgent):
+                return from_q_values(self.agent.q_values(obs), legal)
+            raise EvaluationUnavailable(f"{type(self.agent).__name__} cannot evaluate positions")
 
     # ------------------------------------------------------------------ 部屋の発見
     def discover(self) -> list[tuple[str, str]]:
@@ -244,11 +269,36 @@ class ModelBotServer:
         except Exception as err:  # noqa: BLE001
             log(f"{game_id}/{player_id}: error: {err!r}")
 
+    def _evaluate_turn(self, stub: game_pb2_grpc.GameServiceStub, sim_env: GrpcGameEnv | None, turn) -> None:
+        """評価の依頼に答える（指さない）。評価できなければ理由を error で返す。"""
+        legal = np.asarray(turn.legal_action_ids, dtype=np.int64)
+        obs = np.asarray(turn.state_tensor, dtype=np.float32)
+        t0 = time.time()
+        try:
+            if normalize_game_type(turn.game_type) != self.game_type:
+                raise EvaluationUnavailable(f"this process serves {self.game_type}, not {turn.game_type}")
+            ev = self.evaluate_position(obs, legal, turn.state_json, turn.player_id, sim_env)
+            req = game_pb2.SubmitEvaluationRequest(
+                evaluation_id=turn.evaluation_id, action_ids=ev.action_ids, values=ev.values, visits=ev.visits
+            )
+            detail = f"{len(ev.action_ids)}/{legal.size} moves"
+        except EvaluationUnavailable as err:
+            req = game_pb2.SubmitEvaluationRequest(evaluation_id=turn.evaluation_id, error=str(err))
+            detail = f"unavailable: {err}"
+        except Exception as err:  # noqa: BLE001
+            req = game_pb2.SubmitEvaluationRequest(evaluation_id=turn.evaluation_id, error=repr(err))
+            detail = f"error: {err!r}"
+        try:
+            stub.SubmitEvaluation(req, timeout=RPC_TIMEOUT)
+            log(f"evaluation {turn.evaluation_id[:8]} ({turn.player_id}): {detail} {time.time() - t0:.1f}s")
+        except grpc.RpcError as err:
+            log(f"evaluation {turn.evaluation_id[:8]}: SubmitEvaluation failed ({err.code().name}: {err.details()})")
+
     def run_registered(self, bot_token: str) -> None:
         """登録済みボットとして ServeBot ストリームで手番を受け取る。切れたら再接続する（トークンが無効なら終了）。"""
         log(
             f"game={self.game_type} agent={type(self.agent).__name__} sims={self.simulations} "
-            f"grpc={self.grpc_address} mode=registered-bot"
+            f"grpc={self.grpc_address} mode=registered-bot evaluate={self.evaluate}"
         )
         backoff = 1.0
         while True:
@@ -257,10 +307,13 @@ class ModelBotServer:
             try:
                 channel, stub = connect_game_service(self.grpc_address, bot_token)
                 sim_env = self.open_sim_env()
-                call = stub.ServeBot(game_pb2.ServeBotRequest())
+                call = stub.ServeBot(game_pb2.ServeBotRequest(accept_evaluations=self.evaluate))
                 log("ServeBot connected — online; waiting for turns...")
                 backoff = 1.0
                 for turn in call:
+                    if turn.evaluation_id:
+                        threading.Thread(target=self._evaluate_turn, args=(stub, sim_env, turn), daemon=True).start()
+                        continue
                     if normalize_game_type(turn.game_type) != self.game_type:
                         log(
                             f"{turn.game_id}/{turn.player_id}: skipping {turn.game_type} turn "
@@ -327,10 +380,17 @@ def main() -> None:
     p.add_argument("--username", default=os.environ.get("UGE_USERNAME"), help="ボット用アカウント（既定: 環境変数 UGE_USERNAME）。通常モードのバックエンドでは必須")
     p.add_argument("--password", default=os.environ.get("UGE_PASSWORD"), help="ボット用アカウントのパスワード（既定: 環境変数 UGE_PASSWORD）")
     p.add_argument("--bot-token", default=os.environ.get("UGE_BOT_TOKEN"), help="登録済みボットのトークン ugeb_...（既定: 環境変数 UGE_BOT_TOKEN）。指定すると ServeBot モードで動く")
+    p.add_argument(
+        "--evaluate",
+        action="store_true",
+        help="登録済みボット（--bot-token）として局面の評価の依頼も受け付ける（リプレイの解析の評価器になる）",
+    )
     p.add_argument("--device", default=None)
     args = p.parse_args()
     if bool(args.username) != bool(args.password):
         p.error("--username and --password must be given together")
+    if args.evaluate and not args.bot_token:
+        p.error("--evaluate needs --bot-token (only registered bots can be evaluators)")
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -347,6 +407,7 @@ def main() -> None:
         game_id=args.game_id,
         credentials=(args.username, args.password) if args.username else None,
         sim_address=args.sim_address,
+        evaluate=args.evaluate,
     )
     try:
         if args.bot_token:

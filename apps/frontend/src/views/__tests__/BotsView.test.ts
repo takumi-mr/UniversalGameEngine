@@ -26,6 +26,7 @@ const bot = (over: Partial<BotView> = {}): BotView => ({
   gameTypes: ["shogi"],
   visibility: "private",
   online: true,
+  evaluator: false,
   mine: true,
   createdAt: "2026-01-01T00:00:00.000Z",
   ...over,

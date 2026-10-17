@@ -89,13 +89,14 @@ bun test                # bun:test（ルートからは `bun run test`）
 | `DELETE /bots/:id`                            | 削除（所有者のみ）                                                                                                                      |
 
 - **gameTypes はテンソルアダプタのあるゲームだけ**（reversi / shogi / chess / go 系）。gRPC ボットは観測テンソル / 行動 ID で指すので、アダプタのないゲームには手番が届かない。
-- **ボットトークンは gRPC のボット用 RPC 専用**（`ServeBot` / `WaitForTurn` / `SubmitTurn`）。`CreateGame` 等のユーザー用 RPC に使うと `PERMISSION_DENIED`。`authenticate` は `ugeb_` で始まるトークンをボットとして引き、それ以外を JWT として検証する（`Principal { userId, botId? }`）。
+- **ボットトークンは gRPC のボット用 RPC 専用**（`ServeBot` / `WaitForTurn` / `SubmitTurn` / `SubmitEvaluation`）。`CreateGame` 等のユーザー用 RPC に使うと `PERMISSION_DENIED`。`authenticate` は `ugeb_` で始まるトークンをボットとして引き、それ以外を JWT として検証する（`Principal { userId, botId? }`）。
 - **`ServeBot`（サーバーストリーム）**: ボットトークンで開くと、そのボットが着席している**全部屋**の手番が `BotTurn { game_id, game_type, player_id, state_tensor, legal_action_ids, state_json }` で届く（部屋一覧のポーリング不要）。接続時点で既に手番の部屋があれば改めて送る。指すのは従来どおり `SubmitTurn`。
 - **オンライン状態**: `ServeBot` が生きている間、ストリームを持つインスタンスが Redis の `bot:online:{botId}`（TTL `BOT_PRESENCE_TTL_MS`、既定 30 秒）を `BOT_PRESENCE_REFRESH_MS` ごとに延長する（`bots/presence.ts`）。インスタンスごと落ちても TTL で消える。gRPC サーバーの keepalive（30 秒）で黙って消えたクライアントも `cancelled` になる。
 - **切断時は猶予つきで離席**: ストリームが閉じると印を消し、`bot:forfeit` ZSET に `BOT_OFFLINE_GRACE_MS`（既定 60 秒）後の離席を予約する。各インスタンスの `startBotForfeitSweeper` が期限の来た予約を回収し、まだオフラインならそのボットが着席している全部屋で組み込み `LEAVE`（対局中なら敗北、開始前なら席を空ける）。猶予内に再接続すれば予約は取り消される。**人間の Socket 切断は `LEAVE` しない**（再接続できる）ので、ボットだけがこの扱い。
 - **部屋作成での指定**: `playersConfig` に `"bot:<uuid>"` を入れる（`gameOptions.ts` の `registeredBotIdOf`）。`socket/index.ts` は着席前に `resolveBotForSeat` で存在・公開範囲（`private` は所有者のみ）・対応ゲーム・オンラインを確かめ、だめなら `error-message`（`BOT_NOT_FOUND` / `BOT_PRIVATE` / `BOT_UNSUPPORTED_GAME` / `BOT_OFFLINE`）を返して部屋を作らない。着席した席は `BotSpec { aiType: "grpc_bot", name: ボット名, botId }`。
 - **オーナー確認**: `BotSpec.botId` のある席は、そのボットのトークンでしか `WaitForTurn` / `SubmitTurn` できない（所有者本人の JWT でも不可）。`botId` のない gRPC External 席は認証済みなら誰でも。
 - 同時に受ける対局数の上限は設けない（ボットはステートレスに現在の局面から手を選ぶだけ）。1 ユーザーの登録数は `BOTS_PER_USER_LIMIT`（既定 20）。
+- **リプレイの解析の評価器**（`bots/evaluation.ts`）: `ServeBotRequest.accept_evaluations` で開いたストリームは評価の依頼も受け取る。そのボットは評価器としてもオンライン（`bot:online:evaluator:{botId}`、`startEvaluatorPresence`。切れても離席の予約はしない）になり、`/bots` の `evaluator: true`。`POST /replays/:id/analyze` の `evaluator: "bot:<uuid>"` は `resolveBotEvaluator`（存在・公開範囲・対応ゲーム・評価器としてオンライン。だめなら 409 と `code`）を通してから、局面ごとに `requestBotEvaluation` で `BotTurn { evaluation_id, game_type, player_id, 観測, 合法手, player_id 視点でマスクした局面 }` を送る。ストリームがこのインスタンスに無ければ `uge:bot-evaluate` でクラスタへ流し、ボットの `SubmitEvaluation`（そのボットのトークン専用。依頼したボット以外の答えは捨てる）も依頼したインスタンスに無ければ `uge:bot-evaluation-result` で流す。答えは `BOT_EVALUATION_TIMEOUT_MS`（既定 30 秒）待ち、時間切れ・`error` ならその局面を `EVALUATOR_FAILED` にして残りの局面は試さない。値は手番のプレイヤーから見た 0〜1 で、合法手でない行動 ID は捨て、答えの無い手は `visits: 0`。
 
 ## 🧩 ゲームの拡張機能（`extensions/`）
 

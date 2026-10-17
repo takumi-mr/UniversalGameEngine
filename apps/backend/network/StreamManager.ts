@@ -1,6 +1,6 @@
 // apps/backend/network/StreamManager.ts
 import * as grpc from "@grpc/grpc-js";
-import { publishClusterEvent } from "@engine/backend/network/io";
+import { publishClusterEvent, type BotEvaluationRequest } from "@engine/backend/network/io";
 import type { GameEvent } from "@engine/shared/network/generated/universal_game_engine/GameEvent";
 import type { JoinGameRequest__Output } from "@engine/shared/network/generated/universal_game_engine/JoinGameRequest";
 import type { WaitForTurnRequest__Output } from "@engine/shared/network/generated/universal_game_engine/WaitForTurnRequest";
@@ -38,6 +38,8 @@ class StreamManager {
   private botStreams = new Map<string, Map<string, BotStream>>();
   // 登録済みボットの ServeBot ストリーム (botId -> streams。同じボットが複数プロセスで待ち受けてもよい)
   private serveStreams = new Map<string, Set<ServeStream>>();
+  // そのうち評価の依頼も受け付けるもの（ServeBotRequest.accept_evaluations）
+  private evaluatorStreams = new WeakSet<ServeStream>();
 
   /**
    * ストリームを登録する
@@ -138,9 +140,14 @@ class StreamManager {
   }
 
   /** 登録済みボットの ServeBot ストリームを登録する */
-  public addServeStream(botId: string, stream: ServeStream) {
+  public addServeStream(
+    botId: string,
+    stream: ServeStream,
+    options: { acceptEvaluations?: boolean } = {},
+  ) {
     if (!this.serveStreams.has(botId)) this.serveStreams.set(botId, new Set());
     this.serveStreams.get(botId)!.add(stream);
+    if (options.acceptEvaluations) this.evaluatorStreams.add(stream);
   }
 
   public removeServeStream(botId: string, stream: ServeStream) {
@@ -178,6 +185,31 @@ class StreamManager {
         );
       }
     }
+  }
+
+  /**
+   * 評価の依頼を、このインスタンスにある評価を受け付ける ServeBot ストリームの 1 本へ送る。
+   * 送れたら true（同じボットが複数本張っていても 1 本だけに送り、同じ評価を何度も計算させない）
+   */
+  public notifyBotEvaluation(req: BotEvaluationRequest): boolean {
+    for (const serve of this.serveStreams.get(req.botId) ?? []) {
+      if (!this.evaluatorStreams.has(serve)) continue;
+      try {
+        serve.write({
+          gameId: "",
+          gameType: req.gameType,
+          playerId: req.playerId,
+          stateTensor: req.stateTensor,
+          legalActionIds: req.legalActionIds,
+          stateJson: req.stateJson,
+          evaluationId: req.evaluationId,
+        });
+        return true;
+      } catch (err) {
+        console.error(`[StreamManager] Failed to send an evaluation to bot ${req.botId}:`, err);
+      }
+    }
+    return false;
   }
 }
 

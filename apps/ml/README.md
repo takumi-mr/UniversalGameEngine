@@ -193,6 +193,7 @@ cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt \
 | `--game-id`                 | –                                        | 指定した部屋だけを担当する                                                                      |
 | `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。gRPC External 席を担当するときに必須（`bot_` で始まる名前は登録できない）   |
 | `--bot-token`               | 環境変数 `UGE_BOT_TOKEN`                 | **登録済みボット**のトークン（`ugeb_...`）。指定すると ServeBot モード（下記）で動く            |
+| `--evaluate`                | –                                        | 登録済みボットとして局面の評価の依頼も受け付ける（リプレイの解析の評価器。下記）                |
 
 ゲームサーバーは gRPC にも認証を要求します（トークンなしで通る経路はありません）。
 `serve` はボット用アカウント（フロントの「アカウント登録」か `POST /auth/register` で作る）で `POST /auth/login` してトークンを得て、全 RPC に
@@ -213,7 +214,22 @@ UGE_BOT_TOKEN=ugeb_... python -m uge_rl.serve --checkpoint ../../models/shogi_az
 - 同時対局数に上限はありません（思考は 1 局ずつ直列）。
 
 AlphaZero の木探索はここでも `--sim-address`（同じマシンの学習サーバー）があるときだけ行い、無ければ探索なし（policy head の argmax）で指します。
-DQN のチェックポイントは常に探索なし（Q 値の argmax）です。
+
+### リプレイの解析の評価器にする（`--evaluate`）
+
+`--bot-token` に `--evaluate` を足すと、ボットは `ServeBot` を `accept_evaluations` 付きで開き、手番に加えて**局面の評価**の依頼も受け取ります。リプレイ画面の「AI で解析する」の評価器にこのボットを選べるようになります（評価を受け付けて待ち受けている間だけ、選択肢に出ます）。
+
+```bash
+UGE_BOT_TOKEN=ugeb_... python -m uge_rl.serve --checkpoint ../../models/reversi_az.pt --evaluate --sim-address localhost:50052
+```
+
+- 依頼は `BotTurn` に `evaluation_id` が付いて届きます（`game_id` は空、`player_id` は評価する視点 = 局面で手番のプレイヤー、観測・合法手・局面は実対局の手番と同じ形）。指さずに `SubmitEvaluation(evaluation_id, action_ids, values, visits)` で答えます。
+- 値は**手番のプレイヤーから見た期待結果を 勝ち 1 / 引き分け 0.5 / 負け 0 の範囲**にしたもの（内蔵 AI の評価と同じ尺度）。`uge_rl/evaluation.py` が学習の尺度（-1〜1）から `(v + 1) / 2` で写します（報酬の引き分けは 0.5 なので、0.75 になる近似）。
+  - AlphaZero: 木探索の根の辺ごとの Q と訪問回数（一度も訪れなかった手は返さない）。**探索が要る**ので `--sim-address` が無いと `error` で断ります。
+  - DQN: 合法手ごとの Q 値（visits は 1）。
+- 評価できないとき（学習サーバーが無い・別のゲーム）は `error` に理由を入れて返します。ゲームサーバーは答えを `BOT_EVALUATION_TIMEOUT_MS`（既定 30 秒）待ち、答えが無い・`error` ならその解析を打ち切ります。
+- 自前のボットで評価器になるなら、同じ RPC（`ServeBotRequest.accept_evaluations` / `BotTurn.evaluation_id` / `SubmitEvaluation`）を実装してください。
+  DQN のチェックポイントは常に探索なし（Q 値の argmax）です。
 
 ## モデルの保存形式
 

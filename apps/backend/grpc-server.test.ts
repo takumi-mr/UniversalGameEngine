@@ -33,6 +33,14 @@ import {
 } from "@engine/backend/config";
 import { registerBot } from "@engine/backend/bots/service";
 import { botRepo } from "@engine/backend/bots/botStore";
+import {
+  BotEvaluationError,
+  filterOnlineEvaluators,
+  requestBotEvaluation,
+} from "@engine/backend/bots/evaluation";
+import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
+import { ReversiTensorAdapter as ReversiTensor } from "@engine/ext-reversi/ai/ReversiTensorAdapter";
+import type { SubmitEvaluationRequest } from "@engine/shared/network/generated/universal_game_engine/SubmitEvaluationRequest";
 const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
 
 // Socket.IO は使わないので最小限のモックを注入する
@@ -84,6 +92,10 @@ describe("gRPC GameService", () => {
     req: SubmitTurnRequest,
     metadata?: grpc.Metadata,
   ) => Promise<CommonResponse__Output>;
+  let submitEvaluation: (
+    req: SubmitEvaluationRequest,
+    metadata?: grpc.Metadata,
+  ) => Promise<CommonResponse__Output>;
 
   beforeAll(async () => {
     setIoInstance(mockIo);
@@ -105,6 +117,7 @@ describe("gRPC GameService", () => {
     );
     createGame = promisify(client.CreateGame.bind(client));
     submitTurn = promisify(client.SubmitTurn.bind(client));
+    submitEvaluation = promisify(client.SubmitEvaluation.bind(client));
   });
 
   // 部屋作成のレート制限は 1 ユーザーあたりなので、テストごとに数え直す
@@ -264,6 +277,120 @@ describe("gRPC GameService", () => {
     }
     expect((await botRepo.filterOnline([bot.id])).has(bot.id)).toBe(false);
     expect(await botRepo.claimDueOfflineForfeits(Date.now() + 10 * 60 * 1000)).toEqual([bot.id]);
+  });
+
+  it("登録済みボット: 評価を受け付ける ServeBot に局面の評価を依頼し、SubmitEvaluation の答えを手ごとの評価にすること", async () => {
+    const { bot, token } = await registerBot("alice", { name: "Eval-kun", gameTypes: ["reversi"] });
+    const { bot: other, token: otherToken } = await registerBot("bob", {
+      name: "Plain",
+      gameTypes: ["reversi"],
+    });
+    const mdOf = (t: string) => {
+      const md = new grpc.Metadata();
+      md.set("authorization", `Bearer ${t}`);
+      return md;
+    };
+
+    // 評価を受け付けるストリームだけが評価器としてオンラインになる
+    const serve = client.ServeBot({ acceptEvaluations: true }, mdOf(token));
+    serve.on("error", () => {});
+    const plain = client.ServeBot({}, mdOf(otherToken));
+    plain.on("error", () => {});
+    const plainTurns: BotTurn__Output[] = [];
+    plain.on("data", (t: BotTurn__Output) => plainTurns.push(t));
+    for (let i = 0; i < 50 && !(await filterOnlineEvaluators([bot.id])).has(bot.id); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect([...(await filterOnlineEvaluators([bot.id, other.id]))]).toEqual([bot.id]);
+
+    // 開始直後のリバーシ（黒 = p1 の手番、合法手 4 つ）
+    const engine = new UniversalEngine(ReversiRuleset, {});
+    engine.dispatch({ type: "JOIN", playerId: "p1" });
+    engine.dispatch({ type: "JOIN", playerId: "p2" });
+    engine.dispatch({ type: "START", playerId: "p1" });
+    const state = engine.getState();
+    const evaluating = requestBotEvaluation({
+      botId: bot.id,
+      gameType: "reversi",
+      playerId: "p1",
+      state,
+      maskedState: engine.getMaskedState("p1"),
+    });
+    const request = await new Promise<BotTurn__Output>((resolve) =>
+      serve.once("data", (t: BotTurn__Output) => resolve(t)),
+    );
+    expect(request).toMatchObject({ gameId: "", gameType: "reversi", playerId: "p1" });
+    expect(request.evaluationId).not.toBe("");
+    expect(request.legalActionIds.length).toBe(4);
+    expect("prngSecret" in JSON.parse(request.stateJson)).toBe(false);
+
+    // ユーザーのトークン・長さの合わない答えは受け付けない。別のボットの答えは捨てる
+    const [first, second] = request.legalActionIds;
+    const answer = {
+      evaluationId: request.evaluationId,
+      actionIds: [first!, second!, 9999],
+      values: [0.8, 1.7, 0.5],
+      visits: [30, 10, 5],
+    };
+    expect(await grpcErrorCode(submitEvaluation(answer, authFor("alice")))).toBe(
+      grpc.status.PERMISSION_DENIED,
+    );
+    expect(await grpcErrorCode(submitEvaluation({ ...answer, values: [0.1] }, mdOf(token)))).toBe(
+      grpc.status.INVALID_ARGUMENT,
+    );
+    expect(
+      (await submitEvaluation({ ...answer, values: [0, 0, 0] }, mdOf(otherToken))).success,
+    ).toBe(true);
+    expect((await submitEvaluation(answer, mdOf(token))).success).toBe(true);
+
+    const moves = await evaluating;
+    expect(moves.length).toBe(4);
+    const byKey = (id: number) => {
+      const action = adapterAction(id);
+      return moves.find((m) => JSON.stringify(m.action) === JSON.stringify(action))!;
+    };
+    const adapterAction = (id: number) =>
+      ReversiTensor.decodeAction(state as never, id, "p1") as unknown as Record<string, unknown>;
+    // 値は 0..1 に収め、合法手でない ID は捨て、答えの無い手は visits 0
+    expect(byKey(first!).value).toBeCloseTo(0.8);
+    expect(byKey(first!).visits).toBe(30);
+    expect(byKey(second!)).toMatchObject({ value: 1, visits: 10 });
+    expect(moves.filter((m) => m.visits === 0).length).toBe(2);
+    // 評価を受け付けないストリームには依頼が届かない
+    expect(plainTurns).toEqual([]);
+
+    // ボットのエラー・時間切れは BotEvaluationError
+    const failing = requestBotEvaluation({
+      botId: bot.id,
+      gameType: "reversi",
+      playerId: "p1",
+      state,
+      maskedState: engine.getMaskedState("p1"),
+    }).catch((e: BotEvaluationError) => e.code);
+    const req2 = await new Promise<BotTurn__Output>((resolve) =>
+      serve.once("data", (t: BotTurn__Output) => resolve(t)),
+    );
+    await submitEvaluation(
+      { evaluationId: req2.evaluationId, actionIds: [], values: [], error: "no simulator" },
+      mdOf(token),
+    );
+    expect(await failing).toBe("BOT_ERROR");
+    const timeout = await requestBotEvaluation({
+      botId: other.id,
+      gameType: "reversi",
+      playerId: "p1",
+      state,
+      maskedState: engine.getMaskedState("p1"),
+      timeoutMs: 100,
+    }).catch((e: BotEvaluationError) => e.code);
+    expect(timeout).toBe("TIMEOUT");
+
+    serve.cancel();
+    plain.cancel();
+    for (let i = 0; i < 50 && (await filterOnlineEvaluators([bot.id])).has(bot.id); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect((await filterOnlineEvaluators([bot.id])).has(bot.id)).toBe(false);
   });
 
   it("gRPC はトークンなし・無効なトークンを UNAUTHENTICATED で拒否すること", async () => {
