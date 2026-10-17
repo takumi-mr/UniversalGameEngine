@@ -7,6 +7,7 @@
                    全部の局の葉を 1 回の BatchSimulate / NN 推論にまとめる）
                  → train_steps_per_iter 回の勾配更新（policy: 交差エントロピー, value: MSE）
                  → 対ランダム評価（eval_every ごと）→ チェックポイント保存
+自己対戦は --self-play-workers 個のプロセスに局を分けて同時に回せる（木探索の Python が 1 コアで詰まるのを広げる）。
 """
 
 from __future__ import annotations
@@ -103,6 +104,12 @@ def main() -> None:
         help="自己対戦を同時に進める局の数（葉を局をまたいで 1 回の BatchSimulate / NN 推論にまとめる。games-per-iter の約数にすると無駄が少ない）",
     )
     p.add_argument(
+        "--self-play-workers",
+        type=int,
+        default=AZConfig.self_play_workers,
+        help="自己対戦のプロセスの数（各プロセスが --parallel-games 局ずつ同時に進める。学習サーバーの RL_SIM_WORKERS と CPU を分け合う）",
+    )
+    p.add_argument(
         "--no-state-handles",
         action="store_true",
         help="自己対戦の局面を学習サーバーに覚えさせず、局面の JSON を毎回往復させる（前の方式。比較・切り分け用）",
@@ -142,6 +149,7 @@ def main() -> None:
         train_steps_per_iter=args.train_steps_per_iter,
         games_per_iter=args.games_per_iter,
         parallel_games=args.parallel_games,
+        self_play_workers=args.self_play_workers,
         state_handles=not args.no_state_handles,
         temp_moves=args.temp_moves,
         eval_simulations=args.eval_simulations,
@@ -161,6 +169,7 @@ def main() -> None:
                 raise SystemExit(f"{args.resume} is not an AlphaZero checkpoint (format={meta['format']})")
             print(f"resumed from {args.resume} (games={meta['games_played']})")
             agent.cfg.parallel_games = args.parallel_games
+            agent.cfg.self_play_workers = args.self_play_workers
             agent.cfg.state_handles = not args.no_state_handles
         else:
             obs, _, _ = env.reset()
@@ -169,17 +178,20 @@ def main() -> None:
             agent = AZAgent(spec, obs.shape[0], cfg, device=args.device)
         print(
             f"device={agent.device} iterations={args.iterations} games/iter={agent.cfg.games_per_iter} "
-            f"parallel={agent.cfg.parallel_games} sims={agent.cfg.mcts.n_simulations} out={args.out}"
+            f"parallel={agent.cfg.parallel_games} workers={agent.cfg.self_play_workers} sims={agent.cfg.mcts.n_simulations} out={args.out}"
         )
-        train(
-            env,
-            agent,
-            iterations=args.iterations,
-            out=Path(args.out),
-            eval_every=args.eval_every,
-            eval_games=args.eval_games,
-            save_every=args.save_every,
-        )
+        try:
+            train(
+                env,
+                agent,
+                iterations=args.iterations,
+                out=Path(args.out),
+                eval_every=args.eval_every,
+                eval_games=args.eval_games,
+                save_every=args.save_every,
+            )
+        finally:
+            agent.close()
 
 
 if __name__ == "__main__":

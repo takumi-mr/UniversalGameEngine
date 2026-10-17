@@ -24,7 +24,7 @@ import numpy as np
 
 from .az_net import Evaluator
 from .env import GrpcGameEnv, StepResult
-from .mcts import MCTS, MCTSConfig, Node, SearchBatch, select_action
+from .mcts import MCTS, MCTSConfig, Node, SearchBatch, legal_masks, select_action
 
 
 @dataclass
@@ -165,10 +165,9 @@ def self_play(
             fresh = [g for g in games if not g.root.expanded and not g.root.terminal]
             if fresh:
                 obs = np.stack([g.root.obs for g in fresh])
-                masks = np.stack([g.root.legal_mask(n_actions) for g in fresh])
-                priors, _ = evaluator.evaluate(obs, masks)
+                priors, _ = evaluator.evaluate(obs, legal_masks([g.root for g in fresh], n_actions))
                 for g, p in zip(fresh, priors):
-                    g.root.expand(p)
+                    g.root.expand(p, mcts_config.c_puct)
             for g in games:
                 if not g.noised:
                     g.mcts.add_root_noise(g.root)
