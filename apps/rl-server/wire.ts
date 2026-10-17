@@ -11,6 +11,7 @@ import path from "path";
 import { simulateOnce } from "@engine/rl-server/simulate";
 import type { SimulateRequest } from "@engine/shared/network/generated/universal_game_engine/SimulateRequest";
 import type { SimulateResponse } from "@engine/shared/network/generated/universal_game_engine/SimulateResponse";
+import type { HandleSimulateResponse } from "@engine/shared/network/generated/universal_game_engine/HandleSimulateResponse";
 
 const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
 
@@ -125,6 +126,46 @@ export function simulateEncodedItems(segment: Uint8Array): Uint8Array {
     offset += prefix.length;
     out.set(bytes, offset);
     offset += bytes.length;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ SimulateHandles
+// 局面の番号での探索（stateStore.ts）。リクエストは小さい（番号・プレイヤー・行動）のでメインスレッドで読み、
+// 結果（観測・合法手）は Worker が items の 1 件ずつのバイト列に書き出す。メインスレッドは入力の順番に並べて連結するだけ。
+const simulateHandlesMethod = (
+  packageDefinition["universal_game_engine.TrainingService"] as grpc.ServiceDefinition
+)["SimulateHandles"]!;
+
+/** 結果を 1 件ずつ、SimulateHandlesResponse の items の 1 件（タグ・長さ・中身）のバイト列にする。連結して返す */
+export function encodeHandleResults(results: readonly HandleSimulateResponse[]): {
+  bytes: Uint8Array;
+  lengths: number[];
+} {
+  // items が 1 件だけの SimulateHandlesResponse は、そのまま items の 1 件分のバイト列になる
+  const parts = results.map(
+    (res): Uint8Array => simulateHandlesMethod.responseSerialize({ items: [res] }),
+  );
+  return { bytes: concatBytes(parts), lengths: parts.map((p) => p.length) };
+}
+
+/** encodeHandleResults の連結を 1 件ずつに戻す */
+export function splitByLengths(bytes: Uint8Array, lengths: readonly number[]): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  let offset = 0;
+  for (const n of lengths) {
+    out.push(bytes.subarray(offset, offset + n));
+    offset += n;
+  }
+  return out;
+}
+
+export function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.length;
   }
   return out;
 }

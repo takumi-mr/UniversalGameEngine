@@ -153,6 +153,11 @@ export class RlEnvironment {
 /** Simulate の失敗（不正な手・壊れた局面など）。Batch で個別に返すため例外にしない */
 export type SimulateResult = ({ ok: true } & RlTransition) | { ok: false; error: string };
 
+/** simulateState の結果。next は適用後の局面（オブジェクトのまま。呼び出し側が覚えておける） */
+export type SimulateStateResult =
+  | ({ ok: true; next: BaseGameState } & Omit<RlTransition, "stateJson">)
+  | { ok: false; error: string };
+
 /**
  * 任意の局面に 1 手適用する（木探索用・副作用なし）。
  * エンジンの生成コスト（1 回あたり約 25µs）を避けるため、ゲームごとにエンジンを使い回す。呼び出しは同期なので共有しても安全
@@ -173,6 +178,23 @@ export class RlSimulator {
     } catch {
       return { ok: false, error: "state_json is not valid JSON" };
     }
+    const result = this.simulateState(key, game, state, playerId, actionId);
+    if (!result.ok) return result;
+    const { next, ...observed } = result;
+    return { ...observed, stateJson: JSON.stringify(next) };
+  }
+
+  /**
+   * 局面のオブジェクトに 1 手適用する（JSON を介さない。学習サーバーが覚えている局面の木探索用）。
+   * state は書き換えない（エンジンは適用前に複製する）ので、同じ局面から何度でも呼べる
+   */
+  simulateState(
+    key: string,
+    game: RlGame,
+    state: BaseGameState,
+    playerId: string,
+    actionId: number,
+  ): SimulateStateResult {
     const engine = this.engineFor(key, game.ruleset);
     engine.loadState(state);
     try {
@@ -186,7 +208,7 @@ export class RlSimulator {
     const observed = observe(game, next, playerId);
     // 終局時はエンジンがハッシュ履歴に追記する。使い回しで無限に増えないよう切り詰める
     if (observed.isFinished) engine.takeSnapshot();
-    return { ok: true, ...observed, stateJson: JSON.stringify(next) };
+    return { ok: true, next, ...observed };
   }
 
   private engineFor(key: string, ruleset: AnyRuleset): Engine {

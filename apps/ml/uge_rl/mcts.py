@@ -48,6 +48,7 @@ class Node:
         "terminal",
         "value",
         "expanded",
+        "handle",
     )
 
     def __init__(
@@ -58,8 +59,11 @@ class Node:
         obs: np.ndarray,
         terminal: bool = False,
         value: float = 0.0,
+        handle: int = 0,
     ):
+        # 局面は state_json（局面の JSON を渡す経路）か handle（学習サーバーが覚えている局面の番号）のどちらかで持つ
         self.state_json = state_json
+        self.handle = handle
         self.player = player
         self.legal = np.asarray(legal, dtype=np.int64)
         self.obs = obs
@@ -102,6 +106,10 @@ class SearchBatch:
     def simulate_requests(self) -> list[tuple[str, str, int]]:
         """BatchSimulate に渡す (state_json, player_id, action_id)。"""
         return [(node.state_json, node.player, int(node.legal[idx])) for _, node, idx in self.simulations]
+
+    def handle_requests(self) -> list[tuple[int, str, int]]:
+        """SimulateHandles に渡す (handle, player_id, action_id)。"""
+        return [(node.handle, node.player, int(node.legal[idx])) for _, node, idx in self.simulations]
 
 
 class MCTS:
@@ -180,11 +188,15 @@ class MCTS:
             if not res.ok:
                 raise RuntimeError(f"simulate failed: {res.error}")
             if res.done:
-                child = Node(res.state_json, node.player, np.empty(0, np.int64), res.obs, terminal=True, value=res.reward)
+                child = Node(
+                    res.state_json, node.player, np.empty(0, np.int64), res.obs, terminal=True, value=res.reward
+                )
                 node.children[idx] = child
                 self._backup(path, child.value, child.player)
             else:
-                child = Node(res.state_json, res.next_player or node.player, res.legal_actions, res.obs)
+                child = Node(
+                    res.state_json, res.next_player or node.player, res.legal_actions, res.obs, handle=res.handle
+                )
                 node.children[idx] = child
                 batch.evaluations.append((path, child))
 

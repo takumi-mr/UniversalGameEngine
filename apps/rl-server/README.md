@@ -7,6 +7,7 @@
 - `Step(game_id, player_id, action_id)`: 1 手指す。観測・合法手は次に行動するプレイヤー視点、`reward` は手を指した `player_id` 視点（勝 1 / 負 -1 / 引分 0.5、終局時のみ）
 - `Simulate` / `BatchSimulate`: 渡した局面（`state_json`）に 1 手適用する（木探索用。環境に触れない。失敗は `error` フィールド）
 - `CloseGame(game_id)`: 環境を捨てる
+- `RegisterStates` / `SimulateHandles` / `GetStates` / `ReleaseStates`: 局面を学習サーバーに覚えさせ、番号（handle）だけをやりとりする木探索（下記「局面の番号」）
 
 環境の中身（報酬・観測の視点の規則、組み込みの `JOIN` / `START` での着席）は `packages/shared/rl/RlEnvironment.ts` にあり、このパッケージは gRPC の殻（`grpc-server.ts`）・環境の置き場所（`envStore.ts`）・Simulate の並列化（`simPool.ts`）です。
 
@@ -47,6 +48,23 @@ gRPC を通さずに Worker だけを測ると、将棋 x64 を 8 本同時に�
 
 学習済みモデルを実際の対局に出すとき（`uge_rl.serve`）は、手番の受け取り・着手はゲームサーバーに認証つきで繋ぎ、AlphaZero の木探索（`Simulate`）だけを同じマシンで動かした学習サーバーに投げます（`--sim-address`）。
 
+## 局面の番号（RegisterStates / SimulateHandles / GetStates / ReleaseStates）
+
+`Simulate` / `BatchSimulate` は局面の JSON を毎回往復させます。将棋の中盤では 1 件あたり約 7 KB（初期局面の 8 倍。`positionHistory` などが手数とともに増える）あり、これが速さを決めていました。
+局面の番号の経路では、局面は学習サーバーが覚えておき（`stateStore.ts`）、クライアントとは番号だけをやりとりします。クライアント（Python）はもともと局面の中身を読まないので、番号を持つだけで足ります。
+
+- **局面を持つのはサーバーだけ**。局面はオブジェクトのまま Worker の表に置き、JSON にしない（往復の通信も、毎回の読み込み・書き出しも無い）
+- **グループ**: 局面はクライアントが決めるグループ（1 局分の探索など）にまとめる。1 つのグループは 1 つの Worker に置き、新しいグループは受け持ちの少ない Worker に置く。適用後の局面は元の局面と同じグループに入る
+- **番号** = (起動ごとの ID × 64 + 表の持ち主) × 2^35 + 通し番号（2^53 未満）。番号は必ずサーバーが発行し、使い回さない。表の持ち主が入っているので、番号ごとに局面のある Worker へ送れる。Worker を立て直すと起動ごとの ID が変わるので、前の番号は別の局面ではなく「無い番号」になる
+- **捨てる**: `ReleaseStates` で番号・グループごとに捨てる。呼ばれずに残ったグループは `RL_STATE_IDLE_MS`（既定 10 分）使われなければ捨てる
+- **失われた局面**（捨てた・Worker が落ちた・しばらく使われなかった）は、結果の `error` が `STATE_NOT_FOUND` で始まる。別の局面を指すことはない。番号から局面は作り直せないので、クライアントがやり直す（Python の自己対戦はその局を最初から指し直す）
+- 終局した局面は覚えない（番号 0）
+- `GetStates` で番号の局面を JSON で取り出せる（デバッグ・記録用）
+
+`Simulate` / `BatchSimulate`（局面の JSON の経路）はそのまま残してある。ゲームサーバーから JSON で届く局面を読む `serve.py`・評価の探索は JSON の経路を使う。
+
+1 つのグループは 1 つの Worker で計算するので、1 局だけの探索では JSON の経路より少し遅い（`BatchSimulate` は 1 回分を Worker に分けられる）。何局も同時に進める自己対戦（`--parallel-games`）で使う経路。
+
 ## 起動
 
 ```bash
@@ -61,6 +79,7 @@ cd apps/rl-server && bun dev  # 保存すると再起動する
 | `RL_ENV_IDLE_MS`   | `600000`（10 分）                   | 使われない環境を捨てるまでの時間                                                                                 |
 | `RL_MAX_ENVS`      | `4096`                              | 同時に持てる環境の数。超えると `CreateGame` が `RESOURCE_EXHAUSTED`                                              |
 | `RL_SIM_WORKERS`   | 論理 CPU の数の半分                 | `BatchSimulate` を計算する Worker の数。`0` ならメインスレッドだけ。同じマシンで PyTorch も CPU を使うなら減らす |
+| `RL_STATE_IDLE_MS` | `600000`（10 分）                   | 局面の番号で覚えたグループを、使われないまま残しておく時間                                                       |
 | `RL_SIM_MIN_CHUNK` | `4`                                 | 1 つの Worker に渡す局面の最小の件数                                                                             |
 | `EXTENSIONS_DIR`   | `<リポジトリ>/installed-extensions` | ビルド済みの拡張機能（ゲームサーバーと同じ形式）。起動時に読む（Worker も）                                      |
 

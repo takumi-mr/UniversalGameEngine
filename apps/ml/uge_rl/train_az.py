@@ -102,6 +102,11 @@ def main() -> None:
         default=AZConfig.parallel_games,
         help="自己対戦を同時に進める局の数（葉を局をまたいで 1 回の BatchSimulate / NN 推論にまとめる。games-per-iter の約数にすると無駄が少ない）",
     )
+    p.add_argument(
+        "--no-state-handles",
+        action="store_true",
+        help="自己対戦の局面を学習サーバーに覚えさせず、局面の JSON を毎回往復させる（前の方式。比較・切り分け用）",
+    )
     p.add_argument("--train-steps-per-iter", type=int, default=AZConfig.train_steps_per_iter)
     p.add_argument("--simulations", type=int, default=MCTSConfig.n_simulations, help="自己対戦時の 1 手あたり探索回数")
     p.add_argument("--sim-batch", type=int, default=MCTSConfig.batch_size, help="1 回の BatchSimulate で展開する葉の数")
@@ -137,6 +142,7 @@ def main() -> None:
         train_steps_per_iter=args.train_steps_per_iter,
         games_per_iter=args.games_per_iter,
         parallel_games=args.parallel_games,
+        state_handles=not args.no_state_handles,
         temp_moves=args.temp_moves,
         eval_simulations=args.eval_simulations,
         max_moves=args.max_moves,
@@ -155,6 +161,7 @@ def main() -> None:
                 raise SystemExit(f"{args.resume} is not an AlphaZero checkpoint (format={meta['format']})")
             print(f"resumed from {args.resume} (games={meta['games_played']})")
             agent.cfg.parallel_games = args.parallel_games
+            agent.cfg.state_handles = not args.no_state_handles
         else:
             obs, _, _ = env.reset()
             spec = get_game_spec(env.game_type, obs.shape[0])
