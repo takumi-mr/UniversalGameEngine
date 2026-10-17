@@ -15,7 +15,7 @@ import {
 } from "@engine/shared/rl/RlEnvironment";
 import type { ProtoGrpcType } from "@engine/shared/network/generated/game";
 import type { TrainingServiceHandlers } from "@engine/shared/network/generated/universal_game_engine/TrainingService";
-import { RL_GRPC_HOST } from "@engine/rl-server/config";
+import { RL_GRPC_HOST, RL_GRPC_MAX_MESSAGE_BYTES } from "@engine/rl-server/config";
 import { addEnv, getEnv, removeEnv } from "@engine/rl-server/envStore";
 import { lookupGame, normalizeGameType, simulateOnce } from "@engine/rl-server/simulate";
 import type { SimulationPool } from "@engine/rl-server/simPool";
@@ -186,7 +186,10 @@ export const startRlGrpcServer = (
   options: { host?: string; pool?: SimulationPool } = {},
 ): Promise<{ server: grpc.Server; port: number }> => {
   const host = options.host ?? RL_GRPC_HOST;
-  const server = new grpc.Server();
+  const server = new grpc.Server({
+    "grpc.max_receive_message_length": RL_GRPC_MAX_MESSAGE_BYTES,
+    "grpc.max_send_message_length": RL_GRPC_MAX_MESSAGE_BYTES,
+  });
   server.addService(trainingService, createHandlers(options.pool));
   return new Promise((resolve, reject) => {
     server.bindAsync(`${host}:${port}`, grpc.ServerCredentials.createInsecure(), (err, bound) => {
