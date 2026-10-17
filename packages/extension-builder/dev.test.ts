@@ -8,6 +8,7 @@ import {
   isWatchedPath,
   startDevServer,
   stripAnsi,
+  type DevAnalysisMessage,
   type DevServer,
 } from "@engine/extension-builder/dev";
 
@@ -75,6 +76,35 @@ describe("startDevServer", () => {
     const status = server.status();
     expect(status.checks?.map((r) => r.type)).toContain("nim_template");
     expect(status.checks?.every((r) => r.ok)).toBe(true);
+  });
+
+  it("ゲームを解析し、進み具合と報告を NDJSON で返す", async () => {
+    const res = await fetch(`${server.url}/__uge/analyze`, {
+      method: "POST",
+      body: JSON.stringify({ config: { games: 40, seed: "dev" } }),
+    });
+    expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+    const messages = (await res.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as DevAnalysisMessage);
+    const last = messages.at(-1)!;
+    expect(last.kind).toBe("result");
+    if (last.kind !== "result" || last.result.kind !== "single") throw new Error("no report");
+    expect(last.result.report.type).toBe("nim_template");
+    expect(last.result.report.random.games).toBe(40);
+  }, 60_000);
+
+  it("解析の依頼の誤りは 400、知らないゲームはエラーの行", async () => {
+    expect((await fetch(`${server.url}/__uge/analyze`, { method: "POST", body: "{" })).status).toBe(
+      400,
+    );
+    const res = await fetch(`${server.url}/__uge/analyze`, {
+      method: "POST",
+      body: JSON.stringify({ type: "nope", config: {} }),
+    });
+    const message = JSON.parse((await res.text()).trim()) as DevAnalysisMessage;
+    expect(message).toMatchObject({ kind: "error" });
   });
 });
 

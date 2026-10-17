@@ -30,8 +30,8 @@ export interface CheckResult {
   ok: boolean;
 }
 
-/** ビルド済みのバンドル（outDir）の全ゲームに適合性テストを走らせる */
-export async function checkBundle(outDir: string): Promise<ConformanceReport[]> {
+/** ビルド済みのバンドル（outDir）のゲームを、ホストのサーバーと同じく server/ から読み込む */
+export async function loadServerExtensions(outDir: string): Promise<AnyGameExtension[]> {
   installSharedModules(builderSharedModules);
   const { extensions } = await loadExtensionBundle<AnyGameExtension>({
     manifest: JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8")),
@@ -39,6 +39,12 @@ export async function checkBundle(outDir: string): Promise<ConformanceReport[]> 
     importEntry: (path) => import(freshFileUrl(join(outDir, path))),
     hostSdkVersion: SDK_VERSION,
   });
+  return extensions;
+}
+
+/** ビルド済みのバンドル（outDir）の全ゲームに適合性テストを走らせる */
+export async function checkBundle(outDir: string): Promise<ConformanceReport[]> {
+  const extensions = await loadServerExtensions(outDir);
   // エンジンが対局ごとに出すログ（終局のメッセージなど）で結果が読みにくくならないよう、テスト中は console.log を止める
   const log = console.log;
   console.log = () => {};

@@ -2,7 +2,7 @@
 //
 // エンジンに追加するゲーム（拡張機能）の定義。ルールセット本体と、ロビーに出すための最小限のメタデータを持つ。
 // ホスト（バックエンドのゲームレジストリ）はこの形でゲームを受け取って登録する。
-import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
+import type { BaseGameAction, BaseGameState, GameResult, GameRuleset } from "@engine/sdk/GameRules";
 import type { IAIStateDeterminizer } from "@engine/sdk/IAIStateDeterminizer";
 import type { IAITensorAdapter } from "@engine/sdk/IAITensorAdapter";
 import type { CreateOptionsSchema } from "@engine/sdk/options";
@@ -49,7 +49,29 @@ export interface GameDefinition<TState extends BaseGameState, TAction extends Ba
    * 例: 地雷の数は盤面のマス数より少ない
    */
   refineCreateOptions?: (options: Record<string, unknown>) => Record<string, unknown>;
+  /**
+   * ゲームの解析（`uge-ext analyze`・開発サーバーの「解析」タブ）に足す、ゲーム固有の指標 (オプショナル)。
+   * 解析は手数・合法手の数・席ごとの勝率などをどのゲームにも測る。点差や残り枚数のように、そのゲームでしか
+   * 意味の無い値はここに書く（ルールの設定を振って比べるときの物差しになる）
+   */
+  analysis?: GameAnalysisSpec<TState>;
 }
+
+/** ゲームの解析に足す、ゲーム固有の指標 */
+export interface GameAnalysisSpec<TState extends BaseGameState> {
+  /**
+   * 終局した状態から測る値（キーが指標の名前。文言は `games.<type>.analysis.<キー>`、無ければキーを出す）。
+   * 終局した対局ごとに呼ばれ、平均・分布を報告する。undefined を返した対局は数えない。
+   * 例: `{ margin: (s) => Math.abs(s.scores["1"] - s.scores["-1"]) }`
+   */
+  metrics?: Record<string, GameAnalysisMetric<TState>>;
+}
+
+/** ゲーム固有の指標。state は終局したマスク前の状態、playerIds は着席順（席 1 が先頭） */
+export type GameAnalysisMetric<TState extends BaseGameState> = (
+  state: TState,
+  context: { playerIds: readonly string[]; result: GameResult },
+) => number | undefined;
 
 /**
  * レジストリから取り出した定義。具体的な State / Action 型は登録時に消えているので、

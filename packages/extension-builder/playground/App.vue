@@ -193,7 +193,25 @@
           >
             {{ t("playground.tab_help") }}
           </button>
+          <button
+            type="button"
+            class="pg-tab"
+            :class="{ 'pg-tab--on': centerTab === 'analysis' }"
+            data-testid="tab-analysis"
+            @click="centerTab = 'analysis'"
+          >
+            {{ t("playground.tab_analysis") }}
+          </button>
         </nav>
+        <!-- 解析は重いので、タブを切り替えても結果と実行中の解析を残す（v-show） -->
+        <AnalysisPanel
+          v-if="ext"
+          v-show="centerTab === 'analysis'"
+          :ext="ext"
+          :players="draft.seats.length"
+          :options="analysisOptions"
+          :build="status?.state === 'ok' ? status.build : null"
+        />
         <HelpPreview
           v-if="centerTab === 'help' && ext"
           :key="`${ext.type}-${locale}`"
@@ -201,7 +219,7 @@
           :locale="locale"
           :state="viewState"
         />
-        <template v-else-if="match">
+        <template v-else-if="match && centerTab === 'play'">
           <div class="pg-row pg-views">
             <span>{{ t("playground.viewing_as") }}</span>
             <button
@@ -309,6 +327,7 @@ import { SPECTATOR } from "@engine/extension-builder/testing";
 import BoardMount from "@engine/extension-builder/playground/BoardMount.vue";
 import { playgroundMessages } from "@engine/extension-builder/playground/messages";
 import HelpPreview from "@engine/extension-builder/playground/help/HelpPreview.vue";
+import AnalysisPanel from "@engine/extension-builder/playground/analysis/AnalysisPanel.vue";
 import { PlaygroundSound, type PlayedCue } from "@engine/extension-builder/playground/sound";
 import {
   loadBundle,
@@ -344,7 +363,7 @@ const viewer = ref<string>(SPECTATOR);
 const follow = ref(true);
 const showFull = ref(false);
 const log = ref<{ kind: "move" | "reject" | "info"; text: string }[]>([]);
-const centerTab = ref<"play" | "help">("play");
+const centerTab = ref<"play" | "help" | "analysis">("play");
 
 // 効果音（ui.sound）。手が進むたびに、表示している視点で onAction / onStateChange を評価して鳴らす
 const sound = new PlaygroundSound();
@@ -604,6 +623,12 @@ function currentOptions(): Record<string, unknown> {
   return applyCreateOptionsSchema(e.createOptions ?? {}, { ...draftOptions }, e.refineCreateOptions)
     .options;
 }
+
+// 解析に使うルールの設定（左の「ルールの設定」の今の値。対局を始め直さなくても反映する）
+const analysisOptions = computed(() => {
+  void Object.values(draftOptions);
+  return currentOptions();
+});
 
 function startNew() {
   begin({

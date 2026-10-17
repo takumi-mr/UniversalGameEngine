@@ -71,6 +71,7 @@ describe("initExtension", () => {
         test: "vitest run",
         build: "uge-ext build . --pack",
         check: "uge-ext check .",
+        analyze: "uge-ext analyze .",
       },
     });
     // ルールのテストはテストの道具（公開版のビルダーの testing エントリ）を使う

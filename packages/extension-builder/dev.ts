@@ -4,6 +4,8 @@
 //   1. 拡張機能をビルドし（uge-ext build と同じ。出力は一時ディレクトリ）、ファイルが変わるたびにビルドし直す
 //   2. プレイグラウンド（playground/。ビルド済みの静的ページ）と、ビルドしたバンドル（/bundle/...）を配る
 //   3. ビルドの結果・適合性テスト（uge-ext check と同じ）の結果を Server-Sent Events（/__uge/events）で知らせる
+//   4. ゲームの解析（uge-ext analyze と同じ。POST /__uge/analyze）を、ホストのサーバーと同じく server/ のバンドルで走らせ、
+//      進み具合と報告を 1 行 1 つの JSON（NDJSON）で返す。重いので 1 本ずつで、新しい依頼が来たら前のものを止める
 // プレイグラウンドはブラウザの中でエンジンを動かし、ホストと同じ方法でバンドルを読み込んで盤面を載せる
 // （共有モジュールの窓口・loadExtensionBundle）。ビルドし直すと、ページはそのままで新しいバンドルを同じ経路で読み込み直し、それまでの手を指し直して局面を戻す。
 import { createHash } from "node:crypto";
@@ -13,7 +15,14 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from "node:os";
 import { extname, join, normalize, relative, resolve, sep } from "node:path";
 import { buildExtension } from "@engine/extension-builder/build";
-import { checkBundle } from "@engine/extension-builder/check";
+import { checkBundle, loadServerExtensions } from "@engine/extension-builder/check";
+import {
+  runAnalysis,
+  type AnalyzeRequest,
+  type AnalyzeResult,
+} from "@engine/extension-builder/analyze";
+import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
+import { AnalysisAbortedError, type AnalysisProgress } from "@engine/shared/analysis/gameAnalysis";
 import type { ConformanceReport } from "@engine/shared/conformance/gameConformance";
 
 export interface DevServerOptions {
@@ -46,6 +55,27 @@ export interface DevBuildStatus {
   ms?: number;
   /** 適合性テストの結果（終わったら入る） */
   checks?: ConformanceReport[];
+}
+
+/** POST /__uge/analyze が返す行（NDJSON） */
+export type DevAnalysisMessage =
+  | ({ kind: "progress" } & AnalysisProgress)
+  | { kind: "result"; build: number; result: AnalyzeResult }
+  | { kind: "error"; message: string };
+
+/** 解析の依頼の大きさの上限 */
+const ANALYZE_BODY_LIMIT = 64 * 1024;
+
+async function readBody(req: IncomingMessage, limit: number): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = chunk as Buffer;
+    size += buffer.length;
+    if (size > limit) throw new Error("The request is too large");
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 export interface DevServer {
@@ -213,9 +243,69 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     }
   };
 
+  // 解析（1 本ずつ）。読み込んだゲームはビルドごとに使い回す
+  let analysis: AbortController | null = null;
+  let analysisGames: { build: number; list: AnyGameExtension[] } | null = null;
+  const analyze = async (req: IncomingMessage, res: ServerResponse) => {
+    if (status.state !== "ok") {
+      res.writeHead(409, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "The extension is not built yet" }));
+      return;
+    }
+    let request: AnalyzeRequest;
+    try {
+      request = JSON.parse(await readBody(req, ANALYZE_BODY_LIMIT)) as AnalyzeRequest;
+      if (!request || typeof request !== "object" || typeof request.config !== "object") {
+        throw new Error("config is required");
+      }
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
+      return;
+    }
+    analysis?.abort();
+    const controller = new AbortController();
+    analysis = controller;
+    res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" });
+    // 画面が止めた（fetch を中断した・ページを閉じた）ら解析も止める
+    res.on("close", () => {
+      if (!res.writableFinished) controller.abort();
+    });
+    const send = (message: DevAnalysisMessage) => res.write(`${JSON.stringify(message)}\n`);
+    const build = status.build;
+    let lastProgress = 0;
+    try {
+      if (analysisGames?.build !== build) {
+        analysisGames = { build, list: await loadServerExtensions(outDir) };
+      }
+      const result = await runAnalysis(analysisGames.list, request, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          // 細かく送りすぎない
+          const now = Date.now();
+          if (now - lastProgress < 100) return;
+          lastProgress = now;
+          send({ kind: "progress", ...progress });
+        },
+      });
+      send({ kind: "result", build, result });
+    } catch (err) {
+      if (!(err instanceof AnalysisAbortedError)) {
+        send({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+      }
+    } finally {
+      if (analysis === controller) analysis = null;
+      res.end();
+    }
+  };
+
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = url.pathname;
+    if (path === "/__uge/analyze" && req.method === "POST") {
+      await analyze(req, res);
+      return;
+    }
     if (path === "/__uge/events") {
       res.writeHead(200, {
         "Content-Type": "text/event-stream",
@@ -292,6 +382,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     status: () => status,
     rebuild,
     close: async () => {
+      analysis?.abort();
       watcher?.close();
       if (timer) clearTimeout(timer);
       for (const client of clients) client.end();

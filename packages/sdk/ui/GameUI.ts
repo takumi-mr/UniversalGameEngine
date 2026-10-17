@@ -78,6 +78,8 @@ export interface GameMessages {
    * choices は選択肢（oneOfOption）の値 → 表示名。無ければ値をそのまま出す
    */
   options?: Record<string, CreateOptionMessages>;
+  /** ゲームの解析の指標の名前（GameDefinition.analysis.metrics のキーごと）。無ければキーを出す */
+  analysis?: Record<string, string>;
   [key: string]: unknown;
 }
 

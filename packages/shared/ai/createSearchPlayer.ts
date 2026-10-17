@@ -21,6 +21,8 @@ export interface SearchPlayerOptions {
   timeLimitMs?: number;
   explorationConstant?: number;
   thinkDelayMs?: number;
+  /** 探索用の乱数のシード（MCTS / ISMCTS。思考時間でなく反復回数で打ち切れば結果を再現できる）。既定はランダム */
+  seed?: number;
 }
 
 export interface SearchPlayerChoice {
@@ -53,6 +55,7 @@ export function createSearchPlayer(
             timeLimitMs: options.timeLimitMs,
             explorationConstant: options.explorationConstant,
             thinkDelayMs: options.thinkDelayMs ?? 0,
+            seed: options.seed,
           }),
           kind: "mcts",
         };
@@ -78,6 +81,7 @@ export function createSearchPlayer(
           timeLimitMs: options.timeLimitMs,
           explorationConstant: options.explorationConstant,
           thinkDelayMs: options.thinkDelayMs ?? 0,
+          seed: options.seed,
         }),
         kind: "ismcts",
       };

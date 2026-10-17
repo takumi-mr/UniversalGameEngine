@@ -19,6 +19,7 @@
     "type-check": "vue-tsc --noEmit",
     "ext:build": "bun packages/extension-builder/cli.ts build",
     "ext:dev": "bun packages/extension-builder/cli.ts dev",
+    "ext:analyze": "bun packages/extension-builder/cli.ts analyze",
     "sdk:build": "bun run --cwd packages/sdk build",
     "builder:build": "bun run --cwd packages/extension-builder build"
   },

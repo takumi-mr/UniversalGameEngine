@@ -40,6 +40,7 @@ task ml:test                        # apps/ml の単体テスト（pytest、サ�
 
 bun run ext:build extensions/<name> --pack   # 拡張機能をバンドル + .ugex にする（.ugex を管理画面からアップロードするとゲームが増える）
 bun run ext:dev extensions/<name>   # 開発サーバー（uge-ext dev。http://127.0.0.1:5170）: ホスト無しにブラウザで全席を切り替えて遊べる。保存するとビルドし直して同じ局面に戻る。ヘルプのプレビュー・効果音・ヒントも確かめられる
+bun run ext:analyze extensions/<name> [--sweep <key>] [--skill N] [--mirror N] [--json out.json]   # ゲームの解析（uge-ext analyze）: 自動で対局させ、複雑さ・公平さ・戦略性を数で出す。createOptions の 1 項目を振って比べる。開発サーバーの「解析」タブも同じ
 bun run sdk:build                   # SDK を公開用のパッケージ @takumi-mr/uge-sdk（GitHub Packages）にする → packages/sdk/dist/
 bun run builder:build               # ビルダーを公開用のパッケージ @takumi-mr/uge-extension-builder にする → packages/extension-builder/dist/
 bun run test                        # bun:test（packages/・apps/backend・extensions/）。パッケージ内で `bun test <pattern>` も可
@@ -89,6 +90,13 @@ applyWinResult?, getTimeoutAction?              // 任意
 - `packages/shared/__tests__/conformance/help.test.ts`（`conformance/helpConformance.ts`。`uge-ext check` も同じ）が全ゲームのヘルプを検査する: en と各ロケールで章・用語・部屋のルールがそろう、`::board` / `[[用語]]` の参照先がある、図解のヒントが合法、チュートリアルを最後まで遊べる。**ロケールで章を増やしたら en にも足す**。
 - **拒否の理由**: ルールセットの任意の `explainInvalidAction(state, action) => { code, params? } | undefined`。サーバーは `dispatchActionWithReason` で拒否したとき本人にだけ `action-rejected` を返す（理由が無ければ共通の `NOT_YOUR_TURN` など）。state はマスク前なので、本人に見えない情報を理由に入れない。
 - **ヒント**: `ui.help.hints: true` のゲームで、人間の相手がいない対局の手番のプレイヤーだけが `request-hint` できる（`apps/backend/help/hints.ts`。Worker の MCTS、`getAiView` で見える情報だけ）。盤面は `GameBoardProps.hint` を `useGameSession` の `hint` / `isHint` で描く（`defineVueBoard` は hint があるときだけ props に渡す）。
+
+### ゲームの解析（`uge-ext analyze`・開発サーバーの「解析」タブ）
+
+- 本体は `packages/shared/analysis/gameAnalysis.ts`（`analyzeGame` / `analyzeSweep`。統計は `stats.ts`）。ランダム同士（手数・分岐・一択の手・ゲーム木 Σlog10・異なる局面・席ごとの勝率と Wilson 区間・カイ二乗）、`skillGames`（1 席 MCTS 対ランダム → 上手さの効き）、`mirrorGames`（MCTS 同士）、MCTS の根の評価から選択の重さ。ゲーム固有の指標は `GameDefinition.analysis.metrics`（SDK）。
+- **再現できることを崩さない**: 乱数はすべて `config.seed` から（ルールのシード・手の選択・MCTS の `seed`。`createSearchPlayer` の `seed`）、MCTS は反復回数だけで打ち切る（`timeLimitMs` を使わない）。`gameAnalysis.test.ts` が同じ設定で同じ報告になることを確かめる。三目並べのランダム同士の既知の値（先手 58.5%・後手 28.8%・引き分け 12.7%）で検算している。
+- CLI の整形とバンドルの読み込みは `packages/extension-builder/analyze.ts`、開発サーバーは `POST /__uge/analyze`（NDJSON、1 本ずつ、画面が切ると中断）、画面は `playground/analysis/`。
+- 局面の数は標本（状態空間ではない）、ランダムでの席の偏りは上手な対局の偏りと違う、内蔵の MCTS は弱い、という限界を画面と README に書いてある。指標を足すときも、名前と説明を測ったものに合わせる（「面白さ」のような合成スコアは作らない）。
 
 ### ビルド済みの拡張機能（バンドル）
 

@@ -14,12 +14,16 @@
 //   ビルド済みのバンドルを .ugex にする。
 // uge-ext dev <拡張機能のディレクトリ> [--port <番号>] [--host <ホスト>]
 //   開発サーバー。ホスト無しにブラウザで遊びながら作る（保存するとビルドし直して同じ局面に戻る。dev.ts）。
+// uge-ext analyze <拡張機能のディレクトリ> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]
+//                 [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]
+//                 [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]
+//   ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（analyze.ts）。--sweep で options の値ごとに比べる。
 //
 // インストールは、.ugex を管理画面（/admin/extensions）からアップロードするか、
 // 出力先のディレクトリをホストの EXTENSIONS_DIR（既定 <リポジトリ>/installed-extensions）の下に置いて再起動する。
 // ワークスペースの中では `bun run ext:build`、公開版（@takumi-mr/uge-extension-builder）は Node で動く。
 import { existsSync } from "node:fs";
-import { stat } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildExtension } from "@engine/extension-builder/build";
@@ -27,8 +31,15 @@ import { checkExtension, formatReports } from "@engine/extension-builder/check";
 import { BUILDER_VERSION, initExtension } from "@engine/extension-builder/init";
 import { packBundleToFile } from "@engine/extension-builder/pack";
 import { startDevServer } from "@engine/extension-builder/dev";
+import {
+  analyzeExtension,
+  formatAnalysis,
+  formatSweep,
+  parseOptionValue,
+  type AnalyzeRequest,
+} from "@engine/extension-builder/analyze";
 
-const COMMANDS = ["init", "build", "check", "pack", "dev"] as const;
+const COMMANDS = ["init", "build", "check", "pack", "dev", "analyze"] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** 使い方を出して終わる。--help で求められたときは標準出力・終了コード 0、引数の誤りなら標準エラー・2 */
@@ -39,7 +50,10 @@ function usage(requested = false): never {
       "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]]\n" +
       "       uge-ext check <extension-dir> [--out <dir>]\n" +
       "       uge-ext pack <bundle-dir> [--out <file.ugex>]\n" +
-      "       uge-ext dev <extension-dir> [--port <port>] [--host <host>]",
+      "       uge-ext dev <extension-dir> [--port <port>] [--host <host>]\n" +
+      "       uge-ext analyze <extension-dir> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]\n" +
+      "                       [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]\n" +
+      "                       [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]",
   );
   process.exit(requested ? 0 : 2);
 }
@@ -96,6 +110,20 @@ let title: string | undefined;
 let minimal = false;
 let port: number | undefined;
 let host: string | undefined;
+const analyze: AnalyzeRequest = { config: {} };
+let json = false;
+let jsonPath: string | undefined;
+/** analyze の数の引数 */
+const count = (value: string | undefined): number => {
+  const n = Number(value ?? usage());
+  if (!Number.isInteger(n) || n < 0) usage();
+  return n;
+};
+/** key=value を分ける（= の無い key は value を undefined に） */
+const splitPair = (text: string): [string, string | undefined] => {
+  const at = text.indexOf("=");
+  return at < 0 ? [text, undefined] : [text.slice(0, at), text.slice(at + 1)];
+};
 for (let i = 0; i < rest.length; i++) {
   const arg = rest[i]!;
   if (arg === "--out" && command !== "init") outPath = rest[++i] ?? usage();
@@ -105,7 +133,29 @@ for (let i = 0; i < rest.length; i++) {
   else if (arg === "--minimal" && command === "init") minimal = true;
   else if (arg === "--port" && command === "dev") port = Number(rest[++i] ?? usage());
   else if (arg === "--host" && command === "dev") host = rest[++i] ?? usage();
-  else if (arg === "--pack" && command === "build") {
+  else if (command === "analyze" && arg === "--game") analyze.type = rest[++i] ?? usage();
+  else if (command === "analyze" && arg === "--games") analyze.config.games = count(rest[++i]);
+  else if (command === "analyze" && arg === "--players") analyze.config.players = count(rest[++i]);
+  else if (command === "analyze" && arg === "--seed") analyze.config.seed = rest[++i] ?? usage();
+  else if (command === "analyze" && arg === "--max-steps")
+    analyze.config.maxSteps = count(rest[++i]);
+  else if (command === "analyze" && arg === "--skill") analyze.config.skillGames = count(rest[++i]);
+  else if (command === "analyze" && arg === "--mirror")
+    analyze.config.mirrorGames = count(rest[++i]);
+  else if (command === "analyze" && arg === "--iterations")
+    analyze.config.mctsIterations = count(rest[++i]);
+  else if (command === "analyze" && arg === "--option") {
+    const [key, value] = splitPair(rest[++i] ?? usage());
+    if (value === undefined) usage();
+    analyze.config.options = { ...analyze.config.options, [key]: parseOptionValue(value) };
+  } else if (command === "analyze" && arg === "--sweep") {
+    const [key, values] = splitPair(rest[++i] ?? usage());
+    analyze.sweep = { key, values: values?.split(",").map(parseOptionValue) };
+  } else if (command === "analyze" && arg === "--json") {
+    json = true;
+    const next = rest[i + 1];
+    if (next !== undefined && !next.startsWith("--") && target !== undefined) jsonPath = rest[++i];
+  } else if (arg === "--pack" && command === "build") {
     pack = true;
     // 次の引数が値（-- で始まらない）ならパス
     const next = rest[i + 1];
@@ -131,7 +181,7 @@ try {
       // 次の手順は、作ったディレクトリの名前を入れて出す（今いる場所からの相対パス）
       const dir = relative(process.cwd(), result.dir) || ".";
       console.log(`\n次に: cd ${dir} && npm install && npm run dev`);
-      console.log("     （npm test / npm run check / npm run build も使えます）");
+      console.log("     （npm test / npm run check / npm run analyze / npm run build も使えます）");
       break;
     }
     case "pack": {
@@ -155,6 +205,32 @@ try {
         process.exit(1);
       }
       console.log("✅ All games passed the conformance tests.");
+      break;
+    }
+    case "analyze": {
+      // 進み具合は標準エラーに出す（標準出力は報告だけにして、--json をパイプで渡せるように）
+      let shown = -1;
+      const result = await analyzeExtension({ root: target, outDir: outPath }, analyze, {
+        onProgress: (p) => {
+          const percent = Math.floor(p.fraction * 100);
+          if (percent === shown || !process.stderr.isTTY) return;
+          shown = percent;
+          process.stderr.write(`\r⏳ ${percent}% (${p.phase} ${p.done}/${p.total})   `);
+        },
+      });
+      if (process.stderr.isTTY) process.stderr.write("\r\x1b[K");
+      const text =
+        result.kind === "single" ? formatAnalysis(result.report) : formatSweep(result.report);
+      const body = JSON.stringify(result.report, null, 2);
+      if (json && !jsonPath) {
+        console.log(body);
+      } else {
+        console.log(text);
+        if (jsonPath) {
+          await writeFile(jsonPath, body);
+          console.log(`💾 ${jsonPath}`);
+        }
+      }
       break;
     }
     case "dev": {
