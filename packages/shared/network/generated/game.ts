@@ -51,6 +51,7 @@ export interface ProtoGrpcType {
     SimulateResponse: MessageTypeDefinition;
     StepRequest: MessageTypeDefinition;
     StepResponse: MessageTypeDefinition;
+    SubmitEvaluationRequest: MessageTypeDefinition;
     SubmitTurnRequest: MessageTypeDefinition;
     TrainingService: SubtypeConstructor<
       typeof grpc.Client,

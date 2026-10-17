@@ -118,6 +118,19 @@
           >
             {{ $t("replay.analysis.run") }}
           </v-btn>
+          <!-- 評価器: 内蔵の探索 AI か、評価を受け付けている登録済みボット（AlphaZero など） -->
+          <select
+            v-if="recordId && evaluatorBots.length"
+            v-model="evaluator"
+            class="speed"
+            :disabled="analyzing"
+            :aria-label="$t('replay.analysis.evaluator')"
+          >
+            <option value="builtin">{{ $t("replay.analysis.builtin") }}</option>
+            <option v-for="b in evaluatorBots" :key="b.id" :value="`bot:${b.id}`">
+              🤖 {{ b.name }}
+            </option>
+          </select>
           <span v-if="!recordId" class="seat-label">{{ $t("replay.analysis.needsServer") }}</span>
           <span v-else-if="analyzing" class="seat-label">
             {{ $t("replay.analysis.progress", { done: analyzedCount, total: analysisTotal }) }}
@@ -147,7 +160,13 @@
             <v-icon v-if="c.played" size="x-small" icon="mdi-check" />
           </li>
         </ul>
-        <div v-if="reviews.length" class="seat-label">{{ $t("replay.analysis.disclaimer") }}</div>
+        <div v-if="reviews.length" class="seat-label">
+          {{
+            evaluator === "builtin"
+              ? $t("replay.analysis.disclaimer")
+              : $t("replay.analysis.botDisclaimer", { name: evaluatorName })
+          }}
+        </div>
       </div>
 
       <!-- 局面の情報 -->
@@ -193,7 +212,7 @@
 // 分岐リプレイ（時間旅行）の画面。ReplayTree（packages/shared/replay）で記録の本線を局面の木にし、
 // 任意の局面から別の手（人が盤面で指す / AI に指させる）を指して分岐を作る。分岐はファイルに書き出せる。
 // 盤面はスロットで受け取り、分岐中だけ手番のプレイヤーとして操作できる（全席を 1 人で動かす検討用）。
-import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState, GameRecord, GameRuleset } from "@engine/sdk";
 import { gameRegistry } from "@engine/extension-host";
@@ -213,6 +232,7 @@ import {
 } from "@/components/replay/analysis";
 import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
+import { useBotStore, type BotView } from "@/store/bots";
 
 type Node = ReplayNode<BaseGameState, BaseGameAction>;
 
@@ -460,6 +480,31 @@ const analysisTotal = ref(0);
 const analysisNotice = ref("");
 let analysisGeneration = 0;
 
+// 評価器（"builtin" か "bot:<id>"）。評価器を変えたら、前の評価器の結果は捨てる
+const evaluator = ref("builtin");
+const evaluatorBots = ref<BotView[]>([]);
+const evaluatorName = computed(
+  () => evaluatorBots.value.find((b) => `bot:${b.id}` === evaluator.value)?.name ?? "",
+);
+watch(evaluator, () => {
+  analysisGeneration++;
+  analyzing.value = false;
+  results.value = new Map();
+  analysisNotice.value = "";
+});
+
+/** 評価器に選べるボット（このゲームに対応し、評価を受け付けて待ち受けているもの） */
+async function loadEvaluatorBots(): Promise<void> {
+  if (!props.recordId) return;
+  try {
+    const bots = await useBotStore().fetchAvailable(props.gameType);
+    evaluatorBots.value = bots.filter((b) => b.online && b.evaluator);
+  } catch {
+    evaluatorBots.value = [];
+  }
+}
+onMounted(loadEvaluatorBots);
+
 const reviews = computed(() => reviewLine(line.value, results.value));
 const blunderCount = computed(
   () => reviews.value.filter((r) => (r.loss ?? 0) >= BLUNDER_LOSS).length,
@@ -491,6 +536,7 @@ async function runAnalysis(): Promise<void> {
   analyzedCount.value = 0;
   analysisTotal.value = targets.length;
   analyzing.value = true;
+  let evaluatorFailed = false;
   try {
     for (let i = 0; i < targets.length; i += ANALYZE_CHUNK) {
       const chunk = targets.slice(i, i + ANALYZE_CHUNK);
@@ -501,19 +547,36 @@ async function runAnalysis(): Promise<void> {
           "Content-Type": "application/json",
           Authorization: `Bearer ${useAuthStore().token ?? ""}`,
         },
-        body: JSON.stringify({ positions }),
+        body: JSON.stringify({ positions, evaluator: evaluator.value }),
       });
       if (generation !== analysisGeneration) return;
       if (!response.ok) {
         analysisNotice.value =
-          response.status === 429 ? t("replay.analysis.rateLimited") : t("replay.analysis.failed");
+          response.status === 429
+            ? t("replay.analysis.rateLimited")
+            : response.status === 409 && evaluator.value !== "builtin"
+              ? t("replay.analysis.evaluatorUnavailable")
+              : t("replay.analysis.failed");
+        // 評価器のボットが落ちた・外れたかもしれないので選択肢を取り直す
+        if (response.status === 409) void loadEvaluatorBots();
         return;
       }
-      const body: { results: PositionResult[] } = await response.json();
+      const body: { results: (PositionResult | { ok: false; code?: string })[] } =
+        await response.json();
       const next = new Map(results.value);
-      chunk.forEach((n, k) => next.set(n.id, body.results[k] ?? { ok: false }));
+      chunk.forEach((n, k) => {
+        const r = body.results[k];
+        // 評価器が答えなかった局面は覚えない（もう一度押せば解析し直す）
+        if (r && r.ok) next.set(n.id, r);
+        else if (r && "code" in r && r.code === "EVALUATOR_FAILED") evaluatorFailed = true;
+      });
       results.value = next;
       analyzedCount.value += chunk.length;
+      if (evaluatorFailed) break;
+    }
+    if (evaluatorFailed) {
+      analysisNotice.value = t("replay.analysis.evaluatorFailed");
+      return;
     }
     const unsupported = targets.some((n) => {
       const r = results.value.get(n.id);

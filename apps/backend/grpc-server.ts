@@ -5,7 +5,12 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { extractBearerToken, verifyUserToken } from "@engine/backend/auth/token";
 import { authenticateBotToken } from "@engine/backend/bots/service";
-import { findBotSeats, startBotPresence } from "@engine/backend/bots/presence";
+import {
+  findBotSeats,
+  startBotPresence,
+  startEvaluatorPresence,
+} from "@engine/backend/bots/presence";
+import { submitBotEvaluation } from "@engine/backend/bots/evaluation";
 import {
   createSession,
   ensureSession,
@@ -76,7 +81,7 @@ type ErrorEmitter = { emit: (event: "error", err: Error) => boolean };
 const UNAUTHENTICATED_MESSAGE =
   "Missing or invalid authorization token (log in via POST /auth/login and send `authorization: Bearer <token>` metadata)";
 const BOT_TOKEN_FORBIDDEN_MESSAGE =
-  "Bot tokens can only be used for ServeBot / WaitForTurn / SubmitTurn";
+  "Bot tokens can only be used for ServeBot / WaitForTurn / SubmitTurn / SubmitEvaluation";
 
 /** ステータスを Error にする（ストリームは "error" イベントで返す） */
 const statusError = (code: grpc.status, message: string): Error =>
@@ -395,8 +400,11 @@ const gameServiceHandlers: GameServiceHandlers = {
       return;
     }
     const botId = auth.botId;
-    streamManager.addServeStream(botId, call);
+    // 評価の依頼（リプレイの解析）も受け付けるか。受け付けるボットだけが解析の評価器の選択肢に出る
+    const acceptEvaluations = call.request.acceptEvaluations === true;
+    streamManager.addServeStream(botId, call, { acceptEvaluations });
     const stopPresence = await startBotPresence(botId);
+    const stopEvaluator = acceptEvaluations ? await startEvaluatorPresence(botId) : null;
     let cleaned = false;
     const cleanup = () => {
       if (cleaned) return;
@@ -405,11 +413,17 @@ const gameServiceHandlers: GameServiceHandlers = {
       stopPresence().catch((err) =>
         console.error(`[gRPC] ServeBot: failed to mark bot ${botId} offline:`, err),
       );
+      stopEvaluator?.().catch((err) =>
+        console.error(`[gRPC] ServeBot: failed to mark evaluator ${botId} offline:`, err),
+      );
     };
     call.on("cancelled", cleanup);
     call.on("close", cleanup);
     call.on("error", cleanup);
-    console.log(`[gRPC] ServeBot: bot ${botId} connected (${call.getPeer()})`);
+    console.log(
+      `[gRPC] ServeBot: bot ${botId} connected (${call.getPeer()})` +
+        (acceptEvaluations ? " — accepts evaluations" : ""),
+    );
 
     // 既に手番が来ている部屋があれば（ボットが後から接続した / 再接続した）改めて送る（WaitForTurn と同じ理由）
     try {
@@ -429,6 +443,40 @@ const gameServiceHandlers: GameServiceHandlers = {
     } catch (err) {
       console.error(`[gRPC] ServeBot: failed to resend pending turns for bot ${botId}:`, err);
     }
+  },
+
+  SubmitEvaluation: async (call, callback) => {
+    // 評価の依頼（BotTurn.evaluation_id）への答え。ボットトークン専用で、依頼したボット以外の答えは捨てる
+    const auth = await authenticate(call);
+    if (unauthenticated(auth, callback)) return;
+    if (!auth.botId) {
+      return callback({
+        code: grpc.status.PERMISSION_DENIED,
+        message: "SubmitEvaluation requires a bot token (POST /bots)",
+      });
+    }
+    const { evaluationId, actionIds, values, visits, error } = call.request;
+    if (!evaluationId) {
+      return callback({ code: grpc.status.INVALID_ARGUMENT, message: "evaluation_id is required" });
+    }
+    if (
+      values.length !== actionIds.length ||
+      (visits.length > 0 && visits.length !== actionIds.length)
+    ) {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "action_ids, values and visits must have the same length",
+      });
+    }
+    submitBotEvaluation({
+      evaluationId,
+      botId: auth.botId,
+      actionIds,
+      values,
+      visits,
+      ...(error ? { error } : {}),
+    });
+    callback(null, { success: true, message: "Evaluation received" });
   },
 };
 

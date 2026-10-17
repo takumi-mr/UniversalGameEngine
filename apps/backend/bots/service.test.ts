@@ -13,6 +13,7 @@ import {
   updateBot,
 } from "@engine/backend/bots/service";
 import { BOTS_PER_USER_LIMIT } from "@engine/backend/config";
+import { evaluatorPresenceKey } from "@engine/backend/bots/evaluation";
 
 if (!(botRepo instanceof InMemoryBotRepository)) throw new Error("expected in-memory bot repo");
 const bots: InMemoryBotRepository = botRepo;
@@ -118,6 +119,13 @@ describe("bots/service", () => {
       online: true,
     });
     expect((await listMyBots("alice")).map((b) => b.online)).toEqual([true, false]);
+
+    // evaluator は評価を受け付けるオンライン印から（オンラインでなければ立たない）
+    expect((await listBotsFor("carol", "shogi"))[0]!.evaluator).toBe(false);
+    await bots.touchOnline(evaluatorPresenceKey(alicePub.id), 10_000);
+    expect((await listBotsFor("carol", "shogi"))[0]!.evaluator).toBe(true);
+    await bots.setOffline(alicePub.id);
+    expect((await listBotsFor("carol", "shogi"))[0]!.evaluator).toBe(false);
   });
 
   test("updateBot / rotateBotToken / deleteBot は所有者だけ", async () => {

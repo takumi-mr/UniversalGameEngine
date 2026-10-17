@@ -6,6 +6,7 @@ import { gameRegistry } from "@engine/extension-host";
 import { aiTensorRegistry } from "@engine/extension-host";
 import "@engine/extension-host";
 import { botRepo } from "@engine/backend/bots/botStore";
+import { filterOnlineEvaluators } from "@engine/backend/bots/evaluation";
 import { generateBotToken, hashBotToken, isBotToken } from "@engine/backend/bots/token";
 import type { BotRecord, BotVisibility } from "@engine/backend/bots/types";
 import { normalizeGameType } from "@engine/backend/store/sessionStore";
@@ -46,18 +47,26 @@ export interface BotView {
   gameTypes: string[];
   visibility: BotVisibility;
   online: boolean;
+  /** 評価の依頼を受け付けて待ち受けている（リプレイの解析の評価器に選べる） */
+  evaluator: boolean;
   /** 閲覧者が所有者か */
   mine: boolean;
   createdAt: string;
 }
 
-const toView = (bot: BotRecord, viewerUserId: string, online: boolean): BotView => ({
+const toView = (
+  bot: BotRecord,
+  viewerUserId: string,
+  online: boolean,
+  evaluator = false,
+): BotView => ({
   id: bot.id,
   name: bot.name,
   ownerUserId: bot.ownerUserId,
   gameTypes: bot.gameTypes,
   visibility: bot.visibility,
   online,
+  evaluator: online && evaluator,
   mine: bot.ownerUserId === viewerUserId,
   createdAt: bot.createdAt,
 });
@@ -161,14 +170,18 @@ export async function listBotsFor(viewerUserId: string, gameType?: string): Prom
   const merged = new Map<string, BotRecord>();
   for (const bot of [...mine, ...pub]) merged.set(bot.id, bot);
   const bots = [...merged.values()];
-  const online = await botRepo.filterOnline(bots.map((b) => b.id));
-  return bots.map((b) => toView(b, viewerUserId, online.has(b.id)));
+  const ids = bots.map((b) => b.id);
+  const online = await botRepo.filterOnline(ids);
+  const evaluators = await filterOnlineEvaluators(ids);
+  return bots.map((b) => toView(b, viewerUserId, online.has(b.id), evaluators.has(b.id)));
 }
 
 export async function listMyBots(userId: string): Promise<BotView[]> {
   const bots = await botRepo.listByOwner(userId);
-  const online = await botRepo.filterOnline(bots.map((b) => b.id));
-  return bots.map((b) => toView(b, userId, online.has(b.id)));
+  const ids = bots.map((b) => b.id);
+  const online = await botRepo.filterOnline(ids);
+  const evaluators = await filterOnlineEvaluators(ids);
+  return bots.map((b) => toView(b, userId, online.has(b.id), evaluators.has(b.id)));
 }
 
 export async function updateBot(
@@ -229,5 +242,31 @@ export async function resolveBotForSeat(
   if (!bot.gameTypes.includes(normalizeGameType(gameType)))
     return { error: "BOT_UNSUPPORTED_GAME" };
   if (!(await botRepo.filterOnline([botId])).has(botId)) return { error: "BOT_OFFLINE" };
+  return { bot };
+}
+
+export type EvaluatorResolveFailure =
+  | "BOT_NOT_FOUND"
+  | "BOT_PRIVATE"
+  | "BOT_UNSUPPORTED_GAME"
+  | "EVALUATOR_OFFLINE";
+
+/**
+ * リプレイの解析の評価器に `bot:<id>` を使ってよいか確かめる。席に着けるボット（resolveBotForSeat）と同じく
+ * 公開か自分のもので、そのゲームに対応していて、評価を受け付けて待ち受けていること
+ */
+export async function resolveBotEvaluator(
+  botId: string,
+  requesterUserId: string,
+  gameType: string,
+): Promise<{ bot: BotRecord } | { error: EvaluatorResolveFailure }> {
+  const bot = await botRepo.findById(botId);
+  if (!bot) return { error: "BOT_NOT_FOUND" };
+  if (bot.visibility !== "public" && bot.ownerUserId !== requesterUserId) {
+    return { error: "BOT_PRIVATE" };
+  }
+  if (!bot.gameTypes.includes(normalizeGameType(gameType)))
+    return { error: "BOT_UNSUPPORTED_GAME" };
+  if (!(await filterOnlineEvaluators([botId])).has(botId)) return { error: "EVALUATOR_OFFLINE" };
   return { bot };
 }

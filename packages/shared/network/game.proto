@@ -156,7 +156,11 @@ message SubmitTurnRequest {
 // 登録済みボット（POST /bots で登録し、ボットトークンで認証）の待ち受け。
 // 1 本のストリームで、そのボットが着席しているすべての部屋の手番を受け取る。
 // ストリームが生きている間はオンライン扱いになり、部屋作成時の選択肢に出る。
-message ServeBotRequest {}
+message ServeBotRequest {
+    // true なら、手番に加えて「局面の評価」の依頼（BotTurn.evaluation_id が空でないもの）も受け取る。
+    // 評価の依頼には指さずに SubmitEvaluation で答える（リプレイの解析の評価器になる）
+    bool accept_evaluations = 1;
+}
 message BotTurn {
     string game_id = 1;
     string game_type = 2;
@@ -166,6 +170,22 @@ message BotTurn {
     repeated int32 legal_action_ids = 5;
     // ボット自身の視点でマスクした局面（WaitForTurnResponse.state_json と同じ）
     string state_json = 6;
+    // 空でなければ評価の依頼（accept_evaluations のストリームにだけ届く）。game_id は空で、
+    // player_id はその局面で手番のプレイヤー（評価する視点）。指さずに SubmitEvaluation で答える
+    string evaluation_id = 7;
+}
+
+// 評価の依頼への答え。値はすべて「局面で手番のプレイヤー（BotTurn.player_id）から見た期待結果」を
+// 勝ち 1 / 引き分け 0.5 / 負け 0 の範囲で表したもの
+message SubmitEvaluationRequest {
+    string evaluation_id = 1;
+    // 評価した手（BotTurn.legal_action_ids の部分集合でよい）と、それぞれの値・探索回数（同じ長さ）
+    repeated int32 action_ids = 2;
+    repeated float values = 3;
+    // 探索回数（探索しない評価器は 1 など同じ値でよい）。省くと全部 1
+    repeated int32 visits = 4;
+    // 評価できなかったときの理由（空でなければ失敗として扱う）
+    string error = 5;
 }
 
 service GameService {
@@ -182,6 +202,8 @@ service GameService {
     rpc SubmitTurn(SubmitTurnRequest) returns (CommonResponse);
     // 登録済みボット用（ボットトークンで認証）。手番は BotTurn で届き、SubmitTurn で指す
     rpc ServeBot(ServeBotRequest) returns (stream BotTurn);
+    // 評価の依頼（BotTurn.evaluation_id）への答え。依頼を受けたボットのトークンで呼ぶ
+    rpc SubmitEvaluation(SubmitEvaluationRequest) returns (CommonResponse);
 }
 
 // 強化学習用の環境 API。本番のゲームサーバー（GameService）には無く、学習サーバー（apps/rl-server）だけが提供する。

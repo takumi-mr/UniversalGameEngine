@@ -339,7 +339,12 @@
       "unsupported": "This game cannot be analyzed (hidden information without a determinizer).",
       "chartLabel": "Win rate trend and move losses",
       "pointTitle": "Move {step} ({actor}): best {best}, played {played}",
-      "disclaimer": "Estimated by a built-in search AI. Treat it as a rough guide, not a verdict."
+      "disclaimer": "Estimated by a built-in search AI. Treat it as a rough guide, not a verdict.",
+      "evaluator": "Evaluator",
+      "builtin": "Built-in AI",
+      "botDisclaimer": "Evaluated by the bot \"{name}\" (its model's estimate).",
+      "evaluatorUnavailable": "The selected bot is not available as an evaluator (offline, or not for this game).",
+      "evaluatorFailed": "The evaluator bot did not answer. Press analyze again to retry."
     }
   }
 }
