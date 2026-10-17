@@ -8,10 +8,8 @@
   >
     <!-- 勝率 50% の線 -->
     <line :x1="PAD" :x2="W - PAD" :y1="yOf(0.5)" :y2="yOf(0.5)" class="mid" />
-    <!-- 形勢（基準のプレイヤーから見た勝率） -->
-    <polyline v-if="path" :points="path" class="trend" />
-    <g v-for="r in plotted" :key="r.review.nodeId">
-      <!-- 悪手の損失（バーの長さ = 勝率の下がり幅） -->
+    <!-- 主の評価器の損失（バーの長さ = 勝率の下がり幅）。疑問手は強調する -->
+    <template v-for="r in primaryPoints" :key="`loss-${r.review.nodeId}`">
       <rect
         v-if="r.review.loss !== null && r.review.loss > 0.01"
         :x="xOf(r.review.index) - 2"
@@ -20,11 +18,20 @@
         :height="r.review.loss * (H - PAD * 2)"
         :class="['loss', { blunder: r.review.loss >= blunderLoss }]"
       />
+    </template>
+    <!-- 形勢（基準のプレイヤーから見た勝率）。評価器ごとに 1 本。主の評価器を最後に描いて前に出す -->
+    <polyline
+      v-for="s in drawOrder"
+      :key="`line-${s.key}`"
+      :points="s.path"
+      :class="['trend', `series-${s.slot}`, { primary: s.key === primaryKey }]"
+    />
+    <g v-for="r in primaryPoints" :key="r.review.nodeId">
       <circle
         :cx="xOf(r.review.index)"
         :cy="yOf(r.value)"
         :r="r.review.nodeId === currentId ? 5 : 3"
-        :class="['dot', { current: r.review.nodeId === currentId }]"
+        :class="['dot', `series-${primarySlot}`, { current: r.review.nodeId === currentId }]"
       />
       <!-- クリックしやすいように縦に長い当たり判定 -->
       <rect
@@ -35,7 +42,7 @@
         class="hit"
         @click="$emit('select', r.review.nodeId)"
       >
-        <title>{{ title(r) }}</title>
+        <title>{{ title(r.review) }}</title>
       </rect>
     </g>
   </svg>
@@ -46,8 +53,18 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { BLUNDER_LOSS, perspective, type MoveReview } from "@/components/replay/analysis";
 
-const props = defineProps<{
+/** 1 つの評価器の線。slot は色の番号（1〜4、選んだ順） */
+export interface ChartSeries {
+  key: string;
+  label: string;
+  slot: number;
   reviews: MoveReview[];
+}
+
+const props = defineProps<{
+  series: ChartSeries[];
+  /** 主の評価器（点・損失の棒・クリック判定を付ける） */
+  primaryKey: string;
   /** 線の長さ（局面の数） */
   length: number;
   currentId: string;
@@ -64,33 +81,71 @@ const xOf = (index: number) => PAD + (index / Math.max(1, props.length - 1)) * (
 const yOf = (value: number) => PAD + (1 - value) * (H - PAD * 2);
 const hit = computed(() => Math.max(6, (W - PAD * 2) / Math.max(1, props.length - 1)));
 
-// 基準は最初に手を指す人。2 人の対局のときだけ形勢の線を引く
-const ref = computed(() => props.reviews[0]?.actor ?? "");
-const points = computed(() => perspective(props.reviews, ref.value));
-const plotted = computed(
-  () => points.value ?? props.reviews.map((review) => ({ review, value: review.best })),
+const primarySeries = computed(() => props.series.find((s) => s.key === props.primaryKey));
+const primarySlot = computed(() => primarySeries.value?.slot ?? 1);
+
+// 基準は主の評価器で最初に手を指す人（全評価器で同じ基準にそろえる）。2 人の対局のときだけ形勢の線を引く
+const ref = computed(
+  () => primarySeries.value?.reviews[0]?.actor ?? props.series[0]?.reviews[0]?.actor ?? "",
 );
-const path = computed(() =>
-  points.value ? points.value.map((p) => `${xOf(p.review.index)},${yOf(p.value)}`).join(" ") : "",
+const pointsOf = (reviews: MoveReview[]) =>
+  perspective(reviews, ref.value) ?? reviews.map((review) => ({ review, value: review.best }));
+
+const primaryPoints = computed(() => pointsOf(primarySeries.value?.reviews ?? []));
+const drawOrder = computed(() =>
+  [...props.series]
+    .sort((a, b) => Number(a.key === props.primaryKey) - Number(b.key === props.primaryKey))
+    .map((s) => ({
+      ...s,
+      path: (perspective(s.reviews, ref.value) ?? [])
+        .map((p) => `${xOf(p.review.index)},${yOf(p.value)}`)
+        .join(" "),
+    }))
+    .filter((s) => s.path),
 );
 
-const pct = (v: number) => `${Math.round(v * 100)}%`;
-function title(r: { review: MoveReview; value: number }): string {
-  const { review } = r;
-  return t("replay.analysis.pointTitle", {
+const pct = (v: number | null) => (v === null ? "?" : `${Math.round(v * 100)}%`);
+/** その手の評価を全評価器ぶん並べる（ホバーで出る） */
+function title(review: MoveReview): string {
+  const head = t("replay.analysis.pointTitle", {
     step: review.index + 1,
     actor: review.actor,
     best: pct(review.best),
-    played: review.played === null ? "?" : pct(review.played),
+    played: pct(review.played),
   });
+  const others = props.series
+    .filter((s) => s.key !== props.primaryKey)
+    .map((s) => {
+      const r = s.reviews.find((x) => x.index === review.index);
+      return r
+        ? t("replay.analysis.pointOther", {
+            name: s.label,
+            best: pct(r.best),
+            played: pct(r.played),
+          })
+        : null;
+    })
+    .filter((line): line is string => line !== null);
+  return [head, ...others].join("\n");
 }
 </script>
 
 <style scoped>
+/* 系列の色（既定パレットの categorical 1〜4: 青・オレンジ・アクア・黄）。ダークテーマは同じ色相の暗い面向けの段 */
 .chart {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
   width: 100%;
   height: 120px;
   display: block;
+}
+:global(.v-theme--dark) .chart {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
 }
 .mid {
   stroke: rgba(var(--v-theme-on-surface), 0.25);
@@ -100,12 +155,36 @@ function title(r: { review: MoveReview; value: number }): string {
 }
 .trend {
   fill: none;
-  stroke: rgb(var(--v-theme-primary));
-  stroke-width: 2;
+  stroke-width: 1.5;
+  stroke-opacity: 0.7;
   vector-effect: non-scaling-stroke;
 }
+.trend.primary {
+  stroke-width: 2;
+  stroke-opacity: 1;
+}
+.series-1 {
+  stroke: var(--series-1);
+  fill: var(--series-1);
+}
+.series-2 {
+  stroke: var(--series-2);
+  fill: var(--series-2);
+}
+.series-3 {
+  stroke: var(--series-3);
+  fill: var(--series-3);
+}
+.series-4 {
+  stroke: var(--series-4);
+  fill: var(--series-4);
+}
+polyline.trend {
+  fill: none;
+}
 .dot {
-  fill: rgb(var(--v-theme-primary));
+  stroke: rgb(var(--v-theme-surface));
+  stroke-width: 1;
 }
 .dot.current {
   fill: rgb(var(--v-theme-on-surface));

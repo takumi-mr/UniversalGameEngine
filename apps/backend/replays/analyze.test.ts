@@ -3,7 +3,8 @@ import { expect, test, describe } from "bun:test";
 import request from "supertest";
 import express from "express";
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "@engine/backend/config";
+import { ANALYZE_BUILTIN_POSITIONS_PER_MIN, JWT_SECRET } from "@engine/backend/config";
+import { analyzeLimiters } from "@engine/backend/rateLimiter";
 import { repo } from "@engine/backend/store/sessionStore";
 import { registerBot } from "@engine/backend/bots/service";
 import replaysRoutes from "@engine/backend/routes/replays";
@@ -152,6 +153,43 @@ describe("POST /replays/:gameId/analyze", () => {
     expect((await post({ positions: [{ step: 0 }] })).status).toBe(404);
     expect((await post({ positions: [{ step: 0 }], evaluator: "gpt" })).status).toBe(400);
     expect((await post({ positions: [{ step: 0 }], evaluator: "bot:../x" })).status).toBe(400);
+  });
+
+  test("レート制限は依頼の回数ではなく局面の数で数える（評価器の種類ごとの枠）", async () => {
+    const rec = record();
+    await repo.appendGameRecord("analyze-rate", {
+      initialState: rec.initialState,
+      serverSeedHash: rec.serverSeedHash,
+      clientSeed: rec.clientSeed,
+      fromVersion: 0,
+      actions: rec.actions,
+      stateHashes: [],
+      finalServerSeed: rec.finalServerSeed,
+      gameType: "tictactoe",
+      rulesVersion: "1.0.0",
+    });
+    analyzeLimiters.builtin.clear();
+    try {
+      // 内蔵 AI の枠を残り 1 局面にする: 2 局面の依頼は 429、計上もしない
+      expect(
+        analyzeLimiters.builtin.tryAcquireMany("viewer", ANALYZE_BUILTIN_POSITIONS_PER_MIN - 1),
+      ).toBe(true);
+      const res = await request(app)
+        .post("/replays/analyze-rate/analyze")
+        .set("Authorization", authed())
+        .send({ positions: [{ step: 8 }, { step: 8 }] });
+      expect(res.status).toBe(429);
+      expect(res.body.code).toBe("RATE_LIMITED");
+      // 残り 1 局面（終局の局面なので探索しない）は通る
+      const ok = await request(app)
+        .post("/replays/analyze-rate/analyze")
+        .set("Authorization", authed())
+        .send({ positions: [{ step: 8 }] });
+      expect(ok.status).toBe(200);
+      expect(ok.body.results).toEqual([{ ok: true, terminal: true }]);
+    } finally {
+      analyzeLimiters.builtin.clear();
+    }
   });
 
   test("評価器のボットは、存在し・そのゲームに対応し・評価を受け付けて待ち受けていること（409 と理由）", async () => {

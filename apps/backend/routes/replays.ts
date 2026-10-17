@@ -7,7 +7,7 @@ import { LEGACY_RULES_VERSION, type BaseGameAction, type BaseGameState } from "@
 import type { GameRecord } from "@engine/sdk";
 import { ensureGameType } from "@engine/backend/extensions/installedBundles";
 import { ANALYZE_MAX_POSITIONS } from "@engine/backend/config";
-import { analyzeLimiter } from "@engine/backend/rateLimiter";
+import { analyzeLimiters } from "@engine/backend/rateLimiter";
 import {
   analyzePositions,
   botEvaluator,
@@ -134,9 +134,11 @@ router.post("/:gameId/analyze", express.json({ limit: "256kb" }), async (req, re
       }
       evaluator = botEvaluator(resolved.bot.id);
     }
-    if (!analyzeLimiter.tryAcquire(authedUserId(res))) {
+    // 局面の数で数える（評価器の種類ごとの枠）
+    const limiter = evaluatorSpec === "builtin" ? analyzeLimiters.builtin : analyzeLimiters.bot;
+    if (!limiter.tryAcquireMany(authedUserId(res), positions.length)) {
       evaluator.close();
-      return res.status(429).json({ error: "RATE_LIMITED" });
+      return res.status(429).json({ error: "RATE_LIMITED", code: "RATE_LIMITED" });
     }
     const results = await analyzePositions(loaded.record, positions, evaluator);
     if (!results) return res.status(409).json({ error: "Game is not installed" });

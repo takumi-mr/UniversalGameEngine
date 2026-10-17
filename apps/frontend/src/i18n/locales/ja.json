@@ -340,11 +340,18 @@
       "chartLabel": "勝率の推移と手ごとの損失",
       "pointTitle": "{step} 手目（{actor}）: 最善 {best}、実際 {played}",
       "disclaimer": "内蔵の探索 AI による推定です。目安であり、結論ではありません。",
-      "evaluator": "評価器",
       "builtin": "内蔵 AI",
       "botDisclaimer": "ボット「{name}」による評価です（そのモデルの推定）。",
       "evaluatorUnavailable": "選んだボットは評価器として使えません（オフライン、またはこのゲームに非対応）。",
-      "evaluatorFailed": "評価器のボットが答えませんでした。もう一度押すと解析し直します。"
+      "evaluatorFailed": "評価器のボットが答えませんでした。もう一度押すと解析し直します。",
+      "evaluators": "評価器（最大 {max} つ）",
+      "primary": "主",
+      "makePrimary": "この評価器を疑問手の判定・並び順に使う",
+      "disagree": "この局面では、評価器の間で最善手が分かれています。",
+      "disagreeCount": "最善手が分かれた局面 {count}",
+      "pointOther": "{name}: 最善 {best}、実際 {played}",
+      "move": "手",
+      "played": "指した手"
     }
   }
 }
