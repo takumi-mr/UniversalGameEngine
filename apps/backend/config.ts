@@ -109,6 +109,13 @@ export const HINT_THINK_TIME_MS = Math.max(50, Number(process.env.HINT_THINK_TIM
 export const HINT_RATE_LIMIT = Math.max(1, Number(process.env.HINT_RATE_LIMIT) || 10);
 export const HINT_RATE_WINDOW_MS = 60 * 1000;
 
+/** リプレイの解析（局面ごとの AI 評価）の 1 局面あたりの思考時間（ms） */
+export const ANALYZE_THINK_TIME_MS = Math.max(50, Number(process.env.ANALYZE_THINK_TIME_MS) || 300);
+/** 解析を求められる回数（1 ユーザーあたり / 分。1 回で最大 ANALYZE_MAX_POSITIONS 局面） */
+export const ANALYZE_RATE_LIMIT = Math.max(1, Number(process.env.ANALYZE_RATE_LIMIT) || 20);
+export const ANALYZE_RATE_WINDOW_MS = 60 * 1000;
+export const ANALYZE_MAX_POSITIONS = 16;
+
 /** 部屋作成時にクライアントから受け取る options（JSON）のサイズ上限（バイト） */
 export const CREATE_GAME_OPTIONS_MAX_BYTES = Math.max(
   1,

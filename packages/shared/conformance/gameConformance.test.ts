@@ -179,13 +179,16 @@ describe("runGameConformance", () => {
     });
   });
 
-  it("組み込みのゲームはすべて通る（適合性テストが厳しすぎないこと）", () => {
-    const failures = gameRegistry
-      .list()
-      .map((def) => runGameConformance(def, { maxSteps: 30 }))
-      .filter((r) => !r.ok)
-      .map((r) => `${r.type}: ${JSON.stringify(r.checks.filter((c) => !c.ok))}`);
-    expect(failures).toEqual([]);
+  // 組み込みのゲームはすべて通る（適合性テストが厳しすぎないこと）。
+  // ゲームごとにテストを分ける: 全部を 1 つのテストで回すと、ゲームが増えるほど既定の 5 秒の枠を超えて
+  // 負荷しだいで落ちるうえ、どのゲームで遅い・落ちたかも分からないため
+  describe("組み込みのゲーム", () => {
+    for (const def of gameRegistry.list()) {
+      it(`${def.type} は通る`, () => {
+        const report = runGameConformance(def, { maxSteps: 30 });
+        expect(report.checks.filter((c) => !c.ok)).toEqual([]);
+      });
+    }
   });
 });
 

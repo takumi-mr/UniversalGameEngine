@@ -7,9 +7,14 @@
 // - 各人の統計にはその人から見た結果を足す（複数人でもそのまま使える）。勝敗は winnerIds
 // - 反復回数（iterations）と思考時間（timeLimitMs）の早い方で打ち切る
 import type { BaseGameState, BaseGameAction, GameRuleset, IGameRNG } from "@engine/sdk";
-import type { AIDiagnosticValue, AIMoveOptions, IAIPlayer } from "@engine/shared/ai/IAIPlayer";
+import type {
+  AIDiagnosticValue,
+  AIMoveOptions,
+  IAIPlayer,
+  MoveEvaluation,
+} from "@engine/shared/ai/IAIPlayer";
 import { createSearchRng, deadlineOf } from "@engine/shared/ai/searchUtils";
-import { runSearch } from "@engine/shared/ai/searchTree";
+import { runSearch, type SearchResult } from "@engine/shared/ai/searchTree";
 
 export interface MCTSOptions {
   /** 反復回数の上限（既定 1000） */
@@ -72,7 +77,29 @@ export class MCTSPlayer<
     // 1 手しかなければ探索しない
     if (legalActions.length === 1) return { ...legalActions[0], playerId: this.playerId };
 
-    const result = runSearch({
+    const result = this.search(state, legalActions, options);
+    this.lastIterations = result.iterations;
+    // 最も訪問回数が多い手。1 つも展開できなかったら渡された先頭の手
+    const action = result.best ?? legalActions[0]!;
+    return { ...action, playerId: this.playerId };
+  }
+
+  /** 局面の全合法手の評価（1 手しかなくても探索する） */
+  public async analyzeMoves(
+    state: TState,
+    legalActions: TAction[],
+    options: AIMoveOptions = {},
+  ): Promise<MoveEvaluation<TAction>[]> {
+    if (!legalActions || legalActions.length === 0) return [];
+    return this.search(state, legalActions, options).rootVisits;
+  }
+
+  private search(
+    state: TState,
+    legalActions: TAction[],
+    options: AIMoveOptions,
+  ): SearchResult<TAction> {
+    return runSearch({
       ruleset: this.ruleset,
       playerId: this.playerId,
       rootActions: legalActions,
@@ -84,10 +111,6 @@ export class MCTSPlayer<
       explorationConstant: this.explorationConstant,
       maxRolloutDepth: this.maxRolloutDepth,
     });
-    this.lastIterations = result.iterations;
-    // 最も訪問回数が多い手。1 つも展開できなかったら渡された先頭の手
-    const action = result.best ?? legalActions[0]!;
-    return { ...action, playerId: this.playerId };
   }
 
   public getDiagnostics?(): Record<string, AIDiagnosticValue> {

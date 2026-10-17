@@ -15,10 +15,15 @@ import type {
   IAIStateDeterminizer,
   IGameRNG,
 } from "@engine/sdk";
-import type { IAIPlayer, AIDiagnosticValue, AIMoveOptions } from "@engine/shared/ai/IAIPlayer";
+import type {
+  IAIPlayer,
+  AIDiagnosticValue,
+  AIMoveOptions,
+  MoveEvaluation,
+} from "@engine/shared/ai/IAIPlayer";
 import type { MCTSOptions } from "@engine/shared/ai/AIPlayer/MCTSPlayer";
 import { createSearchRng, deadlineOf } from "@engine/shared/ai/searchUtils";
-import { runSearch } from "@engine/shared/ai/searchTree";
+import { runSearch, type SearchResult } from "@engine/shared/ai/searchTree";
 
 export interface ISMCTSOptions<TState extends BaseGameState = BaseGameState> extends MCTSOptions {
   // ロールアウトが深さ上限で打ち切られたときの各プレイヤーの評価値 (0..1)。未指定なら全員 0.5（引き分け扱い）
@@ -78,7 +83,31 @@ export class InformationSetMCTSPlayer<
     }
     if (legalActions.length === 1) return { ...legalActions[0], playerId: this.playerId };
 
-    const result = runSearch({
+    const result = this.search(maskedState, legalActions, options);
+    this.lastIterations = result.iterations;
+
+    // 渡された合法手の中から、最も訪問回数が多い手（＝期待値・安定感が最も高い手）を選ぶ
+    const action =
+      result.best ?? legalActions[Math.floor(this.rng.nextFloat() * legalActions.length)]!;
+    return { ...action, playerId: this.playerId };
+  }
+
+  /** 局面の全合法手の評価（マスク済みの状態を決定化して読む。1 手しかなくても探索する） */
+  public async analyzeMoves(
+    maskedState: TState,
+    legalActions: TAction[],
+    options: AIMoveOptions = {},
+  ): Promise<MoveEvaluation<TAction>[]> {
+    if (!legalActions || legalActions.length === 0) return [];
+    return this.search(maskedState, legalActions, options).rootVisits;
+  }
+
+  private search(
+    maskedState: TState,
+    legalActions: TAction[],
+    options: AIMoveOptions,
+  ): SearchResult<TAction> {
+    return runSearch({
       ruleset: this.ruleset,
       playerId: this.playerId,
       rootActions: legalActions,
@@ -91,12 +120,6 @@ export class InformationSetMCTSPlayer<
       maxRolloutDepth: this.maxRolloutDepth,
       evaluateCutoff: this.evaluateCutoff,
     });
-    this.lastIterations = result.iterations;
-
-    // 渡された合法手の中から、最も訪問回数が多い手（＝期待値・安定感が最も高い手）を選ぶ
-    const action =
-      result.best ?? legalActions[Math.floor(this.rng.nextFloat() * legalActions.length)]!;
-    return { ...action, playerId: this.playerId };
   }
 
   public getDiagnostics?(): Record<string, AIDiagnosticValue> {

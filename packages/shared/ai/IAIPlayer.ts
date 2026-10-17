@@ -37,10 +37,29 @@ export interface IAIPlayer<TState extends BaseGameState, TAction extends BaseGam
 
   getDiagnostics?(): Record<string, AIDiagnosticValue>;
 
+  /**
+   * 局面の全合法手の評価（リプレイの解析用）。探索系 AI だけが実装する（評価できなければ null）。
+   * 引数は computeNextMove と同じ（見えない情報があるときはマスク済みの状態 + hiddenInformation）
+   */
+  analyzeMoves?(
+    state: TState,
+    legalActions: TAction[],
+    options?: AIMoveOptions,
+  ): Promise<MoveEvaluation<TAction>[] | null>;
+
   evaluateState?(state: TState): Promise<{
     value: number;
     policy: Map<string, number>;
   }>;
+}
+
+/** 局面での手 1 つの評価（探索の根での統計） */
+export interface MoveEvaluation<TAction extends BaseGameAction = BaseGameAction> {
+  action: TAction;
+  /** 探索がその手を選んだ回数。0 なら評価できていない */
+  visits: number;
+  /** 指す人から見た期待結果（勝ち 1 / 引き分け 0.5 / 負け 0）。visits が 0 なら 0 */
+  value: number;
 }
 
 export interface AIMoveOptions {

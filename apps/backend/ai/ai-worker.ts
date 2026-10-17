@@ -33,6 +33,8 @@ export interface WorkerRequest {
   bundleRoot?: string;
   /** 部屋を作ったときのルールのバージョン（この版を動かせる定義で読む） */
   rulesVersion?: string;
+  /** "analyze": 手を選ぶ代わりに、全合法手の評価（MoveEvaluation[]）を返す（リプレイの解析） */
+  mode?: "move" | "analyze";
   /** AI オプション（深さ上限, イテレーション数 等） */
   options?: {
     maxDepth?: number;
@@ -47,6 +49,8 @@ export interface WorkerResponse {
   requestId: string;
   /** 決定されたアクション（JSON シリアライズ済み）、手が無ければ null */
   actionJson: string | null;
+  /** mode が analyze のとき、全合法手の評価（JSON）。この AI が評価を返せなければ null */
+  analysisJson?: string | null;
   error?: string;
 }
 
@@ -115,6 +119,20 @@ parentPort.on("message", async (req: WorkerRequest) => {
       options,
     );
     if (kind === "random-no-determinizer") warnNoDeterminizer(gameType);
+    if (req.mode === "analyze") {
+      const moves = player.analyzeMoves
+        ? await player.analyzeMoves(state, legalActions, {
+            hiddenInformation: req.hiddenInformation ?? false,
+          })
+        : null;
+      const res: WorkerResponse = {
+        requestId,
+        actionJson: null,
+        analysisJson: moves ? JSON.stringify(moves) : null,
+      };
+      parentPort!.postMessage(res);
+      return;
+    }
     const action: BaseGameAction | null = await player.computeNextMove(state, legalActions);
 
     const res: WorkerResponse = {

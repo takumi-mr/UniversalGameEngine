@@ -6,7 +6,12 @@
 import { Worker } from "worker_threads";
 import path from "path";
 import type { BaseGameState, BaseGameAction } from "@engine/sdk";
-import type { IAIPlayer, AIDiagnosticValue, AIMoveOptions } from "@engine/shared/ai/IAIPlayer";
+import type {
+  IAIPlayer,
+  AIDiagnosticValue,
+  AIMoveOptions,
+  MoveEvaluation,
+} from "@engine/shared/ai/IAIPlayer";
 import type { WorkerRequest, WorkerResponse } from "@engine/backend/ai/ai-worker";
 import { gameRegistry } from "@engine/extension-host";
 import { findBundleForDefinition } from "@engine/backend/extensions/installedBundles";
@@ -46,7 +51,11 @@ export class WorkerAIPlayer<
   /** リクエスト ID → Promise の resolve/reject を保持するマップ */
   private pendingRequests = new Map<
     string,
-    { resolve: (action: TAction | null) => void; reject: (err: Error) => void }
+    {
+      resolve: (action: TAction | null) => void;
+      resolveAnalysis?: (moves: MoveEvaluation<TAction>[] | null) => void;
+      reject: (err: Error) => void;
+    }
   >();
 
   /** 現在起動中の Worker（再利用する） */
@@ -99,6 +108,37 @@ export class WorkerAIPlayer<
 
       const worker = this.getOrCreateWorker();
       worker.postMessage(req);
+    });
+  }
+
+  /** 局面の全合法手の評価。AI の種別が評価を返せない（Minimax など）・決定化の無いゲームなら null */
+  public async analyzeMoves(
+    state: TState,
+    legalActions: TAction[],
+    moveOptions: AIMoveOptions = {},
+  ): Promise<MoveEvaluation<TAction>[] | null> {
+    if (!legalActions || legalActions.length === 0) return [];
+    const requestId = `${this.playerId}_${++this.requestCounter}`;
+    const req: WorkerRequest = {
+      requestId,
+      mode: "analyze",
+      aiType: this.aiType,
+      gameType: this.gameType,
+      playerId: this.playerId,
+      stateJson: JSON.stringify(state),
+      legalActionsJson: JSON.stringify(legalActions),
+      hiddenInformation: moveOptions.hiddenInformation ?? false,
+      rulesVersion: this.options.rulesVersion,
+      bundleRoot: this.bundleRoot(),
+      options: this.options,
+    };
+    return new Promise((resolve, reject) => {
+      this.pendingRequests.set(requestId, {
+        resolve: () => resolve(null),
+        resolveAnalysis: resolve,
+        reject,
+      });
+      this.getOrCreateWorker().postMessage(req);
     });
   }
 
@@ -156,6 +196,10 @@ export class WorkerAIPlayer<
 
       if (res.error) {
         pending.reject(new Error(`[WorkerAIPlayer:${this.playerId}] ${res.error}`));
+      } else if (pending.resolveAnalysis) {
+        pending.resolveAnalysis(
+          res.analysisJson ? (JSON.parse(res.analysisJson) as MoveEvaluation<TAction>[]) : null,
+        );
       } else {
         const action = res.actionJson ? (JSON.parse(res.actionJson) as TAction) : null;
         pending.resolve(action);
