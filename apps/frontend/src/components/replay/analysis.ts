@@ -86,3 +86,88 @@ export function perspective(
     value: review.actor === ref ? review.best : 1 - review.best,
   }));
 }
+
+// --- 複数の評価器の比較 ---
+
+/** 同時に並べられる評価器の数（色の区別がつく範囲。グラフの系列の上限） */
+export const MAX_EVALUATORS = 4;
+
+/** 評価器ごとの、その局面の評価（解析していない・評価できない評価器は moves が null） */
+export interface EvaluatorMoves {
+  evaluator: string;
+  moves: MoveEval[] | null;
+}
+
+/** 候補手の比較表の 1 行 */
+export interface CompareRow {
+  key: string;
+  action: BaseGameAction;
+  /** evaluators と同じ順の評価（その評価器が評価しなかった手は null） */
+  values: (number | null)[];
+  /** 評価器ごとの順位（1 が最善。評価しなかった手は null） */
+  ranks: (number | null)[];
+  /** 実際に指した手か */
+  played: boolean;
+}
+
+const rankedMoves = (moves: MoveEval[]) =>
+  moves.filter((m) => m.visits > 0).sort((a, b) => b.value - a.value || b.visits - a.visits);
+
+/** 評価器が最善とする手のキー（評価が無ければ null） */
+export function bestKeyOf(moves: MoveEval[] | null): string | null {
+  const top = moves ? rankedMoves(moves)[0] : undefined;
+  return top ? actionKey(top.action) : null;
+}
+
+/**
+ * 局面の候補手を評価器ごとに並べた表。行は各評価器の上位 perEvaluator 手と実際に指した手の和集合で、
+ * 主の評価器（entries[0]）の評価の高い順（主が評価しなかった手は後ろ）
+ */
+export function compareMoves(
+  entries: EvaluatorMoves[],
+  playedKey: string | null,
+  perEvaluator = 3,
+): CompareRow[] {
+  const ranked = entries.map((e) => (e.moves ? rankedMoves(e.moves) : []));
+  const rows = new Map<string, CompareRow>();
+  const ensure = (action: BaseGameAction) => {
+    const key = actionKey(action);
+    let row = rows.get(key);
+    if (!row) {
+      row = {
+        key,
+        action,
+        values: entries.map(() => null),
+        ranks: entries.map(() => null),
+        played: key === playedKey,
+      };
+      rows.set(key, row);
+    }
+    return row;
+  };
+  ranked.forEach((list) => list.slice(0, perEvaluator).forEach((m) => ensure(m.action)));
+  if (playedKey) {
+    for (const list of ranked) {
+      const hit = list.find((m) => actionKey(m.action) === playedKey);
+      if (hit) {
+        ensure(hit.action);
+        break;
+      }
+    }
+  }
+  ranked.forEach((list, e) =>
+    list.forEach((m, i) => {
+      const row = rows.get(actionKey(m.action));
+      if (!row) return;
+      row.values[e] = m.value;
+      row.ranks[e] = i + 1;
+    }),
+  );
+  return [...rows.values()].sort((a, b) => (b.values[0] ?? -1) - (a.values[0] ?? -1));
+}
+
+/** 2 つ以上の評価器が評価していて、最善手が評価器の間で分かれているか */
+export function bestMovesDisagree(entries: EvaluatorMoves[]): boolean {
+  const bests = entries.map((e) => bestKeyOf(e.moves)).filter((k): k is string => k !== null);
+  return bests.length >= 2 && new Set(bests).size > 1;
+}

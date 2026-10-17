@@ -32,6 +32,18 @@ describe("SlidingWindowRateLimiter", () => {
     expect(limiter.tryAcquire("u1", 1001)).toBe(true);
   });
 
+  it("tryAcquireMany は重さの分だけ計上し、超えるなら 1 件も計上しないこと", () => {
+    const limiter = new SlidingWindowRateLimiter(10, 1000);
+    expect(limiter.tryAcquireMany("u1", 6, 0)).toBe(true);
+    // 残り 4 に 5 は入らない（計上もしない）
+    expect(limiter.tryAcquireMany("u1", 5, 10)).toBe(false);
+    expect(limiter.tryAcquireMany("u1", 4, 20)).toBe(true);
+    expect(limiter.tryAcquire("u1", 30)).toBe(false);
+    // 窓から外れればまとめて戻る
+    expect(limiter.tryAcquireMany("u1", 10, 1001)).toBe(false);
+    expect(limiter.tryAcquireMany("u1", 6, 1001)).toBe(true);
+  });
+
   it("sweep / clear で記録を捨てること", () => {
     const limiter = new SlidingWindowRateLimiter(1, 1000);
     expect(limiter.tryAcquire("u1", 0)).toBe(true);

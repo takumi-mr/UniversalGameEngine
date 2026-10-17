@@ -116,8 +116,20 @@ export const HINT_RATE_WINDOW_MS = 60 * 1000;
 
 /** リプレイの解析（局面ごとの AI 評価）の 1 局面あたりの思考時間（ms） */
 export const ANALYZE_THINK_TIME_MS = Math.max(50, Number(process.env.ANALYZE_THINK_TIME_MS) || 300);
-/** 解析を求められる回数（1 ユーザーあたり / 分。1 回で最大 ANALYZE_MAX_POSITIONS 局面） */
-export const ANALYZE_RATE_LIMIT = Math.max(1, Number(process.env.ANALYZE_RATE_LIMIT) || 20);
+/**
+ * 解析できる局面の数（1 ユーザーあたり / 分）。依頼の回数ではなく局面の数で数え、評価器の種類ごとに別の枠を持つ
+ * （複数の評価器を並べて比べるとき、評価器の数だけ依頼が増えても同じ局面数の枠で足りるように）。
+ * - 内蔵 AI: サーバーの CPU で 1 局面 ANALYZE_THINK_TIME_MS 探索するので絞る（既定 600 局面 = 100 手の対局 6 本分）
+ * - 登録済みボット: サーバーは中継するだけで、計算はボット側なので緩い（既定 3000 局面）
+ */
+export const ANALYZE_BUILTIN_POSITIONS_PER_MIN = Math.max(
+  1,
+  Number(process.env.ANALYZE_BUILTIN_POSITIONS_PER_MIN) || 600,
+);
+export const ANALYZE_BOT_POSITIONS_PER_MIN = Math.max(
+  1,
+  Number(process.env.ANALYZE_BOT_POSITIONS_PER_MIN) || 3000,
+);
 export const ANALYZE_RATE_WINDOW_MS = 60 * 1000;
 export const ANALYZE_MAX_POSITIONS = 16;
 

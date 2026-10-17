@@ -340,11 +340,18 @@
       "chartLabel": "Win rate trend and move losses",
       "pointTitle": "Move {step} ({actor}): best {best}, played {played}",
       "disclaimer": "Estimated by a built-in search AI. Treat it as a rough guide, not a verdict.",
-      "evaluator": "Evaluator",
       "builtin": "Built-in AI",
       "botDisclaimer": "Evaluated by the bot \"{name}\" (its model's estimate).",
       "evaluatorUnavailable": "The selected bot is not available as an evaluator (offline, or not for this game).",
-      "evaluatorFailed": "The evaluator bot did not answer. Press analyze again to retry."
+      "evaluatorFailed": "The evaluator bot did not answer. Press analyze again to retry.",
+      "evaluators": "Evaluators (up to {max})",
+      "primary": "main",
+      "makePrimary": "Use this evaluator for blunders and ordering",
+      "disagree": "The evaluators disagree on the best move here.",
+      "disagreeCount": "Positions where the best move differs: {count}",
+      "pointOther": "{name}: best {best}, played {played}",
+      "move": "Move",
+      "played": "played"
     }
   }
 }

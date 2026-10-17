@@ -9,7 +9,8 @@ import {
   CREATE_GAME_RATE_LIMIT,
   CREATE_GAME_RATE_WINDOW_MS,
   CREATE_GAME_OPTIONS_MAX_BYTES,
-  ANALYZE_RATE_LIMIT,
+  ANALYZE_BOT_POSITIONS_PER_MIN,
+  ANALYZE_BUILTIN_POSITIONS_PER_MIN,
   ANALYZE_RATE_WINDOW_MS,
   HINT_RATE_LIMIT,
   HINT_RATE_WINDOW_MS,
@@ -30,13 +31,21 @@ export class SlidingWindowRateLimiter {
    * 要求を 1 件計上し、上限内なら true を返す。上限を超えたときは計上しない（拒否された連打で窓が延び続けないように）
    */
   public tryAcquire(key: string, now: number = Date.now()): boolean {
+    return this.tryAcquireMany(key, 1, now);
+  }
+
+  /**
+   * 要求を cost 件ぶん計上し、上限内なら true を返す（1 回の要求で重さが違うもの。解析の局面数など）。
+   * 上限を超えるときは 1 件も計上しない
+   */
+  public tryAcquireMany(key: string, cost: number, now: number = Date.now()): boolean {
     const since = now - this.windowMs;
     const recent = (this.hits.get(key) ?? []).filter((t) => t > since);
-    if (recent.length >= this.limit) {
+    if (recent.length + cost > this.limit) {
       this.hits.set(key, recent);
       return false;
     }
-    recent.push(now);
+    for (let i = 0; i < cost; i++) recent.push(now);
     this.hits.set(key, recent);
     // 呼ばれなくなったキーは消えないので、増えてきたらまとめて掃除する
     if (this.hits.size > 1024) this.sweep(now);
@@ -65,11 +74,14 @@ export const createGameLimiter = new SlidingWindowRateLimiter(
 /** ヒントのレート制限（ユーザー ID ごと）。1 回ごとに AI の探索を回すので絞る */
 export const hintLimiter = new SlidingWindowRateLimiter(HINT_RATE_LIMIT, HINT_RATE_WINDOW_MS);
 
-/** リプレイ解析のレート制限（ユーザー ID ごと）。局面ごとに AI の探索を回すので絞る */
-export const analyzeLimiter = new SlidingWindowRateLimiter(
-  ANALYZE_RATE_LIMIT,
-  ANALYZE_RATE_WINDOW_MS,
-);
+/**
+ * リプレイ解析のレート制限（ユーザー ID ごと、局面の数で数える）。評価器の種類ごとに別の枠:
+ * 内蔵 AI はサーバーで探索するので絞り、登録済みボットは中継だけなので緩い
+ */
+export const analyzeLimiters = {
+  builtin: new SlidingWindowRateLimiter(ANALYZE_BUILTIN_POSITIONS_PER_MIN, ANALYZE_RATE_WINDOW_MS),
+  bot: new SlidingWindowRateLimiter(ANALYZE_BOT_POSITIONS_PER_MIN, ANALYZE_RATE_WINDOW_MS),
+};
 
 /** ログイン / アカウント登録のレート制限（接続元 IP ごと） */
 export const authLimiter = new SlidingWindowRateLimiter(AUTH_RATE_LIMIT, AUTH_RATE_WINDOW_MS);
