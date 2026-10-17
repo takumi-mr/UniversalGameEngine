@@ -12,7 +12,7 @@ import type {
 } from "@engine/backend/auth/types";
 
 /**
- * 単体テスト・RL_MODE 用のインメモリ実装。
+ * 単体テスト・IN_MEMORY_STORE 用のインメモリ実装。
  * MongoUserRepository と同じ契約（ユーザー名の大文字小文字を無視した一意性）で動く。
  */
 export class InMemoryUserRepository implements IUserRepository {

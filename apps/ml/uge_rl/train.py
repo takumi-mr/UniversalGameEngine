@@ -1,6 +1,6 @@
 """自己対戦 DQN の学習ループ。
 
-    # 事前に RL_MODE=true でバックエンドを起動しておく（task rl）
+    # 事前に学習サーバーを起動しておく（task rl = bun run apps/rl-server/server.ts）
     python -m uge_rl.train --game reversi --episodes 2000 --out models/reversi_dqn.pt
 
 学習の流れ:
@@ -22,7 +22,7 @@ import torch
 
 from .checkpoint import load_checkpoint, save_checkpoint
 from .dqn import DQNAgent, DQNConfig
-from .env import GrpcGameEnv
+from .env import DEFAULT_ADDRESS, GrpcGameEnv
 from .evaluate import play_vs_random
 from .games import get_game_spec
 
@@ -142,7 +142,7 @@ def build_agent(env: GrpcGameEnv, cfg: DQNConfig, device: str | None, resume: st
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--game", default="reversi")
-    p.add_argument("--address", default="localhost:50051")
+    p.add_argument("--address", default=DEFAULT_ADDRESS, help="学習サーバー（task rl）の gRPC アドレス")
     p.add_argument("--episodes", type=int, default=2000)
     p.add_argument("--out", default="models/reversi_dqn.pt")
     p.add_argument("--resume", default=None, help="既存チェックポイントから学習を再開")

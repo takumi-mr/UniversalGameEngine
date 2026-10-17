@@ -2,43 +2,27 @@
 import type { RequestHandler, Response } from "express";
 import { extractBearerToken, verifyUserTokenClaims } from "@engine/backend/auth/token";
 import { isGuestUserId } from "@engine/backend/auth/guest";
-import { isRlMode } from "@engine/backend/config";
 import { isAdmin } from "@engine/backend/auth/admin";
-
-const authenticate =
-  (allowAnonymousInRlMode: boolean): RequestHandler =>
-  (req, res, next) => {
-    const token = extractBearerToken(req.headers.authorization);
-    if (!token) {
-      if (allowAnonymousInRlMode && isRlMode()) {
-        res.locals.userId = "anonymous";
-        next();
-        return;
-      }
-      res.status(401).json({ error: "No token" });
-      return;
-    }
-    const claims = verifyUserTokenClaims(token);
-    if (!claims) {
-      res.status(401).json({ error: "Invalid token" });
-      return;
-    }
-    res.locals.userId = claims.userId;
-    res.locals.displayName = claims.displayName;
-    next();
-  };
 
 /**
  * Express 用: `Authorization: Bearer <token>` を検証し、userId を `res.locals.userId` に置く。
  * ハンドラ側は `authedUserId(res)` で取り出す。
  */
-export const requireAuth: RequestHandler = authenticate(false);
-
-/**
- * `requireAuth` と同じだが、トークンなしを `RL_MODE=true` のときだけ `anonymous` として通す（gRPC と同じ規則）。
- * ローカルのボット配信（`serve.py` の部屋一覧ポーリング）がログインせずに使う読み取り専用の経路にだけ付ける。
- */
-export const requireAuthOrRlAnonymous: RequestHandler = authenticate(true);
+export const requireAuth: RequestHandler = (req, res, next) => {
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({ error: "No token" });
+    return;
+  }
+  const claims = verifyUserTokenClaims(token);
+  if (!claims) {
+    res.status(401).json({ error: "Invalid token" });
+    return;
+  }
+  res.locals.userId = claims.userId;
+  res.locals.displayName = claims.displayName;
+  next();
+};
 
 /** requireAuth を通ったハンドラで、認証済みユーザー ID を取り出す */
 export const authedUserId = (res: Response): string => {

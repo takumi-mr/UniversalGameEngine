@@ -3,6 +3,44 @@ import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 import eslintConfigPrettier from "eslint-config-prettier";
 
+// 7. ホスト（apps/*）の import の制限（テストは具体的なゲームを使ってよい）
+const hostImportPatterns = [
+  {
+    group: ["@engine/ext-*"],
+    message:
+      "ホストは特定のゲームを import しない。ゲームは @engine/extension-host の gameRegistry から引く",
+  },
+  {
+    group: ["@engine/shared/GameRegistry"],
+    message:
+      "gameRegistry は @engine/extension-host から import する（インストール済みの拡張機能が登録された状態で渡る）",
+  },
+];
+/**
+ * dir のコードから forbidden（ワークスペース）を import させない。flat config は同じルールを後のブロックで上書きするので、
+ * テスト以外には 7 の制限も一緒に掛け直す
+ */
+const serverBoundary = (dir, forbidden, message) => {
+  const boundary = {
+    group: [forbidden, `${forbidden}/*`],
+    message: `${message}（共通の部品は @engine/shared に置く）`,
+  };
+  const tests = [`${dir}/**/*.test.ts`, `${dir}/**/__tests__/**`];
+  return [
+    {
+      files: [`${dir}/**/*.ts`],
+      ignores: tests,
+      rules: {
+        "no-restricted-imports": ["error", { patterns: [...hostImportPatterns, boundary] }],
+      },
+    },
+    {
+      files: tests,
+      rules: { "no-restricted-imports": ["error", { patterns: [boundary] }] },
+    },
+  ];
+};
+
 export default [
   // 1. Lintの対象外にするディレクトリ
   {
@@ -171,25 +209,21 @@ export default [
     files: ["apps/**/*.{ts,vue}"],
     ignores: ["**/*.test.ts", "**/__tests__/**"],
     rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["@engine/ext-*"],
-              message:
-                "ホストは特定のゲームを import しない。ゲームは @engine/extension-host の gameRegistry から引く",
-            },
-            {
-              group: ["@engine/shared/GameRegistry"],
-              message:
-                "gameRegistry は @engine/extension-host から import する（インストール済みの拡張機能が登録された状態で渡る）",
-            },
-          ],
-        },
-      ],
+      "no-restricted-imports": ["error", { patterns: hostImportPatterns }],
     },
   },
+  // 8. ゲームサーバー（apps/backend）と学習サーバー（apps/rl-server）は互いに import しない（テストも）。
+  //    学習用の無認証の RPC を本番のサーバーに持ち込まないため。共通の部品は @engine/shared（rl/ など）に置く
+  ...serverBoundary(
+    "apps/backend",
+    "@engine/rl-server",
+    "ゲームサーバーは学習サーバーを import しない",
+  ),
+  ...serverBoundary(
+    "apps/rl-server",
+    "@engine/backend",
+    "学習サーバーはゲームサーバーを import しない",
+  ),
   // Prettierと衝突するESLintのルールを無効化
   eslintConfigPrettier,
 ];

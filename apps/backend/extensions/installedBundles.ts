@@ -29,12 +29,8 @@ import {
   unpackExtensionArchive,
   type UnpackedBundle,
 } from "@engine/backend/extensions/archive";
-import {
-  cacheDirName,
-  loadBundlesFromDir,
-  readBundleAt,
-  writeUnpackedBundle,
-} from "@engine/backend/extensions/bundleLoader";
+import { cacheDirName, writeUnpackedBundle } from "@engine/backend/extensions/bundleLoader";
+import { loadBundlesFromDir, readBundleAt } from "@engine/extension-host/bundleDir";
 import { extensionRepo } from "@engine/backend/extensions/extensionStore";
 import {
   ConformanceTimeoutError,

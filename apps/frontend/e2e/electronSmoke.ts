@@ -10,7 +10,7 @@
 //
 // 前提: アプリは VITE_API_BASE_URL=<UGE_E2E_API（既定 http://127.0.0.1:3123）> でビルドしておく
 //   VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir
-// バックエンド（RL_MODE、インメモリ）と .ugex はこのスクリプトが用意する。
+// バックエンド（IN_MEMORY_STORE、DB 不要）と .ugex はこのスクリプトが用意する。
 // 失敗したときはスクリーンショットを UGE_E2E_OUT（既定 apps/frontend/e2e-results）に残す。
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -129,14 +129,14 @@ async function main() {
       ugex,
     ]);
 
-    // --- バックエンド（RL_MODE: インメモリ、DB 不要） ---
+    // --- バックエンド（IN_MEMORY_STORE: インメモリ、DB 不要） ---
     const apiUrl = new URL(API);
     const backend = start(
       "bun",
       ["run", "apps/backend/server.ts"],
       {
         ...process.env,
-        RL_MODE: "true",
+        IN_MEMORY_STORE: "true",
         PORT: apiUrl.port,
         GRPC_PORT,
         ADMIN_USERS: ADMIN.username,

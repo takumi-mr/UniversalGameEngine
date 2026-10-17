@@ -1,20 +1,20 @@
 """学習済みモデルを、実際の対局の「gRPC External (grpc_bot)」席の指し手として動かす。
 
-    # バックエンドを起動しておく（探索付きの AlphaZero を使うなら task rl = RL_MODE=true）
-    python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt
+    # ゲームサーバーにボット用アカウントで繋ぐ（探索付きの AlphaZero を使うなら学習サーバー task rl も起動して --sim-address）
+    python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt --username bot --password ... --sim-address localhost:50052
 
 フロントエンドで「☁️ gRPC External」を選んで部屋を作ると、バックエンドは grpc_bot 種別のボットを着席させ、
 手番が来るたびに gRPC WaitForTurn ストリームへ観測・合法手・局面 (state_json) を流す。このスクリプトは
 
-  1. HTTP `GET /rooms/<game_type>` を定期的に見て、grpc_bot が着席している部屋を見つける（要ログイン。RL_MODE ではトークンなしも通る）
+  1. HTTP `GET /rooms/<game_type>` を定期的に見て、grpc_bot が着席している部屋を見つける（要ログイン）
   2. 部屋（ボット）ごとにスレッドで WaitForTurn を張り、手番が来たらモデルで手を選んで SubmitTurn する
 
-AlphaZero 風モデルの木探索は gRPC Simulate を使うため、バックエンドが RL_MODE=true のときだけ有効。
-通常モードのバックエンドに繋ぐと Simulate は PERMISSION_DENIED になるので、その場合は自動的に
-policy head の argmax（探索なし）へ切り替える。最初から探索なしにするなら --simulations 0。
+AlphaZero 風モデルの木探索は Simulate を使う。Simulate はゲームサーバーには無く、学習サーバー（apps/rl-server、
+`task rl`）にあるので、このスクリプトと同じマシンで学習サーバーを動かして --sim-address で指す。
+--sim-address が無ければ（または --simulations 0 なら）policy head の argmax（探索なし）で指す。
+探索に渡す局面はボット視点でマスクされたもの（完全情報ゲームならそのまま読める）。
 
-通常モードのバックエンドは gRPC にも認証が要る（RL_MODE=true のときだけトークンなしで通る）。
---username / --password（または環境変数 UGE_USERNAME / UGE_PASSWORD）でボット用アカウントを渡すと
+ゲームサーバーの gRPC には認証が要る。--username / --password（または環境変数 UGE_USERNAME / UGE_PASSWORD）でボット用アカウントを渡すと
 `POST /auth/login` でログインし、部屋一覧の取得と全 RPC にトークンを付ける。期限切れ（UNAUTHENTICATED / 401）になれば再ログインする。
 
 登録済みボット（フロントの「ボット」画面 / POST /bots で登録し、ボットトークン `ugeb_...` を得たもの）として動かすなら
@@ -37,14 +37,26 @@ import urllib.request
 import grpc
 import numpy as np
 
-from proto import game_pb2
+from proto import game_pb2, game_pb2_grpc
 
-from .auth import AuthError, login
+from .auth import AuthError, TokenProvider, login, with_auth
 from .az_agent import AZAgent
 from .checkpoint import Agent, load_checkpoint
 from .env import GrpcGameEnv
 
 BOT_AI_TYPE = "grpc_bot"
+RPC_TIMEOUT = 10.0
+
+
+def connect_game_service(
+    address: str, token: str | TokenProvider | None, wait_ready_sec: float = 30.0
+) -> tuple[grpc.Channel, game_pb2_grpc.GameServiceStub]:
+    """ゲームサーバーの GameService（WaitForTurn / SubmitTurn / ServeBot）に繋ぐ。全 RPC にトークンを付ける。"""
+    channel = grpc.insecure_channel(address)
+    grpc.channel_ready_future(channel).result(timeout=wait_ready_sec)
+    provider: TokenProvider | None = (lambda: token) if isinstance(token, str) else token
+    intercepted = with_auth(channel, provider) if provider else channel
+    return channel, game_pb2_grpc.GameServiceStub(intercepted)
 
 
 def log(msg: str) -> None:
@@ -68,6 +80,7 @@ class ModelBotServer:
         poll_interval: float,
         game_id: str | None = None,
         credentials: tuple[str, str] | None = None,
+        sim_address: str | None = None,
     ) -> None:
         self.agent = agent
         self.game_type = normalize_game_type(meta["game_type"])
@@ -75,14 +88,18 @@ class ModelBotServer:
         self.http_base = http_base.rstrip("/")
         self.poll_interval = poll_interval
         self.only_game_id = game_id
-        # (username, password)。None ならトークンなしで繋ぐ（バックエンドが RL_MODE=true のときだけ通る）
+        # (username, password)。ServeBot（--bot-token）では使わない
         self.credentials = credentials
+        # 木探索（Simulate）に使う学習サーバーのアドレス。None なら探索しない
+        self.sim_address = sim_address
         self._token: str | None = None
         self._token_lock = threading.Lock()
         # 探索回数。None ならチェックポイントの eval_simulations。DQN では使わない
-        if isinstance(agent, AZAgent):
+        if isinstance(agent, AZAgent) and sim_address:
             self.simulations = agent.cfg.eval_simulations if simulations is None else int(simulations)
         else:
+            if isinstance(agent, AZAgent) and simulations != 0:
+                log("--sim-address is not given; playing policy-only moves (no tree search)")
             self.simulations = 0
         # 推論・探索はスレッドをまたいで直列化する（複数の部屋で同時に手番が来ても 1 局ずつ考える）
         self._think_lock = threading.Lock()
@@ -105,23 +122,23 @@ class ModelBotServer:
             return self._token
 
     # ------------------------------------------------------------------ 指し手
-    def choose(self, obs: np.ndarray, legal: np.ndarray, state_json: str, player_id: str, env: GrpcGameEnv) -> int:
+    def open_sim_env(self) -> GrpcGameEnv | None:
+        """木探索用の学習サーバーへの接続（探索しないなら None）。再接続を伴うことがあるので席・ストリームごとに持つ。"""
+        if self.simulations <= 0 or not self.sim_address:
+            return None
+        return GrpcGameEnv(self.sim_address, game_type=self.game_type).connect()
+
+    def choose(
+        self, obs: np.ndarray, legal: np.ndarray, state_json: str, player_id: str, sim_env: GrpcGameEnv | None
+    ) -> int:
         with self._think_lock:
             if isinstance(self.agent, AZAgent):
-                if self.simulations > 0 and state_json:
+                if sim_env is not None and state_json:
                     self.agent.cfg.eval_simulations = self.simulations
-                    try:
-                        return self.agent.select_action(obs, legal, state_json, player_id, env)
-                    except grpc.RpcError as err:
-                        if err.code() != grpc.StatusCode.PERMISSION_DENIED:
-                            raise
-                        log(
-                            "Simulate is not available (backend is not in RL_MODE); "
-                            "falling back to policy-only moves (--simulations 0)"
-                        )
-                        self.simulations = 0
+                    return self.agent.select_action(obs, legal, state_json, player_id, sim_env)
                 return self.agent.raw_policy_action(obs, legal)
-            return self.agent.select_action(obs, legal, state_json, player_id, env)
+            # DQN は観測だけで決める（環境は使わない）
+            return self.agent.select_action(obs, legal, state_json, player_id, sim_env)  # type: ignore[arg-type]
 
     # ------------------------------------------------------------------ 部屋の発見
     def discover(self) -> list[tuple[str, str]]:
@@ -156,9 +173,9 @@ class ModelBotServer:
 
     # ------------------------------------------------------------------ 1 席分のループ
     def serve_seat(self, game_id: str, player_id: str) -> None:
-        # 探索（simulate_batch）は再接続を伴うことがあるので、席ごとに独立した接続を使う
-        env = GrpcGameEnv(self.grpc_address, game_type=self.game_type, token=self.token).connect()
-        call = env.stub.WaitForTurn(game_pb2.WaitForTurnRequest(game_id=game_id, player_id=player_id))
+        channel, stub = connect_game_service(self.grpc_address, self.token)
+        sim_env = self.open_sim_env()
+        call = stub.WaitForTurn(game_pb2.WaitForTurnRequest(game_id=game_id, player_id=player_id))
         with self._lock:
             self._streams[(game_id, player_id)] = call
         log(f"serving {player_id} in room {game_id}")
@@ -169,10 +186,10 @@ class ModelBotServer:
                     continue
                 obs = np.asarray(turn.state_tensor, dtype=np.float32)
                 t0 = time.time()
-                action = self.choose(obs, legal, turn.state_json, player_id, env)
-                res = env.stub.SubmitTurn(
+                action = self.choose(obs, legal, turn.state_json, player_id, sim_env)
+                res = stub.SubmitTurn(
                     game_pb2.SubmitTurnRequest(game_id=game_id, player_id=player_id, action_id=int(action)),
-                    timeout=env.rpc_timeout,
+                    timeout=RPC_TIMEOUT,
                 )
                 log(
                     f"{game_id}/{player_id}: action={action} legal={legal.size} "
@@ -190,12 +207,14 @@ class ModelBotServer:
         finally:
             with self._lock:
                 self._streams.pop((game_id, player_id), None)
-            env.close()
+            channel.close()
+            if sim_env is not None:
+                sim_env.close()
             log(f"stopped serving {player_id} in room {game_id}")
 
     def relogin(self) -> None:
         if self.credentials is None:
-            log("backend requires authentication: pass --username/--password (or UGE_USERNAME/UGE_PASSWORD), or run it with RL_MODE=true")
+            log("backend requires authentication: pass --username/--password (or UGE_USERNAME/UGE_PASSWORD)")
             return
         try:
             self.login()
@@ -203,7 +222,7 @@ class ModelBotServer:
             log(f"re-login failed: {err}")
 
     # ------------------------------------------------------------------ 登録済みボット（ServeBot）
-    def _play_turn(self, env: GrpcGameEnv, turn) -> None:
+    def _play_turn(self, stub: game_pb2_grpc.GameServiceStub, sim_env: GrpcGameEnv | None, turn) -> None:
         game_id, player_id = turn.game_id, turn.player_id
         legal = np.asarray(turn.legal_action_ids, dtype=np.int64)
         if legal.size == 0:
@@ -211,10 +230,10 @@ class ModelBotServer:
         obs = np.asarray(turn.state_tensor, dtype=np.float32)
         t0 = time.time()
         try:
-            action = self.choose(obs, legal, turn.state_json, player_id, env)
-            res = env.stub.SubmitTurn(
+            action = self.choose(obs, legal, turn.state_json, player_id, sim_env)
+            res = stub.SubmitTurn(
                 game_pb2.SubmitTurnRequest(game_id=game_id, player_id=player_id, action_id=int(action)),
-                timeout=env.rpc_timeout,
+                timeout=RPC_TIMEOUT,
             )
             log(
                 f"{game_id}/{player_id}: action={action} legal={legal.size} "
@@ -233,10 +252,12 @@ class ModelBotServer:
         )
         backoff = 1.0
         while True:
-            env = GrpcGameEnv(self.grpc_address, game_type=self.game_type, token=bot_token)
+            channel: grpc.Channel | None = None
+            sim_env: GrpcGameEnv | None = None
             try:
-                env.connect()
-                call = env.stub.ServeBot(game_pb2.ServeBotRequest())
+                channel, stub = connect_game_service(self.grpc_address, bot_token)
+                sim_env = self.open_sim_env()
+                call = stub.ServeBot(game_pb2.ServeBotRequest())
                 log("ServeBot connected — online; waiting for turns...")
                 backoff = 1.0
                 for turn in call:
@@ -247,7 +268,7 @@ class ModelBotServer:
                         )
                         continue
                     # 部屋ごとに並行して受け、思考は _think_lock で 1 局ずつ
-                    threading.Thread(target=self._play_turn, args=(env, turn), daemon=True).start()
+                    threading.Thread(target=self._play_turn, args=(stub, sim_env, turn), daemon=True).start()
                 log("ServeBot stream ended")
             except grpc.RpcError as err:
                 if err.code() in (grpc.StatusCode.UNAUTHENTICATED, grpc.StatusCode.PERMISSION_DENIED):
@@ -257,7 +278,10 @@ class ModelBotServer:
             except Exception as err:  # noqa: BLE001
                 log(f"ServeBot error: {err!r}; reconnecting in {backoff:.0f}s")
             finally:
-                env.close()
+                if channel is not None:
+                    channel.close()
+                if sim_env is not None:
+                    sim_env.close()
             time.sleep(backoff)
             backoff = min(backoff * 2, 30.0)
 
@@ -265,7 +289,8 @@ class ModelBotServer:
     def run(self) -> None:
         log(
             f"game={self.game_type} agent={type(self.agent).__name__} sims={self.simulations} "
-            f"grpc={self.grpc_address} http={self.http_base} auth={'yes' if self.credentials else 'no (RL_MODE only)'}"
+            f"grpc={self.grpc_address} http={self.http_base} sim={self.sim_address or '-'} "
+            f"auth={'yes' if self.credentials else 'no'}"
         )
         self.login()
         log("waiting for rooms with a gRPC External seat...")
@@ -289,7 +314,12 @@ class ModelBotServer:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--checkpoint", required=True)
-    p.add_argument("--address", default="localhost:50051", help="バックエンドの gRPC アドレス")
+    p.add_argument("--address", default="localhost:50051", help="ゲームサーバーの gRPC アドレス")
+    p.add_argument(
+        "--sim-address",
+        default=os.environ.get("UGE_SIM_ADDRESS"),
+        help="AlphaZero の木探索（Simulate）に使う学習サーバー（task rl）の gRPC アドレス。例: localhost:50052（既定: 環境変数 UGE_SIM_ADDRESS。無ければ探索しない）",
+    )
     p.add_argument("--http", default="http://localhost:3000", help="バックエンドの HTTP アドレス（部屋一覧の取得用）")
     p.add_argument("--simulations", type=int, default=None, help="AlphaZero の探索回数（省略時はチェックポイントの設定、0 = 探索なし）")
     p.add_argument("--poll", type=float, default=2.0, help="部屋一覧を見に行く間隔（秒）")
@@ -316,6 +346,7 @@ def main() -> None:
         poll_interval=args.poll,
         game_id=args.game_id,
         credentials=(args.username, args.password) if args.username else None,
+        sim_address=args.sim_address,
     )
     try:
         if args.bot_token:

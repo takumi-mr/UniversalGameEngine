@@ -3,7 +3,7 @@
 // メインスレッドから渡されたゲーム状態・合法手を受け取り AI 計算を行い結果を返す。
 import { parentPort } from "worker_threads";
 import { EXTENSIONS_DIR } from "@engine/backend/config";
-import { loadBundlesFromDir, readBundleAt } from "@engine/backend/extensions/bundleLoader";
+import { loadBundlesFromDir, readBundleAt } from "@engine/extension-host/bundleDir";
 import { gameRegistry, registerExtensions } from "@engine/extension-host";
 import { createSearchPlayer } from "@engine/shared/ai/createSearchPlayer";
 import type { BaseGameAction } from "@engine/shared";

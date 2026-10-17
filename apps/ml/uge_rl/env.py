@@ -1,10 +1,12 @@
 """gRPC 経由でゲームエンジンを操作する Gym 風の環境ラッパー。
 
-サーバー側 (apps/backend/grpc-server.ts) の契約:
+学習サーバー（apps/rl-server、`task rl`。既定 localhost:50052）の TrainingService を使う。
+本番のゲームサーバー（apps/backend）にはこの API は無い。契約:
   - Reset: 全席に player_ids を着席させ PLAYING にし、active_players[0] 視点の観測を返す
   - Step : player_id が action_id を指す。戻り値の観測・合法手は「次に行動するプレイヤー」視点、
            reward は手を指した player_id 視点（終局時のみ非ゼロ。勝=1, 負=-1, 引分=0.5）
-  - Simulate / BatchSimulate: セッションに触れず、渡した state_json に 1 手適用した結果を返す（木探索用）
+  - Simulate / BatchSimulate: 環境に触れず、渡した state_json に 1 手適用した結果を返す（木探索用）
+  - 環境はサーバーのメモリにだけあり、しばらく使わないと消える（Reset で NOT_FOUND なら作り直す）
 """
 
 from __future__ import annotations
@@ -19,7 +21,8 @@ import numpy as np
 
 from proto import game_pb2, game_pb2_grpc
 
-from .auth import TokenProvider, with_auth
+
+DEFAULT_ADDRESS = "localhost:50052"
 
 
 @dataclass
@@ -44,26 +47,23 @@ class StepResult:
 
 
 class GrpcGameEnv:
-    """1 セッションのゲームを CreateGame → Reset → Step... で回す環境。
+    """1 つの環境を CreateGame → Reset → Step... で回す（学習サーバーの TrainingService）。
 
     自己対戦を前提に、1 つのインスタンスで全プレイヤーの手番を進める。
     """
 
     def __init__(
         self,
-        address: str = "localhost:50051",
+        address: str = DEFAULT_ADDRESS,
         game_type: str = "reversi",
         options: dict | None = None,
         player_ids: Sequence[str] = ("player_1", "player_2"),
         draw_reward: float = 0.0,
         rpc_timeout: float = 10.0,
         max_retries: int = 3,
-        token: str | TokenProvider | None = None,
     ) -> None:
         self.address = address
         self.game_type = game_type
-        # 通常モード（RL_MODE なし）のバックエンドは gRPC にも認証が要る。文字列か、毎回トークンを返す callable
-        self.token_provider: TokenProvider | None = (lambda: token) if isinstance(token, str) else token
         self.options = options or {}
         self.player_ids = list(player_ids)
         self.draw_reward = draw_reward
@@ -71,7 +71,7 @@ class GrpcGameEnv:
         self.max_retries = max_retries
 
         self._channel: grpc.Channel | None = None
-        self._stub: game_pb2_grpc.GameServiceStub | None = None
+        self._stub: game_pb2_grpc.TrainingServiceStub | None = None
         self.game_id: str | None = None
         self.n_actions: int | None = None
         self.obs_dim: int | None = None
@@ -82,11 +82,11 @@ class GrpcGameEnv:
     def connect(self, wait_ready_sec: float = 30.0) -> "GrpcGameEnv":
         self._channel = grpc.insecure_channel(self.address)
         grpc.channel_ready_future(self._channel).result(timeout=wait_ready_sec)
-        channel = with_auth(self._channel, self.token_provider) if self.token_provider else self._channel
-        self._stub = game_pb2_grpc.GameServiceStub(channel)
+        self._stub = game_pb2_grpc.TrainingServiceStub(self._channel)
         return self
 
     def close(self) -> None:
+        """接続を閉じる。環境はサーバーに残す（使わなければ自然に消える。捨てるなら close_game）。"""
         if self._channel is not None:
             self._channel.close()
             self._channel = None
@@ -96,10 +96,16 @@ class GrpcGameEnv:
         return self.connect()
 
     def __exit__(self, *_exc) -> None:
+        # with を抜けたら環境も捨てる（サーバーが落ちていても後片付けで失敗させない）
+        if self._channel is not None:
+            try:
+                self.close_game()
+            except grpc.RpcError:
+                pass
         self.close()
 
     @property
-    def stub(self) -> game_pb2_grpc.GameServiceStub:
+    def stub(self) -> game_pb2_grpc.TrainingServiceStub:
         if self._stub is None:
             self.connect()
         assert self._stub is not None
@@ -142,6 +148,13 @@ class GrpcGameEnv:
         self.game_id = res.game_id
         return self.game_id
 
+    def close_game(self) -> None:
+        """サーバーの環境を捨てる（学習を終えるとき。無い環境でも成功する）。"""
+        if self.game_id is None:
+            return
+        self.stub.CloseGame(game_pb2.CloseGameRequest(game_id=self.game_id), timeout=self.rpc_timeout)
+        self.game_id = None
+
     def reset(self) -> tuple[np.ndarray, np.ndarray, list[str]]:
         """(obs, legal_actions, active_players) を返す。"""
         if self.game_id is None:
@@ -149,7 +162,7 @@ class GrpcGameEnv:
         try:
             res = self._reset_rpc()
         except grpc.RpcError as err:
-            # サーバー側の空室掃除（5 分）でセッションが消えていたら作り直す
+            # しばらく使わずにサーバーが環境を捨てていたら作り直す
             if err.code() == grpc.StatusCode.NOT_FOUND:
                 self.create_game()
                 res = self._reset_rpc()
@@ -215,7 +228,7 @@ class GrpcGameEnv:
         )
 
     def simulate(self, state_json: str, player_id: str, action_id: int) -> StepResult:
-        """任意の局面に 1 手適用した結果を返す。セッションの実局面は変化しない。
+        """任意の局面に 1 手適用した結果を返す。環境の実局面は変化しない。
 
         失敗（不正な手など）は例外ではなく result.error に入る。
         """
@@ -234,7 +247,7 @@ class GrpcGameEnv:
 
 
 def wait_for_server(address: str, timeout_sec: float = 60.0, interval: float = 1.0) -> None:
-    """バックエンド起動待ち（Colab などでサーバーをバックグラウンド起動した直後に使う）。"""
+    """サーバーの起動待ち（Colab などでサーバーをバックグラウンド起動した直後に使う）。"""
     deadline = time.time() + timeout_sec
     last_err: Exception | None = None
     while time.time() < deadline:

@@ -3,14 +3,12 @@ import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import path from "path";
 import { randomUUID } from "crypto";
-import { isRlMode } from "@engine/backend/config";
 import { extractBearerToken, verifyUserToken } from "@engine/backend/auth/token";
 import { authenticateBotToken } from "@engine/backend/bots/service";
 import { findBotSeats, startBotPresence } from "@engine/backend/bots/presence";
 import {
   createSession,
   ensureSession,
-  withSession,
   normalizeGameType,
   sessionDefinition,
 } from "@engine/backend/store/sessionStore";
@@ -19,7 +17,6 @@ import { aiTensorRegistry } from "@engine/extension-host";
 // 組み込みテンソルアダプタ（reversi 等）を aiTensorRegistry に登録する
 import "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import type { BaseGameAction, BaseGameState, AnyRuleset } from "@engine/sdk";
 import { GrpcBotPlayer } from "@engine/shared/ai/AIPlayer/GrpcBotPlayer";
 import { encodeBotTurn } from "@engine/backend/ai/botFactory";
 import { engineOptionsFor, sanitizeCreateOptions } from "@engine/backend/gameOptions";
@@ -28,13 +25,7 @@ import { deliverChat } from "@engine/backend/chat";
 import type { ProtoGrpcType } from "@engine/shared/network/generated/game";
 import type { GameServiceHandlers } from "@engine/shared/network/generated/universal_game_engine/GameService";
 import type { CreateGameRequest__Output } from "@engine/shared/network/generated/universal_game_engine/CreateGameRequest";
-import type { SimulateRequest } from "@engine/shared/network/generated/universal_game_engine/SimulateRequest";
-import type { SimulateResponse } from "@engine/shared/network/generated/universal_game_engine/SimulateResponse";
-import {
-  getIoInstance,
-  scheduleRoomCleanup,
-  clearRoomCleanup,
-} from "@engine/backend/socket/roomManager";
+import { getIoInstance, scheduleRoomCleanup } from "@engine/backend/socket/roomManager";
 import { streamManager } from "@engine/backend/network/StreamManager";
 import { ensureGameType, isGameTypeCreatable } from "@engine/backend/extensions/installedBundles";
 
@@ -58,7 +49,6 @@ const errorMessage = (err: unknown): string => (err instanceof Error ? err.messa
  * 認証済みの呼び出し元。
  * - ユーザーの JWT: { userId }
  * - 登録済みボットのトークン（`ugeb_...`）: { userId: 所有者, botId }。ボット用 RPC（ServeBot / WaitForTurn / SubmitTurn）にしか使えない
- * - RL_MODE でトークンなし: { userId: "anonymous" }
  */
 interface Principal {
   userId: string;
@@ -67,12 +57,11 @@ interface Principal {
 
 /**
  * 認証はメタデータ（`authorization: Bearer <token>`）だけを見る（Unary / ストリームのどちらの call でも可）。
- * トークンなしは RL_MODE のときだけ "anonymous" として通す（学習ループ・ローカルのボット配信はログインしない）。
- * それ以外ではトークンなし・無効のどちらも null（UNAUTHENTICATED）。
+ * トークンなし・無効のどちらも null（UNAUTHENTICATED）。学習用の無認証の RPC は学習サーバー（apps/rl-server）にある
  */
 const authenticate = async (call: { metadata: grpc.Metadata }): Promise<Principal | null> => {
   const metadata = call.metadata.get("authorization");
-  if (metadata.length === 0) return isRlMode() ? { userId: "anonymous" } : null;
+  if (metadata.length === 0) return null;
   const token = extractBearerToken(String(metadata[0]));
   if (!token) return null;
   const bot = await authenticateBotToken(token);
@@ -137,103 +126,6 @@ const seatDeniedFor = (
   return null;
 };
 
-// Simulate 用のエンジンをゲームタイプごとに使い回す。
-// 生成コストが 1 回あたり約 25µs と大きく、ハンドラは同期実行なので共有しても安全。
-// ハッシュ計算は探索には不要なので autoHash を切っておく。
-type SimulationEngine = UniversalEngine<BaseGameState, BaseGameAction>;
-const simulationEngines = new Map<string, SimulationEngine>();
-const getSimulationEngine = (gameType: string, ruleset: AnyRuleset): SimulationEngine => {
-  const cached = simulationEngines.get(gameType);
-  if (cached) return cached;
-  const engine: SimulationEngine = new UniversalEngine<BaseGameState, BaseGameAction>(ruleset, {
-    autoHash: false,
-  });
-  simulationEngines.set(gameType, engine);
-  return engine;
-};
-
-/**
- * 任意の局面に 1 手適用する（木探索用・セッション不要）。
- * 使い捨ての UniversalEngine に局面を載せて dispatch するため、RNG や終局処理はエンジンと同じ挙動になる。
- * 失敗は例外ではなく response.error で返す（BatchSimulate で個別に失敗を伝えるため）。
- */
-const simulateOnce = (req: SimulateRequest): SimulateResponse => {
-  const gameType = (req.gameType ?? "").toLowerCase().replace(/-/g, "_");
-  const playerId = req.playerId ?? "";
-  const actionId = req.actionId ?? 0;
-  const fail = (error: string): SimulateResponse => ({
-    stateJson: "",
-    stateTensor: [],
-    legalActionIds: [],
-    reward: 0,
-    isFinished: false,
-    activePlayers: [],
-    error,
-  });
-
-  const def = gameRegistry.getDefinition(gameType);
-  if (!def) return fail(`Unknown game type: ${req.gameType}`);
-  const adapter = aiTensorRegistry.getAdapter(gameType);
-  if (!adapter) return fail("AI Tensor Adapter not found for this game type");
-  if (!req.stateJson) return fail("state_json is required");
-
-  let state: BaseGameState;
-  try {
-    state = JSON.parse(req.stateJson);
-  } catch {
-    return fail("state_json is not valid JSON");
-  }
-
-  const engine = getSimulationEngine(gameType, def.ruleset);
-  engine.loadState(state);
-
-  let action: BaseGameAction;
-  try {
-    action = adapter.decodeAction(engine.getState(), actionId, playerId);
-  } catch (err) {
-    return fail(errorMessage(err));
-  }
-  action.playerId = playerId;
-  if (!engine.dispatch(action)) return fail("Invalid action or not your turn");
-
-  const nextState = engine.getState();
-  const winResult = def.ruleset.checkWinCondition(nextState);
-  const isFinished = winResult.isFinished;
-  const activePlayers = nextState.activePlayers || [];
-
-  let reward = 0;
-  if (isFinished) {
-    if (winResult.winnerIds?.includes(playerId)) reward = 1.0;
-    else if (winResult.winnerIds && winResult.winnerIds.length > 0) reward = -1.0;
-    else reward = 0.5;
-    // 終局時はエンジンがハッシュ履歴に追記する。使い回しで無限に増えないよう切り詰める
-    engine.takeSnapshot();
-  }
-
-  const observerId = !isFinished && activePlayers.length > 0 ? activePlayers[0] : playerId;
-  return {
-    stateJson: JSON.stringify(nextState),
-    stateTensor: adapter.encodeState(nextState, observerId),
-    legalActionIds: isFinished ? [] : adapter.encodeLegalActions(nextState, observerId),
-    reward,
-    isFinished,
-    activePlayers,
-    error: "",
-  };
-};
-
-/** RL 専用 RPC のガード。RL_MODE でなければ PERMISSION_DENIED を返し、ハンドラ本体は実行しない */
-const requireRlMode = (
-  callback: (err: Partial<grpc.StatusObject> & { message?: string }) => void,
-): boolean => {
-  if (isRlMode()) return true;
-  callback({
-    code: grpc.status.PERMISSION_DENIED,
-    message: "This RPC is only available when the server runs with RL_MODE=true",
-  });
-  return false;
-};
-
 const gameServiceHandlers: GameServiceHandlers = {
   CreateGame: async (call, callback) => {
     const auth = await authenticate(call);
@@ -266,9 +158,8 @@ const gameServiceHandlers: GameServiceHandlers = {
         message: `Unknown game type: ${rawGameType}`,
       });
 
-    // 部屋の乱造を防ぐ（Socket.io の request-create-game と同じ制限）。
-    // RL_MODE は学習ループが環境の数だけ一斉に部屋を作るので対象外（本番では無効なモード）
-    if (!isRlMode() && !createGameLimiter.tryAcquire(userId)) {
+    // 部屋の乱造を防ぐ（Socket.io の request-create-game と同じ制限）
+    if (!createGameLimiter.tryAcquire(userId)) {
       return callback({
         code: grpc.status.RESOURCE_EXHAUSTED,
         message: "Too many rooms created. Please wait a moment.",
@@ -400,181 +291,8 @@ const gameServiceHandlers: GameServiceHandlers = {
     });
   },
 
-  Reset: async (call, callback) => {
-    if (!requireRlMode(callback)) return;
-    const { gameId, playerIds } = call.request;
-
-    // ロックの中で初期化 → 保存する（Step と同じく、どのインスタンスでも同じ結果になる）
-    const handled = await withSession(gameId, async (session) => {
-      // 部屋を作ったときの版の定義・アダプタ（拡張機能を更新しても観測・行動 ID の形を変えない）
-      const def = sessionDefinition(session);
-      const adapter = def?.tensorAdapter ?? aiTensorRegistry.getAdapter(session.type);
-      if (!def)
-        return callback({
-          code: grpc.status.INTERNAL,
-          message: "Ruleset not found",
-        });
-      if (!adapter)
-        return callback({
-          code: grpc.status.UNIMPLEMENTED,
-          message: "AI Tensor Adapter not found for this game type",
-        });
-
-      // 1. エンジンの状態を初期状態に戻す
-      const engine = session.server.engine;
-      engine.loadState(def.ruleset.getInitialState(engine.options));
-      const state = engine.getState();
-
-      // 2. 全席にプレイヤーを着席させ、即座に Step 可能な PLAYING 状態にする
-      //    （Socket.io の join-game を経由しない RL クライアント向け）
-      //    着席・開始はエンジンの組み込み JOIN / START で行う
-      if (state.players) {
-        const slotKeys = Object.keys(state.players);
-        const seated = slotKeys.map((_, i) => playerIds?.[i] || `player_${i + 1}`);
-        slotKeys.forEach((slotKey, i) => {
-          engine.dispatch({ type: "JOIN", playerId: seated[i], slot: slotKey });
-        });
-        if (engine.getState().status === "WAITING") {
-          engine.dispatch({ type: "START", playerId: seated[0], timestamp: Date.now() });
-        }
-      }
-      await session.server.commit();
-      const started = engine.getState();
-
-      // 3. 学習ループ中に「空室」として掃除されないよう、予約を張り直す
-      await clearRoomCleanup(gameId);
-      await scheduleRoomCleanup(gameId);
-
-      const activePlayers = started.activePlayers || [];
-
-      // 4. 状態をAI用テンソル（数値配列）に変換
-      const perspectivePlayerId = activePlayers.length > 0 ? activePlayers[0] : "";
-
-      const stateTensor = adapter.encodeState(started, perspectivePlayerId);
-      const legalActionIds =
-        activePlayers.length > 0 ? adapter.encodeLegalActions(started, perspectivePlayerId) : [];
-
-      callback(null, {
-        initialStateTensor: stateTensor,
-        initialLegalActionIds: legalActionIds,
-        activePlayers: activePlayers,
-        stateJson: JSON.stringify(started),
-      });
-      return true;
-    }).catch((err: unknown) => {
-      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
-      return true;
-    });
-
-    if (handled === null) {
-      callback({
-        code: grpc.status.NOT_FOUND,
-        message: "Game session not found",
-      });
-    }
-  },
-
-  Step: async (call, callback) => {
-    if (!requireRlMode(callback)) return;
-    const { gameId, playerId, actionId } = call.request;
-    const session = await ensureSession(gameId);
-    if (!session)
-      return callback({
-        code: grpc.status.NOT_FOUND,
-        message: "Game session not found",
-      });
-
-    try {
-      // 部屋を作ったときの版の定義・アダプタ（拡張機能を更新しても観測・行動 ID の形を変えない）
-      const def = sessionDefinition(session);
-      const adapter = def?.tensorAdapter ?? aiTensorRegistry.getAdapter(session.type);
-      if (!def)
-        return callback({
-          code: grpc.status.INTERNAL,
-          message: "Ruleset not found",
-        });
-      if (!adapter)
-        return callback({
-          code: grpc.status.UNIMPLEMENTED,
-          message: "AI Tensor Adapter not found for this game type",
-        });
-
-      // 別インスタンスが進めた局面に対して decode するため、先にストアと同期する
-      await session.server.refreshFromStore();
-      const state = session.server.engine.getState();
-
-      // 1. 行動インデックス(actionId)を実際のGameActionオブジェクトに復元する
-      const action = adapter.decodeAction(state, actionId, playerId);
-
-      // 2. アクションの適用（ロック → dispatch → 保存 → 配信）
-      const success = await session.server.dispatchAction(playerId, action);
-      if (!success) {
-        return callback({
-          code: grpc.status.INVALID_ARGUMENT,
-          message: "Invalid action or not your turn",
-        });
-      }
-
-      // 3. 次の状態と勝敗の確認
-      const nextState = session.server.engine.getState();
-      const winResult = def.ruleset.checkWinCondition(nextState);
-      const isFinished = winResult.isFinished;
-
-      // 4. 報酬の計算（例: 勝ち=1, 負け=-1, 引き分け=0.5）
-      let reward = 0;
-      if (isFinished) {
-        if (winResult.winnerIds?.includes(playerId)) {
-          reward = 1.0;
-        } else if (winResult.winnerIds && winResult.winnerIds.length > 0) {
-          reward = -1.0;
-        } else {
-          reward = 0.5; // 引き分け
-        }
-      }
-
-      const activePlayers = nextState.activePlayers || [];
-
-      // 5. 次の状態のテンソルと合法手リストを取得
-      //    自己対戦ループでは 1 クライアントが全員を操作するため、
-      //    「次に行動するプレイヤー」の視点で観測を返す（終局時は手を指した本人の視点）
-      const observerId = !isFinished && activePlayers.length > 0 ? activePlayers[0] : playerId;
-      const stateTensor = adapter.encodeState(nextState, observerId);
-      const legalActionIds = isFinished ? [] : adapter.encodeLegalActions(nextState, observerId);
-
-      callback(null, {
-        nextStateTensor: stateTensor,
-        legalActionIds: legalActionIds,
-        reward: reward,
-        isFinished: isFinished,
-        activePlayers: activePlayers,
-        stateJson: JSON.stringify(nextState),
-      });
-    } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
-    }
-  },
-
-  Simulate: (call, callback) => {
-    if (!requireRlMode(callback)) return;
-    try {
-      callback(null, simulateOnce(call.request));
-    } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
-    }
-  },
-
-  BatchSimulate: (call, callback) => {
-    if (!requireRlMode(callback)) return;
-    try {
-      const items = (call.request.items ?? []).map((req) => simulateOnce(req));
-      callback(null, { items });
-    } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
-    }
-  },
-
   WaitForTurn: async (call) => {
-    // 認証必須（RL_MODE 以外）。登録済みボットの席はそのボットのトークンでしか待ち受けできない。
+    // 認証必須。登録済みボットの席はそのボットのトークンでしか待ち受けできない。
     // 登録済みでない gRPC External の席は、認証済みなら誰でも待ち受けできる（流れる局面はボット視点でマスク済み）
     const auth = await authenticate(call);
     if (unauthenticatedStream(auth, call)) return;
@@ -616,7 +334,7 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 
   SubmitTurn: async (call, callback) => {
-    // 認証必須（RL_MODE 以外）。登録済みボットの席はそのボットのトークンでしか指せない（WaitForTurn と同じ）
+    // 認証必須。登録済みボットの席はそのボットのトークンでしか指せない（WaitForTurn と同じ）
     const auth = await authenticate(call);
     if (unauthenticated(auth, callback)) return;
     const { gameId, playerId, actionId } = call.request;

@@ -1,6 +1,6 @@
 """AlphaZero 風の自己対戦学習ループ（探索は gRPC Simulate / BatchSimulate）。
 
-    # 事前に RL_MODE=true でバックエンドを起動しておく（task rl）
+    # 事前に学習サーバーを起動しておく（task rl = bun run apps/rl-server/server.ts）
     python -m uge_rl.train_az --game reversi --iterations 30 --out models/reversi_az.pt
 
 1 イテレーション = 自己対戦 games_per_iter 局（MCTS の訪問回数分布を教師に記録）
@@ -21,7 +21,7 @@ import torch
 
 from .az_agent import AZAgent, AZConfig
 from .checkpoint import load_checkpoint, save_checkpoint
-from .env import GrpcGameEnv
+from .env import DEFAULT_ADDRESS, GrpcGameEnv
 from .evaluate import play_vs_random
 from .games import get_game_spec
 from .mcts import MCTSConfig
@@ -87,7 +87,7 @@ def train(
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--game", default="reversi")
-    p.add_argument("--address", default="localhost:50051")
+    p.add_argument("--address", default=DEFAULT_ADDRESS, help="学習サーバー（task rl）の gRPC アドレス")
     p.add_argument("--iterations", type=int, default=30)
     p.add_argument("--out", default="models/reversi_az.pt")
     p.add_argument("--resume", default=None)

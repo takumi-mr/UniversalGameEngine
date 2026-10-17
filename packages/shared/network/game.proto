@@ -87,8 +87,8 @@ message StepResponse {
     string state_json = 6;
 }
 
-// ゲームを初期状態にリセットする（AIの自己対戦ループ用）
-// リセット後は全席にプレイヤーを着席させ、status を PLAYING にして即座に Step 可能な状態にする。
+// 新しい局を始める（AIの自己対戦ループ用。TrainingService）
+// 全席にプレイヤーを着席させ、status を PLAYING にして即座に Step 可能な状態にする。
 message ResetGameRequest {
     string game_id = 1;
     // 着席させるプレイヤーIDのリスト。省略時は "player_1", "player_2", ... が自動生成される。
@@ -177,18 +177,30 @@ service GameService {
     // サーバーからのプッシュ（gRPC-webではサーバーサイドストリーミングを常用）
     rpc StreamEvents(JoinGameRequest) returns (stream GameEvent);
 
-    // AI学習ループ専用のエンドポイント
-    rpc Step(StepRequest) returns (StepResponse);
-    rpc Reset(ResetGameRequest) returns (ResetGameResponse);
-    // 木探索用のステートレスなシミュレーション
-    rpc Simulate(SimulateRequest) returns (SimulateResponse);
-    rpc BatchSimulate(BatchSimulateRequest) returns (BatchSimulateResponse);
-
     // AIプレイ用のエンドポイント
     rpc WaitForTurn(WaitForTurnRequest) returns (stream WaitForTurnResponse);
     rpc SubmitTurn(SubmitTurnRequest) returns (CommonResponse);
     // 登録済みボット用（ボットトークンで認証）。手番は BotTurn で届き、SubmitTurn で指す
     rpc ServeBot(ServeBotRequest) returns (stream BotTurn);
+}
+
+// 強化学習用の環境 API。本番のゲームサーバー（GameService）には無く、学習サーバー（apps/rl-server）だけが提供する。
+// 無認証で、マスクなしの局面を返すので、外部に公開しない。
+// 環境（game_id）は学習サーバーのメモリにだけあり、しばらく使われなければ消える（NOT_FOUND になったら CreateGame からやり直す）。
+service TrainingService {
+    // 環境を作る。options_json はゲームの部屋作成の設定（createOptions）と clientSeed
+    rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
+    rpc Reset(ResetGameRequest) returns (ResetGameResponse);
+    rpc Step(StepRequest) returns (StepResponse);
+    // 木探索用のステートレスなシミュレーション（環境に触れない）
+    rpc Simulate(SimulateRequest) returns (SimulateResponse);
+    rpc BatchSimulate(BatchSimulateRequest) returns (BatchSimulateResponse);
+    // 環境を捨てる（無い環境でも成功）
+    rpc CloseGame(CloseGameRequest) returns (CommonResponse);
+}
+
+message CloseGameRequest {
+    string game_id = 1;
 }
 
 message GameEvent {

@@ -2,7 +2,7 @@
 import { randomUUID } from "crypto";
 import type { BotPatch, BotRecord, IBotRepository, NewBot } from "@engine/backend/bots/types";
 
-/** 単体テスト・RL_MODE 用。HybridBotRepository と同じ契約（オンライン印の TTL・予約の回収）で動く */
+/** 単体テスト・IN_MEMORY_STORE 用。HybridBotRepository と同じ契約（オンライン印の TTL・予約の回収）で動く */
 export class InMemoryBotRepository implements IBotRepository {
   private readonly bots = new Map<string, BotRecord>();
   /** botId → オンライン印の期限（epoch ms） */

@@ -45,56 +45,61 @@ tasks:
       # Other variables from .env are automatically loaded by Task
 
   rl:
-    desc: Run the backend in RL mode (in-memory, no Redis/MongoDB) for gRPC Reset/Step training
+    desc: Run the RL training server (apps/rl-server, gRPC TrainingService on :50052, no DB / auth)
+    cmds:
+      - bun run apps/rl-server/server.ts
+
+  dev:memory:
+    desc: Run the backend without Redis/MongoDB (in-memory, single process; auth is the same as production)
     env:
-      RL_MODE: "true"
+      IN_MEMORY_STORE: "true"
     cmds:
       - bun run apps/backend/server.ts
 
   ml:train:
-    desc: Train the Reversi DQN against a running RL-mode backend (see apps/ml/README.md)
+    desc: Train the Reversi DQN against a running RL server (task rl) (see apps/ml/README.md)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train --game reversi --out ../../models/reversi_dqn.pt {{.CLI_ARGS}}
 
   ml:train-shogi:
-    desc: Train the Shogi DQN against a running RL-mode backend (games are cut off as draws at --max-moves)
+    desc: Train the Shogi DQN against a running RL server (task rl) (games are cut off as draws at --max-moves)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train --game shogi --max-moves 256 --eps-decay-steps 200000 --out ../../models/shogi_dqn.pt {{.CLI_ARGS}}
 
   ml:train-chess:
-    desc: Train the Chess DQN against a running RL-mode backend (games are cut off as draws at --max-moves)
+    desc: Train the Chess DQN against a running RL server (task rl) (games are cut off as draws at --max-moves)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train --game chess --max-moves 200 --eps-decay-steps 200000 --out ../../models/chess_dqn.pt {{.CLI_ARGS}}
 
   ml:train-go:
-    desc: Train the Go (19x19) DQN against a running RL-mode backend (games are cut off as draws at --max-moves)
+    desc: Train the Go (19x19) DQN against a running RL server (task rl) (games are cut off as draws at --max-moves)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train --game go --max-moves 600 --eps-decay-steps 200000 --out ../../models/go_dqn.pt {{.CLI_ARGS}}
 
   ml:train-az:
-    desc: Train the Reversi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
+    desc: Train the Reversi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL server (task rl)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train_az --game reversi --out ../../models/reversi_az.pt {{.CLI_ARGS}}
 
   ml:train-az-shogi:
-    desc: Train the Shogi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
+    desc: Train the Shogi AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL server (task rl)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train_az --game shogi --max-moves 256 --dirichlet-alpha 0.15 --out ../../models/shogi_az.pt {{.CLI_ARGS}}
 
   ml:train-az-chess:
-    desc: Train the Chess AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
+    desc: Train the Chess AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL server (task rl)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train_az --game chess --max-moves 200 --dirichlet-alpha 0.3 --out ../../models/chess_az.pt {{.CLI_ARGS}}
 
   ml:train-az-go:
-    desc: Train the Go (19x19) AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL-mode backend
+    desc: Train the Go (19x19) AlphaZero-style agent (MCTS over gRPC Simulate) against a running RL server (task rl)
     dir: apps/ml
     cmds:
       - python -m uge_rl.train_az --game go --max-moves 600 --dirichlet-alpha 0.03 --out ../../models/go_az.pt {{.CLI_ARGS}}
@@ -106,7 +111,7 @@ tasks:
       - python -m uge_rl.evaluate --checkpoint ../../models/reversi_dqn.pt {{.CLI_ARGS}}
 
   ml:serve:
-    desc: Play a trained model as the "gRPC External" opponent in real rooms (pass --checkpoint; needs a running backend, task rl for MCTS)
+    desc: Play a trained model as the "gRPC External" opponent in real rooms (pass --checkpoint; needs a running backend and a bot account, plus task rl + --sim-address for MCTS)
     dir: apps/ml
     cmds:
       - python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt {{.CLI_ARGS}}

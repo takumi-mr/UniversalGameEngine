@@ -1,12 +1,17 @@
 """gRPC Simulate / BatchSimulate のスループットを測る（木探索が実用速度で回るかの確認用）。
 
-    RL_MODE=true の backend を起動した上で:
-    python apps/ml/scripts/bench_simulate.py --address localhost:50051
+    学習サーバー（task rl）を起動した上で:
+    python apps/ml/scripts/bench_simulate.py --address localhost:50052
+    python apps/ml/scripts/bench_simulate.py --game shogi --clients 4   # 4 プロセスから同時に BatchSimulate
+
+学習サーバーは BatchSimulate を Worker に分けて並列に計算する（RL_SIM_WORKERS。0 で並列にしない）。
+--clients は自己対戦を何局も同時に回すときの負荷（クライアントごとに別プロセス）。
 """
 
 from __future__ import annotations
 
 import argparse
+import multiprocessing as mp
 import random
 import sys
 import time
@@ -14,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from uge_rl.env import GrpcGameEnv  # noqa: E402
+from uge_rl.env import DEFAULT_ADDRESS, GrpcGameEnv  # noqa: E402
 
 
 def bench_unary(env: GrpcGameEnv, n: int) -> float:
@@ -47,13 +52,34 @@ def bench_batch(env: GrpcGameEnv, n: int, batch: int) -> float:
     return done / (time.perf_counter() - t0)
 
 
+def _client(args: tuple[str, str, int, int]) -> float:
+    address, game, n, batch = args
+    with GrpcGameEnv(address, game_type=game) as env:
+        return bench_batch(env, n, batch)
+
+
+def bench_clients(address: str, game: str, n: int, batch: int, clients: int) -> float:
+    """clients 個のプロセスから同時に BatchSimulate を投げたときの合計のスループット。"""
+    with mp.get_context("spawn").Pool(clients) as pool:
+        t0 = time.perf_counter()
+        pool.map(_client, [(address, game, n, batch)] * clients)
+        return clients * n / (time.perf_counter() - t0)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--address", default="localhost:50051")
+    p.add_argument("--address", default=DEFAULT_ADDRESS, help="学習サーバー（task rl）の gRPC アドレス")
     p.add_argument("--game", default="reversi")
     p.add_argument("--n", type=int, default=3000)
     p.add_argument("--batches", default="16,64,256")
+    p.add_argument("--clients", type=int, default=1, help="同時に投げるクライアント（プロセス）の数")
     args = p.parse_args()
+
+    if args.clients > 1:
+        for b in (int(x) for x in args.batches.split(",")):
+            total = bench_clients(args.address, args.game, args.n, b, args.clients)
+            print(f"BatchSimulate x{b:<4} x {args.clients} clients: {total:8.0f} sims/s (total)")
+        return
 
     with GrpcGameEnv(args.address, game_type=args.game) as env:
         print(f"unary Simulate   : {bench_unary(env, args.n):8.0f} sims/s")

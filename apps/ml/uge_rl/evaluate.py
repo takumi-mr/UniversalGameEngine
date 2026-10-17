@@ -14,7 +14,7 @@ import numpy as np
 from typing import Protocol
 
 from .checkpoint import load_checkpoint
-from .env import GrpcGameEnv
+from .env import DEFAULT_ADDRESS, GrpcGameEnv
 
 
 class Policy(Protocol):
@@ -80,7 +80,7 @@ def play_vs_random(agent: Policy, env: GrpcGameEnv, games: int = 50, max_moves: 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--checkpoint", required=True)
-    p.add_argument("--address", default="localhost:50051")
+    p.add_argument("--address", default=DEFAULT_ADDRESS, help="学習サーバー（task rl）の gRPC アドレス")
     p.add_argument("--games", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--max-moves", type=int, default=None, help="手数上限（省略時はチェックポイントの設定、0 = 無制限）")

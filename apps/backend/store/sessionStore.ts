@@ -621,7 +621,7 @@ export const EMPTY_ROOM_TIMEOUT = 5 * 60 * 1000; // 5 minutes
 // ★ 環境によってリポジトリの実装を切り替えるファクトリ関数
 function createRepository(): IGameRepository<BaseGameState> {
   if (useInMemoryStore()) {
-    console.log("🚀 Initializing repository in-memory (RL_MODE / test)");
+    console.log("🚀 Initializing repository in-memory (IN_MEMORY_STORE / test)");
     return new InMemoryDummyRepository();
   }
 

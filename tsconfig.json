@@ -16,6 +16,7 @@
     "paths": {
       "@/*": ["./apps/frontend/src/*"],
       "@engine/backend/*": ["./apps/backend/*"],
+      "@engine/rl-server/*": ["./apps/rl-server/*"],
       "@engine/sdk": ["./packages/sdk/index.ts"],
       "@engine/sdk/*": ["./packages/sdk/*"],
       "@engine/shared/*": ["./packages/shared/*"],
