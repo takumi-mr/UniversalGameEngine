@@ -1,5 +1,7 @@
 // packages/extension-builder/playground/messages.ts
 // プレイグラウンドの画面の文言（ゲームの文言は拡張機能の ui.messages を games.<type> の下に取り込む）
+import { analysisMessages } from "@engine/extension-builder/playground/analysis/messages";
+
 export const playgroundMessages = {
   ja: {
     playground: {
@@ -55,6 +57,7 @@ export const playgroundMessages = {
       audience_everyone: "全員",
       tab_play: "対局",
       tab_help: "ヘルプ",
+      tab_analysis: "解析",
       help_glossary: "用語集",
       help_tutorials: "チュートリアル",
       help_diagrams: "図解",
@@ -82,6 +85,7 @@ export const playgroundMessages = {
       hint_not_enabled:
         "ui.help.hints が true でないので、本番ではヒントのボタンは出ません（ここでは試せます）",
     },
+    analysis: analysisMessages.ja,
   },
   en: {
     playground: {
@@ -137,6 +141,7 @@ export const playgroundMessages = {
       audience_everyone: "everyone",
       tab_play: "Play",
       tab_help: "Help",
+      tab_analysis: "Analysis",
       help_glossary: "Glossary",
       help_tutorials: "Tutorials",
       help_diagrams: "Diagrams",
@@ -165,5 +170,6 @@ export const playgroundMessages = {
       hint_not_enabled:
         "ui.help.hints is not true, so the host shows no hint button (you can still try it here)",
     },
+    analysis: analysisMessages.en,
   },
 };

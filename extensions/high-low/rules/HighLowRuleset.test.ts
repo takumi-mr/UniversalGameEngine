@@ -4,6 +4,7 @@ import {
   secretDeck,
 } from "@engine/ext-high-low/rules/HighLowRuleset";
 import { withTestRng } from "@engine/shared/testing/withTestRng";
+import { createTestMatch } from "@engine/extension-builder/testing";
 
 // ルールセットを直接呼ぶテストなので、固定シードの RNG を補う
 const HighLowRuleset = withTestRng(RealHighLowRuleset);
@@ -85,5 +86,32 @@ describe("HighLowRuleset", () => {
     state.deck = secretDeck([]);
     expect(HighLowRuleset.checkWinCondition(state).isFinished).toBe(true);
     expect(HighLowRuleset.checkWinCondition(state).message).toContain("Deck out");
+  });
+});
+
+describe("HighLowRuleset（1 人で遊ぶ）", () => {
+  test("手番は自分に残り、終局まで指せる（空席に手番を回して止まらない）", () => {
+    const match = createTestMatch(RealHighLowRuleset, { players: ["solo"], seed: "solo" });
+    match.act("solo", { type: "GUESS", choice: "HIGH" });
+    expect(match.activePlayers).toEqual(["solo"]);
+    match.playRandom();
+    expect(match.finished).toBe(true);
+    const result = match.result;
+    // 5 点に届けば勝ち、届かず山札が尽きれば勝者なし
+    expect(result.winnerIds).toEqual(match.state.scores[1] >= 5 ? ["solo"] : []);
+  });
+
+  test("山札が尽きて 5 点に届いていなければ勝者なし", () => {
+    const state = {
+      ...RealHighLowRuleset.getInitialState(),
+      status: "PLAYING" as const,
+      players: { 1: "solo", 2: null },
+      scores: { 1: 3, 2: 0 },
+      deck: secretDeck([]),
+    };
+    expect(RealHighLowRuleset.checkWinCondition(state)).toMatchObject({
+      isFinished: true,
+      winnerIds: [],
+    });
   });
 });

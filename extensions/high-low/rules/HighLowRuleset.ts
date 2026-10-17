@@ -67,6 +67,10 @@ const getRankLabel = (rank: number) => {
   return rank.toString();
 };
 
+/** 1 人で遊んでいるか（着席しているのが 1 人だけ） */
+const isSolo = (state: HighLowState): boolean =>
+  Object.values(state.players ?? {}).filter(Boolean).length === 1;
+
 // --- 4. ルールセット本体 ---
 export const HighLowActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("GUESS"), choice: z.enum(["HIGH", "LOW"]) }),
@@ -162,7 +166,9 @@ export const HighLowRuleset: GameRuleset<HighLowState, HighLowAction> = {
     // 次の準備
     newState.baseCard = resultCard;
     newState.round++;
-    const nextTurn = (state.currentTurn === 1 ? 2 : 1) as PlayerId;
+    // 1 人で遊んでいる（相手の席が空）ときは手番を回さない（空席に回すと誰も指せなくなる）
+    const otherTurn = (state.currentTurn === 1 ? 2 : 1) as PlayerId;
+    const nextTurn = isSolo(state) ? state.currentTurn : otherTurn;
     newState.currentTurn = nextTurn;
 
     // 手番プレイヤーのIDを設定（AIの自動実行に必要）
@@ -190,6 +196,10 @@ export const HighLowRuleset: GameRuleset<HighLowState, HighLowAction> = {
     }
     // 山札切れ
     if (state.deck.value.length === 0) {
+      // 1 人のときは 5 点に届かなかったので勝者なし
+      if (isSolo(state)) {
+        return { isFinished: true, winnerIds: [], message: "Deck out! Game finished." };
+      }
       const p1 = state.scores[1];
       const p2 = state.scores[2];
       const winners = [];

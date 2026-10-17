@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-10-18
+
+### 追加
+
+- `GameDefinition.analysis.metrics`（`GameAnalysisSpec` / `GameAnalysisMetric`）: ゲームの解析（ビルダーの `uge-ext analyze`・開発サーバーの「解析」タブ）に足す、ゲーム固有の指標。終局した状態から点差などを返す関数で、平均・分布が報告に載る。
+- `GameMessages.analysis`: 指標の名前の文言（キーごと）。
+
 ### 変更
 
 - npm 版の README に、内蔵の AI の位置づけ（何もしなくても付く相手で、強さは保証しない。長いゲームではほぼランダム）と、強い AI が欲しいときの道筋（テンソルアダプタ → 強化学習 → gRPC ボット）を書いた。

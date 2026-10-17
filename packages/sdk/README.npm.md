@@ -304,6 +304,21 @@ createOptions: {
 - キーをまたぐ制約は `refineCreateOptions(options)`。値は `getInitialState(options)` に渡ります。
 - `default` がルールセットの既定と一致するかは `uge-ext check` の `createOptionDefaults` が確かめます。
 
+### 解析の指標（`analysis.metrics`）
+
+ビルダーの `uge-ext analyze`（と開発サーバーの「解析」タブ）は、手数・合法手の数・席ごとの勝率などをどのゲームにも測ります。点差や残り枚数のように、そのゲームでしか意味の無い値は `GameDefinition.analysis.metrics` に書きます。終局した状態ごとに呼ばれ、平均・分布が報告に載ります（`undefined` を返した対局は数えません）。ルールの設定を振って比べるときの物差しになります。
+
+```ts
+analysis: {
+  metrics: {
+    // 終局した状態（マスク前）。playerIds は着席順
+    margin: (state, { playerIds }) => Math.abs(state.scores[playerIds[0]] - state.scores[playerIds[1]]),
+  },
+},
+```
+
+画面の文言は `messages.<locale>.analysis.<キー>`（無ければキーをそのまま出します）。
+
 ### 持ち時間・時間切れ
 
 部屋の持ち時間（非同期対局の 1 手 N 日など）はホストとエンジンが管理し、ルールセットには何も書きません。時間切れのときに代わりに指す手は `getTimeoutAction(state, playerId)`（無ければ `RESIGN`、それも無ければ負け）。締切を読むときは `effectiveDeadline(state)` を使います。

@@ -14,7 +14,8 @@ import { HighLowMatchDeterminizer } from "@engine/ext-high-low/ai/HighLowMatchDe
 
 const highLowExtension = defineGameExtension({
   type: "high_low",
-  version: "1.0.0",
+  // 1.0.1: 1 人のときに空席へ手番を回して止まっていたのを直した（止まる前までの手順は同じなのでパッチ）
+  version: "1.0.1",
   name: "High-Low Card",
   ruleset: HighLowRuleset,
   minPlayers: 1,
