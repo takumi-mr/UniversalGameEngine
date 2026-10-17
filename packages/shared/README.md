@@ -46,4 +46,5 @@ interface GameRuleset<TState extends BaseGameState, TAction extends BaseGameActi
 ## 🤖 先進的な AI 統合
 
 - **探索アルゴリズム**: **Minimax (Alpha-Beta)**, **MCTS (モンテカルロ木探索)** が標準搭載されています。
-- **AI テンソル連携 (`IAITensorAdapter`)**: 各ゲームの状態を機械学習ライブラリで扱いやすい数値配列へ変換する仕組み。拡張機能の `ai/` に実装して `GameDefinition.tensorAdapter` に付けると、バックエンドの gRPC `Reset` / `Step` から強化学習ループ（[`apps/ml`](../../apps/ml/README.md)）で利用できます。
+- **強化学習の環境 (`rl/RlEnvironment.ts`)**: Gym 風の `Reset` / `Step` と木探索用の `Simulate`（報酬・観測の視点の規則）。通信に依存せず、学習サーバー（`apps/rl-server`）が gRPC の殻をかぶせて使う。
+- **AI テンソル連携 (`IAITensorAdapter`)**: 各ゲームの状態を機械学習ライブラリで扱いやすい数値配列へ変換する仕組み。拡張機能の `ai/` に実装して `GameDefinition.tensorAdapter` に付けると、学習サーバー（[`apps/rl-server`](../../apps/rl-server/README.md)）の gRPC `Reset` / `Step` から強化学習ループ（[`apps/ml`](../../apps/ml/README.md)）で利用できます。

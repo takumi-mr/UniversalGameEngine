@@ -16,6 +16,7 @@ COPY packages/shared packages/shared
 COPY apps/backend apps/backend
 # ルート package.json が参照する他ワークスペースは package.json だけ置く（bun install の解決に必要）
 COPY apps/frontend/package.json apps/frontend/package.json
+COPY apps/rl-server/package.json apps/rl-server/package.json
 
 # Install dependencies
 RUN bun install --ignore-scripts

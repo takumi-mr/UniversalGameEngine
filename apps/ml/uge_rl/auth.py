@@ -1,8 +1,8 @@
 """バックエンドの認証（ID / パスワードでログインして JWT を得る）と、gRPC 呼び出しへのトークン付与。
 
-バックエンドの gRPC は RL_MODE=true のときだけトークンなし（anonymous）を通す。通常モードのバックエンドに
-繋ぐ（`serve.py` で本番の部屋を相手にする等）ときは、`POST /auth/login` で得たトークンを
-`authorization: Bearer <token>` メタデータとして全 RPC に付ける必要がある。
+ゲームサーバー（apps/backend）の gRPC はすべて認証が要る。`serve.py` で本番の部屋を相手にするときは、
+`POST /auth/login` で得たトークンを `authorization: Bearer <token>` メタデータとして全 RPC に付ける。
+学習サーバー（apps/rl-server）は無認証なので、学習ループ（GrpcGameEnv）はトークンを使わない。
 
     token = login("http://localhost:3000", "bot_account", "password")
     channel = with_auth(grpc.insecure_channel("localhost:50051"), lambda: token)

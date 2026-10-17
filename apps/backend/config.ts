@@ -33,18 +33,13 @@ export const JWT_SECRET = resolveJwtSecret();
 export const JWT_EXPIRES_IN: string = process.env.JWT_EXPIRES_IN || "24h";
 
 /**
- * 強化学習モード。true のときだけ gRPC の Reset / Step / Simulate / BatchSimulate を提供し、
- * リポジトリはインメモリ実装になる（Redis / MongoDB 不要）。
- * これらの RPC は無認証でセッションを操作し、マスクなしの状態を返すので本番では有効にしない。
- */
-export const isRlMode = (): boolean => process.env.RL_MODE === "true";
-
-/**
- * リポジトリをインメモリ実装にするか。
- * - RL_MODE: 学習ループでは Redis / MongoDB を使わない
+ * リポジトリをインメモリ実装にするか（Redis / MongoDB 不要。1 プロセスだけで動く）。
+ * - IN_MEMORY_STORE=true: DB なしで手元で動かす（e2e・ブラウザでの確認）。認証などの挙動は本番と同じ
  * - NODE_ENV=test（`bun test` が自動で設定する）: 単体テストが外部 DB に接続しないようにする
+ * 強化学習の環境 API はゲームサーバーには無く、学習サーバー（apps/rl-server）にある
  */
-export const useInMemoryStore = (): boolean => isRlMode() || process.env.NODE_ENV === "test";
+export const useInMemoryStore = (): boolean =>
+  process.env.IN_MEMORY_STORE === "true" || process.env.NODE_ENV === "test";
 
 /**
  * 複数インスタンス構成（Socket.io の Redis アダプタ + インスタンス間通知）を有効にするか。

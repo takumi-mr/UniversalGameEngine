@@ -54,26 +54,6 @@ class GameServiceStub(object):
                 request_serializer=game__pb2.JoinGameRequest.SerializeToString,
                 response_deserializer=game__pb2.GameEvent.FromString,
                 _registered_method=True)
-        self.Step = channel.unary_unary(
-                '/universal_game_engine.GameService/Step',
-                request_serializer=game__pb2.StepRequest.SerializeToString,
-                response_deserializer=game__pb2.StepResponse.FromString,
-                _registered_method=True)
-        self.Reset = channel.unary_unary(
-                '/universal_game_engine.GameService/Reset',
-                request_serializer=game__pb2.ResetGameRequest.SerializeToString,
-                response_deserializer=game__pb2.ResetGameResponse.FromString,
-                _registered_method=True)
-        self.Simulate = channel.unary_unary(
-                '/universal_game_engine.GameService/Simulate',
-                request_serializer=game__pb2.SimulateRequest.SerializeToString,
-                response_deserializer=game__pb2.SimulateResponse.FromString,
-                _registered_method=True)
-        self.BatchSimulate = channel.unary_unary(
-                '/universal_game_engine.GameService/BatchSimulate',
-                request_serializer=game__pb2.BatchSimulateRequest.SerializeToString,
-                response_deserializer=game__pb2.BatchSimulateResponse.FromString,
-                _registered_method=True)
         self.WaitForTurn = channel.unary_stream(
                 '/universal_game_engine.GameService/WaitForTurn',
                 request_serializer=game__pb2.WaitForTurnRequest.SerializeToString,
@@ -120,32 +100,6 @@ class GameServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def Step(self, request, context):
-        """AI学習ループ専用のエンドポイント
-        """
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def Reset(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def Simulate(self, request, context):
-        """木探索用のステートレスなシミュレーション
-        """
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def BatchSimulate(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
     def WaitForTurn(self, request, context):
         """AIプレイ用のエンドポイント
         """
@@ -188,26 +142,6 @@ def add_GameServiceServicer_to_server(servicer, server):
                     servicer.StreamEvents,
                     request_deserializer=game__pb2.JoinGameRequest.FromString,
                     response_serializer=game__pb2.GameEvent.SerializeToString,
-            ),
-            'Step': grpc.unary_unary_rpc_method_handler(
-                    servicer.Step,
-                    request_deserializer=game__pb2.StepRequest.FromString,
-                    response_serializer=game__pb2.StepResponse.SerializeToString,
-            ),
-            'Reset': grpc.unary_unary_rpc_method_handler(
-                    servicer.Reset,
-                    request_deserializer=game__pb2.ResetGameRequest.FromString,
-                    response_serializer=game__pb2.ResetGameResponse.SerializeToString,
-            ),
-            'Simulate': grpc.unary_unary_rpc_method_handler(
-                    servicer.Simulate,
-                    request_deserializer=game__pb2.SimulateRequest.FromString,
-                    response_serializer=game__pb2.SimulateResponse.SerializeToString,
-            ),
-            'BatchSimulate': grpc.unary_unary_rpc_method_handler(
-                    servicer.BatchSimulate,
-                    request_deserializer=game__pb2.BatchSimulateRequest.FromString,
-                    response_serializer=game__pb2.BatchSimulateResponse.SerializeToString,
             ),
             'WaitForTurn': grpc.unary_stream_rpc_method_handler(
                     servicer.WaitForTurn,
@@ -344,114 +278,6 @@ class GameService(object):
             _registered_method=True)
 
     @staticmethod
-    def Step(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/universal_game_engine.GameService/Step',
-            game__pb2.StepRequest.SerializeToString,
-            game__pb2.StepResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def Reset(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/universal_game_engine.GameService/Reset',
-            game__pb2.ResetGameRequest.SerializeToString,
-            game__pb2.ResetGameResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def Simulate(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/universal_game_engine.GameService/Simulate',
-            game__pb2.SimulateRequest.SerializeToString,
-            game__pb2.SimulateResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def BatchSimulate(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/universal_game_engine.GameService/BatchSimulate',
-            game__pb2.BatchSimulateRequest.SerializeToString,
-            game__pb2.BatchSimulateResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
     def WaitForTurn(request,
             target,
             options=(),
@@ -522,6 +348,305 @@ class GameService(object):
             '/universal_game_engine.GameService/ServeBot',
             game__pb2.ServeBotRequest.SerializeToString,
             game__pb2.BotTurn.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+
+class TrainingServiceStub(object):
+    """強化学習用の環境 API。本番のゲームサーバー（GameService）には無く、学習サーバー（apps/rl-server）だけが提供する。
+    無認証で、マスクなしの局面を返すので、外部に公開しない。
+    環境（game_id）は学習サーバーのメモリにだけあり、しばらく使われなければ消える（NOT_FOUND になったら CreateGame からやり直す）。
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.CreateGame = channel.unary_unary(
+                '/universal_game_engine.TrainingService/CreateGame',
+                request_serializer=game__pb2.CreateGameRequest.SerializeToString,
+                response_deserializer=game__pb2.CreateGameResponse.FromString,
+                _registered_method=True)
+        self.Reset = channel.unary_unary(
+                '/universal_game_engine.TrainingService/Reset',
+                request_serializer=game__pb2.ResetGameRequest.SerializeToString,
+                response_deserializer=game__pb2.ResetGameResponse.FromString,
+                _registered_method=True)
+        self.Step = channel.unary_unary(
+                '/universal_game_engine.TrainingService/Step',
+                request_serializer=game__pb2.StepRequest.SerializeToString,
+                response_deserializer=game__pb2.StepResponse.FromString,
+                _registered_method=True)
+        self.Simulate = channel.unary_unary(
+                '/universal_game_engine.TrainingService/Simulate',
+                request_serializer=game__pb2.SimulateRequest.SerializeToString,
+                response_deserializer=game__pb2.SimulateResponse.FromString,
+                _registered_method=True)
+        self.BatchSimulate = channel.unary_unary(
+                '/universal_game_engine.TrainingService/BatchSimulate',
+                request_serializer=game__pb2.BatchSimulateRequest.SerializeToString,
+                response_deserializer=game__pb2.BatchSimulateResponse.FromString,
+                _registered_method=True)
+        self.CloseGame = channel.unary_unary(
+                '/universal_game_engine.TrainingService/CloseGame',
+                request_serializer=game__pb2.CloseGameRequest.SerializeToString,
+                response_deserializer=game__pb2.CommonResponse.FromString,
+                _registered_method=True)
+
+
+class TrainingServiceServicer(object):
+    """強化学習用の環境 API。本番のゲームサーバー（GameService）には無く、学習サーバー（apps/rl-server）だけが提供する。
+    無認証で、マスクなしの局面を返すので、外部に公開しない。
+    環境（game_id）は学習サーバーのメモリにだけあり、しばらく使われなければ消える（NOT_FOUND になったら CreateGame からやり直す）。
+    """
+
+    def CreateGame(self, request, context):
+        """環境を作る。options_json はゲームの部屋作成の設定（createOptions）と clientSeed
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Reset(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Step(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Simulate(self, request, context):
+        """木探索用のステートレスなシミュレーション（環境に触れない）
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def BatchSimulate(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CloseGame(self, request, context):
+        """環境を捨てる（無い環境でも成功）
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_TrainingServiceServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'CreateGame': grpc.unary_unary_rpc_method_handler(
+                    servicer.CreateGame,
+                    request_deserializer=game__pb2.CreateGameRequest.FromString,
+                    response_serializer=game__pb2.CreateGameResponse.SerializeToString,
+            ),
+            'Reset': grpc.unary_unary_rpc_method_handler(
+                    servicer.Reset,
+                    request_deserializer=game__pb2.ResetGameRequest.FromString,
+                    response_serializer=game__pb2.ResetGameResponse.SerializeToString,
+            ),
+            'Step': grpc.unary_unary_rpc_method_handler(
+                    servicer.Step,
+                    request_deserializer=game__pb2.StepRequest.FromString,
+                    response_serializer=game__pb2.StepResponse.SerializeToString,
+            ),
+            'Simulate': grpc.unary_unary_rpc_method_handler(
+                    servicer.Simulate,
+                    request_deserializer=game__pb2.SimulateRequest.FromString,
+                    response_serializer=game__pb2.SimulateResponse.SerializeToString,
+            ),
+            'BatchSimulate': grpc.unary_unary_rpc_method_handler(
+                    servicer.BatchSimulate,
+                    request_deserializer=game__pb2.BatchSimulateRequest.FromString,
+                    response_serializer=game__pb2.BatchSimulateResponse.SerializeToString,
+            ),
+            'CloseGame': grpc.unary_unary_rpc_method_handler(
+                    servicer.CloseGame,
+                    request_deserializer=game__pb2.CloseGameRequest.FromString,
+                    response_serializer=game__pb2.CommonResponse.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'universal_game_engine.TrainingService', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('universal_game_engine.TrainingService', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class TrainingService(object):
+    """強化学習用の環境 API。本番のゲームサーバー（GameService）には無く、学習サーバー（apps/rl-server）だけが提供する。
+    無認証で、マスクなしの局面を返すので、外部に公開しない。
+    環境（game_id）は学習サーバーのメモリにだけあり、しばらく使われなければ消える（NOT_FOUND になったら CreateGame からやり直す）。
+    """
+
+    @staticmethod
+    def CreateGame(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/CreateGame',
+            game__pb2.CreateGameRequest.SerializeToString,
+            game__pb2.CreateGameResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Reset(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/Reset',
+            game__pb2.ResetGameRequest.SerializeToString,
+            game__pb2.ResetGameResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Step(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/Step',
+            game__pb2.StepRequest.SerializeToString,
+            game__pb2.StepResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Simulate(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/Simulate',
+            game__pb2.SimulateRequest.SerializeToString,
+            game__pb2.SimulateResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def BatchSimulate(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/BatchSimulate',
+            game__pb2.BatchSimulateRequest.SerializeToString,
+            game__pb2.BatchSimulateResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CloseGame(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/CloseGame',
+            game__pb2.CloseGameRequest.SerializeToString,
+            game__pb2.CommonResponse.FromString,
             options,
             channel_credentials,
             insecure,

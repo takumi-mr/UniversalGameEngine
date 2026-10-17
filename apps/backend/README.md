@@ -30,7 +30,8 @@ bun install
 bun dev          # HTTP (:3000) + Socket.io + gRPC (:50051) を同時に起動（bun --watch server.ts）
 ```
 
-強化学習用に Redis / MongoDB なしで起動する場合はリポジトリルートで `task rl`（`RL_MODE=true`）を使います。
+Redis / MongoDB なしで起動する場合はリポジトリルートで `task dev:memory`（`IN_MEMORY_STORE=true`。1 プロセスだけ・データは再起動で消える。認証などは本番と同じ）を使います。
+強化学習の環境 API（`Reset` / `Step` / `Simulate`）はこのサーバーには無く、学習サーバー [apps/rl-server](../rl-server/README.md)（`task rl`）にあります。
 
 ### Lint / Format / Test
 
@@ -44,7 +45,7 @@ bun test                # bun:test（ルートからは `bun run test`）
 
 ## 🔐 認証（アカウント登録 / ログイン）
 
-昔ながらの ID / パスワード認証。ユーザーは MongoDB の `game_platform.users` に保存され（`RL_MODE` / テストではインメモリ）、パスワードは Bun 組み込みの `Bun.password`（argon2id）でハッシュ化する。
+昔ながらの ID / パスワード認証。ユーザーは MongoDB の `game_platform.users` に保存され（`IN_MEMORY_STORE` / テストではインメモリ）、パスワードは Bun 組み込みの `Bun.password`（argon2id）でハッシュ化する。
 
 | エンドポイント                               | 内容                                                                                                                       |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -54,7 +55,7 @@ bun test                # bun:test（ルートからは `bun run test`）
 
 - **エラーは `{ error, code }`**。`code`（`USERNAME_INVALID` / `USERNAME_RESERVED` / `USERNAME_TAKEN` / `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG` / `INVALID_CREDENTIALS` / `RATE_LIMITED`）はフロントの i18n（`auth.errors.<code>`）に対応する。
 - **ユーザー名 = プレイヤー ID**。JWT の `userId` はユーザー名で、対局の席（`state.players`）・チャットの送信者・`/rooms/my` の判定にそのまま使われる。ユーザー名は英数字とアンダースコア 3〜20 文字、大文字小文字を無視して一意（`usernameLower` の unique index）、変更不可。`spectator` / `anonymous` / `bot_*` はサーバー内部の ID と衝突するので登録できない（`auth/password.ts`）。パスワードは 8〜128 文字。
-- **トークンの検証は `auth/token.ts` の `verifyUserToken` に集約**。HTTP は `auth/middleware.ts` の `requireAuth`（`res.locals.userId` → `authedUserId(res)`）、Socket.io は接続時の `handshake.auth.token`、gRPC は `authorization: Bearer <token>` メタデータで同じ関数を通す。**gRPC はトークンなしを `RL_MODE=true` のときだけ `anonymous` として通す**（学習ループ・ローカルのボット配信用）。それ以外では `CreateGame` / `DispatchAction` / `SendChat` / `StreamEvents` / `WaitForTurn` / `SubmitTurn` のすべてが `UNAUTHENTICATED` になる（RL 専用 RPC は従来どおり `PERMISSION_DENIED`）。有効期限は `JWT_EXPIRES_IN`（既定 24h）。トークンはステートレスで、失効させるにはアカウントを消すか `JWT_SECRET` を変える。
+- **トークンの検証は `auth/token.ts` の `verifyUserToken` に集約**。HTTP は `auth/middleware.ts` の `requireAuth`（`res.locals.userId` → `authedUserId(res)`）、Socket.io は接続時の `handshake.auth.token`、gRPC は `authorization: Bearer <token>` メタデータで同じ関数を通す。**トークンなしで通る経路は無い**: gRPC の `CreateGame` / `DispatchAction` / `SendChat` / `StreamEvents` / `WaitForTurn` / `SubmitTurn` のすべてがトークンなし・無効なトークンで `UNAUTHENTICATED` になる。有効期限は `JWT_EXPIRES_IN`（既定 24h）。トークンはステートレスで、失効させるにはアカウントを消すか `JWT_SECRET` を変える。
 - **レート制限**: `/auth/login` と `/auth/register` は接続元 IP ごとに `AUTH_RATE_LIMIT`（既定 10 回/分、インスタンスローカル）。超えると 429 `RATE_LIMITED`。ロードバランサの後ろでは `TRUST_PROXY` を設定しないと接続元 IP が全員同じになる。
 - **OAuth を足すとき**: ユーザーには `identities: [{ provider, subject }]` があり、リポジトリに `findByIdentity` / `linkIdentity` がある。プロバイダの検証後に `findByIdentity` → なければ `createUser({ passwordHash: null, identities })`（ユーザー名はそのとき決めさせる）→ `issueSession(user)` で同じトークンを返す関数を `auth/service.ts` に足し、`AuthProvider` に provider 名を追加する。パスワードを持たないユーザーは `/auth/login` では弾かれる。
 
@@ -103,7 +104,7 @@ bun test                # bun:test（ルートからは `bun run test`）
   1. `archive.ts` が展開して検査する（manifest の形式・ファイルの一覧と SHA-256 の一致・パス・大きさ `EXTENSION_MAX_BYTES`）。
   2. ストアとの重複・登録済みの `type`・SDK の互換を確かめる。
   3. `EXTENSIONS_CACHE_DIR` に展開し、**適合性テスト**（`@engine/shared/conformance`: 例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる。`reduce` に渡す状態は凍結する）を **Bun の Web Worker で制限時間つき**（`EXTENSION_CONFORMANCE_TIMEOUT_MS`）で走らせる。
-  4. 通ったものだけをストア（`extensions` コレクション。アーカイブも同じドキュメント。RL_MODE / テストはインメモリ）に保存して登録し、`uge:extensions-changed` で他のインスタンスに知らせる。
+  4. 通ったものだけをストア（`extensions` コレクション。アーカイブも同じドキュメント。`IN_MEMORY_STORE` / テストはインメモリ）に保存して登録し、`uge:extensions-changed` で他のインスタンスに知らせる。
   - 他のインスタンスはストアから展開して読み込む（`syncStoredBundles`）。通知を取りこぼしても、知らないゲームの部屋の復元（`ensureSession`）・部屋作成で `ensureGameType` が追いつく。
   - **無効化**（`PATCH /extensions/admin`）は一覧から隠して新しい部屋を作らせないだけ（読み込んだコードは取り除けないので、進行中の部屋はそのまま続き、再起動後も読み込む）。
   - **更新**: 同じ `id` の新しい版をアップロードすると、同じ検査・適合性テストを通ったうえで現行になる。古い版は読み込んだままにし、作成済みの部屋・リプレイは作ったときの版のルールで動かす（ゲームのレジストリが版ごとに定義を持つ。`sessionDefinition(session)`）。`PATCH /extensions/admin { id, activeVersion }` で現行を戻せる。同じ版・古い版のアップロードは 409（`ALREADY_INSTALLED` / `VERSION_NOT_NEWER`）。ルールのバージョンを変えない更新（画面だけ）は同じルールの版の定義を置き換える。
@@ -131,20 +132,20 @@ Socket.io の接続には `auth.token` にログインで得た JWT が必要で
 
 ## 🧩 ステートレス構成（複数インスタンス）
 
-バックエンドは何台並べても同じ対局を扱えるように作られている（`RL_MODE` / テスト以外では常にこのモード）。
+バックエンドは何台並べても同じ対局を扱えるように作られている（`IN_MEMORY_STORE` / テスト以外では常にこのモード）。
 
 - **真実はストア**: 対局の状態は `SessionRecord { type, state, bots }` として Redis（`game:session:{gameId}`、終局時は MongoDB にも）に保存される。メモリ上の `sessions` Map はキャッシュで、`ensureSession()` がなければストアから復元する（AI ボットも `bots` から再生成）。
 - **着手はロックの中で**: `SocketGameServer.dispatchAction()` が `withSessionLock`（Redis `SET NX PX`）→ ストアより古ければ再読込 → `dispatch` → 配信 → 保存 を行う。Socket.io / HTTP / gRPC / AI のすべての着手がここを通るので、別インスタンスの更新を上書きしない。エンジンを直接進める処理（JOIN / START / LEAVE）は `withSession()` の中で行い `commit()` する。
 - **途中参加の禁止と離脱の敗北扱い**: 対局中の空席への組み込み `JOIN` はルールセットが JOIN を受け付ける場合だけ通る。離席（`leave-game` / `POST /game/:id/leave`）は組み込み `LEAVE` で、対局中なら離脱した側の敗北（`RESIGN` があればそれ、なければ強制終了）として終局する（席は空けないので第三者が座れない）。
 - **チャットの配信は `chat.ts` の `deliverChat` に集約**（Socket.io `send-chat` / gRPC `SendChat` 共通）。`private` はプレイヤーだけが送れ、宛先指定なら送信者と宛先だけ、未指定ならプレイヤー全員（`:players` ルーム / プレイヤーの gRPC ストリーム）に届く。
 - **クライアント由来のアクションは適用前に検証する**: `dispatchAction()` は `engine.validateClientAction()`（`packages/shared/utils/validateClientAction.ts`）で、プレーンな JSON オブジェクトであること（`__proto__` / `constructor` / `prototype` キー、関数・Buffer・NaN 等を拒否）、16KB / 深さ 8 の上限、`type` が文字列であることを確認し、`playerId` / `timestamp` を捨てたうえで、ルールセットに `actionSchema`（zod）があればそれで型・必須項目・範囲を検証する。通った値（未知のキーを落としたもの）だけが `engine.dispatch` に渡り履歴に残る。**着席していないユーザー（観戦者）の着手もここで落とす**（`state.players` に席があるゲームのみ。Novel / サンドボックスのように席の概念がないゲームは誰でも操作できる。ルールセットは playerId が着席済みである前提で `state.hands[playerId]` 等を引いてよい）。拒否は理由つきで `console.warn` し、呼び出し側には「不正な手」として `false` を返す。`{ internal: true }`（deadlineSweeper の TIMEOUT）は対象外。
-- **クライアント由来のアクションに組み込みアクションは効かない**: `dispatchAction()` は `engine.dispatch(action, { builtin: false })` で呼ぶので、JOIN の着席・START のフォールバック（ルールセットが START を持たないゲームを PLAYING にする）・TIMEOUT はルールセットの `isValidAction` を通らない限り拒否される。着席は `join-game` / gRPC `Reset` が、時間切れは `deadlineSweeper` が（`{ internal: true }` で）サーバー側から行う。
+- **クライアント由来のアクションに組み込みアクションは効かない**: `dispatchAction()` は `engine.dispatch(action, { builtin: false })` で呼ぶので、JOIN の着席・START のフォールバック（ルールセットが START を持たないゲームを PLAYING にする）・TIMEOUT はルールセットの `isValidAction` を通らない限り拒否される。着席は `join-game` が、時間切れは `deadlineSweeper` が（`{ internal: true }` で）サーバー側から行う。
 - **部屋作成の `options` は許可リストを通す**: `gameOptions.ts` の `sanitizeCreateOptions(gameType, options)` が、共通キー（`clientSeed` / `playersConfig` / `addAi` / 非同期対局の `asyncTurnDays`）とゲームごとに登録したキーだけを型・範囲を確かめて通す。`serverSeed` などエンジンの予約キーや `playerIds` / `initialScores` は捨てる（作成者が乱数を固定したり席・点数を決めたりできないように）。
-- **部屋作成のレート制限・サイズ制限**: `rateLimiter.ts` の `createGameLimiter`（ユーザー ID ごと、既定 20 回/分。インスタンスローカルなインメモリ計数なので厳密ではなく乱造の抑止用）と `isCreateOptionsWithinLimit`（`options` の JSON が既定 16 KiB 以下）を Socket.io `request-create-game` / gRPC `CreateGame` の両方で通す。上限は環境変数 `CREATE_GAME_RATE_LIMIT` / `CREATE_GAME_OPTIONS_MAX_BYTES`。gRPC は RL_MODE のとき（学習ループが環境の数だけ一斉に部屋を作る）レート制限を掛けない。部屋 ID は `crypto.randomUUID()` で発行する。
+- **部屋作成のレート制限・サイズ制限**: `rateLimiter.ts` の `createGameLimiter`（ユーザー ID ごと、既定 20 回/分。インスタンスローカルなインメモリ計数なので厳密ではなく乱造の抑止用）と `isCreateOptionsWithinLimit`（`options` の JSON が既定 16 KiB 以下）を Socket.io `request-create-game` / gRPC `CreateGame` の両方で通す。上限は環境変数 `CREATE_GAME_RATE_LIMIT` / `CREATE_GAME_OPTIONS_MAX_BYTES`（学習ループが環境を一斉に作るのは学習サーバーの方なので、ここには例外を置かない）。部屋 ID は `crypto.randomUUID()` で発行する。
 - **gRPC ボット（`WaitForTurn`）へ流す局面はボット視点でマスク済み**: `botFactory.ts` の `encodeBotTurn` が `state_json` を `engine.getMaskedState(botId)` から作る（他のプレイヤーへの配信と同じ条件。観測テンソル・合法手はマスク前の状態から計算）。呼び出し元がボットのオーナーかの確認は未実装（TODO）。
 - **配信される状態にサーバーシードは含まれない**: `engine.getMaskedState()` が `prngSecret` を取り除く。終局後の開示はリプレイ記録の `finalServerSeed` で行う。
 - **配信メタのアクションは閲覧者ごとにマスクされる**: `broadcastLocal()` は `engine.getMaskedAction(action, viewerId)` を通してから `state-update` / `state-patch` に同梱する。ルールセットが `maskAction` を持てばそれに従う（本人にはそのまま。`null` なら同梱しない）。
-- **HTTP は `/auth/*` と `/extensions`（ビルド済みの拡張機能の一覧・ファイル。秘密ではなく、ログイン前のゲーム一覧にも使う。`/extensions/admin` は要管理者）以外すべて `requireAuth`**（`/rooms`・`/rooms/:gameType`・`/replays/:gameId` を含む）。例外は部屋一覧の 2 つだけで、`requireAuthOrRlAnonymous` により **`RL_MODE=true` のときだけトークンなしを `anonymous` として通す**（gRPC と同じ規則。`serve.py` のポーリングがログインせずに使う）。無効なトークンは RL_MODE でも 401。
+- **HTTP は `/auth/*` と `/extensions`（ビルド済みの拡張機能の一覧・ファイル。秘密ではなく、ログイン前のゲーム一覧にも使う。`/extensions/admin` は要管理者）以外すべて `requireAuth`**（`/rooms`・`/rooms/:gameType`・`/replays/:gameId` を含む。`serve.py` の部屋一覧のポーリングもボット用アカウントでログインする）。
 - **リプレイは終局まで非公開**: `GET /replays/:gameId`（要ログイン）は記録に `finalServerSeed`（終局時の追記でだけ付く）が無ければ 404 を返す。対局中の記録には初期状態（配札・サーバーシード）と全アクションがそのまま入っているため。
 - **配信（write-behind）**: `@socket.io/redis-adapter` により `io.to(room).emit` と `fetchSockets()` はクラスタ全体に効く。状態更新は「自分のソケットへ配信 → 保存（ロック内） → `serverSideEmit("uge:state-changed")`」で、自分のクライアントは保存を待たずに受け取り、他のインスタンスは保存後に通知を受けて自分に接続しているソケット / gRPC ストリームにだけ配り直す。マスク・ハッシュ・差分パッチは配信先ごとではなく targetId（各プレイヤー / SPECTATOR）ごとに 1 回だけ計算する。`dispatchAction` 経由の更新には「その更新を生んだアクション」が同梱される（`state-update` の第 2 引数 `{ action }` / `state-patch` の `action`。`uge:state-changed` にも載せて他インスタンスも同梱できるようにする）。クライアントの効果音・演出用で、部屋の全員に届くのでアクションに秘匿情報を載せないこと。
 - **リプレイ記録は追記ログ**: 完全な履歴は MongoDB の `game_replays` にだけある。`REPLAY_FLUSH_SIZE`（既定 100）手たまるごとに `appendGameRecord()` で追記し、追記できた分はエンジン（＝ Redis のセッション記録）から切り詰めるので、1 手あたりの保存サイズは手数に比例しない。終局時に残りを追記してサーバーシードを開示する。追記はドキュメントの `persistedVersion` で重複排除されるので、古いセッション記録から復元したインスタンスが再送しても記録は壊れない。追記に失敗しても対局は止めず、履歴は次の機会まで保持される。

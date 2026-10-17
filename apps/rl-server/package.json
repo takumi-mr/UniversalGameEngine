@@ -1,0 +1,19 @@
+{
+  "name": "@engine/rl-server",
+  "private": true,
+  "description": "強化学習の環境サーバー（gRPC TrainingService: Reset / Step / Simulate / BatchSimulate）。本番のゲームサーバーとは別に、学習するマシンの中だけで動かす",
+  "scripts": {
+    "dev": "bun --watch server.ts",
+    "start": "bun run server.ts"
+  },
+  "dependencies": {
+    "@engine/extension-host": "workspace:*",
+    "@engine/sdk": "workspace:*",
+    "@engine/shared": "workspace:*",
+    "@grpc/grpc-js": "^1.12.6",
+    "@grpc/proto-loader": "^0.7.13"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

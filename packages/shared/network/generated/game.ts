@@ -5,6 +5,10 @@ import type {
   GameServiceClient as _universal_game_engine_GameServiceClient,
   GameServiceDefinition as _universal_game_engine_GameServiceDefinition,
 } from "./universal_game_engine/GameService";
+import type {
+  TrainingServiceClient as _universal_game_engine_TrainingServiceClient,
+  TrainingServiceDefinition as _universal_game_engine_TrainingServiceDefinition,
+} from "./universal_game_engine/TrainingService";
 
 type SubtypeConstructor<Constructor extends new (...args: any) => any, Subtype> = {
   new (...args: ConstructorParameters<Constructor>): Subtype;
@@ -16,6 +20,7 @@ export interface ProtoGrpcType {
     BatchSimulateResponse: MessageTypeDefinition;
     BotTurn: MessageTypeDefinition;
     ChatMessage: MessageTypeDefinition;
+    CloseGameRequest: MessageTypeDefinition;
     CommonResponse: MessageTypeDefinition;
     CreateGameRequest: MessageTypeDefinition;
     CreateGameResponse: MessageTypeDefinition;
@@ -38,6 +43,10 @@ export interface ProtoGrpcType {
     StepRequest: MessageTypeDefinition;
     StepResponse: MessageTypeDefinition;
     SubmitTurnRequest: MessageTypeDefinition;
+    TrainingService: SubtypeConstructor<
+      typeof grpc.Client,
+      _universal_game_engine_TrainingServiceClient
+    > & { service: _universal_game_engine_TrainingServiceDefinition };
     WaitForTurnRequest: MessageTypeDefinition;
     WaitForTurnResponse: MessageTypeDefinition;
   };

@@ -1,9 +1,5 @@
 import { Router } from "express";
-import {
-  authedUserId,
-  requireAuth,
-  requireAuthOrRlAnonymous,
-} from "@engine/backend/auth/middleware";
+import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import { repo } from "@engine/backend/store/sessionStore";
 import { countRoomSockets } from "@engine/backend/network/io";
 import type { BotSpec } from "@engine/shared/stores/repository";
@@ -11,9 +7,8 @@ import { effectiveDeadline, isAsyncGame } from "@engine/sdk";
 
 const router = Router();
 
-// /rooms 配下はすべて認証が必要。部屋一覧（`/`, `/:gameType`）は RL_MODE のときだけトークンなしも通す
-// （ローカルのボット配信 serve.py がログインせずにポーリングするため。gRPC と同じ規則）。`/my` は常にログイン必須
-router.use(requireAuthOrRlAnonymous);
+// /rooms 配下はすべて認証が必要
+router.use(requireAuth);
 
 interface RoomSummary {
   id: string;
@@ -63,7 +58,7 @@ router.get("/", async (_req, res) => {
 });
 
 // ログインユーザーが参加しているルーム一覧
-router.get("/my", requireAuth, async (_req, res) => {
+router.get("/my", async (_req, res) => {
   const userId = authedUserId(res);
 
   try {

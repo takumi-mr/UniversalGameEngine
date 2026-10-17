@@ -1,7 +1,7 @@
 """gRPC Simulate / BatchSimulate のスループットを測る（木探索が実用速度で回るかの確認用）。
 
-    RL_MODE=true の backend を起動した上で:
-    python apps/ml/scripts/bench_simulate.py --address localhost:50051
+    学習サーバー（task rl）を起動した上で:
+    python apps/ml/scripts/bench_simulate.py --address localhost:50052
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from uge_rl.env import GrpcGameEnv  # noqa: E402
+from uge_rl.env import DEFAULT_ADDRESS, GrpcGameEnv  # noqa: E402
 
 
 def bench_unary(env: GrpcGameEnv, n: int) -> float:
@@ -49,7 +49,7 @@ def bench_batch(env: GrpcGameEnv, n: int, batch: int) -> float:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--address", default="localhost:50051")
+    p.add_argument("--address", default=DEFAULT_ADDRESS, help="学習サーバー（task rl）の gRPC アドレス")
     p.add_argument("--game", default="reversi")
     p.add_argument("--n", type=int, default=3000)
     p.add_argument("--batches", default="16,64,256")

@@ -1,5 +1,5 @@
 // apps/backend/extensions/InMemoryExtensionRepository.ts
-// RL_MODE / テスト用。MongoExtensionRepository と同じ契約（id・版の一意性）で振る舞う
+// IN_MEMORY_STORE / テスト用。MongoExtensionRepository と同じ契約（id・版の一意性）で振る舞う
 import type {
   ExtensionState,
   IExtensionRepository,

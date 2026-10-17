@@ -1,13 +1,13 @@
 # 🧠 apps/ml — 強化学習クライアント (Python)
 
-Universal Game Engine の gRPC RL API（`Reset` / `Step`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
+Universal Game Engine の学習サーバー（[apps/rl-server](../rl-server/README.md)、gRPC `TrainingService` の `Reset` / `Step` / `Simulate`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
 **DQN**（Double DQN + 合法手マスク）と **AlphaZero 風**（Policy/Value ネット + MCTS、探索は gRPC `BatchSimulate`）の 2 方式を実装しており、
 対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、19 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
 
 ```
 apps/ml/
 ├── uge_rl/
-│   ├── env.py         # gRPC を包む Gym 風環境 (GrpcGameEnv)
+│   ├── env.py         # 学習サーバーの gRPC を包む Gym 風環境 (GrpcGameEnv)
 │   ├── games.py       # ゲームごとの観測エンコーディング (GameSpec)
 │   ├── dqn.py         # DQN: Q ネットワーク / リプレイバッファ / DQNAgent
 │   ├── train.py       # DQN の学習 CLI
@@ -37,13 +37,13 @@ apps/ml/
 ## Google Colab で学習する（推奨）
 
 [notebooks/reversi_dqn_colab.ipynb](./notebooks/reversi_dqn_colab.ipynb)（リバーシ DQN）、[notebooks/reversi_alphazero_colab.ipynb](./notebooks/reversi_alphazero_colab.ipynb)（リバーシ AlphaZero）、[notebooks/shogi_dqn_colab.ipynb](./notebooks/shogi_dqn_colab.ipynb)（将棋 DQN）、[notebooks/shogi_alphazero_colab.ipynb](./notebooks/shogi_alphazero_colab.ipynb)（将棋 AlphaZero）、[notebooks/chess_dqn_colab.ipynb](./notebooks/chess_dqn_colab.ipynb)（チェス DQN）、[notebooks/chess_alphazero_colab.ipynb](./notebooks/chess_alphazero_colab.ipynb)（チェス AlphaZero）、[notebooks/go_dqn_colab.ipynb](./notebooks/go_dqn_colab.ipynb)（囲碁 DQN）、[notebooks/go_alphazero_colab.ipynb](./notebooks/go_alphazero_colab.ipynb)（囲碁 AlphaZero）を Colab で開き、上から順に実行してください。
-ノートブックが Colab 内で Bun とバックエンドを起動し、学習済みモデルを **Google Drive** (`MyDrive/UniversalGameEngine/models/`) に保存します。
+ノートブックが Colab 内で Bun と学習サーバー（`apps/rl-server`）を起動し、学習済みモデルを **Google Drive** (`MyDrive/UniversalGameEngine/models/`) に保存します。
 
 ## ローカルで学習する
 
 ```bash
-# 1. バックエンドを RL モード（Redis/MongoDB 不要・インメモリ）で起動
-task rl            # = RL_MODE=true bun run apps/backend/server.ts
+# 1. 学習サーバーを起動（gRPC :50052。Redis/MongoDB・認証なし。このマシンの中だけで待ち受ける）
+task rl            # = bun run apps/rl-server/server.ts
 
 # 2. Python 環境
 cd apps/ml
@@ -110,29 +110,34 @@ python -m pytest tests -q
 学習したモデルを、フロントエンドで作った部屋の **☁️ gRPC External (`grpc_bot`)** 席の指し手として動かします。
 
 ```bash
-task rl                                    # バックエンド（RL_MODE=true）。AlphaZero の MCTS が使う Simulate はこのモードでだけ有効
-cd apps/frontend && bun dev                # フロントエンド
-cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt   # = task ml:serve
+task dev                                   # ゲームサーバー + フロントエンド（DB なしなら task dev:memory とフロントの bun dev）
+task rl                                    # 学習サーバー。AlphaZero の木探索（Simulate）に使う。探索しないなら不要
+cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt \
+  --username <ボット用アカウント> --password <パスワード> --sim-address localhost:50052   # ≒ task ml:serve
 ```
 
+ゲームサーバーには Simulate が無い（学習用の無認証の API は学習サーバーだけにある）ので、木探索は `serve` と同じマシンで動かした学習サーバーで行います。
+探索に渡す局面はボット視点でマスクされたもの（`WaitForTurn` の `state_json`）なので、完全情報ゲームならそのまま読めます。
+
 フロントエンドで将棋の「カスタムマッチ」→ 相手を **☁️ gRPC External** にして部屋を作ると、`serve` が
-`GET /rooms/<game_type>`（要ログイン。RL_MODE のバックエンドではトークンなしでも通る）で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
+`GET /rooms/<game_type>`（要ログイン）で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
 同じゲーム種別の部屋なら何部屋でも同時に担当します（思考は 1 局ずつ直列）。
 
-| オプション                  | 既定値                                   | 説明                                                                                                  |
-| --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `--checkpoint`              | –                                        | `.pt`（`game_type` はチェックポイントから読む）                                                       |
-| `--address`                 | `localhost:50051`                        | バックエンドの gRPC                                                                                   |
-| `--http`                    | `http://localhost:3000`                  | バックエンドの HTTP（部屋一覧の取得用）                                                               |
-| `--simulations`             | チェックポイントの設定                   | AlphaZero の探索回数。`0` で policy head の argmax（探索なし）                                        |
-| `--game-id`                 | –                                        | 指定した部屋だけを担当する                                                                            |
-| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。通常モード（`RL_MODE` なし）のバックエンドで gRPC External 席を担当するときに必須 |
-| `--bot-token`               | 環境変数 `UGE_BOT_TOKEN`                 | **登録済みボット**のトークン（`ugeb_...`）。指定すると ServeBot モード（下記）で動く                  |
+| オプション                  | 既定値                                   | 説明                                                                                            |
+| --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `--checkpoint`              | –                                        | `.pt`（`game_type` はチェックポイントから読む）                                                 |
+| `--address`                 | `localhost:50051`                        | ゲームサーバーの gRPC                                                                           |
+| `--sim-address`             | 環境変数 `UGE_SIM_ADDRESS`               | 木探索に使う学習サーバーの gRPC（例 `localhost:50052`）。無ければ探索せず policy head の argmax |
+| `--http`                    | `http://localhost:3000`                  | ゲームサーバーの HTTP（部屋一覧の取得・ログイン）                                               |
+| `--simulations`             | チェックポイントの設定                   | AlphaZero の探索回数（`--sim-address` があるとき）。`0` で policy head の argmax（探索なし）    |
+| `--game-id`                 | –                                        | 指定した部屋だけを担当する                                                                      |
+| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。gRPC External 席を担当するときに必須（`bot_` で始まる名前は登録できない）   |
+| `--bot-token`               | 環境変数 `UGE_BOT_TOKEN`                 | **登録済みボット**のトークン（`ugeb_...`）。指定すると ServeBot モード（下記）で動く            |
 
-通常モード（`RL_MODE` なし）のバックエンドは gRPC にも認証を要求します（トークンなしが通るのは `RL_MODE=true` のときだけ）。
+ゲームサーバーは gRPC にも認証を要求します（トークンなしで通る経路はありません）。
 `serve` はボット用アカウント（フロントの「アカウント登録」か `POST /auth/register` で作る）で `POST /auth/login` してトークンを得て、全 RPC に
 `authorization: Bearer <token>` を付けます（`uge_rl/auth.py`。期限切れで `UNAUTHENTICATED` になれば再ログイン）。
-自前のクライアントを書くときは `GrpcGameEnv(address, token=login(http_base, user, password))` のように渡してください。
+自前のクライアントを書くときは `serve.py` の `connect_game_service(address, login(http_base, user, password))` を使ってください（学習サーバーの `GrpcGameEnv` は無認証）。
 
 ### 登録済みボットとして動かす（`--bot-token`）
 
@@ -147,7 +152,7 @@ UGE_BOT_TOKEN=ugeb_... python -m uge_rl.serve --checkpoint ../../models/shogi_az
 - 1 プロセスは 1 つのチェックポイント = 1 ゲーム種別を担当します。ボットを複数のゲームに登録した場合、別のゲームの手番はスキップされる（ログに出る）ので、担当できるゲームだけ登録してください。
 - 同時対局数に上限はありません（思考は 1 局ずつ直列）。
 
-通常モードのバックエンドに繋ぐと `Simulate` が `PERMISSION_DENIED` になるため、その場合は自動的に探索なしへ切り替えます。
+AlphaZero の木探索はここでも `--sim-address`（同じマシンの学習サーバー）があるときだけ行い、無ければ探索なし（policy head の argmax）で指します。
 DQN のチェックポイントは常に探索なし（Q 値の argmax）です。
 
 ## モデルの保存形式

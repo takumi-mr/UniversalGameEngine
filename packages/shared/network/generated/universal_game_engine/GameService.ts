@@ -3,14 +3,6 @@
 import type * as grpc from "@grpc/grpc-js";
 import type { MethodDefinition } from "@grpc/proto-loader";
 import type {
-  BatchSimulateRequest as _universal_game_engine_BatchSimulateRequest,
-  BatchSimulateRequest__Output as _universal_game_engine_BatchSimulateRequest__Output,
-} from "../universal_game_engine/BatchSimulateRequest";
-import type {
-  BatchSimulateResponse as _universal_game_engine_BatchSimulateResponse,
-  BatchSimulateResponse__Output as _universal_game_engine_BatchSimulateResponse__Output,
-} from "../universal_game_engine/BatchSimulateResponse";
-import type {
   BotTurn as _universal_game_engine_BotTurn,
   BotTurn__Output as _universal_game_engine_BotTurn__Output,
 } from "../universal_game_engine/BotTurn";
@@ -43,33 +35,9 @@ import type {
   JoinGameRequest__Output as _universal_game_engine_JoinGameRequest__Output,
 } from "../universal_game_engine/JoinGameRequest";
 import type {
-  ResetGameRequest as _universal_game_engine_ResetGameRequest,
-  ResetGameRequest__Output as _universal_game_engine_ResetGameRequest__Output,
-} from "../universal_game_engine/ResetGameRequest";
-import type {
-  ResetGameResponse as _universal_game_engine_ResetGameResponse,
-  ResetGameResponse__Output as _universal_game_engine_ResetGameResponse__Output,
-} from "../universal_game_engine/ResetGameResponse";
-import type {
   ServeBotRequest as _universal_game_engine_ServeBotRequest,
   ServeBotRequest__Output as _universal_game_engine_ServeBotRequest__Output,
 } from "../universal_game_engine/ServeBotRequest";
-import type {
-  SimulateRequest as _universal_game_engine_SimulateRequest,
-  SimulateRequest__Output as _universal_game_engine_SimulateRequest__Output,
-} from "../universal_game_engine/SimulateRequest";
-import type {
-  SimulateResponse as _universal_game_engine_SimulateResponse,
-  SimulateResponse__Output as _universal_game_engine_SimulateResponse__Output,
-} from "../universal_game_engine/SimulateResponse";
-import type {
-  StepRequest as _universal_game_engine_StepRequest,
-  StepRequest__Output as _universal_game_engine_StepRequest__Output,
-} from "../universal_game_engine/StepRequest";
-import type {
-  StepResponse as _universal_game_engine_StepResponse,
-  StepResponse__Output as _universal_game_engine_StepResponse__Output,
-} from "../universal_game_engine/StepResponse";
 import type {
   SubmitTurnRequest as _universal_game_engine_SubmitTurnRequest,
   SubmitTurnRequest__Output as _universal_game_engine_SubmitTurnRequest__Output,
@@ -84,47 +52,6 @@ import type {
 } from "../universal_game_engine/WaitForTurnResponse";
 
 export interface GameServiceClient extends grpc.Client {
-  BatchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  BatchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  BatchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  BatchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  batchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  batchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  batchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  batchSimulate(
-    argument: _universal_game_engine_BatchSimulateRequest,
-    callback: grpc.requestCallback<_universal_game_engine_BatchSimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-
   CreateGame(
     argument: _universal_game_engine_CreateGameRequest,
     metadata: grpc.Metadata,
@@ -205,47 +132,6 @@ export interface GameServiceClient extends grpc.Client {
   dispatchAction(
     argument: _universal_game_engine_DispatchActionRequest,
     callback: grpc.requestCallback<_universal_game_engine_CommonResponse__Output>,
-  ): grpc.ClientUnaryCall;
-
-  Reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  reset(
-    argument: _universal_game_engine_ResetGameRequest,
-    callback: grpc.requestCallback<_universal_game_engine_ResetGameResponse__Output>,
   ): grpc.ClientUnaryCall;
 
   SendChat(
@@ -307,88 +193,6 @@ export interface GameServiceClient extends grpc.Client {
     argument: _universal_game_engine_ServeBotRequest,
     options?: grpc.CallOptions,
   ): grpc.ClientReadableStream<_universal_game_engine_BotTurn__Output>;
-
-  Simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  simulate(
-    argument: _universal_game_engine_SimulateRequest,
-    callback: grpc.requestCallback<_universal_game_engine_SimulateResponse__Output>,
-  ): grpc.ClientUnaryCall;
-
-  Step(
-    argument: _universal_game_engine_StepRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Step(
-    argument: _universal_game_engine_StepRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Step(
-    argument: _universal_game_engine_StepRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  Step(
-    argument: _universal_game_engine_StepRequest,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  step(
-    argument: _universal_game_engine_StepRequest,
-    metadata: grpc.Metadata,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  step(
-    argument: _universal_game_engine_StepRequest,
-    metadata: grpc.Metadata,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  step(
-    argument: _universal_game_engine_StepRequest,
-    options: grpc.CallOptions,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
-  step(
-    argument: _universal_game_engine_StepRequest,
-    callback: grpc.requestCallback<_universal_game_engine_StepResponse__Output>,
-  ): grpc.ClientUnaryCall;
 
   StreamEvents(
     argument: _universal_game_engine_JoinGameRequest,
@@ -471,11 +275,6 @@ export interface GameServiceClient extends grpc.Client {
 }
 
 export interface GameServiceHandlers extends grpc.UntypedServiceImplementation {
-  BatchSimulate: grpc.handleUnaryCall<
-    _universal_game_engine_BatchSimulateRequest__Output,
-    _universal_game_engine_BatchSimulateResponse
-  >;
-
   CreateGame: grpc.handleUnaryCall<
     _universal_game_engine_CreateGameRequest__Output,
     _universal_game_engine_CreateGameResponse
@@ -486,11 +285,6 @@ export interface GameServiceHandlers extends grpc.UntypedServiceImplementation {
     _universal_game_engine_CommonResponse
   >;
 
-  Reset: grpc.handleUnaryCall<
-    _universal_game_engine_ResetGameRequest__Output,
-    _universal_game_engine_ResetGameResponse
-  >;
-
   SendChat: grpc.handleUnaryCall<
     _universal_game_engine_ChatMessage__Output,
     _universal_game_engine_CommonResponse
@@ -499,16 +293,6 @@ export interface GameServiceHandlers extends grpc.UntypedServiceImplementation {
   ServeBot: grpc.handleServerStreamingCall<
     _universal_game_engine_ServeBotRequest__Output,
     _universal_game_engine_BotTurn
-  >;
-
-  Simulate: grpc.handleUnaryCall<
-    _universal_game_engine_SimulateRequest__Output,
-    _universal_game_engine_SimulateResponse
-  >;
-
-  Step: grpc.handleUnaryCall<
-    _universal_game_engine_StepRequest__Output,
-    _universal_game_engine_StepResponse
   >;
 
   StreamEvents: grpc.handleServerStreamingCall<
@@ -528,12 +312,6 @@ export interface GameServiceHandlers extends grpc.UntypedServiceImplementation {
 }
 
 export interface GameServiceDefinition extends grpc.ServiceDefinition {
-  BatchSimulate: MethodDefinition<
-    _universal_game_engine_BatchSimulateRequest,
-    _universal_game_engine_BatchSimulateResponse,
-    _universal_game_engine_BatchSimulateRequest__Output,
-    _universal_game_engine_BatchSimulateResponse__Output
-  >;
   CreateGame: MethodDefinition<
     _universal_game_engine_CreateGameRequest,
     _universal_game_engine_CreateGameResponse,
@@ -546,12 +324,6 @@ export interface GameServiceDefinition extends grpc.ServiceDefinition {
     _universal_game_engine_DispatchActionRequest__Output,
     _universal_game_engine_CommonResponse__Output
   >;
-  Reset: MethodDefinition<
-    _universal_game_engine_ResetGameRequest,
-    _universal_game_engine_ResetGameResponse,
-    _universal_game_engine_ResetGameRequest__Output,
-    _universal_game_engine_ResetGameResponse__Output
-  >;
   SendChat: MethodDefinition<
     _universal_game_engine_ChatMessage,
     _universal_game_engine_CommonResponse,
@@ -563,18 +335,6 @@ export interface GameServiceDefinition extends grpc.ServiceDefinition {
     _universal_game_engine_BotTurn,
     _universal_game_engine_ServeBotRequest__Output,
     _universal_game_engine_BotTurn__Output
-  >;
-  Simulate: MethodDefinition<
-    _universal_game_engine_SimulateRequest,
-    _universal_game_engine_SimulateResponse,
-    _universal_game_engine_SimulateRequest__Output,
-    _universal_game_engine_SimulateResponse__Output
-  >;
-  Step: MethodDefinition<
-    _universal_game_engine_StepRequest,
-    _universal_game_engine_StepResponse,
-    _universal_game_engine_StepRequest__Output,
-    _universal_game_engine_StepResponse__Output
   >;
   StreamEvents: MethodDefinition<
     _universal_game_engine_JoinGameRequest,
