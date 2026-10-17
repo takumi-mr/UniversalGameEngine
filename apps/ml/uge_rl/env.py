@@ -63,6 +63,28 @@ class StepResult:
         return self.error.startswith(STATE_NOT_FOUND)
 
 
+@dataclass(frozen=True)
+class GrpcEnvFactory:
+    """同じ設定の GrpcGameEnv を作る（pickle できるので、自己対戦の子プロセスに渡せる。self_play_pool.py）。"""
+
+    address: str
+    game_type: str
+    options: dict = field(default_factory=dict)
+    player_ids: tuple[str, ...] = ("player_1", "player_2")
+    draw_reward: float = 0.0
+    rpc_timeout: float = 10.0
+
+    def __call__(self) -> "GrpcGameEnv":
+        return GrpcGameEnv(
+            self.address,
+            game_type=self.game_type,
+            options=dict(self.options),
+            player_ids=self.player_ids,
+            draw_reward=self.draw_reward,
+            rpc_timeout=self.rpc_timeout,
+        ).connect()
+
+
 class GrpcGameEnv:
     """1 つの環境を CreateGame → Reset → Step... で回す（学習サーバーの TrainingService）。
 
@@ -99,6 +121,12 @@ class GrpcGameEnv:
         self.obs_dim: int | None = None
         # 直近の reset / step が返した局面（Simulate のルートに使う）
         self.state_json: str = ""
+
+    def factory(self) -> GrpcEnvFactory:
+        """同じ学習サーバー・ゲーム・設定の環境を、別のプロセスで作り直すための作り方。"""
+        return GrpcEnvFactory(
+            self.address, self.game_type, dict(self.options), tuple(self.player_ids), self.draw_reward, self.rpc_timeout
+        )
 
     # ------------------------------------------------------------------ 接続
     def connect(self, wait_ready_sec: float = 30.0) -> "GrpcGameEnv":

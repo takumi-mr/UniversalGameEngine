@@ -13,9 +13,15 @@ virtual loss 付きで選び、まとめて展開・評価する。
   - 終局ノードは手番がないので、最後に指したプレイヤー（親の player）を Node.player とし、
     value にはそのプレイヤー視点の報酬を入れる。
   - 辺 (node, a) の W/Q は node.player 視点。バックアップ時は player が一致すれば +v、違えば -v。
+
+速さ: 葉を選ぶ（`_select`）のが Python 側でいちばん重い。合法手が数十個の小さな配列では numpy の呼び出しの
+固定の手間が計算より大きいので、Q（= W / N）・c_puct × 事前確率・N の合計はノードに持っておいて辺を更新するたびに直し、
+1 段あたりの numpy の呼び出しを減らしている（`_score`）。
 """
 
 from __future__ import annotations
+
+import math
 
 from dataclasses import dataclass, field
 
@@ -44,6 +50,10 @@ class Node:
         "priors",
         "N",
         "W",
+        "Q",
+        "cp",
+        "n_total",
+        "_buf",
         "children",
         "terminal",
         "value",
@@ -71,16 +81,45 @@ class Node:
         self.value = value
         self.expanded = False
         n = len(self.legal)
-        self.priors = np.zeros(n, dtype=np.float32)
+        # 辺ごとの統計。Q = W / N（N = 0 なら 0）、cp = c_puct × priors、n_total = N の合計は、
+        # 辺を更新するたびに直す（_select で毎回計算し直さない）
         self.N = np.zeros(n, dtype=np.float32)
         self.W = np.zeros(n, dtype=np.float32)
+        self.Q = np.zeros(n, dtype=np.float32)
+        self.n_total = 0.0
+        self._buf = np.empty(n, dtype=np.float32)
+        self.priors = np.zeros(n, dtype=np.float32)
+        self.cp = self.priors
         self.children: list[Node | None] = [None] * n
 
-    def expand(self, priors_full: np.ndarray) -> None:
+    def expand(self, priors_full: np.ndarray, c_puct: float) -> None:
         p = priors_full[self.legal].astype(np.float32)
         s = p.sum()
-        self.priors = p / s if s > 0 else np.full(len(self.legal), 1.0 / max(1, len(self.legal)), np.float32)
+        priors = p / s if s > 0 else np.full(len(self.legal), 1.0 / max(1, len(self.legal)), np.float32)
+        self.set_priors(priors, c_puct)
         self.expanded = True
+
+    def set_priors(self, priors: np.ndarray, c_puct: float) -> None:
+        self.priors = priors
+        self.cp = (c_puct * priors).astype(np.float32)
+
+    def add_visit(self, i: int, dn: float, dw: float) -> None:
+        """辺 i の N に dn、W に dw を足し、Q と n_total を直す。"""
+        n = float(self.N[i]) + dn
+        w = float(self.W[i]) + dw
+        self.N[i] = n
+        self.W[i] = w
+        self.Q[i] = w / n if n > 0 else 0.0
+        self.n_total += dn
+
+    def _score(self) -> int:
+        """PUCT の値 Q + c_puct × P × sqrt(N の合計 + 1) / (1 + N) がいちばん大きい辺。"""
+        buf = self._buf
+        np.add(self.N, 1.0, out=buf)
+        np.divide(self.cp, buf, out=buf)
+        np.multiply(buf, math.sqrt(self.n_total + 1.0), out=buf)
+        np.add(buf, self.Q, out=buf)
+        return int(buf.argmax())
 
     def visit_counts_full(self, n_actions: int) -> np.ndarray:
         out = np.zeros(n_actions, dtype=np.float32)
@@ -91,6 +130,15 @@ class Node:
         m = np.zeros(n_actions, dtype=bool)
         m[self.legal] = True
         return m
+
+
+def legal_masks(nodes: list[Node], n_actions: int) -> np.ndarray:
+    """nodes の合法手マスク (len(nodes), n_actions) を 1 回の書き込みで作る。"""
+    masks = np.zeros((len(nodes), n_actions), dtype=bool)
+    if nodes:
+        rows = np.repeat(np.arange(len(nodes)), [len(n.legal) for n in nodes])
+        masks[rows, np.concatenate([n.legal for n in nodes])] = True
+    return masks
 
 
 Path = list[tuple["Node", int]]
@@ -148,7 +196,7 @@ class MCTS:
         """ルートの事前確率に Dirichlet ノイズを混ぜる（自己対戦の探索の多様性のため）。"""
         if len(root.legal) > 1:
             noise = self.rng.dirichlet([self.cfg.dirichlet_alpha] * len(root.legal)).astype(np.float32)
-            root.priors = (1 - self.cfg.dirichlet_eps) * root.priors + self.cfg.dirichlet_eps * noise
+            root.set_priors((1 - self.cfg.dirichlet_eps) * root.priors + self.cfg.dirichlet_eps * noise, self.cfg.c_puct)
 
     def policy(self, root: Node) -> np.ndarray:
         """ルートの訪問回数分布 (n_actions,)。"""
@@ -203,12 +251,12 @@ class MCTS:
     def evaluation_inputs(self, batch: SearchBatch) -> tuple[np.ndarray, np.ndarray]:
         """NN に渡す (観測, 合法手マスク)。"""
         nodes = [node for _, node in batch.evaluations]
-        return np.stack([n.obs for n in nodes]), np.stack([n.legal_mask(self.n_actions) for n in nodes])
+        return np.stack([n.obs for n in nodes]), legal_masks(nodes, self.n_actions)
 
     def apply_evaluations(self, batch: SearchBatch, priors: np.ndarray, values: np.ndarray) -> None:
         """NN の結果（evaluation_inputs と同じ順番）で展開し、価値をバックアップする。"""
         for (path, node), p, v in zip(batch.evaluations, priors, values):
-            node.expand(p)
+            node.expand(p, self.cfg.c_puct)
             self._backup(path, float(v), node.player)
 
     # ------------------------------------------------------------------ 内部
@@ -221,35 +269,30 @@ class MCTS:
                 return path, node, None
             if not node.expanded:
                 return path, node, None
-            total = node.N.sum()
-            q = np.divide(node.W, node.N, out=np.zeros_like(node.W), where=node.N > 0)
-            u = self.cfg.c_puct * node.priors * np.sqrt(total + 1.0) / (1.0 + node.N)
-            i = int(np.argmax(q + u))
+            i = node._score()
             path.append((node, i))
-            node.N[i] += self.cfg.virtual_loss
-            node.W[i] -= self.cfg.virtual_loss
+            node.add_visit(i, self.cfg.virtual_loss, -self.cfg.virtual_loss)
             child = node.children[i]
             if child is None:
                 return path, node, i
             node = child
 
     def _backup(self, path: list[tuple[Node, int]], value: float, value_player: str) -> None:
+        vl = self.cfg.virtual_loss
         for node, i in path:
-            node.N[i] += 1.0 - self.cfg.virtual_loss
-            node.W[i] += self.cfg.virtual_loss + (value if node.player == value_player else -value)
+            node.add_visit(i, 1.0 - vl, vl + (value if node.player == value_player else -value))
 
     def _revert(self, path: list[tuple[Node, int]]) -> None:
+        vl = self.cfg.virtual_loss
         for node, i in path:
-            node.N[i] -= self.cfg.virtual_loss
-            node.W[i] += self.cfg.virtual_loss
+            node.add_visit(i, -vl, vl)
 
     def _evaluate_and_expand(self, nodes: list[Node]) -> np.ndarray:
         assert self.evaluator is not None
         obs = np.stack([n.obs for n in nodes])
-        masks = np.stack([n.legal_mask(self.n_actions) for n in nodes])
-        priors, values = self.evaluator.evaluate(obs, masks)
+        priors, values = self.evaluator.evaluate(obs, legal_masks(nodes, self.n_actions))
         for node, p in zip(nodes, priors):
-            node.expand(p)
+            node.expand(p, self.cfg.c_puct)
         return values
 
 

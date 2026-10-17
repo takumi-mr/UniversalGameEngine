@@ -11,9 +11,10 @@ import torch.nn.functional as F
 
 from .az_net import Evaluator, build_policy_value_net
 from .env import GrpcGameEnv
-from .games import GameSpec
+from .games import GameSpec, get_game_spec
 from .mcts import MCTS, MCTSConfig, select_action
 from .self_play import GameRecord, self_play
+from .self_play_pool import PlaySettings, SelfPlayPool, serialize_weights
 
 
 @dataclass
@@ -28,6 +29,9 @@ class AZConfig:
     games_per_iter: int = 20
     # 自己対戦を同時に進める局の数（全部の局の葉を 1 回の BatchSimulate / NN 推論にまとめる。self_play.py）
     parallel_games: int = 16
+    # 自己対戦のプロセスの数（1 なら学習と同じプロセスで回す。2 以上なら self_play_pool.py で局を分けて同時に回す。
+    # 各プロセスがそれぞれ parallel_games 局を同時に進める）
+    self_play_workers: int = 1
     # 自己対戦の局面を学習サーバーに覚えさせ、番号だけをやりとりする（False なら局面の JSON を毎回往復させる）
     state_handles: bool = True
     temp_moves: int = 10  # 序盤この手数までは温度 1 でサンプリング、以降は argmax
@@ -40,6 +44,24 @@ class AZConfig:
         d = dict(d)
         mcts = d.pop("mcts", {})
         return cls(**d, mcts=MCTSConfig(**mcts))
+
+
+@dataclass
+class NetEvaluatorFactory:
+    """自己対戦の子プロセスの中で、同じ形のネットと Evaluator を作る（pickle できる。重みは play のたびに親から届く）。"""
+
+    def __init__(self, game_type: str, obs_dim: int, channels: int, blocks: int, device: str) -> None:
+        self.game_type = game_type
+        self.obs_dim = obs_dim
+        self.channels = channels
+        self.blocks = blocks
+        self.device = device
+
+    def __call__(self) -> Evaluator:
+        spec = get_game_spec(self.game_type, self.obs_dim)
+        device = torch.device(self.device)
+        net = build_policy_value_net(spec, self.obs_dim, self.channels, self.blocks).to(device)
+        return Evaluator(net, spec, device)
 
 
 @dataclass
@@ -65,6 +87,7 @@ class AZAgent:
         self.rng = np.random.default_rng()
         self.games_played = 0
         self.train_steps = 0
+        self._pool: SelfPlayPool | None = None
 
     # ------------------------------------------------------------------ 探索
     def mcts(self, env: GrpcGameEnv, n_simulations: int | None = None) -> MCTS:
@@ -92,24 +115,60 @@ class AZAgent:
         """n_games 局を（cfg.parallel_games 局ずつ同時に）自己対戦してバッファに追加する。
 
         cfg.max_moves を超えた対局は引き分け（全局面の z = 0）として打ち切る。
+        cfg.self_play_workers が 2 以上なら、局を子プロセスに分けて同時に回す（子は env と同じ学習サーバーに自分で繋ぐ）。
         """
-        records = self_play(
-            env,
-            self.evaluator,
-            self.spec.n_actions,
-            self.cfg.mcts,
-            n_games=n_games,
-            parallel=self.cfg.parallel_games if parallel is None else parallel,
-            temp_moves=self.cfg.temp_moves,
-            max_moves=self.cfg.max_moves,
-            rng=self.rng,
-            use_handles=self.cfg.state_handles,
-        )
+        parallel = self.cfg.parallel_games if parallel is None else parallel
+        if self.cfg.self_play_workers > 1 and n_games > 1:
+            records = self._self_play_pool(env, parallel).play(n_games, serialize_weights(self.net.state_dict()))
+        else:
+            records = self_play(
+                env,
+                self.evaluator,
+                self.spec.n_actions,
+                self.cfg.mcts,
+                n_games=n_games,
+                parallel=parallel,
+                temp_moves=self.cfg.temp_moves,
+                max_moves=self.cfg.max_moves,
+                rng=self.rng,
+                use_handles=self.cfg.state_handles,
+            )
         for record in records:
             for obs_t, policy_t, mask_t, player_t in record.history:
                 self.buffer.append(Sample(obs_t, policy_t, mask_t, record.value_for(player_t)))
         self.games_played += len(records)
         return records
+
+    def _self_play_pool(self, env: GrpcGameEnv, parallel: int) -> SelfPlayPool:
+        settings = PlaySettings(
+            n_actions=self.spec.n_actions,
+            mcts=self.cfg.mcts,
+            parallel=parallel,
+            temp_moves=self.cfg.temp_moves,
+            max_moves=self.cfg.max_moves,
+            use_handles=self.cfg.state_handles,
+        )
+        pool = self._pool
+        if pool is None or pool.workers != self.cfg.self_play_workers or pool.settings != settings:
+            self.close()
+            factory = NetEvaluatorFactory(
+                self.spec.game_type, self.obs_dim, self.cfg.channels, self.cfg.blocks, str(self.device)
+            )
+            pool = SelfPlayPool(
+                self.cfg.self_play_workers,
+                env.factory(),
+                factory,
+                settings,
+                seed=int(self.rng.integers(2**63)),
+            )
+            self._pool = pool
+        return pool
+
+    def close(self) -> None:
+        """自己対戦の子プロセスを止める（self_play_workers が 2 以上のとき）。"""
+        if self._pool is not None:
+            self._pool.close()
+            self._pool = None
 
     def self_play_game(self, env: GrpcGameEnv) -> tuple[int, float]:
         """1 局自己対戦してバッファに追加する。(手数, 先手視点の結果) を返す。"""
