@@ -13,6 +13,7 @@ apps/ml/
 │   ├── train.py       # DQN の学習 CLI
 │   ├── az_net.py      # AlphaZero: Policy/Value ネット
 │   ├── mcts.py        # AlphaZero: PUCT 探索（BatchSimulate でノード展開）
+│   ├── self_play.py   # AlphaZero: 自己対戦を何局も同時に進める（葉を局をまたいで BatchSimulate / NN 推論にまとめる）
 │   ├── az_agent.py    # AlphaZero: 自己対戦・学習・対局
 │   ├── train_az.py    # AlphaZero の学習 CLI
 │   ├── checkpoint.py  # モデルの保存・読み込み (.pt + .json)。format で DQN / AZ を判別
@@ -90,20 +91,38 @@ python -m pytest tests -q
 
 主なオプション（AlphaZero: `python -m uge_rl.train_az --help`）:
 
-| オプション                | 既定値 | 説明                                                                                         |
-| ------------------------- | ------ | -------------------------------------------------------------------------------------------- |
-| `--iterations`            | 30     | イテレーション数                                                                             |
-| `--games-per-iter`        | 20     | 1 イテレーションの自己対戦局数                                                               |
-| `--simulations`           | 100    | 自己対戦時の 1 手あたり探索回数                                                              |
-| `--sim-batch`             | 16     | 1 回の `BatchSimulate` で展開する葉の数（大きいほど RPC が減る）                             |
-| `--train-steps-per-iter`  | 200    | 1 イテレーションの勾配更新回数                                                               |
-| `--eval-simulations`      | 25     | 評価・対局時の探索回数                                                                       |
-| `--temp-moves`            | 10     | 序盤この手数までは温度 1 でサンプリング（以降 argmax）                                       |
-| `--max-moves`             | 0      | 1 局の手数上限（0 = 無制限）。超えたら引き分けとして打ち切る                                 |
-| `--dirichlet-alpha`       | 0.3    | ルートノイズの Dirichlet α（合法手が多い将棋は 0.15 程度、19 路の囲碁は 0.03、チェスは 0.3） |
-| `--channels` / `--blocks` | 64 / 4 | ResNet の幅と深さ                                                                            |
+| オプション                | 既定値 | 説明                                                                                          |
+| ------------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| `--iterations`            | 30     | イテレーション数                                                                              |
+| `--games-per-iter`        | 20     | 1 イテレーションの自己対戦局数                                                                |
+| `--parallel-games`        | 16     | 自己対戦を同時に進める局数。全部の局の葉を 1 回の `BatchSimulate` / NN 推論にまとめる（下記） |
+| `--simulations`           | 100    | 自己対戦時の 1 手あたり探索回数                                                               |
+| `--sim-batch`             | 16     | 1 回の `BatchSimulate` で展開する葉の数（大きいほど RPC が減る）                              |
+| `--train-steps-per-iter`  | 200    | 1 イテレーションの勾配更新回数                                                                |
+| `--eval-simulations`      | 25     | 評価・対局時の探索回数                                                                        |
+| `--temp-moves`            | 10     | 序盤この手数までは温度 1 でサンプリング（以降 argmax）                                        |
+| `--max-moves`             | 0      | 1 局の手数上限（0 = 無制限）。超えたら引き分けとして打ち切る                                  |
+| `--dirichlet-alpha`       | 0.3    | ルートノイズの Dirichlet α（合法手が多い将棋は 0.15 程度、19 路の囲碁は 0.03、チェスは 0.3）  |
+| `--channels` / `--blocks` | 64 / 4 | ResNet の幅と深さ                                                                             |
 
 `--max-moves` は DQN（`train.py`）と `evaluate.py` にもあります（評価時は省略するとチェックポイントの設定を使う）。
+
+### 自己対戦を同時に進める（`--parallel-games`）
+
+自己対戦は `--parallel-games` 局の木を並べて同時に進めます（`uge_rl/self_play.py`）。1 回のループで全部の局の葉（1 局あたり `--sim-batch` 個）を
+1 回の `BatchSimulate` と 1 回の NN 推論にまとめるので、学習サーバーの Worker と GPU のバッチ推論が遊びにくくなります。
+1 本の木の探索（`--sim-batch` 個ずつ virtual loss 付きで選ぶ・1 手あたり `--simulations` 回）は 1 局ずつのときと同じなので、探索の質は変わりません。
+全部の局が同じネットで指します（ネットの更新はイテレーションの間だけ）。`--games-per-iter` を `--parallel-games` の倍数にすると、イテレーションの終わりに局が減って遊ぶ時間が少なくなります。
+
+計測（16 論理 CPU のローカル機。NN 推論をほぼゼロの時間に置き換えた、GPU に近い条件。1 手 100 回の探索、`--sim-batch 32`、sims/s）:
+
+| ゲーム   | 1 局ずつ | `--parallel-games 16` |
+| -------- | -------- | --------------------- |
+| 将棋     | 2,453    | 3,666                 |
+| リバーシ | 5,607    | 8,414                 |
+
+ここから先の詰まりはゲームで違います。将棋は 1 件あたりの局面（`state_json`、中盤で約 7 KB。`positionHistory` などが手数とともに増える）を
+毎回往復させる通信、リバーシは Python 側の探索の処理（1 コア）です。
 
 ## 学習済みモデルと対局する（`serve.py`）
 

@@ -3,7 +3,8 @@
     # 事前に学習サーバーを起動しておく（task rl = bun run apps/rl-server/server.ts）
     python -m uge_rl.train_az --game reversi --iterations 30 --out models/reversi_az.pt
 
-1 イテレーション = 自己対戦 games_per_iter 局（MCTS の訪問回数分布を教師に記録）
+1 イテレーション = 自己対戦 games_per_iter 局（MCTS の訪問回数分布を教師に記録。parallel_games 局ずつ同時に進め、
+                   全部の局の葉を 1 回の BatchSimulate / NN 推論にまとめる）
                  → train_steps_per_iter 回の勾配更新（policy: 交差エントロピー, value: MSE）
                  → 対ランダム評価（eval_every ごと）→ チェックポイント保存
 """
@@ -42,12 +43,9 @@ def train(
     for it in range(1, iterations + 1):
         # --- 自己対戦
         t_sp = time.time()
-        lengths: list[int] = []
-        first_results: list[float] = []
-        for _ in range(agent.cfg.games_per_iter):
-            moves, first = agent.self_play_game(env)
-            lengths.append(moves)
-            first_results.append(first)
+        records = agent.self_play_games(env, agent.cfg.games_per_iter)
+        lengths = [r.moves for r in records]
+        first_results = [r.first_result for r in records]
         sp_sec = time.time() - t_sp
 
         # --- 学習
@@ -98,6 +96,12 @@ def main() -> None:
     p.add_argument("--save-every", type=int, default=1)
     # AlphaZero ハイパーパラメータ
     p.add_argument("--games-per-iter", type=int, default=AZConfig.games_per_iter)
+    p.add_argument(
+        "--parallel-games",
+        type=int,
+        default=AZConfig.parallel_games,
+        help="自己対戦を同時に進める局の数（葉を局をまたいで 1 回の BatchSimulate / NN 推論にまとめる。games-per-iter の約数にすると無駄が少ない）",
+    )
     p.add_argument("--train-steps-per-iter", type=int, default=AZConfig.train_steps_per_iter)
     p.add_argument("--simulations", type=int, default=MCTSConfig.n_simulations, help="自己対戦時の 1 手あたり探索回数")
     p.add_argument("--sim-batch", type=int, default=MCTSConfig.batch_size, help="1 回の BatchSimulate で展開する葉の数")
@@ -132,6 +136,7 @@ def main() -> None:
         buffer_size=args.buffer_size,
         train_steps_per_iter=args.train_steps_per_iter,
         games_per_iter=args.games_per_iter,
+        parallel_games=args.parallel_games,
         temp_moves=args.temp_moves,
         eval_simulations=args.eval_simulations,
         max_moves=args.max_moves,
@@ -149,6 +154,7 @@ def main() -> None:
             if not isinstance(agent, AZAgent):
                 raise SystemExit(f"{args.resume} is not an AlphaZero checkpoint (format={meta['format']})")
             print(f"resumed from {args.resume} (games={meta['games_played']})")
+            agent.cfg.parallel_games = args.parallel_games
         else:
             obs, _, _ = env.reset()
             spec = get_game_spec(env.game_type, obs.shape[0])
@@ -156,7 +162,7 @@ def main() -> None:
             agent = AZAgent(spec, obs.shape[0], cfg, device=args.device)
         print(
             f"device={agent.device} iterations={args.iterations} games/iter={agent.cfg.games_per_iter} "
-            f"sims={agent.cfg.mcts.n_simulations} out={args.out}"
+            f"parallel={agent.cfg.parallel_games} sims={agent.cfg.mcts.n_simulations} out={args.out}"
         )
         train(
             env,

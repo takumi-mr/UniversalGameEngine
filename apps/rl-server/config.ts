@@ -17,6 +17,15 @@ export const RL_GRPC_HOST: string = process.env.RL_GRPC_HOST || "127.0.0.1";
  */
 export const RL_ENV_IDLE_MS = Math.max(1000, Number(process.env.RL_ENV_IDLE_MS) || 10 * 60 * 1000);
 
+/**
+ * 1 回の gRPC メッセージの大きさの上限（バイト）。既定の 4 MiB では、局面が大きいゲーム（囲碁の終盤など）の
+ * BatchSimulate が収まらないことがあるので広げる（Python 側 env.py の MAX_MESSAGE_BYTES と同じ値）
+ */
+export const RL_GRPC_MAX_MESSAGE_BYTES = Math.max(
+  4 * 1024 * 1024,
+  Number(process.env.RL_GRPC_MAX_MESSAGE_BYTES) || 64 * 1024 * 1024,
+);
+
 /** 同時に持てる環境の数の上限。超えたら CreateGame は RESOURCE_EXHAUSTED */
 export const RL_MAX_ENVS = Math.max(1, Number(process.env.RL_MAX_ENVS) || 4096);
 

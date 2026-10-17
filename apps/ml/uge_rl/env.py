@@ -24,6 +24,13 @@ from proto import game_pb2, game_pb2_grpc
 
 DEFAULT_ADDRESS = "localhost:50052"
 
+# 1 回の gRPC メッセージの大きさの上限（学習サーバーと同じ値。apps/rl-server/config.ts の RL_GRPC_MAX_MESSAGE_BYTES）
+MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+_CHANNEL_OPTIONS = [
+    ("grpc.max_send_message_length", MAX_MESSAGE_BYTES),
+    ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
+]
+
 
 @dataclass
 class StepResult:
@@ -61,6 +68,8 @@ class GrpcGameEnv:
         draw_reward: float = 0.0,
         rpc_timeout: float = 10.0,
         max_retries: int = 3,
+        batch_chunk_items: int = 1024,
+        batch_chunk_bytes: int = 16 * 1024 * 1024,
     ) -> None:
         self.address = address
         self.game_type = game_type
@@ -69,6 +78,9 @@ class GrpcGameEnv:
         self.draw_reward = draw_reward
         self.rpc_timeout = rpc_timeout
         self.max_retries = max_retries
+        # simulate_batch を 1 回の BatchSimulate に詰める上限（件数・局面の JSON の合計バイト）。超えたら分けて順に投げる
+        self.batch_chunk_items = batch_chunk_items
+        self.batch_chunk_bytes = batch_chunk_bytes
 
         self._channel: grpc.Channel | None = None
         self._stub: game_pb2_grpc.TrainingServiceStub | None = None
@@ -80,7 +92,7 @@ class GrpcGameEnv:
 
     # ------------------------------------------------------------------ 接続
     def connect(self, wait_ready_sec: float = 30.0) -> "GrpcGameEnv":
-        self._channel = grpc.insecure_channel(self.address)
+        self._channel = grpc.insecure_channel(self.address, options=_CHANNEL_OPTIONS)
         grpc.channel_ready_future(self._channel).result(timeout=wait_ready_sec)
         self._stub = game_pb2_grpc.TrainingServiceStub(self._channel)
         return self
@@ -114,7 +126,13 @@ class GrpcGameEnv:
     # 長時間の連続通信で HTTP/2 トランスポートが壊れることがある
     # （grpc-python ⇔ Bun の http2 で "Stream removed (Too many zero length data frames)" 等）。
     # 冪等な RPC（Reset / Simulate / BatchSimulate）はチャネルを張り直して再試行する。
-    _RETRYABLE = (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.UNKNOWN, grpc.StatusCode.INTERNAL)
+    # 応答が返らないまま締切を過ぎたもの（DEADLINE_EXCEEDED）も、張り直して投げ直す
+    _RETRYABLE = (
+        grpc.StatusCode.UNAVAILABLE,
+        grpc.StatusCode.UNKNOWN,
+        grpc.StatusCode.INTERNAL,
+        grpc.StatusCode.DEADLINE_EXCEEDED,
+    )
 
     def _call_idempotent(self, method: str, request):
         last: grpc.RpcError | None = None
@@ -236,14 +254,32 @@ class GrpcGameEnv:
         return self._to_sim_result(res)
 
     def simulate_batch(self, items: Sequence[tuple[str, str, int]]) -> list[StepResult]:
-        """(state_json, player_id, action_id) のリストをまとめて適用する。結果は入力と同じ順序。"""
+        """(state_json, player_id, action_id) のリストをまとめて適用する。結果は入力と同じ順序。
+
+        多いときは batch_chunk_items 件 / batch_chunk_bytes バイトごとの BatchSimulate に分けて順に投げる
+        （メッセージの大きさの上限に収めるため）。1 回の BatchSimulate の中は学習サーバーが Worker に分けて並列に計算するので、
+        同時に投げる必要はない（1 本の接続に同時に何本も流すと、Bun の HTTP/2 で応答が返らなくなることがあった）。
+        """
         if not items:
             return []
-        req = game_pb2.BatchSimulateRequest(
-            items=[self._simulate_request(s, p, a) for s, p, a in items]
-        )
-        res = self._call_idempotent("BatchSimulate", req)
-        return [self._to_sim_result(r) for r in res.items]
+        results: list[StepResult] = []
+        for chunk in self._chunks(items):
+            req = game_pb2.BatchSimulateRequest(items=[self._simulate_request(s, p, a) for s, p, a in chunk])
+            res = self._call_idempotent("BatchSimulate", req)
+            results.extend(self._to_sim_result(r) for r in res.items)
+        return results
+
+    def _chunks(self, items: Sequence[tuple[str, str, int]]) -> list[Sequence[tuple[str, str, int]]]:
+        chunks: list[Sequence[tuple[str, str, int]]] = []
+        start, size = 0, 0
+        for i, (state_json, _, _) in enumerate(items):
+            n = len(state_json)
+            if i > start and (i - start >= self.batch_chunk_items or size + n > self.batch_chunk_bytes):
+                chunks.append(items[start:i])
+                start, size = i, 0
+            size += n
+        chunks.append(items[start:])
+        return chunks
 
 
 def wait_for_server(address: str, timeout_sec: float = 60.0, interval: float = 1.0) -> None:

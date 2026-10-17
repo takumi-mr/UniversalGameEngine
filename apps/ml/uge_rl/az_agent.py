@@ -12,7 +12,8 @@ import torch.nn.functional as F
 from .az_net import Evaluator, build_policy_value_net
 from .env import GrpcGameEnv
 from .games import GameSpec
-from .mcts import MCTS, MCTSConfig, Node, select_action
+from .mcts import MCTS, MCTSConfig, select_action
+from .self_play import GameRecord, self_play
 
 
 @dataclass
@@ -25,6 +26,8 @@ class AZConfig:
     buffer_size: int = 50_000  # 局面数
     train_steps_per_iter: int = 200
     games_per_iter: int = 20
+    # 自己対戦を同時に進める局の数（全部の局の葉を 1 回の BatchSimulate / NN 推論にまとめる。self_play.py）
+    parallel_games: int = 16
     temp_moves: int = 10  # 序盤この手数までは温度 1 でサンプリング、以降は argmax
     eval_simulations: int = 25  # 評価・対局時（select_action）の探索回数
     max_moves: int = 0  # 自己対戦・評価の手数上限（0 = 無制限）。超えたら引き分け扱い（将棋など長引くゲーム用）
@@ -83,54 +86,32 @@ class AZAgent:
         return int(np.argmax(np.where(mask, priors[0], -1.0)))
 
     # ------------------------------------------------------------------ 自己対戦
-    def self_play_game(self, env: GrpcGameEnv) -> tuple[int, float]:
-        """1 局自己対戦してバッファに追加する。(手数, 先手視点の結果) を返す。
+    def self_play_games(self, env: GrpcGameEnv, n_games: int, parallel: int | None = None) -> list[GameRecord]:
+        """n_games 局を（cfg.parallel_games 局ずつ同時に）自己対戦してバッファに追加する。
 
         cfg.max_moves を超えた対局は引き分け（全局面の z = 0）として打ち切る。
         """
-        obs, legal, active = env.reset()
-        mcts = self.mcts(env)
-        root: Node = mcts.make_root(env.state_json, active[0], legal, obs)
-        first_player = active[0]
-        history: list[tuple[np.ndarray, np.ndarray, np.ndarray, str]] = []
-        moves = 0
+        records = self_play(
+            env,
+            self.evaluator,
+            self.spec.n_actions,
+            self.cfg.mcts,
+            n_games=n_games,
+            parallel=self.cfg.parallel_games if parallel is None else parallel,
+            temp_moves=self.cfg.temp_moves,
+            max_moves=self.cfg.max_moves,
+            rng=self.rng,
+        )
+        for record in records:
+            for obs_t, policy_t, mask_t, player_t in record.history:
+                self.buffer.append(Sample(obs_t, policy_t, mask_t, record.value_for(player_t)))
+        self.games_played += len(records)
+        return records
 
-        while True:
-            policy = mcts.run(root, add_noise=True)
-            history.append((root.obs, policy, root.legal_mask(self.spec.n_actions), root.player))
-            temp = 1.0 if moves < self.cfg.temp_moves else 0.0
-            action = select_action(policy, root.legal, temp, self.rng)
-            idx = int(np.where(root.legal == action)[0][0])
-            child = root.children[idx]
-            if child is None:
-                # 探索回数が少なく未展開だった場合はその場で展開する
-                res = env.simulate(root.state_json, root.player, action)
-                if not res.ok:
-                    raise RuntimeError(res.error)
-                child = Node(
-                    res.state_json,
-                    root.player if res.done else (res.next_player or root.player),
-                    res.legal_actions,
-                    res.obs,
-                    terminal=res.done,
-                    value=res.reward,
-                )
-            moves += 1
-            if child.terminal:
-                # child.player は最後に指したプレイヤー、value はその視点の報酬
-                last_mover, reward = child.player, child.value
-                break
-            if self.cfg.max_moves and moves >= self.cfg.max_moves:
-                last_mover, reward = root.player, 0.0
-                break
-            root = child  # 部分木を再利用（ノイズは次の run で改めて加える）
-
-        for obs_t, policy_t, mask_t, player_t in history:
-            z = reward if player_t == last_mover else -reward
-            self.buffer.append(Sample(obs_t, policy_t, mask_t, float(z)))
-        self.games_played += 1
-        first_result = reward if first_player == last_mover else -reward
-        return moves, float(first_result)
+    def self_play_game(self, env: GrpcGameEnv) -> tuple[int, float]:
+        """1 局自己対戦してバッファに追加する。(手数, 先手視点の結果) を返す。"""
+        record = self.self_play_games(env, 1, parallel=1)[0]
+        return record.moves, record.first_result
 
     # ------------------------------------------------------------------ 学習
     def train_step(self) -> tuple[float, float] | None:
