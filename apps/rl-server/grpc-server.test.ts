@@ -29,6 +29,7 @@ import { DEFAULT_KOMI } from "@engine/ext-go/rules/GoRuleset";
 import { goObsDim, goPassAction } from "@engine/ext-go/ai/GoTensorAdapter";
 import { startRlGrpcServer } from "@engine/rl-server/grpc-server";
 import { clearEnvs, envCount, getEnv, sweepIdleEnvs } from "@engine/rl-server/envStore";
+import { SimulationPool } from "@engine/rl-server/simPool";
 
 const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
 
@@ -64,9 +65,12 @@ describe("gRPC TrainingService", () => {
   let simulate: (req: SimulateRequest) => Promise<SimulateResponse__Output>;
   let batchSimulate: (req: BatchSimulateRequest) => Promise<BatchSimulateResponse__Output>;
   let closeGame: (req: CloseGameRequest) => Promise<CommonResponse__Output>;
+  let pool: SimulationPool;
 
   beforeAll(async () => {
-    const started = await startRlGrpcServer(0);
+    // BatchSimulate は本番と同じく Worker に分けて計算する（小さな Batch も分かれるよう minChunk を小さく）
+    pool = await SimulationPool.start({ workers: 2, minChunk: 2, extensionsDir: "/nonexistent" });
+    const started = await startRlGrpcServer(0, { pool });
     server = started.server;
 
     const pkgDef = protoLoader.loadSync(PROTO_PATH, {
@@ -94,6 +98,7 @@ describe("gRPC TrainingService", () => {
   afterAll(() => {
     client?.close();
     server?.forceShutdown();
+    pool?.close();
   });
 
   it("Reset は全員を着席させ、初期観測と合法手を返すこと", async () => {

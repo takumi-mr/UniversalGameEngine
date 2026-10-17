@@ -1,53 +1,57 @@
 // apps/rl-server/grpc-server.ts
 //
 // gRPC TrainingService（game.proto）。環境の中身は @engine/shared/rl/RlEnvironment で、ここは通信の殻だけ。
+// BatchSimulate は protobuf のバイト列のまま SimulationPool（simPool.ts）に渡し、Worker に分けて並列に計算する
+// （読み込み・書き出しも Worker が行う。wire.ts）。
 // 無認証でマスクなしの局面を返すので、学習するマシンの中だけで動かす（config.ts の RL_GRPC_HOST）。
 import * as grpc from "@grpc/grpc-js";
-import * as protoLoader from "@grpc/proto-loader";
-import path from "path";
 import { applyCreateOptionsSchema, stringOption, type CreateOptionsSchema } from "@engine/sdk";
 // 組み込みの拡張機能（ゲームとテンソルアダプタ）をレジストリに登録する
-import { aiTensorRegistry, gameRegistry } from "@engine/extension-host";
+import { gameRegistry } from "@engine/extension-host";
 import {
   RlEnvironment,
   RlInvalidActionError,
-  RlSimulator,
-  type RlGame,
   type RlTransition,
 } from "@engine/shared/rl/RlEnvironment";
 import type { ProtoGrpcType } from "@engine/shared/network/generated/game";
 import type { TrainingServiceHandlers } from "@engine/shared/network/generated/universal_game_engine/TrainingService";
-import type { SimulateRequest } from "@engine/shared/network/generated/universal_game_engine/SimulateRequest";
-import type { SimulateResponse } from "@engine/shared/network/generated/universal_game_engine/SimulateResponse";
 import { RL_GRPC_HOST } from "@engine/rl-server/config";
 import { addEnv, getEnv, removeEnv } from "@engine/rl-server/envStore";
+import { lookupGame, normalizeGameType, simulateOnce } from "@engine/rl-server/simulate";
+import type { SimulationPool } from "@engine/rl-server/simPool";
+import { packageDefinition, simulateEncodedItems } from "@engine/rl-server/wire";
 
-const PROTO_PATH = path.resolve(__dirname, "../../packages/shared/network/game.proto");
-
-const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
-  keepCase: false,
-  longs: String,
-  enums: String,
-  defaults: true,
-  oneofs: true,
-});
 const protoDescriptor = grpc.loadPackageDefinition(packageDefinition) as unknown as ProtoGrpcType;
+const baseService = protoDescriptor.universal_game_engine.TrainingService.service;
+
+/**
+ * BatchSimulate だけ、リクエスト・レスポンスを protobuf のバイト列のまま受け渡す（通信の形は proto のまま。
+ * クライアントからは区別できない）。読み書きは SimulationPool の Worker が行う
+ */
+const trainingService: grpc.ServiceDefinition = {
+  ...baseService,
+  BatchSimulate: {
+    ...baseService.BatchSimulate,
+    requestDeserialize: (bytes: Buffer) => bytes,
+    responseSerialize: (bytes: Uint8Array) =>
+      Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+  },
+};
+
+const batchSimulate =
+  (pool?: SimulationPool): grpc.handleUnaryCall<Buffer, Uint8Array> =>
+  (call, callback) => {
+    const run = pool
+      ? pool.runEncoded(call.request)
+      : Promise.resolve().then(() => simulateEncodedItems(call.request));
+    run.then(
+      (encoded) => callback(null, encoded),
+      (err: unknown) =>
+        callback({ code: grpc.status.INVALID_ARGUMENT, message: errorMessage(err) }),
+    );
+  };
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-
-const normalizeGameType = (type: string) => type.toLowerCase().replace(/-/g, "_");
-
-type GameLookup = { ok: true; key: string; game: RlGame } | { ok: false; error: string };
-
-/** 現行の定義とテンソルアダプタ。key は Simulate のエンジンを使い回す単位（ゲームと版） */
-function lookupGame(rawType: string): GameLookup {
-  const type = normalizeGameType(rawType);
-  const def = gameRegistry.getDefinition(type);
-  if (!def) return { ok: false, error: `Unknown game type: ${rawType}` };
-  const adapter = def.tensorAdapter ?? aiTensorRegistry.getAdapter(type);
-  if (!adapter) return { ok: false, error: "AI Tensor Adapter not found for this game type" };
-  return { ok: true, key: `${type}@${def.version}`, game: { ruleset: def.ruleset, adapter } };
-}
 
 /**
  * 環境の options: ゲームの部屋作成の設定（createOptions）と clientSeed。
@@ -70,33 +74,6 @@ function envOptions(type: string, raw: unknown): Record<string, unknown> {
   return options;
 }
 
-const simulator = new RlSimulator();
-
-function simulateOnce(req: SimulateRequest): SimulateResponse {
-  const fail = (error: string): SimulateResponse => ({
-    stateJson: "",
-    stateTensor: [],
-    legalActionIds: [],
-    reward: 0,
-    isFinished: false,
-    activePlayers: [],
-    error,
-  });
-  const found = lookupGame(req.gameType ?? "");
-  if (!found.ok) return fail(found.error);
-  if (!req.stateJson) return fail("state_json is required");
-  const result = simulator.simulate(
-    found.key,
-    found.game,
-    req.stateJson,
-    req.playerId ?? "",
-    req.actionId ?? 0,
-  );
-  if (!result.ok) return fail(result.error);
-  const { ok: _ok, ...transition } = result;
-  return { ...transition, error: "" };
-}
-
 type StatusCallback = (err: Partial<grpc.StatusObject> & { message?: string }) => void;
 
 /** Reset / Step の失敗を gRPC のステータスにする */
@@ -114,7 +91,8 @@ const envNotFound = (callback: StatusCallback) =>
     message: "Env not found (it may have been dropped after being idle); call CreateGame again",
   });
 
-const handlers: TrainingServiceHandlers = {
+/** pool が無ければ（テスト・RL_SIM_WORKERS=0）BatchSimulate もメインスレッドで計算する */
+const createHandlers = (pool?: SimulationPool): TrainingServiceHandlers => ({
   CreateGame: (call, callback) => {
     const { gameType, optionsJson } = call.request;
     if (!gameType) {
@@ -189,34 +167,27 @@ const handlers: TrainingServiceHandlers = {
     });
   },
 
+  // 1 件だけなら Worker とのやりとりの方が重いので、メインスレッドで計算する
   Simulate: (call, callback) => {
-    try {
-      callback(null, simulateOnce(call.request));
-    } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
-    }
+    callback(null, simulateOnce(call.request));
   },
 
-  BatchSimulate: (call, callback) => {
-    try {
-      callback(null, { items: (call.request.items ?? []).map(simulateOnce) });
-    } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
-    }
-  },
+  // バイト列のまま扱う（trainingService の BatchSimulate の読み書きを差し替えてある）
+  BatchSimulate: batchSimulate(pool) as unknown as TrainingServiceHandlers["BatchSimulate"],
 
   CloseGame: (call, callback) => {
     const removed = removeEnv(call.request.gameId);
     callback(null, { success: true, message: removed ? "Env closed" : "Env not found" });
   },
-};
+});
 
 export const startRlGrpcServer = (
   port: number | string,
-  host: string = RL_GRPC_HOST,
+  options: { host?: string; pool?: SimulationPool } = {},
 ): Promise<{ server: grpc.Server; port: number }> => {
+  const host = options.host ?? RL_GRPC_HOST;
   const server = new grpc.Server();
-  server.addService(protoDescriptor.universal_game_engine.TrainingService.service, handlers);
+  server.addService(trainingService, createHandlers(options.pool));
   return new Promise((resolve, reject) => {
     server.bindAsync(`${host}:${port}`, grpc.ServerCredentials.createInsecure(), (err, bound) => {
       if (err) {

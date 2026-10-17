@@ -180,7 +180,7 @@ for res in children:
     res.state_json, res.obs, res.legal_actions, res.reward, res.done
 ```
 
-スループットの目安（ローカル、`python scripts/bench_simulate.py`）: 単発 ≈ 1,500 sims/s、`simulate_batch` x64 ≈ 10,000 sims/s。RPC 往復が支配的なので、木探索では展開するノードをまとめて `simulate_batch` に渡してください。
+スループットの目安（16 論理 CPU のローカル機、`python scripts/bench_simulate.py`）: 将棋で単発 ≈ 300〜400 sims/s、`simulate_batch` x16 ≈ 4,800、x256 ≈ 11,000 sims/s。学習サーバーは `BatchSimulate` を Worker に分けて並列に計算する（[apps/rl-server](../rl-server/README.md) の「Simulate の並列化」）ので、木探索では展開するノードをまとめて `simulate_batch` に渡し（`--sim-batch`）、自己対戦を複数のプロセスで回すと CPU を使い切れます（`bench_simulate.py --clients 4` で確かめられる）。
 
 ## 学習の仕組み
 
