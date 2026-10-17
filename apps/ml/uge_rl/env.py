@@ -6,6 +6,8 @@
   - Step : player_id が action_id を指す。戻り値の観測・合法手は「次に行動するプレイヤー」視点、
            reward は手を指した player_id 視点（終局時のみ非ゼロ。勝=1, 負=-1, 引分=0.5）
   - Simulate / BatchSimulate: 環境に触れず、渡した state_json に 1 手適用した結果を返す（木探索用）
+  - RegisterStates / SimulateHandles / GetStates / ReleaseStates: 局面を学習サーバーに覚えさせ、番号（handle）だけをやりとりする
+    木探索（局面の JSON を毎回往復させない）。捨てた・失われた局面の番号は error が STATE_NOT_FOUND で始まる
   - 環境はサーバーのメモリにだけあり、しばらく使わないと消える（Reset で NOT_FOUND なら作り直す）
 """
 
@@ -23,6 +25,7 @@ from proto import game_pb2, game_pb2_grpc
 
 
 DEFAULT_ADDRESS = "localhost:50052"
+STATE_NOT_FOUND = "STATE_NOT_FOUND"
 
 # 1 回の gRPC メッセージの大きさの上限（学習サーバーと同じ値。apps/rl-server/config.ts の RL_GRPC_MAX_MESSAGE_BYTES）
 MAX_MESSAGE_BYTES = 64 * 1024 * 1024
@@ -43,6 +46,8 @@ class StepResult:
     state_json: str = ""
     # Simulate 専用: 空文字なら成功。不正な手などの場合にメッセージが入る
     error: str = ""
+    # SimulateHandles 専用: 適用後の局面の番号（終局したら 0）。state_json は空
+    handle: int = 0
 
     @property
     def next_player(self) -> str | None:
@@ -51,6 +56,11 @@ class StepResult:
     @property
     def ok(self) -> bool:
         return self.error == ""
+
+    @property
+    def state_lost(self) -> bool:
+        """局面の番号の局面が学習サーバーに無かった（捨てた・Worker が落ちた・しばらく使われなかった）。"""
+        return self.error.startswith(STATE_NOT_FOUND)
 
 
 class GrpcGameEnv:
@@ -125,7 +135,8 @@ class GrpcGameEnv:
 
     # 長時間の連続通信で HTTP/2 トランスポートが壊れることがある
     # （grpc-python ⇔ Bun の http2 で "Stream removed (Too many zero length data frames)" 等）。
-    # 冪等な RPC（Reset / Simulate / BatchSimulate）はチャネルを張り直して再試行する。
+    # 冪等な RPC（Reset / Simulate / BatchSimulate / 局面の番号の RPC）はチャネルを張り直して再試行する。
+    # RegisterStates は再試行すると局面が二重に覚えられるが、使わない方は捨てるグループと一緒に消えるので害はない。
     # 応答が返らないまま締切を過ぎたもの（DEADLINE_EXCEEDED）も、張り直して投げ直す
     _RETRYABLE = (
         grpc.StatusCode.UNAVAILABLE,
@@ -268,6 +279,50 @@ class GrpcGameEnv:
             res = self._call_idempotent("BatchSimulate", req)
             results.extend(self._to_sim_result(r) for r in res.items)
         return results
+
+    # ------------------------------------------------------------------ 局面の番号での木探索
+    def register_states(self, group: str, state_jsons: Sequence[str]) -> list[int]:
+        """局面（JSON）を学習サーバーの group に覚えさせ、番号を返す（読めない局面は 0）。"""
+        req = game_pb2.RegisterStatesRequest(group=group, game_type=self.game_type, state_json=list(state_jsons))
+        return [int(h) for h in self._call_idempotent("RegisterStates", req).handles]
+
+    def simulate_handles(self, items: Sequence[tuple[int, str, int]]) -> list[StepResult]:
+        """(handle, player_id, action_id) のリストをまとめて適用する。結果は入力と同じ順序（state_json は空、handle に次の局面の番号）。"""
+        results: list[StepResult] = []
+        step = max(1, self.batch_chunk_items)
+        for start in range(0, len(items), step):
+            req = game_pb2.SimulateHandlesRequest(
+                items=[
+                    game_pb2.HandleSimulateRequest(handle=int(h), player_id=p, action_id=int(a))
+                    for h, p, a in items[start : start + step]
+                ]
+            )
+            res = self._call_idempotent("SimulateHandles", req)
+            results.extend(
+                StepResult(
+                    obs=np.asarray(r.state_tensor, dtype=np.float32),
+                    legal_actions=np.asarray(r.legal_action_ids, dtype=np.int64),
+                    reward=self._normalize_reward(r.reward, r.is_finished),
+                    done=bool(r.is_finished),
+                    active_players=list(r.active_players),
+                    error=r.error,
+                    handle=int(r.handle),
+                )
+                for r in res.items
+            )
+        return results
+
+    def get_states(self, handles: Sequence[int]) -> list[str]:
+        """番号の局面の JSON（無い番号は空文字）。"""
+        req = game_pb2.GetStatesRequest(handles=[int(h) for h in handles])
+        return list(self._call_idempotent("GetStates", req).state_json)
+
+    def release_states(self, handles: Sequence[int] = (), groups: Sequence[str] = ()) -> None:
+        """番号の局面と、group の局面すべてを学習サーバーから捨てる（無いものは無視される）。"""
+        if not handles and not groups:
+            return
+        req = game_pb2.ReleaseStatesRequest(handles=[int(h) for h in handles if h], groups=list(groups))
+        self._call_idempotent("ReleaseStates", req)
 
     def _chunks(self, items: Sequence[tuple[str, str, int]]) -> list[Sequence[tuple[str, str, int]]]:
         chunks: list[Sequence[tuple[str, str, int]]] = []

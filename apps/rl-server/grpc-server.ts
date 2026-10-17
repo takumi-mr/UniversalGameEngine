@@ -18,8 +18,8 @@ import type { TrainingServiceHandlers } from "@engine/shared/network/generated/u
 import { RL_GRPC_HOST, RL_GRPC_MAX_MESSAGE_BYTES } from "@engine/rl-server/config";
 import { addEnv, getEnv, removeEnv } from "@engine/rl-server/envStore";
 import { lookupGame, normalizeGameType, simulateOnce } from "@engine/rl-server/simulate";
-import type { SimulationPool } from "@engine/rl-server/simPool";
-import { packageDefinition, simulateEncodedItems } from "@engine/rl-server/wire";
+import { SimulationPool } from "@engine/rl-server/simPool";
+import { packageDefinition } from "@engine/rl-server/wire";
 
 const protoDescriptor = grpc.loadPackageDefinition(packageDefinition) as unknown as ProtoGrpcType;
 const baseService = protoDescriptor.universal_game_engine.TrainingService.service;
@@ -36,15 +36,24 @@ const trainingService: grpc.ServiceDefinition = {
     responseSerialize: (bytes: Uint8Array) =>
       Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
   },
+  // 結果は Worker が書き出したバイト列を並べたもの（リクエストは小さいので普通に読む）
+  SimulateHandles: {
+    ...baseService.SimulateHandles,
+    responseSerialize: (bytes: Uint8Array) =>
+      Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+  },
+};
+
+/** uint64 の番号（proto-loader の longs: String なので文字列で届く）を数値にする */
+const toHandle = (raw: unknown): number => {
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
 };
 
 const batchSimulate =
-  (pool?: SimulationPool): grpc.handleUnaryCall<Buffer, Uint8Array> =>
+  (pool: SimulationPool): grpc.handleUnaryCall<Buffer, Uint8Array> =>
   (call, callback) => {
-    const run = pool
-      ? pool.runEncoded(call.request)
-      : Promise.resolve().then(() => simulateEncodedItems(call.request));
-    run.then(
+    pool.runEncoded(call.request).then(
       (encoded) => callback(null, encoded),
       (err: unknown) =>
         callback({ code: grpc.status.INVALID_ARGUMENT, message: errorMessage(err) }),
@@ -91,8 +100,8 @@ const envNotFound = (callback: StatusCallback) =>
     message: "Env not found (it may have been dropped after being idle); call CreateGame again",
   });
 
-/** pool が無ければ（テスト・RL_SIM_WORKERS=0）BatchSimulate もメインスレッドで計算する */
-const createHandlers = (pool?: SimulationPool): TrainingServiceHandlers => ({
+/** pool が無ければ（テスト）BatchSimulate もメインスレッドで計算する。局面の番号はメインスレッドの表に覚える */
+const createHandlers = (pool: SimulationPool): TrainingServiceHandlers => ({
   CreateGame: (call, callback) => {
     const { gameType, optionsJson } = call.request;
     if (!gameType) {
@@ -179,18 +188,70 @@ const createHandlers = (pool?: SimulationPool): TrainingServiceHandlers => ({
     const removed = removeEnv(call.request.gameId);
     callback(null, { success: true, message: removed ? "Env closed" : "Env not found" });
   },
+
+  RegisterStates: (call, callback) => {
+    const { group, gameType, stateJson } = call.request;
+    if (!group || !gameType) {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "group and game_type are required",
+      });
+    }
+    pool.registerStates(group, gameType, stateJson ?? []).then(
+      (handles) => callback(null, { handles }),
+      // 置き先の Worker が落ちた（次の登録では別の Worker に置く）
+      (err: unknown) => callback({ code: grpc.status.UNAVAILABLE, message: errorMessage(err) }),
+    );
+  },
+
+  // バイト列のまま返す（trainingService の SimulateHandles の書き出しを差し替えてある）
+  SimulateHandles: ((
+    call: grpc.ServerUnaryCall<{ items?: unknown[] }, Uint8Array>,
+    callback: grpc.sendUnaryData<Uint8Array>,
+  ) => {
+    const items = (call.request.items ?? []).map((raw) => {
+      const item = raw as { handle?: unknown; playerId?: string; actionId?: number };
+      return {
+        handle: toHandle(item.handle),
+        playerId: item.playerId ?? "",
+        actionId: item.actionId ?? 0,
+      };
+    });
+    pool.simulateHandles(items).then(
+      (encoded) => callback(null, encoded),
+      (err: unknown) => callback({ code: grpc.status.INTERNAL, message: errorMessage(err) }),
+    );
+  }) as unknown as TrainingServiceHandlers["SimulateHandles"],
+
+  GetStates: (call, callback) => {
+    pool.getStates((call.request.handles ?? []).map(toHandle)).then(
+      (stateJson) => callback(null, { stateJson }),
+      (err: unknown) => callback({ code: grpc.status.INTERNAL, message: errorMessage(err) }),
+    );
+  },
+
+  ReleaseStates: (call, callback) => {
+    const { handles, groups } = call.request;
+    pool.releaseStates((handles ?? []).map(toHandle), groups ?? []).then(
+      () => callback(null, { success: true, message: "Released" }),
+      (err: unknown) => callback({ code: grpc.status.INTERNAL, message: errorMessage(err) }),
+    );
+  },
 });
 
-export const startRlGrpcServer = (
+export const startRlGrpcServer = async (
   port: number | string,
   options: { host?: string; pool?: SimulationPool } = {},
 ): Promise<{ server: grpc.Server; port: number }> => {
   const host = options.host ?? RL_GRPC_HOST;
+  // pool が無ければ Worker 無し（メインスレッドだけ）のものを使う
+  const pool =
+    options.pool ?? (await SimulationPool.start({ workers: 0, minChunk: 1, extensionsDir: "" }));
   const server = new grpc.Server({
     "grpc.max_receive_message_length": RL_GRPC_MAX_MESSAGE_BYTES,
     "grpc.max_send_message_length": RL_GRPC_MAX_MESSAGE_BYTES,
   });
-  server.addService(trainingService, createHandlers(options.pool));
+  server.addService(trainingService, createHandlers(pool));
   return new Promise((resolve, reject) => {
     server.bindAsync(`${host}:${port}`, grpc.ServerCredentials.createInsecure(), (err, bound) => {
       if (err) {

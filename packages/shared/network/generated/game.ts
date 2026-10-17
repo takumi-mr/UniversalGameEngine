@@ -33,11 +33,20 @@ export interface ProtoGrpcType {
       _universal_game_engine_GameServiceClient
     > & { service: _universal_game_engine_GameServiceDefinition };
     GameStateUpdate: MessageTypeDefinition;
+    GetStatesRequest: MessageTypeDefinition;
+    GetStatesResponse: MessageTypeDefinition;
+    HandleSimulateRequest: MessageTypeDefinition;
+    HandleSimulateResponse: MessageTypeDefinition;
     JoinGameRequest: MessageTypeDefinition;
     JoinSuccess: MessageTypeDefinition;
+    RegisterStatesRequest: MessageTypeDefinition;
+    RegisterStatesResponse: MessageTypeDefinition;
+    ReleaseStatesRequest: MessageTypeDefinition;
     ResetGameRequest: MessageTypeDefinition;
     ResetGameResponse: MessageTypeDefinition;
     ServeBotRequest: MessageTypeDefinition;
+    SimulateHandlesRequest: MessageTypeDefinition;
+    SimulateHandlesResponse: MessageTypeDefinition;
     SimulateRequest: MessageTypeDefinition;
     SimulateResponse: MessageTypeDefinition;
     StepRequest: MessageTypeDefinition;

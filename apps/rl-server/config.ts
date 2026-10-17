@@ -26,6 +26,15 @@ export const RL_GRPC_MAX_MESSAGE_BYTES = Math.max(
   Number(process.env.RL_GRPC_MAX_MESSAGE_BYTES) || 64 * 1024 * 1024,
 );
 
+/**
+ * 局面の番号（RegisterStates / SimulateHandles）で覚えた局面のグループを、使われないまま残しておく時間（ms）。
+ * クライアントが ReleaseStates を呼ばずに落ちても、局面がメモリに残り続けないようにする
+ */
+export const RL_STATE_IDLE_MS = Math.max(
+  1000,
+  Number(process.env.RL_STATE_IDLE_MS) || 10 * 60 * 1000,
+);
+
 /** 同時に持てる環境の数の上限。超えたら CreateGame は RESOURCE_EXHAUSTED */
 export const RL_MAX_ENVS = Math.max(1, Number(process.env.RL_MAX_ENVS) || 4096);
 

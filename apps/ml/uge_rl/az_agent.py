@@ -28,6 +28,8 @@ class AZConfig:
     games_per_iter: int = 20
     # 自己対戦を同時に進める局の数（全部の局の葉を 1 回の BatchSimulate / NN 推論にまとめる。self_play.py）
     parallel_games: int = 16
+    # 自己対戦の局面を学習サーバーに覚えさせ、番号だけをやりとりする（False なら局面の JSON を毎回往復させる）
+    state_handles: bool = True
     temp_moves: int = 10  # 序盤この手数までは温度 1 でサンプリング、以降は argmax
     eval_simulations: int = 25  # 評価・対局時（select_action）の探索回数
     max_moves: int = 0  # 自己対戦・評価の手数上限（0 = 無制限）。超えたら引き分け扱い（将棋など長引くゲーム用）
@@ -101,6 +103,7 @@ class AZAgent:
             temp_moves=self.cfg.temp_moves,
             max_moves=self.cfg.max_moves,
             rng=self.rng,
+            use_handles=self.cfg.state_handles,
         )
         for record in records:
             for obs_t, policy_t, mask_t, player_t in record.history:

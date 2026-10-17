@@ -401,6 +401,26 @@ class TrainingServiceStub(object):
                 request_serializer=game__pb2.CloseGameRequest.SerializeToString,
                 response_deserializer=game__pb2.CommonResponse.FromString,
                 _registered_method=True)
+        self.RegisterStates = channel.unary_unary(
+                '/universal_game_engine.TrainingService/RegisterStates',
+                request_serializer=game__pb2.RegisterStatesRequest.SerializeToString,
+                response_deserializer=game__pb2.RegisterStatesResponse.FromString,
+                _registered_method=True)
+        self.SimulateHandles = channel.unary_unary(
+                '/universal_game_engine.TrainingService/SimulateHandles',
+                request_serializer=game__pb2.SimulateHandlesRequest.SerializeToString,
+                response_deserializer=game__pb2.SimulateHandlesResponse.FromString,
+                _registered_method=True)
+        self.GetStates = channel.unary_unary(
+                '/universal_game_engine.TrainingService/GetStates',
+                request_serializer=game__pb2.GetStatesRequest.SerializeToString,
+                response_deserializer=game__pb2.GetStatesResponse.FromString,
+                _registered_method=True)
+        self.ReleaseStates = channel.unary_unary(
+                '/universal_game_engine.TrainingService/ReleaseStates',
+                request_serializer=game__pb2.ReleaseStatesRequest.SerializeToString,
+                response_deserializer=game__pb2.CommonResponse.FromString,
+                _registered_method=True)
 
 
 class TrainingServiceServicer(object):
@@ -448,6 +468,35 @@ class TrainingServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RegisterStates(self, request, context):
+        """局面の番号（ハンドル）での木探索。局面は学習サーバーが覚えておき、番号だけをやりとりする
+        （局面の JSON を毎回往復させない。将棋の中盤で 1 件あたり約 7 KB）。
+        局面はグループ（1 局分の探索など、クライアントが決める名前）ごとに 1 つの Worker に置かれる。
+        番号はサーバーが発行し、使い回さない。捨てた・失われた（Worker が落ちた・しばらく使われなかった）局面の番号は
+        error が "STATE_NOT_FOUND" で始まる結果になる（別の局面を指すことはない）。
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SimulateHandles(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetStates(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ReleaseStates(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_TrainingServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -479,6 +528,26 @@ def add_TrainingServiceServicer_to_server(servicer, server):
             'CloseGame': grpc.unary_unary_rpc_method_handler(
                     servicer.CloseGame,
                     request_deserializer=game__pb2.CloseGameRequest.FromString,
+                    response_serializer=game__pb2.CommonResponse.SerializeToString,
+            ),
+            'RegisterStates': grpc.unary_unary_rpc_method_handler(
+                    servicer.RegisterStates,
+                    request_deserializer=game__pb2.RegisterStatesRequest.FromString,
+                    response_serializer=game__pb2.RegisterStatesResponse.SerializeToString,
+            ),
+            'SimulateHandles': grpc.unary_unary_rpc_method_handler(
+                    servicer.SimulateHandles,
+                    request_deserializer=game__pb2.SimulateHandlesRequest.FromString,
+                    response_serializer=game__pb2.SimulateHandlesResponse.SerializeToString,
+            ),
+            'GetStates': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetStates,
+                    request_deserializer=game__pb2.GetStatesRequest.FromString,
+                    response_serializer=game__pb2.GetStatesResponse.SerializeToString,
+            ),
+            'ReleaseStates': grpc.unary_unary_rpc_method_handler(
+                    servicer.ReleaseStates,
+                    request_deserializer=game__pb2.ReleaseStatesRequest.FromString,
                     response_serializer=game__pb2.CommonResponse.SerializeToString,
             ),
     }
@@ -646,6 +715,114 @@ class TrainingService(object):
             target,
             '/universal_game_engine.TrainingService/CloseGame',
             game__pb2.CloseGameRequest.SerializeToString,
+            game__pb2.CommonResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RegisterStates(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/RegisterStates',
+            game__pb2.RegisterStatesRequest.SerializeToString,
+            game__pb2.RegisterStatesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SimulateHandles(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/SimulateHandles',
+            game__pb2.SimulateHandlesRequest.SerializeToString,
+            game__pb2.SimulateHandlesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetStates(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/GetStates',
+            game__pb2.GetStatesRequest.SerializeToString,
+            game__pb2.GetStatesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ReleaseStates(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/universal_game_engine.TrainingService/ReleaseStates',
+            game__pb2.ReleaseStatesRequest.SerializeToString,
             game__pb2.CommonResponse.FromString,
             options,
             channel_credentials,

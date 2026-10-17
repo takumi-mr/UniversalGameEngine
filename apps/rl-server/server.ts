@@ -5,6 +5,7 @@ import {
   RL_GRPC_PORT,
   RL_SIM_MIN_CHUNK,
   RL_SIM_WORKERS,
+  RL_STATE_IDLE_MS,
 } from "@engine/rl-server/config";
 import { loadBundlesFromDir } from "@engine/extension-host/bundleDir";
 import { startIdleSweeper } from "@engine/rl-server/envStore";
@@ -26,6 +27,7 @@ const pool = await SimulationPool.start({
   workers: RL_SIM_WORKERS,
   minChunk: RL_SIM_MIN_CHUNK,
   extensionsDir: EXTENSIONS_DIR,
+  stateIdleMs: RL_STATE_IDLE_MS,
 });
 console.log(`🧮 ${pool.readyWorkers} simulation worker(s) ready (min chunk ${RL_SIM_MIN_CHUNK})`);
 

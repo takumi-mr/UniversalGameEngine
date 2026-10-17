@@ -197,6 +197,69 @@ service TrainingService {
     rpc BatchSimulate(BatchSimulateRequest) returns (BatchSimulateResponse);
     // 環境を捨てる（無い環境でも成功）
     rpc CloseGame(CloseGameRequest) returns (CommonResponse);
+
+    // 局面の番号（ハンドル）での木探索。局面は学習サーバーが覚えておき、番号だけをやりとりする
+    // （局面の JSON を毎回往復させない。将棋の中盤で 1 件あたり約 7 KB）。
+    // 局面はグループ（1 局分の探索など、クライアントが決める名前）ごとに 1 つの Worker に置かれる。
+    // 番号はサーバーが発行し、使い回さない。捨てた・失われた（Worker が落ちた・しばらく使われなかった）局面の番号は
+    // error が "STATE_NOT_FOUND" で始まる結果になる（別の局面を指すことはない）。
+    rpc RegisterStates(RegisterStatesRequest) returns (RegisterStatesResponse);
+    rpc SimulateHandles(SimulateHandlesRequest) returns (SimulateHandlesResponse);
+    rpc GetStates(GetStatesRequest) returns (GetStatesResponse);
+    rpc ReleaseStates(ReleaseStatesRequest) returns (CommonResponse);
+}
+
+// 局面（JSON）を group に登録し、番号を返す（順番は入力と同じ。読めない JSON は 0）
+message RegisterStatesRequest {
+    string group = 1;
+    repeated string state_json = 2;
+    string game_type = 3;
+}
+
+message RegisterStatesResponse {
+    repeated uint64 handles = 1;
+}
+
+message HandleSimulateRequest {
+    uint64 handle = 1;
+    string player_id = 2;
+    int32 action_id = 3;
+}
+
+// items は互いに独立で、順序どおりに結果を返す。適用後の局面は元の局面と同じ group に入る
+message SimulateHandlesRequest {
+    repeated HandleSimulateRequest items = 1;
+}
+
+message HandleSimulateResponse {
+    // 適用後の局面の番号。終局した局面は覚えないので 0
+    uint64 handle = 1;
+    repeated float state_tensor = 2;     // 次に行動するプレイヤー視点（終局時は player_id 視点）
+    repeated int32 legal_action_ids = 3;
+    float reward = 4;                    // player_id 視点。終局時のみ非ゼロ
+    bool is_finished = 5;
+    repeated string active_players = 6;
+    // 空なら成功。番号の局面が無ければ "STATE_NOT_FOUND: ..."
+    string error = 7;
+}
+
+message SimulateHandlesResponse {
+    repeated HandleSimulateResponse items = 1;
+}
+
+// 番号の局面を JSON で返す（順番は入力と同じ。無い番号は空文字）
+message GetStatesRequest {
+    repeated uint64 handles = 1;
+}
+
+message GetStatesResponse {
+    repeated string state_json = 1;
+}
+
+// 番号の局面と、group の局面すべてを捨てる（無いものは無視する）
+message ReleaseStatesRequest {
+    repeated uint64 handles = 1;
+    repeated string groups = 2;
 }
 
 message CloseGameRequest {
