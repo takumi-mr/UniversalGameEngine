@@ -310,5 +310,36 @@
     "notifications": "通知",
     "notifications_desc": "非同期対局で自分の番が来たとき、アプリが裏にあっても OS の通知で知らせます。",
     "notifications_unsupported": "このブラウザは通知に対応していません。"
+  },
+  "replay": {
+    "branch": "分岐",
+    "speed": "速度",
+    "explore": "この局面から指す",
+    "seat": "席",
+    "turnOf": "{player} の手番",
+    "aiMove": "AI に指させる",
+    "finished": "終局",
+    "export": "分岐を書き出す",
+    "import": "分岐を読み込む",
+    "start": "開始",
+    "mainline": "本線",
+    "tree": "分岐の木",
+    "illegal": "その手はここでは指せません。",
+    "existingMove": "その手はすでに分岐にあります。",
+    "noMove": "AI が指せる手を見つけられませんでした。",
+    "invalidBranches": "分岐のファイルではありません。",
+    "imported": "{restored} 手を読み込みました（{skipped} 手は指せず飛ばしました）。",
+    "analysis": {
+      "run": "AI で解析する",
+      "needsServer": "サーバーにある記録だけ解析できます。",
+      "progress": "解析中 {done} / {total}…",
+      "blunders": "疑問手 {count} 手（勝率が 20 ポイント以上下がった手）。",
+      "rateLimited": "解析の回数が多すぎます。少し待ってからもう一度どうぞ。",
+      "failed": "解析に失敗しました。",
+      "unsupported": "このゲームは解析できません（隠し情報があり、決定化が無いため）。",
+      "chartLabel": "勝率の推移と手ごとの損失",
+      "pointTitle": "{step} 手目（{actor}）: 最善 {best}、実際 {played}",
+      "disclaimer": "内蔵の探索 AI による推定です。目安であり、結論ではありません。"
+    }
   }
 }

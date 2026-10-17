@@ -310,5 +310,36 @@
     "notifications": "Notifications",
     "notifications_desc": "Get an OS notification when it is your turn in an asynchronous game, even while the app is in the background.",
     "notifications_unsupported": "This browser does not support notifications."
+  },
+  "replay": {
+    "branch": "Branch",
+    "speed": "Speed",
+    "explore": "Play from here",
+    "seat": "Seat",
+    "turnOf": "{player} to move",
+    "aiMove": "AI move",
+    "finished": "Game over",
+    "export": "Export branches",
+    "import": "Import branches",
+    "start": "Start",
+    "mainline": "Main line",
+    "tree": "Branch tree",
+    "illegal": "That move is not allowed here.",
+    "existingMove": "That move already exists as a branch.",
+    "noMove": "The AI found no move.",
+    "invalidBranches": "Not a branch file.",
+    "imported": "Imported {restored} moves ({skipped} skipped).",
+    "analysis": {
+      "run": "Analyze with AI",
+      "needsServer": "Only records stored on the server can be analyzed.",
+      "progress": "Analyzing {done} / {total}…",
+      "blunders": "{count} questionable moves (win rate dropped 20+ points).",
+      "rateLimited": "Too many analysis requests. Try again in a minute.",
+      "failed": "Analysis failed.",
+      "unsupported": "This game cannot be analyzed (hidden information without a determinizer).",
+      "chartLabel": "Win rate trend and move losses",
+      "pointTitle": "Move {step} ({actor}): best {best}, played {played}",
+      "disclaimer": "Estimated by a built-in search AI. Treat it as a rough guide, not a verdict."
+    }
   }
 }

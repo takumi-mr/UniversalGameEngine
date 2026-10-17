@@ -28,27 +28,31 @@
       </div>
 
       <div v-else-if="gameRecord && ruleset" class="game-container">
-        <ReplayViewer
+        <BranchReplayViewer
           :record="gameRecord"
           :ruleset="ruleset"
+          :game-type="gameType"
+          :rules-version="recordRulesVersion"
+          :record-id="recordId"
           :play-speed-ms="800"
           @step="onReplayStep"
         >
-          <template #default="{ state }">
+          <template #default="{ state, myPlayerId, onAction }">
             <GameBoardHost
               v-if="hasBoard"
               :game-type="gameType"
               :rules-version="recordRulesVersion"
               :state="state"
               :game-id="recordId ?? 'replay'"
-              my-player-id="SPECTATOR"
+              :my-player-id="myPlayerId"
+              @action="onAction"
             />
 
             <div v-else class="state-block">
               <pre class="json-view">{{ JSON.stringify(state, null, 2) }}</pre>
             </div>
           </template>
-        </ReplayViewer>
+        </BranchReplayViewer>
       </div>
     </div>
   </div>
@@ -56,7 +60,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import ReplayViewer from "@/components/ReplayViewer.vue";
+import BranchReplayViewer from "@/components/replay/BranchReplayViewer.vue";
 import SoundMenu from "@/components/SoundMenu.vue";
 import type { ReplayStepEvent } from "@/components/replayEvents";
 import GameBoardHost from "@/components/game/GameBoardHost.vue";
@@ -230,11 +234,25 @@ const onFileSelected = (event: Event) => {
 </script>
 
 <style scoped>
+/* 画面いっぱいに広げ、盤面（高さ 100% で描く盤面が多い）に高さを渡す */
 .generic-replay-view {
   display: flex;
-  justify-content: center;
-  align-items: center;
+  flex-direction: column;
   height: 100vh;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 0;
+}
+
+.game-container {
+  flex: 1;
+  min-height: 0;
+  position: relative;
 }
 
 .panel-header {
