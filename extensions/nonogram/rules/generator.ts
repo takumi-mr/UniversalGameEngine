@@ -5,7 +5,7 @@
 import { EMPTY, FILLED } from "@engine/ext-nonogram/rules/clues";
 import { cluesOf } from "@engine/ext-nonogram/rules/clues";
 import { solveByLines } from "@engine/ext-nonogram/rules/lineSolver";
-import type { IGameRNG } from "@engine/sdk";
+import { chance, type IGameRNG } from "@engine/sdk";
 
 export interface RandomPuzzleSpec {
   width: number;
@@ -24,7 +24,7 @@ export function generateRandomPicture(spec: RandomPuzzleSpec, rng: IGameRNG): st
   for (let density = spec.density; ; density = Math.min(1, density + 0.05)) {
     for (let attempt = 0; attempt < ATTEMPTS_PER_DENSITY; attempt++) {
       const picture = Array.from({ length: height }, () =>
-        Array.from({ length: width }, () => (rng.nextFloat() < density ? FILLED : EMPTY)).join(""),
+        Array.from({ length: width }, () => (chance(rng, density) ? FILLED : EMPTY)).join(""),
       );
       if (solveByLines(cluesOf(picture)).solved) return picture;
     }

@@ -21,6 +21,8 @@ import {
   type GameRuleset,
   type IGameRNG,
   type Secret,
+  chance,
+  pickOne,
 } from "@engine/sdk";
 import {
   FU,
@@ -180,8 +182,8 @@ export function createTsumeShogiRuleset(
       const pool = catalog.stages.filter((s) => s.tier === id.slice(RANDOM_PREFIX.length));
       if (pool.length === 0) return undefined;
       const random = requireRng(rng, "TsumeShogi");
-      def = pool[random.nextInt(0, pool.length - 1)];
-      mirrored = random.nextFloat() < 0.5;
+      def = pickOne(random, pool);
+      mirrored = chance(random, 0.5);
     } else {
       def = defs.get(id);
     }

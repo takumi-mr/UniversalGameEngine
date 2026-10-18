@@ -26,6 +26,8 @@ import {
   type BaseGameState,
   type GameRuleset,
   type IGameRNG,
+  pickIndex,
+  pickOne,
 } from "@engine/sdk";
 
 // ==========================================
@@ -185,8 +187,7 @@ function instantiate(template: CardTemplate, rng?: IGameRNG): Card {
 }
 
 function pick(pool: CardTemplate[], rng?: IGameRNG): Card {
-  const idx = requireRng(rng, "Equilibrium").nextInt(0, pool.length - 1);
-  return instantiate(pool[idx], rng);
+  return instantiate(pickOne(requireRng(rng, "Equilibrium"), pool), rng);
 }
 
 const HIDDEN_CARD: Card = { id: "hidden", type: "TRICK", name: "Unknown", value: 0, cost: 0 };
@@ -366,7 +367,7 @@ function executeCardEffect(
       const hand = [...target.hand.value];
       const discardCount = Math.floor(hand.length / 2);
       for (let i = 0; i < discardCount; i++) {
-        hand.splice(requireRng(rng, "Equilibrium").nextInt(0, hand.length - 1), 1);
+        hand.splice(pickIndex(requireRng(rng, "Equilibrium"), hand.length), 1);
       }
       setHand(target, hand);
       break;
@@ -382,7 +383,7 @@ function executeCardEffect(
     case "Mind_Control": {
       const hand = [...target.hand.value];
       if (hand.length === 0) break;
-      const [stolen] = hand.splice(requireRng(rng, "Equilibrium").nextInt(0, hand.length - 1), 1);
+      const [stolen] = hand.splice(pickIndex(requireRng(rng, "Equilibrium"), hand.length), 1);
       setHand(target, hand);
       setHand(actor, [...actor.hand.value, stolen]);
       break;

@@ -8,6 +8,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  shuffleInPlace,
 } from "@engine/sdk";
 
 export type Card = string;
@@ -130,13 +131,7 @@ export function buildFullDeck(): Card[] {
 }
 
 function createDeck(rng?: IGameRNG): Card[] {
-  const deck = buildFullDeck();
-  // Fisher-Yates shuffle
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = requireRng(rng).nextInt(0, i);
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return shuffleInPlace(requireRng(rng), buildFullDeck());
 }
 
 /**

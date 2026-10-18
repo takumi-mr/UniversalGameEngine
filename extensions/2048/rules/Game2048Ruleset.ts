@@ -13,6 +13,8 @@ import {
   type GameResult,
   type GameRuleset,
   type IGameRNG,
+  createWeightedTable,
+  pickOne,
 } from "@engine/sdk";
 
 export type Direction = "UP" | "DOWN" | "LEFT" | "RIGHT";
@@ -133,12 +135,15 @@ export function canMove(cells: (Tile | null)[], size: number, direction: Directi
   return slide(cells, size, direction).changed;
 }
 
+/** 新しいタイルの値: 2（90%）か 4（10%） */
+const SPAWN_VALUES = createWeightedTable([4, 2], [1, 9]);
+
 /** 空きマスのどこかに 2（90%）か 4（10%）を置く。置いたタイルの id を返す */
 function spawn(state: Game2048State, rng: IGameRNG): number | null {
   const empty = state.cells.flatMap((t, i) => (t === null ? [i] : []));
   if (empty.length === 0) return null;
-  const at = empty[rng.nextInt(0, empty.length - 1)];
-  const value = rng.nextInt(0, 9) === 0 ? 4 : 2;
+  const at = pickOne(rng, empty);
+  const value = SPAWN_VALUES.pick(rng);
   const id = state.nextTileId++;
   state.cells[at] = { id, value };
   return id;

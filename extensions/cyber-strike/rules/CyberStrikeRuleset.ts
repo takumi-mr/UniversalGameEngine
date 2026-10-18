@@ -13,7 +13,13 @@
 // CPU ボットはシミュレーションの一部（毎ティック内で決定論的に判断）。
 // 1 人で開始すると cpu_bot がスロット外の相手として現れ、後から人間が着席すると入れ替わる。
 import { z } from "zod";
-import type { BaseGameState, GameRuleset, GameResult, IGameRNG } from "@engine/sdk";
+import {
+  pickOne,
+  type BaseGameState,
+  type GameRuleset,
+  type GameResult,
+  type IGameRNG,
+} from "@engine/sdk";
 
 export interface CyberInput {
   moveX: number; // -1, 0, 1
@@ -450,7 +456,7 @@ function stepTick(state: CyberStrikeState, rng?: IGameRNG): CyberStrikeState {
     const types: CyberPowerUp["type"][] = ["HEAL", "SHIELD", "ENERGY"];
     powerUps.push({
       id: `pu_${nextPowerUpId++}`,
-      type: types[rng.nextInt(0, types.length - 1)] ?? "HEAL",
+      type: pickOne(rng, types),
       x: rng.nextInt(100, state.arenaWidth - 100),
       y: rng.nextInt(80, state.arenaHeight - 80),
       radius: 12,

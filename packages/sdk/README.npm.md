@@ -52,7 +52,7 @@ vue / vue-i18n / vuetify / three / zod もホストが提供します（バン�
 ルールは `GameRuleset`（純粋関数の `reduce(state, action, rng)` など）を実装します。`uge-ext init` の雛形（石取り）がそのまま動く例です。
 
 - `reduce` は state を書き換えずに新しい状態を返します（開発・テストでは state が凍結され、書き換えると例外になります）。
-- 乱数は `requireRng(rng)` で受け取った乱数だけを使います（`Math.random` は `uge-ext check` が落とします）。
+- 乱数は `requireRng(rng)` で受け取った乱数だけを使います（`Math.random` は `uge-ext check` が落とします）。確率（`chance`）・一様な選択（`pickOne`）・シャッフル（`shuffled`）・重み付きの抽選（`weightedChoice` / `createWeightedTable` / `weightedDrawMany`）は SDK の部品を使えます。乱数の消費の仕方が固定してあるので、同じシードなら同じ結果になります（例: `createWeightedTable([4, 2], [1, 9]).pick(rng)` は 1 割で 4）。
 - `actionSchema`（zod）を必ず書きます。ホストはクライアントから届いた手をこれで検証してから `isValidAction` に渡します。`playerId` / `timestamp` は含めません（ホストが付けます）。
 - 決着は `checkWinCondition` が `{ isFinished, winnerIds, message }` を返すだけで、エンジンが `status: "FINISHED"` にします（点数の精算などが要るときだけ `applyWinResult`）。
 - `checkWinCondition` は**状態だけから**判定します。`status` を見て決着なしを返さないでください。終局した後の状態でも（勝者の記録・レーティング・テストの `result` のために）呼ばれ、そこで `isFinished: false` を返すと勝者が分からなくなります。

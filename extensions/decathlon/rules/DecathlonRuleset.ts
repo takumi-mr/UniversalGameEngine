@@ -21,6 +21,7 @@ import {
   type IGameRNG,
   requireRng,
   resolveSubGame,
+  pickIndex,
 } from "@engine/sdk";
 import { ScenarioEngine, type ScenarioNode } from "@engine/sdk/helpers/ScenarioEngine";
 import {
@@ -141,7 +142,7 @@ function pickN<T>(items: T[], n: number, rng?: IGameRNG): T[] {
   const pool = [...items];
   const out: T[] = [];
   while (pool.length > 0 && out.length < n) {
-    const i = requireRng(rng, "Decathlon").nextInt(0, pool.length - 1);
+    const i = pickIndex(requireRng(rng, "Decathlon"), pool.length);
     out.push(pool.splice(i, 1)[0]);
   }
   return out;

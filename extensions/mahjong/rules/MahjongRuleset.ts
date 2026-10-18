@@ -24,6 +24,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  shuffleInPlace,
 } from "@engine/sdk";
 import {
   MahjongHandEvaluator,
@@ -212,12 +213,7 @@ function createWall(rng: IGameRNG | undefined, akaDora: boolean): Tile[] {
     }
     for (let n = 1; n <= 7; n++) wall.push(`${n}z`);
   }
-  const random = requireRng(rng);
-  for (let i = wall.length - 1; i > 0; i--) {
-    const j = random.nextInt(0, i);
-    [wall[i], wall[j]] = [wall[j]!, wall[i]!];
-  }
-  return wall;
+  return shuffleInPlace(requireRng(rng), wall);
 }
 
 function secretTiles(tiles: Tile[], visibleTo: string[]): Secret<Tile[]> {

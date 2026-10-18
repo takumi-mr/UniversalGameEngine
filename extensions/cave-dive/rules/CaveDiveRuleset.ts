@@ -26,6 +26,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  shuffleInPlace,
 } from "@engine/sdk";
 
 // --- 1. 型定義 ---
@@ -82,12 +83,7 @@ function buildRoundDeck(rng?: IGameRNG): CaveCard[] {
   for (const trapType of TRAP_TYPES) {
     for (let i = 0; i < TRAP_COPIES; i++) cards.push({ kind: "TRAP", trapType });
   }
-  // Fisher–Yates
-  for (let i = cards.length - 1; i > 0; i--) {
-    const j = requireRng(rng, "CaveDive").nextInt(0, i);
-    [cards[i], cards[j]] = [cards[j], cards[i]];
-  }
-  return cards;
+  return shuffleInPlace(requireRng(rng, "CaveDive"), cards);
 }
 
 const hiddenDeck = (cards: CaveCard[]) => createSecret(cards, [], { remaining: cards.length });

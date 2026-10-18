@@ -22,6 +22,8 @@ import {
   type GameRuleset,
   type IGameRNG,
   type Secret,
+  pickIndex,
+  shuffled,
 } from "@engine/sdk";
 
 /** "AS"（スペードの A）, "TH"（ハートの 10）… のようにランク + スート。ジョーカーは "JR" */
@@ -93,15 +95,6 @@ export function rankOf(card: Card): string {
   return card === JOKER ? JOKER : card.charAt(0);
 }
 
-function shuffle(cards: Card[], rng: IGameRNG): Card[] {
-  const out = [...cards];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = rng.nextInt(0, i);
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 /** 同じ数字の 2 枚組を前から順に捨てる。残りの並びは保つ */
 function discardPairs(hand: Card[]): { rest: Card[]; pairs: Card[] } {
   const firstIndexByRank = new Map<string, number>();
@@ -157,7 +150,7 @@ export function nextHolder(state: OldMaidState, playerId: string): string | null
 
 /** 配札して最初の 2 枚組を捨て、手札の無くなった人を上がりにし、最初の手番を決める */
 function deal(state: OldMaidState, playerIds: string[], rng: IGameRNG): void {
-  let deck = shuffle(buildDeck(state.variant), rng);
+  let deck = shuffled(rng, buildDeck(state.variant));
   if (state.variant === "jijinuki") {
     state.jiji = createSecret<Card | null>(deck[0]!, [], "?");
     deck = deck.slice(1);
@@ -274,7 +267,7 @@ export const OldMaidRuleset: GameRuleset<OldMaidState, OldMaidAction, OldMaidOpt
       next.discards.push(...pair);
     } else {
       // 並びから引いたカードの位置が分からないよう、乱数で決めた位置に差し込む
-      drawerHand.splice(requireRng(rng).nextInt(0, drawerHand.length), 0, card!);
+      drawerHand.splice(pickIndex(requireRng(rng), drawerHand.length + 1), 0, card!);
     }
 
     next.hands[fromId] = handSecret(fromId, fromHand);

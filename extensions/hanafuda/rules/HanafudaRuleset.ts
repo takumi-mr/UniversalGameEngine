@@ -8,6 +8,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  shuffleInPlace,
 } from "@engine/sdk";
 import {
   evaluateYaku,
@@ -87,11 +88,7 @@ const createDeck = (rng?: IGameRNG): Card[] => {
     });
   }
 
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = requireRng(rng).nextInt(0, i);
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return shuffleInPlace(requireRng(rng), deck);
 };
 
 // ターン交代 or 役チェックの進行処理
