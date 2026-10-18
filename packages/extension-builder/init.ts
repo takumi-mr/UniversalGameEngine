@@ -9,7 +9,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.18";
+export const BUILDER_VERSION = "0.1.19";
 
 /** 作ったプロジェクトが使う依存の範囲（ホストが提供するものはホストに合わせる） */
 export const PROJECT_DEPENDENCY_RANGES = {
@@ -233,6 +233,82 @@ npm run build       # dist/ と、管理画面からアップロードする .ug
 \`read:packages\` 権限のトークンを入れてからインストールしてください。
 `;
 
+/**
+ * コーディングエージェント（Claude Code・Codex・Cursor など）向けの作業ガイド。人間のプロンプトを「〇〇を作って」だけで済ませるため。
+ * 知識は書き写さず、インストールした版の README（node_modules）を指す（版が上がってもずれない）。ここに書くのは、
+ * どこを読むか・完成の基準・はまりやすい所・README に書きにくい画面の質の基準だけ
+ */
+const projectAgentsGuide = (type: string, minimal: boolean) => `# AGENTS.md
+
+このプロジェクトは Universal Game Engine のゲーム拡張機能（ゲーム \`${type}\`）です。\`uge-ext init\` の雛形（石取り）から始まっています。
+ゲームを作るときは、雛形のルール・盤面・文言を作るゲームのものに書き換えます（ファイルの分け方はそのまま使ってください）。
+
+## 最初に読むもの
+
+API の説明はここに書き写していません。インストールした版の README と型を正としてください。
+
+- \`node_modules/${SDK_PACKAGE_NAME}/README.md\`: ルール（\`GameRuleset\`・\`Secret\`・\`createOptions\`・\`defineFlowRuleset\`）と画面（\`useGameSession\`・文言・ヘルプ）
+- \`node_modules/${BUILDER_PACKAGE_NAME}/README.md\`: コマンド・テストの道具 \`createTestMatch\`・決まりごと
+- 型（\`node_modules/${SDK_PACKAGE_NAME}/*.d.ts\`）と、両方の \`CHANGELOG.md\`
+- 雛形のコード（\`src/\`）のコメント。どこに何を書くかの例になっています
+
+## ファイル
+
+| ファイル | 中身 |
+| --- | --- |
+| \`src/rules.ts\` | ルール（\`GameRuleset\`）と、クライアントからの手を検証する \`actionSchema\`（zod） |
+| \`src/rules.test.ts\` | ルールのテスト（vitest + \`createTestMatch\`） |
+| \`src/Board.vue\` | 盤面 |
+| \`src/index.ts\` | ゲームの定義（\`defineGameExtension\`）。人数・部屋の設定・文言（ja / en）・ヘルプ |${
+  minimal
+    ? ""
+    : `
+| \`src/sound.ts\` | 効果音（任意） |
+| \`src/tensorAdapter.ts\` | 強化学習・外部ボット用の変換（任意。要らなければ消して \`index.ts\` から外す） |`
+}
+
+## 完成の基準
+
+次がすべて通るまで終わりにしないでください。どれかを無効にしたり、テストを消したりして通さないでください。
+
+\`\`\`bash
+npm test            # ルールのテスト
+npm run typecheck   # 型チェック
+npm run check       # ホストがインストール時に行う適合性テスト（ヘルプの文言のそろいも見る）
+npm run audit       # ソースの決まりの検査（外への通信・ストレージ・eval など）
+npm run build       # バンドルと .ugex を作る
+\`\`\`
+
+- ルールのテストには、勝ち・負け・（あるなら）引き分け・不正な手の拒否と、\`playRandom()\` → \`verifyReplay()\` を入れる。
+- 画面は \`npm run dev\`（http://127.0.0.1:5170）で全員の席を切り替えて、最初から終局まで遊んで確かめる。ブラウザを操作できないなら、確かめていないことを報告に書く。
+- \`npm run analyze\` で、ランダム同士の対局が終わるか・先手と後手の勝率に極端な偏りが無いかを見る（任意）。
+
+## ルールを書くときの決まり
+
+- \`reduce\` は純粋関数。受け取った \`state\` を書き換えず、新しい状態を返す（テストとホストは状態を凍結して渡す）。
+- 乱数は \`requireRng(rng)\` で受け取った RNG だけを使う。\`Math.random\`・\`Date.now\` に頼らない（リプレイが再現できなくなる）。
+- **\`Secret\` で包んでいない項目は、観戦者を含む全員に見える**。手札・山札・伏せた選択などは \`createSecret\` で包む。
+  アクション自体に隠すべき内容がある（同時に伏せて選ぶなど）なら \`maskAction\` も書く。
+- \`actionSchema\` に全部の手を書く。\`getLegalActions\` が返す手はすべてスキーマを通ること（\`check\` が確かめる）。
+- 手番のプレイヤーには必ず合法手がある状態を返す（パスはルールの中で処理する）。
+- \`checkWinCondition\` は状態だけから判定する（\`status\` を見ない）。
+- 状態・アクションの形を変えたら \`src/index.ts\` の \`version\` のメジャーを上げる。アップロードし直すときは \`package.json\` の \`version\` も上げる。
+
+## 画面を書くときの決まり
+
+- ルールの判定（手番か・その手が指せるか）を画面に書かない。\`useGameSession\` の \`isMyTurn\` / \`can\` / \`legalActions\` / \`send\` を使う。
+- 文言は \`src/index.ts\` の \`messages\`（ja と en の両方）に書き、画面では \`t("games.${type}.…")\` で読む。章や用語を足したら両方の言語にそろえる。
+- 次が一目で分かること: 誰の手番か・自分がどの席か・今できる操作・直前に何が起きたか・終局と勝者。観戦者（席の無い人）でも壊れずに表示されること。
+- スマートフォンの幅でも盤面がはみ出さず、操作できること。
+
+## してはいけないこと
+
+- \`src/index.ts\` のトップレベルで Vue や \`.vue\` を import する（サーバーも読む。盤面は \`vueBoard(() => import("./Board.vue"))\`）。
+- ルールで Node の組み込み（\`node:fs\` など）・\`fetch\`・タイマーを使う（ルールはサンドボックスで動くので、\`build\` が失敗する）。
+- \`eval\` / \`new Function\`、\`fetch\` / \`localStorage\` などを使う（ホストの CSP で動かないか、\`audit\` で落ちる。どうしても要る所は理由つきの \`// uge-audit-allow <rule>: <理由>\`）。
+- \`${SDK_PACKAGE_NAME}\` の公開エントリ以外（内部のパス）を import する。\`node_modules\` を書き換える。
+`;
+
 /** 雛形から拡張機能のプロジェクトを作る */
 export async function initExtension(options: InitOptions): Promise<InitResult> {
   const dir = resolve(options.dir);
@@ -312,6 +388,9 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}\n";
   files[".gitignore"] = "node_modules/\ndist/\n*.ugex\n";
   files["README.md"] = projectReadme(name, type);
+  files["AGENTS.md"] = projectAgentsGuide(type, options.minimal ?? false);
+  // Claude Code は CLAUDE.md を読むので、AGENTS.md を取り込むだけのものを置く
+  files["CLAUDE.md"] = "@AGENTS.md\n";
 
   for (const [path, content] of Object.entries(files)) {
     const file = join(dir, path);
