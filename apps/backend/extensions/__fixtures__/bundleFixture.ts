@@ -2,9 +2,50 @@
 //
 // テスト用に .ugex（ビルダーの出力と同じ形）を手で組み立てる。
 // 中身は 2 人で交互に 1 を足し、5 になったら終わるゲーム。reduce の本体を差し替えて壊れたゲームも作れる。
-import { createHash } from "node:crypto";
+// 既定でテスト用の鍵（TEST_TRUSTED_KEYS）で署名する。テストは EXTENSION_TRUSTED_KEYS に TEST_TRUSTED_KEYS を入れる。
+import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { zipSync } from "fflate";
 import { BUNDLE_FORMAT, SDK_VERSION, type ExtensionManifest } from "@engine/sdk/extension/bundle";
+import {
+  SIGNATURE_FILE,
+  SIGNATURE_FORMAT,
+  signedBytes,
+  toBase64,
+  type BundleSignature,
+} from "@engine/sdk/extension/signature";
+
+/** 種（32 バイト）から Ed25519 の鍵を作る（PKCS#8 の DER は決まった頭 + 種） */
+function testKey(seedByte: number) {
+  const der = Buffer.concat([
+    Buffer.from("302e020100300506032b657004220420", "hex"),
+    Buffer.alloc(32, seedByte),
+  ]);
+  const privateKey = createPrivateKey({ key: der, format: "der", type: "pkcs8" });
+  const spki = createPublicKey(privateKey).export({ format: "der", type: "spki" });
+  const publicKey = new Uint8Array(spki.subarray(spki.length - 32));
+  const keyId = createHash("sha256").update(publicKey).digest("hex").slice(0, 16);
+  return { privateKey, privateKeyBase64: der.toString("base64"), publicKey, keyId };
+}
+
+/** テスト用の信頼する鍵と、信頼しない（別の）鍵 */
+export const TEST_KEY = testKey(1);
+export const OTHER_KEY = testKey(2);
+/** EXTENSION_TRUSTED_KEYS に入れる値（TEST_KEY だけを信頼する） */
+export const TEST_TRUSTED_KEYS = `test:${toBase64(TEST_KEY.publicKey)}`;
+
+/** manifest.json のバイト列への署名（signature.json の中身） */
+export function signatureFor(
+  manifestBytes: Uint8Array,
+  key: ReturnType<typeof testKey> = TEST_KEY,
+): Uint8Array {
+  const signature: BundleSignature = {
+    format: SIGNATURE_FORMAT,
+    alg: "Ed25519",
+    keyId: key.keyId,
+    signature: sign(null, signedBytes(manifestBytes), key.privateKey).toString("base64"),
+  };
+  return new TextEncoder().encode(JSON.stringify(signature));
+}
 
 export interface BundleFixtureOptions {
   /** manifest.id（既定 @test/<type>） */
@@ -17,6 +58,8 @@ export interface BundleFixtureOptions {
   rulesVersion?: string;
   /** ゲームの名前（版の区別をテストで見るため） */
   name?: string;
+  /** 署名する鍵（既定 TEST_KEY）。false なら署名しない */
+  signWith?: ReturnType<typeof testKey> | false;
 }
 
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
@@ -77,21 +120,28 @@ export function bundleFiles(
   return { manifest, files };
 }
 
-/** zip にする。extra で manifest の後から中身を差し替え・追加できる（改ざんのテスト用） */
+/**
+ * zip にする。extra で manifest の後から中身を差し替え・追加できる（改ざんのテスト用）。
+ * signWith を渡すと manifest.json に署名した signature.json を入れる
+ */
 export function zipBundle(
   manifest: unknown,
   files: Record<string, Uint8Array>,
   extra: Record<string, Uint8Array> = {},
+  signWith?: ReturnType<typeof testKey>,
 ): Uint8Array {
+  const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
   return zipSync({
-    "manifest.json": new TextEncoder().encode(JSON.stringify(manifest)),
+    "manifest.json": manifestBytes,
+    ...(signWith ? { [SIGNATURE_FILE]: signatureFor(manifestBytes, signWith) } : {}),
     ...files,
     ...extra,
   });
 }
 
-/** 正しい .ugex */
+/** 正しい .ugex（既定でテスト用の鍵で署名する） */
 export function bundleFixture(type: string, options: BundleFixtureOptions = {}) {
   const { manifest, files } = bundleFiles(type, options);
-  return { manifest, archive: zipBundle(manifest, files) };
+  const signWith = options.signWith === false ? undefined : (options.signWith ?? TEST_KEY);
+  return { manifest, archive: zipBundle(manifest, files, {}, signWith) };
 }

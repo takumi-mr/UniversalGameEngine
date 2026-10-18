@@ -6,6 +6,7 @@
 // Bun の Web Worker として動く（メッセージで { root } を受け取り、結果を 1 回だけ返す）。
 // バンドルは本番と同じくサンドボックスで読む（readBundleAt）ので、サンドボックスで動かないバンドルはここで落ちる。
 import { readBundleAt } from "@engine/extension-host/bundleDir";
+import { trustPolicyFromEnv } from "@engine/extension-host/trust";
 import {
   runGameConformance,
   type ConformanceReport,
@@ -14,6 +15,11 @@ import {
 export interface ConformanceWorkerInput {
   /** 展開済みのバンドルのディレクトリ */
   root: string;
+  /**
+   * 署名の判定の設定（呼んだ側の EXTENSION_TRUSTED_KEYS / EXTENSION_ALLOW_UNSIGNED）。
+   * Worker の環境変数は起動した時点のものなので、呼んだ側と同じ判定になるように渡す
+   */
+  trust: { trustedKeys?: string; allowUnsigned?: string };
 }
 
 export type ConformanceWorkerOutput =
@@ -27,8 +33,12 @@ interface WorkerScope {
 }
 const scope = globalThis as unknown as WorkerScope;
 
-async function run({ root }: ConformanceWorkerInput): Promise<ConformanceWorkerOutput> {
-  const { extensions } = await readBundleAt(root);
+async function run({ root, trust }: ConformanceWorkerInput): Promise<ConformanceWorkerOutput> {
+  const policy = await trustPolicyFromEnv({
+    EXTENSION_TRUSTED_KEYS: trust.trustedKeys,
+    EXTENSION_ALLOW_UNSIGNED: trust.allowUnsigned,
+  });
+  const { extensions } = await readBundleAt(root, { policy });
   return { ok: true, reports: extensions.map((def) => runGameConformance(def)) };
 }
 

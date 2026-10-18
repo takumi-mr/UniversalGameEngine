@@ -7,26 +7,45 @@
 // バンドルのコードはホストのプロセスで import せず、サンドボックス（@engine/extension-sandbox。QuickJS）の中で動かす
 // （ファイル・ネットワーク・環境変数に触れさせず、1 回の呼び出しの時間とメモリに上限をかける）。
 // 組み込みのゲーム（installed.ts）はリポジトリで見てからホストと一緒に配るコードなので、サンドボックスに入れない。
-// 例外として、運用者が自分で置いたバンドルだけを読む学習サーバー（RL_TRUST_EXTENSIONS）は trusted でネイティブに読める（速さのため）。
-// 読み込む前に、サーバー向けのファイルが manifest.files のハッシュと一致することを確かめる（置いた後の書き換えを読まない）。
+// 例外として、運用者が自分で置いたバンドルだけを読む学習サーバー（RL_TRUST_EXTENSIONS）は native でネイティブに読める（速さのため）。
+// 読み込む前に、署名（trust.ts。信頼する鍵で署名されているか）と、サーバー向けのファイルが manifest.files のハッシュと
+// 一致することを確かめる（置いた後の書き換え・信頼しない鍵のバンドルを読まない）。
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseExtensionManifest, type ExtensionManifest } from "@engine/sdk/extension/bundle";
+import { SIGNATURE_FILE } from "@engine/sdk/extension/signature";
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
 import { registerExtensions } from "@engine/extension-host";
 import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { ExtensionSandbox, sandboxLimitsFromEnv } from "@engine/extension-sandbox/sandbox";
 import { coreSharedModules, installSharedModules } from "@engine/extension-host/sharedModules";
+import {
+  checkBundleTrust,
+  parseSignatureFile,
+  trustPolicyFromEnv,
+  type BundleTrust,
+  type TrustPolicy,
+} from "@engine/extension-host/trust";
 
 export interface ReadBundleOptions {
   /**
-   * バンドルを信頼して、サンドボックスに入れずにこのプロセスで import する（ファイル・環境変数・ネットワークに触れられ、
+   * サンドボックスに入れずにこのプロセスで import する（ファイル・環境変数・ネットワークに触れられ、
    * 時間・メモリの上限も無い）。ネイティブと同じ速さで動く。運用者が自分で置いたバンドルだけを読む学習サーバー
-   * （RL_TRUST_EXTENSIONS）のためのもので、ゲームサーバーでは使わない。ハッシュの確認は同じく行う
+   * （RL_TRUST_EXTENSIONS）のためのもので、ゲームサーバーでは使わない。署名・ハッシュの確認は同じく行う
    */
-  trusted?: boolean;
+  native?: boolean;
+  /** 署名の判定の設定（既定は環境変数 EXTENSION_TRUSTED_KEYS / EXTENSION_ALLOW_UNSIGNED） */
+  policy?: TrustPolicy;
+}
+
+/** 読み込んだバンドル（登録はまだ） */
+export interface ReadBundle {
+  manifest: ExtensionManifest;
+  extensions: AnyGameExtension[];
+  /** 署名（誰の鍵か） */
+  trust: BundleTrust;
 }
 
 export interface LoadedBundleDir {
@@ -36,6 +55,15 @@ export interface LoadedBundleDir {
   root: string;
   manifest: ExtensionManifest;
   extensions: AnyGameExtension[];
+  trust: BundleTrust;
+}
+
+/** 読み込まなかったバンドル（署名が信頼できない・壊れている）。manifest が読めなければ undefined */
+export interface RejectedBundleDir {
+  dirName: string;
+  root: string;
+  manifest?: ExtensionManifest;
+  error: unknown;
 }
 
 export type RegisterExtensions = (extensions: readonly AnyGameExtension[]) => void;
@@ -66,21 +94,46 @@ async function readServerFiles(
   return files;
 }
 
-/** root のバンドル（manifest.json + サーバー向けのエントリ）をサンドボックスで読み込む（trusted ならネイティブ）。登録はしない */
+async function readOptional(path: string): Promise<Uint8Array | undefined> {
+  try {
+    return new Uint8Array(await readFile(path));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw err;
+  }
+}
+
+/** root の manifest.json（バイト列と中身） */
+async function readManifest(root: string) {
+  const bytes = new Uint8Array(await readFile(join(root, "manifest.json")));
+  const json: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  return { bytes, json, manifest: parseExtensionManifest(json) };
+}
+
+/**
+ * root のバンドル（manifest.json + サーバー向けのエントリ）を読み込む。登録はしない。
+ * 署名を確かめ（信頼できなければ BundleTrustError）、サンドボックスで動かす（native ならネイティブ）
+ */
 export async function readBundleAt(
   root: string,
   options: ReadBundleOptions = {},
-): Promise<{ manifest: ExtensionManifest; extensions: AnyGameExtension[] }> {
-  const manifestJson: unknown = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
-  const manifest = parseExtensionManifest(manifestJson);
-  if (options.trusted) {
+): Promise<ReadBundle> {
+  const { bytes, json: manifestJson, manifest } = await readManifest(root);
+  const signature = parseSignatureFile(await readOptional(join(root, SIGNATURE_FILE)));
+  const trust = await checkBundleTrust(
+    bytes,
+    signature,
+    options.policy ?? (await trustPolicyFromEnv()),
+  );
+  if (options.native) {
     await readServerFiles(root, manifest);
     installSharedModules(coreSharedModules);
-    return loadExtensionBundle<AnyGameExtension>({
+    const loaded = await loadExtensionBundle<AnyGameExtension>({
       manifest: manifestJson,
       target: "server",
       importEntry: (path) => import(pathToFileURL(join(root, path)).href),
     });
+    return { ...loaded, trust };
   }
   const sandbox = await ExtensionSandbox.create({
     name: `${manifest.id}@${manifest.version}`,
@@ -88,11 +141,12 @@ export async function readBundleAt(
     limits: sandboxLimitsFromEnv(),
   });
   try {
-    return await loadExtensionBundle<AnyGameExtension>({
+    const loaded = await loadExtensionBundle<AnyGameExtension>({
       manifest: manifestJson,
       target: "server",
       importEntry: (path) => sandbox.importEntry(path),
     });
+    return { ...loaded, trust };
   } catch (err) {
     sandbox.dispose();
     throw err;
@@ -113,14 +167,19 @@ async function readBundleDirs(dir: string): Promise<string[]> {
   }
 }
 
+export interface LoadBundlesOptions extends ReadBundleOptions {
+  /** 読み込まなかったバンドル（管理画面に出すため） */
+  onRejected?: (rejected: RejectedBundleDir) => void;
+}
+
 /**
  * dir の直下のバンドルを読み込んで register に渡す（テストでは登録先を差し替える）。
- * 壊れたバンドルはログを出して飛ばす（1 つの壊れたバンドルでサーバー全体を止めない）。読み込めたものを返す
+ * 壊れたバンドル・信頼できないバンドルはログを出して飛ばす（1 つのバンドルでサーバー全体を止めない）。読み込めたものを返す
  */
 export async function loadBundlesFromDir(
   dir: string,
   register: RegisterExtensions = registerExtensions,
-  options: ReadBundleOptions = {},
+  options: LoadBundlesOptions = {},
 ): Promise<LoadedBundleDir[]> {
   const loaded: LoadedBundleDir[] = [];
   for (const dirName of await readBundleDirs(dir)) {
@@ -131,14 +190,22 @@ export async function loadBundlesFromDir(
       if ((err as NodeJS.ErrnoException).code === "ENOENT") continue; // バンドルでないディレクトリ
     }
     try {
-      const { manifest, extensions } = await readBundleAt(root, options);
+      const { manifest, extensions, trust } = await readBundleAt(root, options);
       register(extensions);
-      loaded.push({ dirName, root, manifest, extensions });
+      loaded.push({ dirName, root, manifest, extensions, trust });
       const games = manifest.games.map((g) => `${g.type}@${g.version}`).join(", ");
-      const how = options.trusted ? " natively (trusted, no sandbox)" : "";
-      console.log(`🧩 Extension ${manifest.id}@${manifest.version} loaded${how} (${games})`);
+      const how = options.native ? " natively (no sandbox)" : "";
+      const signer = trust.status === "trusted" ? `signed by ${trust.keyName}` : "unsigned";
+      console.log(
+        `🧩 Extension ${manifest.id}@${manifest.version} loaded${how} (${games}; ${signer})`,
+      );
     } catch (err) {
       console.error(`[extensions] ${dirName}: failed to load:`, err);
+      const manifest = await readManifest(root).then(
+        (m) => m.manifest,
+        () => undefined,
+      );
+      options.onRejected?.({ dirName, root, manifest, error: err });
     }
   }
   return loaded;

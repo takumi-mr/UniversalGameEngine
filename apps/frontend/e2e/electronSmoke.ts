@@ -4,7 +4,8 @@
 // Bun だと playwright の CDP 接続が WebSocket の違いで繋がらない）。
 // ビルド済みのアプリ（release/<platform>-unpacked）を起動し、CDP（playwright-core）で操作して次を確かめる:
 //   1. 画面が出る（ログイン画面）。main が起動時に落ちない・画面が同梱されている
-//   2. 管理画面から .ugex（SDK の雛形の石取り）をインストールでき、ゲーム一覧に出る
+//   2. 管理画面から .ugex（SDK の雛形の石取り。その場で作った鍵で署名し、バックエンドにその鍵を信頼させる）を
+//      インストールでき、ゲーム一覧に出る
 //   3. そのゲームで AI 対戦の部屋を作り、盤面が出て、手を指せる
 //   4. 深いルートで再読み込みしても画面が出る / ルート絶対パスの静的ファイルが app:// で引ける
 //
@@ -13,7 +14,8 @@
 // バックエンド（IN_MEMORY_STORE、DB 不要）と .ugex はこのスクリプトが用意する。
 // 失敗したときはスクリーンショットを UGE_E2E_OUT（既定 apps/frontend/e2e-results）に残す。
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -117,7 +119,17 @@ async function main() {
   let browser: Browser | undefined;
   let page: Page | undefined;
   try {
-    // --- 拡張機能（.ugex）: SDK の雛形をビルドする（組み込みのゲームと type が重ならない） ---
+    // --- 署名の鍵（uge-ext keygen と同じ形: 秘密鍵は PKCS#8 の base64、公開鍵は 32 バイトの base64） ---
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const signingKey = path.join(work, "signing-key.txt");
+    writeFileSync(
+      signingKey,
+      privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
+    );
+    const spki = publicKey.export({ format: "der", type: "spki" });
+    const trustedKeys = `e2e:${spki.subarray(spki.length - 32).toString("base64")}`;
+
+    // --- 拡張機能（.ugex）: SDK の雛形をビルドして署名する（組み込みのゲームと type が重ならない） ---
     const ugex = path.join(work, "nim.ugex");
     await run("bun", [
       "packages/extension-builder/cli.ts",
@@ -127,6 +139,8 @@ async function main() {
       path.join(work, "nim"),
       "--pack",
       ugex,
+      "--sign-key",
+      signingKey,
     ]);
 
     // --- バックエンド（IN_MEMORY_STORE: インメモリ、DB 不要） ---
@@ -140,6 +154,7 @@ async function main() {
         PORT: apiUrl.port,
         GRPC_PORT,
         ADMIN_USERS: ADMIN.username,
+        EXTENSION_TRUSTED_KEYS: trustedKeys,
         EXTENSIONS_DIR: path.join(work, "extensions"),
         EXTENSIONS_CACHE_DIR: path.join(work, "extensions-cache"),
       },

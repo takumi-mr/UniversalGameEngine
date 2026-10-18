@@ -88,6 +88,23 @@ export function setCurrentExtensions(extensions: readonly AnyGameExtension[]): v
   }
 }
 
+/**
+ * 拡張機能（1 つのバンドルのゲーム）の登録を外す（拡張機能の版を止めたとき）。その定義が現行だったゲームは、
+ * 残りの版のうち最新が現行になる（無ければゲームごと外れる）。テンソルアダプタも現行に合わせる
+ */
+export function unregisterExtensions(extensions: readonly AnyGameExtension[]): void {
+  for (const ext of extensions) {
+    if ((gameRegistry.getDefinitionVersion(ext.type, ext.version) as unknown) !== ext) continue;
+    gameRegistry.unregister(ext.type, ext.version);
+    const index = registeredExtensions.indexOf(ext);
+    if (index >= 0) registeredExtensions.splice(index, 1);
+    const current = gameRegistry.getDefinition(ext.type) as AnyGameExtension | undefined;
+    if (current?.tensorAdapter) adoptTensorAdapter(current);
+    else aiTensorRegistry.unregister(ext.type);
+    if (current) notify(current);
+  }
+}
+
 /** そのゲームの現行の定義か */
 export function isCurrentExtension(extension: AnyGameExtension): boolean {
   return (gameRegistry.getDefinition(extension.type) as unknown) === extension;

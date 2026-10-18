@@ -17,7 +17,11 @@ import {
 } from "@engine/backend/extensions/runConformance";
 import { writeUnpackedBundle } from "@engine/backend/extensions/bundleLoader";
 import { unpackExtensionArchive } from "@engine/backend/extensions/archive";
-import { bundleFixture } from "@engine/backend/extensions/__fixtures__/bundleFixture";
+import {
+  bundleFixture,
+  OTHER_KEY,
+  TEST_TRUSTED_KEYS,
+} from "@engine/backend/extensions/__fixtures__/bundleFixture";
 import {
   createSession,
   dropLocalSession,
@@ -38,14 +42,20 @@ const upload = (archive: Uint8Array, userId = "admin") =>
     .set("Content-Type", "application/octet-stream")
     .send(Buffer.from(archive));
 
-let prevAdmins: string | undefined;
+const ENV_KEYS = ["ADMIN_USERS", "EXTENSION_TRUSTED_KEYS", "EXTENSION_ALLOW_UNSIGNED"] as const;
+const prevEnv: Partial<Record<(typeof ENV_KEYS)[number], string>> = {};
 beforeAll(() => {
-  prevAdmins = process.env.ADMIN_USERS;
+  for (const key of ENV_KEYS) prevEnv[key] = process.env[key];
   process.env.ADMIN_USERS = "Admin";
+  // フィクスチャはテスト用の鍵で署名する
+  process.env.EXTENSION_TRUSTED_KEYS = TEST_TRUSTED_KEYS;
+  delete process.env.EXTENSION_ALLOW_UNSIGNED;
 });
 afterAll(() => {
-  if (prevAdmins === undefined) delete process.env.ADMIN_USERS;
-  else process.env.ADMIN_USERS = prevAdmins;
+  for (const key of ENV_KEYS) {
+    if (prevEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = prevEnv[key];
+  }
 });
 
 describe("Extensions admin API", () => {
@@ -272,6 +282,135 @@ describe("拡張機能の版（更新・共存・戻す）", () => {
     );
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("TYPE_CONFLICT");
+  });
+});
+
+describe("署名", () => {
+  test("署名の無いもの・信頼しない鍵のものはインストールしない", async () => {
+    const unsigned = await upload(bundleFixture("route_unsigned", { signWith: false }).archive);
+    expect(unsigned.status).toBe(422);
+    expect(unsigned.body.code).toBe("UNSIGNED");
+    const other = await upload(bundleFixture("route_other_key", { signWith: OTHER_KEY }).archive);
+    expect(other.status).toBe(422);
+    expect(other.body.code).toBe("UNTRUSTED_KEY");
+    expect(other.body.details.keyId).toBe(OTHER_KEY.keyId);
+    expect(gameRegistry.getDefinition("route_unsigned")).toBeUndefined();
+    expect(gameRegistry.getDefinition("route_other_key")).toBeUndefined();
+  });
+
+  test("ストアにある署名の無い版は読まずに管理画面に出し、同じ版の署名つきをアップロードすると署名が付いて読み込む", async () => {
+    // 署名を求める前に入れた（別のインスタンスがストアに入れた）署名の無い版
+    const { manifest, archive } = bundleFixture("route_legacy", { signWith: false });
+    const now = new Date().toISOString();
+    await extensionRepo.createVersion(
+      {
+        id: manifest.id,
+        version: manifest.version,
+        manifest,
+        sha256: unpackExtensionArchive(archive, Number.MAX_SAFE_INTEGER).sha256,
+        installedBy: "before-signing",
+        installedAt: now,
+      },
+      archive,
+    );
+    expect(await ensureGameType("route_legacy")).toBe(false);
+    const listed = await request(app).get("/extensions/admin").set(as("admin"));
+    const legacy = listed.body.find((e: { id: string }) => e.id === manifest.id);
+    expect(legacy).toMatchObject({
+      state: "rejected",
+      version: "1.0.0",
+      rejection: { code: "UNSIGNED" },
+      installedBy: "before-signing",
+    });
+    // 配信の一覧・ファイルにも出さない
+    const served = await request(app).get("/extensions");
+    expect(
+      served.body.some((b: { manifest: { id: string } }) => b.manifest.id === manifest.id),
+    ).toBe(false);
+
+    // 中身が同じ（manifest がちょうど同じ）で署名つき → 署名を付けて読み込む
+    const signed = await upload(bundleFixture("route_legacy").archive);
+    expect(signed.status).toBe(200);
+    expect(signed.body.signatureAdded).toBe(true);
+    expect(signed.body.extension.signature).toMatchObject({ status: "trusted", keyName: "test" });
+    expect(gameRegistry.getDefinition("route_legacy")).toBeDefined();
+    const after = await request(app).get("/extensions/admin").set(as("admin"));
+    expect(after.body.filter((e: { id: string }) => e.id === manifest.id)).toEqual([
+      expect.objectContaining({ state: "loaded", version: "1.0.0" }),
+    ]);
+    // 署名済みの同じ版はもう受け付けない
+    expect((await upload(bundleFixture("route_legacy").archive)).body.code).toBe(
+      "ALREADY_INSTALLED",
+    );
+    // 中身の違う同じ版は、署名があっても受け付けない
+    const changed = await upload(bundleFixture("route_legacy", { name: "Changed" }).archive);
+    expect(changed.body.code).toBe("ALREADY_INSTALLED");
+  });
+});
+
+describe("版を止める", () => {
+  const ID = "@test/revocable";
+  const TYPE = "route_revocable";
+  const v = (version: string, name: string) =>
+    bundleFixture(TYPE, { id: ID, version, rulesVersion: version, name }).archive;
+  const patch = (body: Record<string, unknown>) =>
+    request(app).patch("/extensions/admin").set(as("admin")).send(body);
+
+  test("止めた版は登録から外し、部屋のキャッシュを捨て、管理画面に理由を出す。やめると読み込み直す", async () => {
+    expect((await upload(v("1.0.0", "Rev v1"))).status).toBe(201);
+    expect((await upload(v("1.1.0", "Rev v1.1"))).status).toBe(201);
+    expect(gameRegistry.getDefinition(TYPE)?.name).toBe("Rev v1.1");
+    const room = createSession(
+      "revoked-room",
+      new UniversalEngine(gameRegistry.getDefinition(TYPE)!.ruleset, {}),
+      TYPE,
+    );
+    await room.server.commit();
+
+    const revoked = await patch({ id: ID, version: "1.1.0", revoked: true, reason: "bug" });
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toMatchObject({
+      status: "revoked",
+      extension: {
+        state: "rejected",
+        version: "1.1.0",
+        rejection: { code: "REVOKED", revoked: { reason: "bug", by: "admin" } },
+      },
+    });
+    // 現行は残りの版のうち最新に戻る
+    expect(gameRegistry.getDefinition(TYPE)?.name).toBe("Rev v1");
+    expect(gameRegistry.getDefinitionVersion(TYPE, "1.1.0")).toBeUndefined();
+    // 1.1.0 で作った部屋は、動かせる版（メジャーが同じ 1.0.0）で復元される（止めた版のルールでは動かない）
+    const restored = await ensureSession("revoked-room");
+    expect(restored).not.toBe(room);
+    expect(sessionDefinition(restored!)?.name).toBe("Rev v1");
+    // ファイルも配らない
+    const files = await request(app).get("/extensions");
+    expect(
+      files.body
+        .filter((b: { manifest: { id: string } }) => b.manifest.id === ID)
+        .map((b: { manifest: { version: string } }) => b.manifest.version),
+    ).toEqual(["1.0.0"]);
+    // 止めた版は、別のインスタンスが追いついても読まない
+    expect(await ensureGameType(TYPE, "1.1.0")).toBe(true); // 1.0.0 が動かせる
+    expect(gameRegistry.getDefinitionVersion(TYPE, "1.1.0")).toBeUndefined();
+
+    const resumed = await patch({ id: ID, version: "1.1.0", revoked: false });
+    expect(resumed.body).toMatchObject({ status: "loaded", extension: { state: "loaded" } });
+    expect(gameRegistry.getDefinitionVersion(TYPE, "1.1.0")?.name).toBe("Rev v1.1");
+
+    expect((await patch({ id: ID, version: "9.9.9", revoked: true })).status).toBe(404);
+    expect((await patch({ id: ID, revoked: true })).status).toBe(400);
+  });
+
+  test("全ての版を止めるとゲームごと無くなる", async () => {
+    await patch({ id: ID, version: "1.0.0", revoked: true });
+    await patch({ id: ID, version: "1.1.0", revoked: true });
+    expect(gameRegistry.getDefinition(TYPE)).toBeUndefined();
+    expect(isGameTypeCreatable(TYPE)).toBe(false);
+    await patch({ id: ID, version: "1.0.0", revoked: false });
+    await patch({ id: ID, version: "1.1.0", revoked: false });
+    expect(gameRegistry.getDefinition(TYPE)?.version).toBe("1.1.0");
   });
 });
 

@@ -48,6 +48,12 @@ export function runConformanceInWorker(
     worker.addEventListener("close", () =>
       finish(() => reject(new Error("The conformance worker exited unexpectedly"))),
     );
-    worker.postMessage({ root } satisfies ConformanceWorkerInput);
+    worker.postMessage({
+      root,
+      trust: {
+        trustedKeys: process.env.EXTENSION_TRUSTED_KEYS,
+        allowUnsigned: process.env.EXTENSION_ALLOW_UNSIGNED,
+      },
+    } satisfies ConformanceWorkerInput);
   });
 }

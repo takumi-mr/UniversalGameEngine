@@ -4,6 +4,7 @@ import type { ExtensionManifest } from "@engine/sdk/extension/bundle";
 import type {
   ExtensionState,
   IExtensionRepository,
+  RevokedVersion,
   StoredExtension,
 } from "@engine/backend/extensions/types";
 
@@ -34,6 +35,7 @@ type StateDocument = {
   enabled: boolean;
   activeVersion: string;
   updatedAt: Date;
+  revoked?: RevokedVersion[];
 };
 
 const idOf = (doc: Pick<VersionDocument, "_id" | "id">) => doc.id ?? doc._id;
@@ -52,6 +54,7 @@ const toState = (doc: StateDocument): ExtensionState => ({
   enabled: doc.enabled,
   activeVersion: doc.activeVersion,
   updatedAt: doc.updatedAt.toISOString(),
+  ...(doc.revoked?.length ? { revoked: doc.revoked } : {}),
 });
 
 /** 一覧ではアーカイブ本体を読まない */
@@ -111,6 +114,19 @@ export class MongoExtensionRepository implements IExtensionRepository {
     }
   }
 
+  async replaceArchive(
+    id: string,
+    version: string,
+    archive: Uint8Array,
+    sha256: string,
+  ): Promise<boolean> {
+    const result = await this.versions.updateOne(
+      { $or: [{ _id: `${id}@${version}` }, { _id: id, version }] },
+      { $set: { archive: new Binary(archive), sha256 } },
+    );
+    return result.matchedCount > 0;
+  }
+
   async listStates(): Promise<ExtensionState[]> {
     const states = new Map((await this.states.find({}).toArray()).map((d) => [d._id, toState(d)]));
     // 古い形式のドキュメントしか無い拡張機能は、その enabled と版から状態を作る
@@ -138,6 +154,7 @@ export class MongoExtensionRepository implements IExtensionRepository {
         enabled: state.enabled,
         activeVersion: state.activeVersion,
         updatedAt: new Date(state.updatedAt),
+        ...(state.revoked?.length ? { revoked: state.revoked } : {}),
       },
       { upsert: true },
     );

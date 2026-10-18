@@ -112,13 +112,18 @@
                 <v-card-item>
                   <v-card-title class="font-weight-bold">{{ group.id }}</v-card-title>
                   <v-card-subtitle>
-                    v{{ group.active.version }} · SDK {{ group.active.sdk }} ·
-                    <span :class="group.enabled ? 'text-success' : 'text-medium-emphasis'">
-                      {{
-                        group.enabled
-                          ? $t("extensionsAdmin.enabled")
-                          : $t("extensionsAdmin.disabled")
-                      }}
+                    <template v-if="group.loaded">
+                      v{{ group.active.version }} · SDK {{ group.active.sdk }} ·
+                      <span :class="group.enabled ? 'text-success' : 'text-medium-emphasis'">
+                        {{
+                          group.enabled
+                            ? $t("extensionsAdmin.enabled")
+                            : $t("extensionsAdmin.disabled")
+                        }}
+                      </span>
+                    </template>
+                    <span v-else class="text-error" data-testid="not-loaded">
+                      {{ $t("extensionsAdmin.not_loaded") }}
                     </span>
                   </v-card-subtitle>
                 </v-card-item>
@@ -145,41 +150,99 @@
                     <template v-else>{{ $t("extensionsAdmin.source_dir") }}</template>
                   </div>
 
-                  <!-- 版の一覧（古い版は作成済みの部屋・リプレイのために残っている。現行に戻せる） -->
-                  <div v-if="group.versions.length > 1" class="mt-3" data-testid="versions">
+                  <!-- 版の一覧（古い版は作成済みの部屋・リプレイのために残っている。現行に戻せる・版ごとに止められる） -->
+                  <div class="mt-3" data-testid="versions">
                     <div class="text-caption font-weight-bold mb-1">
                       {{ $t("extensionsAdmin.versions") }}
                     </div>
                     <div
                       v-for="v in group.versions"
                       :key="v.version"
-                      class="d-flex align-center text-body-2"
+                      class="py-1"
+                      :data-testid="`version-${group.id}@${v.version}`"
                     >
-                      <span>v{{ v.version }}</span>
-                      <v-chip
-                        v-if="v.active"
-                        size="x-small"
-                        color="primary"
-                        variant="tonal"
-                        class="ml-2"
+                      <div class="d-flex align-center flex-wrap ga-1 text-body-2">
+                        <span>v{{ v.version }}</span>
+                        <v-chip v-if="v.active" size="x-small" color="primary" variant="tonal">
+                          {{ $t("extensionsAdmin.current") }}
+                        </v-chip>
+                        <v-chip
+                          v-if="v.signature?.status === 'trusted'"
+                          size="x-small"
+                          color="success"
+                          variant="tonal"
+                          prepend-icon="mdi-check-decagram"
+                          data-testid="signed"
+                        >
+                          {{ $t("extensionsAdmin.signed_by", { name: v.signature.keyName }) }}
+                        </v-chip>
+                        <v-chip
+                          v-else-if="v.signature?.status === 'unsigned-allowed'"
+                          size="x-small"
+                          color="warning"
+                          variant="tonal"
+                          prepend-icon="mdi-alert"
+                        >
+                          {{ $t("extensionsAdmin.unsigned_allowed") }}
+                        </v-chip>
+                        <v-spacer />
+                        <v-btn
+                          v-if="v.state === 'loaded' && !v.active"
+                          size="small"
+                          variant="text"
+                          :loading="toggling === `${group.id}@${v.version}`"
+                          :data-testid="`activate-${group.id}@${v.version}`"
+                          @click="activate(group.id, v.version)"
+                        >
+                          {{ $t("extensionsAdmin.activate") }}
+                        </v-btn>
+                        <template v-if="v.source === 'store'">
+                          <v-btn
+                            v-if="v.rejection?.code === 'REVOKED'"
+                            size="small"
+                            variant="text"
+                            color="primary"
+                            :loading="toggling === `revoke:${group.id}@${v.version}`"
+                            :data-testid="`unrevoke-${group.id}@${v.version}`"
+                            @click="unrevoke(group.id, v.version)"
+                          >
+                            {{ $t("extensionsAdmin.unrevoke") }}
+                          </v-btn>
+                          <v-btn
+                            v-else
+                            size="small"
+                            variant="text"
+                            color="error"
+                            :data-testid="`revoke-${group.id}@${v.version}`"
+                            @click="openRevoke(group.id, v.version)"
+                          >
+                            {{ $t("extensionsAdmin.revoke") }}
+                          </v-btn>
+                        </template>
+                      </div>
+                      <!-- 読み込まなかった理由（署名・停止） -->
+                      <div
+                        v-if="v.rejection"
+                        class="text-caption text-error mt-1"
+                        :data-testid="`rejection-${v.rejection.code}`"
                       >
-                        {{ $t("extensionsAdmin.current") }}
-                      </v-chip>
-                      <v-spacer />
-                      <v-btn
-                        v-if="!v.active"
-                        size="small"
-                        variant="text"
-                        :loading="toggling === `${group.id}@${v.version}`"
-                        :data-testid="`activate-${group.id}@${v.version}`"
-                        @click="activate(group.id, v.version)"
-                      >
-                        {{ $t("extensionsAdmin.activate") }}
-                      </v-btn>
+                        {{ rejectionText(v.rejection) }}
+                        <template v-if="v.rejection.revoked">
+                          —
+                          {{
+                            $t("extensionsAdmin.revoked_by", {
+                              user: v.rejection.revoked.by,
+                              date: formatDate(v.rejection.revoked.at),
+                            })
+                          }}<template v-if="v.rejection.revoked.reason"
+                            >: {{ v.rejection.revoked.reason }}</template
+                          >
+                        </template>
+                      </div>
                     </div>
                   </div>
                 </v-card-text>
-                <v-card-actions v-if="group.source === 'store'">
+                <v-card-actions v-if="group.source === 'store' && group.loaded">
                   <v-spacer />
                   <v-btn
                     :color="group.enabled ? 'error' : 'primary'"
@@ -199,6 +262,46 @@
           <p class="text-caption text-medium-emphasis mt-4">
             {{ $t("extensionsAdmin.disable_note") }}
           </p>
+
+          <!-- 版を止める（理由は任意） -->
+          <v-dialog v-model="revokeDialog" max-width="480">
+            <v-card v-if="revoking" class="rounded-xl pa-2" data-testid="revoke-dialog">
+              <v-card-title class="text-wrap">
+                {{
+                  $t("extensionsAdmin.revoke_title", {
+                    id: revoking.id,
+                    version: revoking.version,
+                  })
+                }}
+              </v-card-title>
+              <v-card-text>
+                <p class="text-body-2 mb-4">{{ $t("extensionsAdmin.revoke_text") }}</p>
+                <v-text-field
+                  v-model="revokeReason"
+                  :label="$t('extensionsAdmin.revoke_reason')"
+                  density="comfortable"
+                  maxlength="500"
+                  hide-details
+                  data-testid="revoke-reason"
+                />
+              </v-card-text>
+              <v-card-actions>
+                <v-spacer />
+                <v-btn variant="text" @click="revokeDialog = false">
+                  {{ $t("extensionsAdmin.cancel") }}
+                </v-btn>
+                <v-btn
+                  color="error"
+                  variant="flat"
+                  :loading="toggling === `revoke:${revoking.id}@${revoking.version}`"
+                  data-testid="revoke-confirm"
+                  @click="confirmRevoke"
+                >
+                  {{ $t("extensionsAdmin.revoke") }}
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
         </template>
       </v-container>
     </v-main>
@@ -219,6 +322,7 @@ import {
   useExtensionsAdminStore,
   type AdminExtensionView,
   type ConformanceReportView,
+  type RejectionView,
 } from "@/store/extensionsAdmin";
 
 const router = useRouter();
@@ -274,8 +378,10 @@ async function install() {
   error.value = null;
   notice.value = null;
   try {
-    await store.install(target);
-    notice.value = t("extensionsAdmin.installed_notice", { name: target.name });
+    const { signatureAdded } = await store.install(target);
+    notice.value = signatureAdded
+      ? t("extensionsAdmin.signature_added_notice", { name: target.name })
+      : t("extensionsAdmin.installed_notice", { name: target.name });
     file.value = null;
   } catch (err) {
     showError(err);
@@ -289,21 +395,92 @@ interface ExtensionGroup {
   id: string;
   source: AdminExtensionView["source"];
   enabled: boolean;
-  /** 現行の版（無ければ最新の版） */
+  /** 読み込んだ版が 1 つでもあるか（全部が署名で断られた・止めたなら false） */
+  loaded: boolean;
+  /** 現行の版（無ければ読み込んだ最新の版、それも無ければ最新の版） */
   active: AdminExtensionView;
-  /** 全ての版（新しい順） */
+  /** 全ての版（新しい順。読み込まなかった版も） */
   versions: AdminExtensionView[];
 }
+
+/** 版の並び（版の書式でないもの = manifest の読めない手で置いたバンドルは並べ替えない） */
+const byVersionDesc = (a: AdminExtensionView, b: AdminExtensionView) => {
+  try {
+    return compareRulesVersions(b.version, a.version);
+  } catch {
+    return 0;
+  }
+};
 
 const groups = computed<ExtensionGroup[]>(() => {
   const byId = new Map<string, AdminExtensionView[]>();
   for (const ext of store.extensions) byId.set(ext.id, [...(byId.get(ext.id) ?? []), ext]);
   return [...byId.entries()].map(([id, versions]) => {
-    const sorted = [...versions].sort((a, b) => compareRulesVersions(b.version, a.version));
-    const active = versions.find((v) => v.active) ?? sorted[0]!;
-    return { id, source: active.source, enabled: active.enabled, active, versions: sorted };
+    const sorted = [...versions].sort(byVersionDesc);
+    const loaded = sorted.filter((v) => v.state === "loaded");
+    const active = loaded.find((v) => v.active) ?? loaded[0] ?? sorted[0]!;
+    return {
+      id,
+      source: active.source,
+      enabled: active.enabled,
+      loaded: loaded.length > 0,
+      active,
+      versions: sorted,
+    };
   });
 });
+
+/** 読み込まなかった理由の文言（文言が無ければサーバーのメッセージ） */
+function rejectionText(rejection: RejectionView): string {
+  const key = `extensionsAdmin.rejections.${rejection.code}`;
+  if (!te(key)) return rejection.message;
+  const text = t(key, { keyId: rejection.keyId ?? "" });
+  return rejection.code === "LOAD_FAILED" ? `${text} (${rejection.message})` : text;
+}
+
+const revokeDialog = ref(false);
+const revoking = ref<{ id: string; version: string } | null>(null);
+const revokeReason = ref("");
+
+function openRevoke(id: string, version: string) {
+  revoking.value = { id, version };
+  revokeReason.value = "";
+  revokeDialog.value = true;
+}
+
+async function confirmRevoke() {
+  const target = revoking.value;
+  if (!target) return;
+  toggling.value = `revoke:${target.id}@${target.version}`;
+  error.value = null;
+  try {
+    await store.setRevoked(target.id, target.version, true, revokeReason.value.trim() || undefined);
+    notice.value = t("extensionsAdmin.revoked_notice", target);
+    revokeDialog.value = false;
+  } catch (err) {
+    showError(err);
+  } finally {
+    toggling.value = null;
+  }
+}
+
+async function unrevoke(id: string, version: string) {
+  toggling.value = `revoke:${id}@${version}`;
+  error.value = null;
+  try {
+    const status = await store.setRevoked(id, version, false);
+    notice.value = t(
+      status === "loaded"
+        ? "extensionsAdmin.unrevoked_notice"
+        : "extensionsAdmin.unrevoke_rejected_notice",
+      { id, version },
+    );
+  } catch (err) {
+    showError(err);
+  } finally {
+    toggling.value = null;
+  }
+}
 
 async function toggle(group: ExtensionGroup) {
   toggling.value = group.id;

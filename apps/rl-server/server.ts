@@ -27,7 +27,7 @@ if (RL_TRUST_EXTENSIONS) {
     "⚠️  RL_TRUST_EXTENSIONS: extensions in EXTENSIONS_DIR run natively without the sandbox",
   );
 }
-await loadBundlesFromDir(EXTENSIONS_DIR, undefined, { trusted: RL_TRUST_EXTENSIONS });
+await loadBundlesFromDir(EXTENSIONS_DIR, undefined, { native: RL_TRUST_EXTENSIONS });
 
 // BatchSimulate を並列に計算する Worker（それぞれが同じゲームを読み込む）
 const pool = await SimulationPool.start({

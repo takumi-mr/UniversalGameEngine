@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-10-18
+
+SDK `~0.1.12` が必要です。
+
+### 追加
+
+- 拡張機能の署名: `uge-ext keygen`（Ed25519 の鍵を作る）、`uge-ext sign <bundle-dir | file.ugex>`、`uge-ext build --pack` / `uge-ext pack` の `--sign-key <file>`（`--sign` なら環境変数 `UGE_SIGNING_KEY`）。manifest.json への署名を `signature.json` に置く（manifest.files に全ファイルの SHA-256 があるので、バンドル全体を守る）。ホストは信頼する鍵（`EXTENSION_TRUSTED_KEYS`）で署名したバンドルだけをインストール・読み込みするようになった。
+
 ## [0.1.16] - 2026-10-18
 
 SDK `~0.1.12` が必要です。

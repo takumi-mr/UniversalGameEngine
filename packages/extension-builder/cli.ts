@@ -10,8 +10,13 @@
 //   （既定は出力先の隣に <id>-<version>.ugex）。
 // uge-ext check <拡張機能のディレクトリ> [--out <出力先>]
 //   ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）。
-// uge-ext pack <バンドルのディレクトリ> [--out <.ugex のパス>]
-//   ビルド済みのバンドルを .ugex にする。
+// uge-ext pack <バンドルのディレクトリ> [--out <.ugex のパス>] [--sign-key <秘密鍵のファイル> | --sign]
+//   ビルド済みのバンドルを .ugex にする。--sign-key（または --sign で環境変数 UGE_SIGNING_KEY）で署名する。
+//   build --pack にも同じ --sign-key / --sign を付けられる。
+// uge-ext keygen [--out <秘密鍵のファイル>]
+//   署名の鍵を作る（既定 ./uge-signing-key.txt。上書きしない）。公開鍵をホストの EXTENSION_TRUSTED_KEYS に入れる。
+// uge-ext sign <バンドルのディレクトリ | .ugex> [--sign-key <秘密鍵のファイル> | --sign]
+//   ビルド済みのバンドル（signature.json を書く）・作った .ugex（中に入れ直す）に署名する。
 // uge-ext dev <拡張機能のディレクトリ> [--port <番号>] [--host <ホスト>]
 //   開発サーバー。ホスト無しにブラウザで遊びながら作る（保存するとビルドし直して同じ局面に戻る。dev.ts）。
 // uge-ext analyze <拡張機能のディレクトリ> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]
@@ -23,13 +28,14 @@
 // 出力先のディレクトリをホストの EXTENSIONS_DIR（既定 <リポジトリ>/installed-extensions）の下に置いて再起動する。
 // ワークスペースの中では `bun run ext:build`、公開版（@takumi-mr/uge-extension-builder）は Node で動く。
 import { existsSync } from "node:fs";
-import { stat, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildExtension } from "@engine/extension-builder/build";
 import { checkExtension, formatReports } from "@engine/extension-builder/check";
 import { BUILDER_VERSION, initExtension } from "@engine/extension-builder/init";
-import { packBundleToFile } from "@engine/extension-builder/pack";
+import { packBundleToFile, signArchive, signBundleDir } from "@engine/extension-builder/pack";
+import { generateSigningKey, importSigningKey } from "@engine/sdk/extension/signature";
 import { startDevServer } from "@engine/extension-builder/dev";
 import {
   analyzeExtension,
@@ -39,7 +45,7 @@ import {
   type AnalyzeRequest,
 } from "@engine/extension-builder/analyze";
 
-const COMMANDS = ["init", "build", "check", "pack", "dev", "analyze"] as const;
+const COMMANDS = ["init", "build", "check", "pack", "dev", "analyze", "keygen", "sign"] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** 使い方を出して終わる。--help で求められたときは標準出力・終了コード 0、引数の誤りなら標準エラー・2 */
@@ -47,9 +53,11 @@ function usage(requested = false): never {
   (requested ? console.log : console.error)(
     `uge-ext ${BUILDER_VERSION}\n` +
       "usage: uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]\n" +
-      "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]]\n" +
+      "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]] [--sign-key <file> | --sign]\n" +
       "       uge-ext check <extension-dir> [--out <dir>]\n" +
-      "       uge-ext pack <bundle-dir> [--out <file.ugex>]\n" +
+      "       uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> | --sign]\n" +
+      "       uge-ext keygen [--out <key-file>]\n" +
+      "       uge-ext sign <bundle-dir | file.ugex> [--sign-key <file> | --sign]\n" +
       "       uge-ext dev <extension-dir> [--port <port>] [--host <host>]\n" +
       "       uge-ext analyze <extension-dir> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]\n" +
       "                       [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]\n" +
@@ -108,6 +116,8 @@ let name: string | undefined;
 let type: string | undefined;
 let title: string | undefined;
 let minimal = false;
+let signKeyPath: string | undefined;
+let signFromEnv = false;
 let port: number | undefined;
 let host: string | undefined;
 const analyze: AnalyzeRequest = { config: {} };
@@ -124,6 +134,8 @@ const splitPair = (text: string): [string, string | undefined] => {
   const at = text.indexOf("=");
   return at < 0 ? [text, undefined] : [text.slice(0, at), text.slice(at + 1)];
 };
+/** 署名の引数を受け付けるコマンド */
+const SIGNING_COMMANDS: ReadonlySet<Command> = new Set(["build", "pack", "sign"]);
 for (let i = 0; i < rest.length; i++) {
   const arg = rest[i]!;
   if (arg === "--out" && command !== "init") outPath = rest[++i] ?? usage();
@@ -131,6 +143,9 @@ for (let i = 0; i < rest.length; i++) {
   else if (arg === "--type" && command === "init") type = rest[++i] ?? usage();
   else if (arg === "--title" && command === "init") title = rest[++i] ?? usage();
   else if (arg === "--minimal" && command === "init") minimal = true;
+  else if (arg === "--sign-key" && SIGNING_COMMANDS.has(command))
+    signKeyPath = rest[++i] ?? usage();
+  else if (arg === "--sign" && SIGNING_COMMANDS.has(command)) signFromEnv = true;
   else if (arg === "--port" && command === "dev") port = Number(rest[++i] ?? usage());
   else if (arg === "--host" && command === "dev") host = rest[++i] ?? usage();
   else if (command === "analyze" && arg === "--game") analyze.type = rest[++i] ?? usage();
@@ -163,13 +178,33 @@ for (let i = 0; i < rest.length; i++) {
   } else if (!target && !arg.startsWith("--")) target = arg;
   else usage();
 }
-if (!target) usage();
+// keygen だけは対象を取らない
+if (!target && command !== "keygen") usage();
+
+/**
+ * 署名の鍵（--sign-key のファイル、--sign なら環境変数 UGE_SIGNING_KEY）。どちらも無ければ undefined。
+ * sign は鍵が要る
+ */
+async function signingKey(): Promise<string | undefined> {
+  if (signKeyPath) return (await readFile(signKeyPath, "utf8")).trim();
+  if (signFromEnv) {
+    const fromEnv = process.env.UGE_SIGNING_KEY?.trim();
+    if (!fromEnv)
+      throw new Error("--sign needs the signing key in the UGE_SIGNING_KEY environment variable");
+    return fromEnv;
+  }
+  return undefined;
+}
+
+async function describeKey(key: string): Promise<string> {
+  return (await importSigningKey(key)).keyId;
+}
 
 try {
   switch (command) {
     case "init": {
       const result = await initExtension({
-        dir: target,
+        dir: target!,
         templateDir: templateDir(),
         name,
         type,
@@ -185,20 +220,58 @@ try {
       break;
     }
     case "pack": {
-      console.log(`📦 ${await packBundleToFile(target, outPath)}`);
+      const key = await signingKey();
+      console.log(`📦 ${await packBundleToFile(target!, outPath, { signingKey: key })}`);
+      if (key) console.log(`🔏 signed with key ${await describeKey(key)}`);
+      break;
+    }
+    case "keygen": {
+      const out = outPath ?? "uge-signing-key.txt";
+      if (existsSync(out))
+        throw new Error(`${out} already exists (choose another path with --out)`);
+      const key = await generateSigningKey();
+      await writeFile(out, `${key.privateKey}\n`, { mode: 0o600 });
+      console.log(`🔑 private key → ${out}（秘密。リポジトリに入れず、CI の Secret などに置く）`);
+      console.log(`   key id: ${key.keyId}`);
+      console.log(`   public key: ${key.publicKey}`);
+      console.log(`\nホストに信頼させる: EXTENSION_TRUSTED_KEYS=<名前>:${key.publicKey}`);
+      break;
+    }
+    case "sign": {
+      const key = await signingKey();
+      if (!key)
+        throw new Error("sign needs a key: --sign-key <file> or --sign with UGE_SIGNING_KEY");
+      if (target!.endsWith(".ugex")) {
+        const signed = await signArchive(new Uint8Array(await readFile(target!)), key);
+        await writeFile(outPath ?? target!, signed.archive);
+        console.log(
+          `🔏 ${signed.manifest.id}@${signed.manifest.version} → ${outPath ?? target}（key ${await describeKey(key)}）`,
+        );
+      } else {
+        const manifest = await signBundleDir(target!, key);
+        console.log(
+          `🔏 ${manifest.id}@${manifest.version} → ${join(target!, "signature.json")}（key ${await describeKey(key)}）`,
+        );
+      }
       break;
     }
     case "build": {
-      const result = await buildExtension({ root: target, outDir: outPath });
+      const result = await buildExtension({ root: target!, outDir: outPath });
       const games = result.manifest.games.map((g) => `${g.type}@${g.version}`).join(", ");
       console.log(`✅ ${result.manifest.id}@${result.manifest.version} → ${result.outDir}`);
       console.log(`   games: ${games}（SDK ${result.manifest.sdk}）`);
       console.log(`   files: ${Object.keys(result.manifest.files).length}`);
-      if (pack) console.log(`📦 ${await packBundleToFile(result.outDir, packPath)}`);
+      const key = await signingKey();
+      if (pack) {
+        console.log(`📦 ${await packBundleToFile(result.outDir, packPath, { signingKey: key })}`);
+      } else if (key) {
+        await signBundleDir(result.outDir, key);
+      }
+      if (key) console.log(`🔏 signed with key ${await describeKey(key)}`);
       break;
     }
     case "check": {
-      const result = await checkExtension({ root: target, outDir: outPath });
+      const result = await checkExtension({ root: target!, outDir: outPath });
       console.log(formatReports(result.reports));
       if (!result.ok) {
         console.error("❌ The conformance tests failed; the host will refuse to install this.");
@@ -210,7 +283,7 @@ try {
     case "analyze": {
       // 進み具合は標準エラーに出す（標準出力は報告だけにして、--json をパイプで渡せるように）
       let shown = -1;
-      const result = await analyzeExtension({ root: target, outDir: outPath }, analyze, {
+      const result = await analyzeExtension({ root: target!, outDir: outPath }, analyze, {
         onProgress: (p) => {
           const percent = Math.floor(p.fraction * 100);
           if (percent === shown || !process.stderr.isTTY) return;
@@ -235,7 +308,7 @@ try {
     }
     case "dev": {
       const server = await startDevServer({
-        root: target,
+        root: target!,
         playgroundDir: await playgroundDir(),
         port: port !== undefined && Number.isInteger(port) ? port : undefined,
         host,
