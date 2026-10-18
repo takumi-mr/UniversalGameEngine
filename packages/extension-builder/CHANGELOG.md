@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-10-18
+
+SDK `~0.1.13` が必要です。
+
+### 変更
+
+- 同梱の SDK を 0.1.13 にした（乱数の抽選の共通部品 `chance` / `pickOne` / `pickIndex` / `shuffleInPlace` / `shuffled` / `weightedChoice` / `createWeightedTable` / `weightedDrawMany`）。SDK 0.1.13 で書いた拡張機能を `check` / `analyze` / `dev` / `createTestMatch` で動かせる。
+
 ## [0.1.19] - 2026-10-18
 
 SDK `~0.1.12` が必要です。
