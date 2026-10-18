@@ -6,7 +6,13 @@ import { Server } from "socket.io";
 import Redis from "ioredis";
 import { createAdapter } from "@socket.io/redis-adapter";
 
-import { GRPC_ENABLED, isClusterMode, REDIS_URL, TRUST_PROXY } from "@engine/backend/config";
+import {
+  GRPC_ENABLED,
+  isClusterMode,
+  REDIS_URL,
+  STATIC_DIR,
+  TRUST_PROXY,
+} from "@engine/backend/config";
 import authRoutes from "@engine/backend/routes/auth";
 import roomsRoutes from "@engine/backend/routes/rooms";
 import gameRoutes from "@engine/backend/routes/game";
@@ -15,6 +21,7 @@ import botsRoutes from "@engine/backend/routes/bots";
 import ratingsRoutes from "@engine/backend/routes/ratings";
 import extensionsRoutes from "@engine/backend/routes/extensions";
 import adminsRoutes from "@engine/backend/routes/admins";
+import { siteRouter } from "@engine/backend/routes/site";
 import { loadInstalledBundles } from "@engine/backend/extensions/installedBundles";
 import { setupSocketIO } from "@engine/backend/socket";
 import { startCleanupSweeper } from "@engine/backend/socket/roomManager";
@@ -40,6 +47,9 @@ if (TRUST_PROXY !== undefined) {
 }
 app.use(cors());
 app.use(express.json());
+// 画面も配る（LAN に公開したオフラインモード）。画面のルートと API のパスが重なるので API より先に置き、
+// ページの移動だけを画面に回す（routes/site.ts）
+if (STATIC_DIR) app.use(siteRouter(STATIC_DIR));
 
 // --- HTTP Endpoints ---
 app.get("/health", (_req, res) => {
@@ -87,6 +97,12 @@ const stopBotForfeitSweeper = startBotForfeitSweeper();
 const PORT = Number(process.env.PORT ?? 3000);
 // 待ち受けるアドレス（未設定なら全インターフェイス）。オフラインモードは 127.0.0.1 だけにする
 const HOST = process.env.HOST || undefined;
+// 待ち受けられない（ポートが使われているなど）なら終わる（uncaughtException で握りつぶして動き続けないように。
+// デスクトップ版はこれを見て別のポートで起動し直す）
+httpServer.on("error", (err) => {
+  console.error("[HTTP] cannot listen:", err);
+  process.exit(1);
+});
 httpServer.listen(PORT, HOST, () => {
   const address = httpServer.address();
   const port = typeof address === "object" && address ? address.port : PORT;

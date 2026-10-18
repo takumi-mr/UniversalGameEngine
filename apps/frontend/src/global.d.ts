@@ -11,6 +11,8 @@ export interface ElectronAPI {
   /** オフラインモードの手元のサーバー（electron/offlineServer.ts）。オンラインなら undefined */
   apiBaseUrl?: string;
   offline: boolean;
+  /** LAN に公開しているときの、他の PC から開く URL（公開していなければ空） */
+  lanUrls: string[];
 
   createGame: (options?: GameCreateOptions) => Promise<string>;
   connect: (gameId: string, options?: { asSpectator?: boolean }) => Promise<void>;

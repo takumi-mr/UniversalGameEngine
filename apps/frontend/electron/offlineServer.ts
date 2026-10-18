@@ -8,6 +8,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import type { NetworkInterfaceInfo } from "node:os";
 import path from "node:path";
 
 /** サーバーが待ち受けを始めたときに出す行（apps/backend/server.ts）。PORT=0 で選ばれたポートをここから読む */
@@ -44,15 +45,31 @@ export function offlineServerCommand(
   return { command: "bun", args: ["run", "apps/backend/server.ts"], cwd: repoDir };
 }
 
+/** LAN に公開するときに待ち受けるポート（使われていたら空いているポートにする）。URL を覚えやすいように固定 */
+export const LAN_PORT = 47100;
+
+/** LAN に公開するとき: 画面（dist）もサーバーが配る（他の PC はブラウザで開くだけ） */
+export interface LanOptions {
+  /** 画面のビルド（dist/）。パッケージ版は app.asar.unpacked の中（サーバーは別プロセスで asar を読めない） */
+  staticDir: string;
+  port: number;
+}
+
 /**
  * サーバーに渡す環境変数。データの置き場所（拡張機能）は userData の下、JWT の鍵は保存したもの
- * （再起動してもゲストのログインが続くように。ゲストのトークンはサーバーに記録を持たない）
+ * （再起動してもゲストのログインが続くように。ゲストのトークンはサーバーに記録を持たない）。
+ * 既定はこの PC だけ（127.0.0.1・空いているポート）、lan を渡すと全インターフェイスで待ち受けて画面も配る
  */
-export function offlineServerEnv(dataDir: string, jwtSecret: string): Record<string, string> {
+export function offlineServerEnv(
+  dataDir: string,
+  jwtSecret: string,
+  lan?: LanOptions,
+): Record<string, string> {
   return {
     IN_MEMORY_STORE: "true",
-    HOST: "127.0.0.1",
-    PORT: "0",
+    HOST: lan ? "0.0.0.0" : "127.0.0.1",
+    PORT: lan ? String(lan.port) : "0",
+    ...(lan ? { STATIC_DIR: lan.staticDir } : {}),
     GRPC_ENABLED: "false",
     // 標準入力（startOfflineServer がつなぐ）が閉じたら終わる。アプリが強制終了してもサーバーが残らないように
     EXIT_ON_STDIN_CLOSE: "true",
@@ -65,6 +82,8 @@ export function offlineServerEnv(dataDir: string, jwtSecret: string): Record<str
 /** オフラインモードの設定（userData/offline.json）。JWT の鍵は初めて使うときに作って残す */
 interface OfflineSettings {
   enabled: boolean;
+  /** LAN に公開する（他の PC から参加できる）。オフラインモードのときだけ効く */
+  lan?: boolean;
   jwtSecret?: string;
 }
 
@@ -77,6 +96,7 @@ export function readOfflineSettings(dataDir: string): OfflineSettings {
     const r = raw as Record<string, unknown>;
     return {
       enabled: r.enabled === true,
+      ...(r.lan === true ? { lan: true } : {}),
       ...(typeof r.jwtSecret === "string" && r.jwtSecret.length >= 32
         ? { jwtSecret: r.jwtSecret }
         : {}),
@@ -164,3 +184,22 @@ export function startOfflineServer(
     child.on("exit", (code) => fail(`offline server exited (${code})`));
   });
 }
+
+/**
+ * 他の PC から開く URL（この PC の LAN の IPv4 アドレスごと）。loopback・リンクローカル（169.254.x.x）は除く
+ * @param interfaces os.networkInterfaces() の結果
+ */
+export function lanUrls(
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>,
+  serverUrl: string,
+): string[] {
+  const { port } = new URL(serverUrl);
+  return Object.values(interfaces)
+    .flatMap((list) => list ?? [])
+    .filter((i) => i.family === "IPv4" && !i.internal && !i.address.startsWith("169.254."))
+    .map((i) => `http://${i.address}:${port}/`);
+}
+
+/** パッケージ版の app.asar の中のパスを、asarUnpack で外に出した app.asar.unpacked の中のパスにする */
+export const unpackedPath = (file: string): string =>
+  file.replace(/([\\/])app\.asar([\\/])/, "$1app.asar.unpacked$2");

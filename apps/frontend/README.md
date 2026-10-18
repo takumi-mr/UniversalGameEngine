@@ -61,6 +61,16 @@ bun run build:sidecar  # オフラインモードのサーバーだけを作る�
 - 画面は別のセッション（`persist:offline`）で開くので、ログイン状態（localStorage）はオンラインと混ざらない。アカウントは保存されないので、ログイン画面はゲストで始める。JWT の鍵は `offline.json` に残すので、起動し直してもゲストのログインは続く。
 - 使えないもの: gRPC のボット・学習済みモデルの対戦相手、管理画面からの拡張機能のインストール（署名の鍵を持たないため）。
 
+#### LAN に公開（他の PC から参加する）
+
+オフラインモードの「モード → LAN に公開」（または起動時の `--offline --lan`）で、同じネットワークの PC・スマートフォンが**ブラウザで開くだけ**で参加できる。
+
+- 手元のサーバーを `0.0.0.0` の決まったポート `47100`（`LAN_PORT`。使われていたら空いているポート）で待ち受け、画面（`dist/`）もサーバーが配る（`apps/backend/routes/site.ts`、`STATIC_DIR`）。サーバーは別プロセスで asar を読めないので、`dist/` は `asarUnpack` で外に出してある。
+- 画面のルート（`/rooms/...` など）は API と同じパスなので、ページの移動（`Accept: text/html`）だけに `index.html` を返す。参加者の接続先は、サーバーが `public/runtime-config.js` の代わりに返す `runtime-config.js`（このページのオリジン）で決まる（`src/config.ts`）。
+- 接続先はホストの画面のバーの「LAN に公開中」（`src/components/OfflineBadge.vue`）とメニューの「LAN の接続先を表示」に出る。
+- 同じネットワークの誰でも参加できる（部屋の PIN などはまだ無い）。共有の Wi-Fi では公開しない。初めて公開するとき、Windows はファイアウォールの許可を求める（許可しないと他の PC から届かない）。
+- 参加者のページは http なので secure context ではない。クリップボード・OS の通知は使えない（対局には要らない）。
+
 ### Electron のスモークテスト
 
 パッケージ版を起動し、ログイン画面 → 管理画面から拡張機能（SDK の雛形）をインストール → AI 対戦で 1 手指す → 深いルートの再読み込み、まで確かめる（`e2e/electronSmoke.ts`。バックエンドと .ugex はスクリプトが用意する）。Node 22.18+ が要る。CI では `pr-check.yml` の `electron-e2e` ジョブ（Linux、xvfb）が走る。
@@ -69,6 +79,7 @@ bun run build:sidecar  # オフラインモードのサーバーだけを作る�
 VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir   # インストーラを作らず release/<platform>-unpacked だけ
 bun run test:electron   # VS Code のターミナルでは ELECTRON_RUN_AS_NODE を外す（スクリプトが外して起動する）
 bun run test:electron:offline   # オフラインモード: 同梱のサーバーでゲストとして AI と 1 手（e2e/electronOfflineSmoke.ts）
+bun run test:electron:lan       # LAN に公開: 参加者（システムの Chrome）がホストのサーバーを開き、人間同士で 1 手ずつ（e2e/electronLanSmoke.ts）
 ```
 
 ### Content Security Policy

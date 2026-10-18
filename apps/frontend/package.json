@@ -12,6 +12,7 @@
     "build:sidecar": "bun ../backend/scripts/buildSidecar.ts",
     "test:electron": "node e2e/electronSmoke.ts",
     "test:electron:offline": "node e2e/electronOfflineSmoke.ts",
+    "test:electron:lan": "node e2e/electronLanSmoke.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -23,6 +24,9 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*"
+    ],
+    "asarUnpack": [
+      "dist/**/*"
     ],
     "extraResources": [
       {

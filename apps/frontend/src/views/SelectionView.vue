@@ -107,6 +107,7 @@
         {{ $t("common.title").split(" ").slice(1).join(" ") || "Game Engine" }}
       </v-app-bar-title>
 
+      <OfflineBadge />
       <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
       <LanguageSwitcher />
 
@@ -314,6 +315,7 @@ import { getGameCatalog } from "@/games/registry";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
+import OfflineBadge from "@/components/OfflineBadge.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import GameIcon from "@/components/GameIcon.vue";
 import GameCardBackground from "@/components/GameCardBackground.vue";

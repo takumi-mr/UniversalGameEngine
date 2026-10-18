@@ -1,0 +1,214 @@
+// apps/frontend/e2e/electronLanSmoke.ts
+//
+// デスクトップ版のオフラインモードを LAN に公開したときのスモークテスト（bun run test:electron:lan）。
+// Node 22.18+ で実行する（electronSmoke.ts と同じ理由）。ビルド済みのアプリを `--offline --lan` で起動し、
+// ホスト（アプリの画面）と参加者（別のブラウザ。システムの Chrome）で次を確かめる:
+//   1. ホスト: 同梱のサーバーが LAN に公開され（決まったポート）、画面のバーに「LAN に公開中」と接続先が出る
+//   2. 参加者: ブラウザでホストのサーバーを開くだけで画面が出る（サーバーが dist と runtime-config.js を配る）。
+//      接続先がこのページのオリジンになり、オフラインの案内つきのログイン画面になる
+//   3. ホストが人間同士の三目並べの部屋を作り、参加者がその URL を開いて着席し、互いに 1 手ずつ指せる
+//   どちらかで CSP の違反が報告されたら失敗にする
+//
+// 参加者は 127.0.0.1 から開く（CI に LAN が無くても動くように。サーバーは 0.0.0.0 で待ち受けている）。
+// 前提: アプリをビルドしておく（サイドカーも作られる）: bun run build:electron --dir。Chrome が入っていること
+// （UGE_E2E_CHROME で実行ファイルを指定もできる）
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser, type Page } from "playwright-core";
+
+const FRONTEND_DIR = fileURLToPath(new URL("..", import.meta.url));
+const CDP_PORT = Number(process.env.UGE_E2E_CDP_PORT ?? "9335");
+const OUT_DIR = process.env.UGE_E2E_OUT ?? path.join(FRONTEND_DIR, "e2e-results");
+/** electron/offlineServer.ts の LAN_PORT */
+const LAN_PORT = 47100;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor<T>(what: string, fn: () => Promise<T | undefined>, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    try {
+      const value = await fn();
+      if (value !== undefined) return value;
+    } catch (err) {
+      lastError = err;
+    }
+    await sleep(300);
+  }
+  throw new Error(`timed out waiting for ${what}${lastError ? `: ${String(lastError)}` : ""}`);
+}
+
+/** release/ からパッケージ版の実行ファイルを探す（UGE_E2E_APP で指定もできる） */
+function findPackagedApp(): string {
+  if (process.env.UGE_E2E_APP) return process.env.UGE_E2E_APP;
+  const release = path.join(FRONTEND_DIR, "release");
+  const candidates = [
+    path.join(release, "win-unpacked", "frontend.exe"),
+    path.join(release, "linux-unpacked", "frontend"),
+    ...(existsSync(release)
+      ? readdirSync(release)
+          .filter((d) => d.startsWith("mac"))
+          .map((d) => path.join(release, d, "frontend.app", "Contents", "MacOS", "frontend"))
+      : []),
+  ];
+  const found = candidates.find((c) => existsSync(c));
+  if (!found) {
+    throw new Error(
+      `packaged app not found under ${release}. Build it first: bun run build:electron --dir`,
+    );
+  }
+  return found;
+}
+
+const pieceCount = (page: Page) => page.locator(".tictactoe-board .piece").count();
+
+/** CSP の違反・画面のエラーを集める */
+function watchPage(page: Page, label: string, errors: string[]) {
+  page.on("pageerror", (err) => errors.push(`${label}: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.text().includes("Content Security Policy")) errors.push(`${label} CSP: ${msg.text()}`);
+  });
+}
+
+async function loginAsGuest(page: Page, name: string) {
+  await page.locator('[data-testid="offline-notice"]').waitFor({ timeout: 15_000 });
+  await page.locator('[data-testid="guest-display-name"] input').fill(name);
+  await page.locator('[data-testid="submit-guest"]').click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
+}
+
+async function main() {
+  mkdirSync(OUT_DIR, { recursive: true });
+  const pageErrors: string[] = [];
+  let log = "";
+  let child: ChildProcess | undefined;
+  let app: Browser | undefined;
+  let chrome: Browser | undefined;
+  let host: Page | undefined;
+  let guest: Page | undefined;
+  try {
+    // --- ホスト: アプリを LAN に公開して起動 ---
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const args = ["--offline", "--lan", `--remote-debugging-port=${CDP_PORT}`];
+    if (process.platform === "linux") args.push("--no-sandbox");
+    child = spawn(findPackagedApp(), args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    const append = (d: Buffer) => {
+      log = (log + d.toString()).slice(-20_000);
+    };
+    child.stdout?.on("data", append);
+    child.stderr?.on("data", append);
+    child.on("exit", (code) => pageErrors.push(`electron exited (${code})`));
+
+    app = await waitFor("CDP", () =>
+      chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`).catch(() => undefined),
+    );
+    host = await waitFor(
+      "app window",
+      async () =>
+        app!
+          .contexts()
+          .flatMap((c) => c.pages())
+          .find((p) => p.url().startsWith("app://")),
+      60_000,
+    );
+    watchPage(host, "host", pageErrors);
+    const h = host;
+    await h.waitForLoadState("load");
+    await h.evaluate(() => localStorage.clear());
+    await h.goto("app://bundle/");
+    await h.waitForURL(/^app:\/\/bundle\/login/, { timeout: 30_000 });
+    const apiBaseUrl = await h.evaluate(() => window.electronAPI?.apiBaseUrl);
+    if (apiBaseUrl !== `http://127.0.0.1:${LAN_PORT}`) {
+      throw new Error(`the LAN server should listen on ${LAN_PORT}: ${String(apiBaseUrl)}`);
+    }
+    await loginAsGuest(h, "Host");
+    await h.goto("app://bundle/selection");
+    await h.locator('[data-testid="offline-badge"]').click();
+    const lanUrls = await h.evaluate(() => window.electronAPI?.lanUrls ?? []);
+    if (lanUrls.length > 0) {
+      await h.locator('[data-testid="lan-url"]').first().waitFor({ timeout: 5_000 });
+    }
+    await h.keyboard.press("Escape");
+    console.log(`ok: host is sharing on LAN (${lanUrls.join(", ") || "no LAN address here"})`);
+
+    // --- 参加者: 別のブラウザでホストのサーバーを開く ---
+    chrome = await chromium.launch({
+      ...(process.env.UGE_E2E_CHROME
+        ? { executablePath: process.env.UGE_E2E_CHROME }
+        : { channel: "chrome" }),
+      headless: true,
+    });
+    guest = await chrome.newPage();
+    watchPage(guest, "guest", pageErrors);
+    const g = guest;
+    const origin = `http://127.0.0.1:${LAN_PORT}`;
+    await g.goto(`${origin}/`);
+    await g.waitForURL(/\/login/, { timeout: 30_000 });
+    const runtime = await g.evaluate(
+      () => (globalThis as { __UGE_RUNTIME_CONFIG__?: unknown }).__UGE_RUNTIME_CONFIG__,
+    );
+    if (JSON.stringify(runtime) !== JSON.stringify({ apiBaseUrl: origin, lan: true })) {
+      throw new Error(`unexpected runtime config: ${JSON.stringify(runtime)}`);
+    }
+    await loginAsGuest(g, "Guest");
+    console.log("ok: guest opened the host in a browser and logged in");
+
+    // --- ホストが人間同士の部屋を作り、参加者が URL を開いて着席 → 1 手ずつ ---
+    await h.goto("app://bundle/rooms/tictactoe");
+    await h
+      .getByRole("button", { name: /新しいルームを作成|create new room/i })
+      .first()
+      .click();
+    await h.locator('[data-testid="create-human"]').click();
+    const confirm = h.locator('[data-testid="create-confirm"]');
+    await confirm.waitFor({ timeout: 2_000 }).then(
+      () => confirm.click(),
+      () => undefined,
+    );
+    await h.waitForURL(/\/game\/tictactoe\//, { timeout: 15_000 });
+    const gamePath = new URL(h.url()).pathname;
+    await g.goto(`${origin}${gamePath}`);
+    await g.locator(".tictactoe-board .cell").first().waitFor({ timeout: 15_000 });
+    await h.locator(".tictactoe-board .cell").first().waitFor({ timeout: 15_000 });
+
+    // どちらが先手かは決まっていないので、駒が増えるまで両方で空いているマスを押す（手番でない方は断られる）
+    for (const target of [1, 2]) {
+      await waitFor(
+        `piece #${target}`,
+        async () => {
+          for (const p of [h, g]) {
+            if ((await pieceCount(p)) >= target) break;
+            await p.locator(".tictactoe-board .cell:not(:has(.piece))").first().click();
+            await sleep(700);
+          }
+          const [hc, gc] = [await pieceCount(h), await pieceCount(g)];
+          return hc >= target && gc >= target ? true : undefined;
+        },
+        20_000,
+      );
+    }
+    console.log("ok: host and guest each played a move over LAN");
+
+    if (pageErrors.length > 0) throw new Error(`page errors:\n${pageErrors.join("\n")}`);
+    console.log("electron LAN smoke test passed");
+  } catch (err) {
+    if (host)
+      await host.screenshot({ path: path.join(OUT_DIR, "lan-host-failure.png") }).catch(() => {});
+    if (guest)
+      await guest.screenshot({ path: path.join(OUT_DIR, "lan-guest-failure.png") }).catch(() => {});
+    console.error(err);
+    if (pageErrors.length > 0) console.error(`page errors:\n${pageErrors.join("\n")}`);
+    console.error(`--- electron ---\n${log}`);
+    process.exitCode = 1;
+  } finally {
+    await chrome?.close().catch(() => {});
+    await app?.close().catch(() => {});
+    child?.kill();
+  }
+}
+
+await main();
