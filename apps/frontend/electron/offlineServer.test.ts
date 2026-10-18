@@ -5,7 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  addTrustedKey,
+  createLocalSession,
   ensureJwtSecret,
+  localAdminName,
   offlineServerCommand,
   LAN_PORT,
   lanUrls,
@@ -97,9 +100,59 @@ describe("offlineServerCommand / offlineServerEnv", () => {
   });
 });
 
+describe("拡張機能・ホストのアカウント", () => {
+  it("管理画面から入れた拡張機能はファイルに残し、ホストを管理者に、信頼する鍵を渡す", () => {
+    const env = offlineServerEnv("/data", "secret", {
+      adminUser: "takumi",
+      trustedKeys: ["official:AAAA", "friend:BBBB"],
+    });
+    expect(env).toMatchObject({
+      EXTENSIONS_STORE_DIR: path.join("/data", "extension-store"),
+      ADMIN_USERS: "takumi",
+      EXTENSION_TRUSTED_KEYS: "official:AAAA,friend:BBBB",
+    });
+    const bare = offlineServerEnv("/data", "secret");
+    expect(bare.ADMIN_USERS).toBeUndefined();
+    expect(bare.EXTENSION_TRUSTED_KEYS).toBeUndefined();
+  });
+
+  it("ホストのアカウント名は OS のユーザー名から使える文字だけ。使えなければ host", () => {
+    expect(localAdminName("takumi")).toBe("takumi");
+    expect(localAdminName("Taro Yamada")).toBe("TaroYamada");
+    expect(localAdminName("山田")).toBe("host");
+    expect(localAdminName("ab")).toBe("host");
+    expect(localAdminName("bot_runner")).toBe("host");
+    expect(localAdminName("x".repeat(30))).toBe("x".repeat(20));
+  });
+
+  it("ホストのアカウントを手元のサーバーに作り、トークンを返す。作れなければ例外", async () => {
+    const calls: { url: string; body: { username: string; password: string } }[] = [];
+    const ok = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init?.body)) });
+      return new Response(JSON.stringify({ userId: "takumi", token: "t0k" }), { status: 201 });
+    }) as typeof fetch;
+    expect(await createLocalSession("http://127.0.0.1:5000", "takumi", ok)).toEqual({
+      userId: "takumi",
+      token: "t0k",
+    });
+    expect(calls[0]!.url).toBe("http://127.0.0.1:5000/auth/register");
+    expect(calls[0]!.body.password.length).toBeGreaterThanOrEqual(16);
+
+    const taken = (async () =>
+      new Response(JSON.stringify({ code: "USERNAME_TAKEN" }), {
+        status: 409,
+      })) as unknown as typeof fetch;
+    await expect(createLocalSession("http://127.0.0.1:5000", "takumi", taken)).rejects.toThrow(
+      /cannot create the local account/,
+    );
+  });
+});
+
 describe("LAN に公開", () => {
   it("全インターフェイスで決まったポートを待ち受け、画面も配る", () => {
-    const env = offlineServerEnv("/data", "secret", { staticDir: "/app/dist", port: LAN_PORT });
+    const env = offlineServerEnv("/data", "secret", {
+      lan: { staticDir: "/app/dist", port: LAN_PORT },
+    });
     expect(env).toMatchObject({
       HOST: "0.0.0.0",
       PORT: String(LAN_PORT),
@@ -163,6 +216,16 @@ describe("オフラインモードの設定", () => {
     writeOfflineSettings(dir, { ...readOfflineSettings(dir), enabled: true });
     expect(ensureJwtSecret(dir)).toBe(secret);
     expect(JSON.parse(readFileSync(path.join(dir, "offline.json"), "utf8")).enabled).toBe(true);
+  });
+
+  it("信頼する鍵は形を確かめてから足し、同じ鍵は二度足さない", async () => {
+    const key = `friend:${Buffer.alloc(32, 7).toString("base64")}`;
+    await addTrustedKey(dir, key);
+    await addTrustedKey(dir, ` ${key} `);
+    expect(readOfflineSettings(dir).trustedKeys).toEqual([key]);
+    await expect(addTrustedKey(dir, "friend:not-a-key")).rejects.toThrow();
+    await expect(addTrustedKey(dir, "")).rejects.toThrow(/one public key/);
+    expect(readOfflineSettings(dir).trustedKeys).toEqual([key]);
   });
 
   it("壊れたファイルはオフ扱い", () => {

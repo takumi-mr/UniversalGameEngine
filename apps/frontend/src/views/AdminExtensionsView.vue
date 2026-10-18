@@ -59,6 +59,9 @@
             </p>
           </v-card>
 
+          <!-- デスクトップ版のオフラインモードだけ: 信頼する鍵（署名を確かめる鍵）を足せる -->
+          <DesktopTrustedKeys v-if="isDesktopOffline" />
+
           <v-alert
             v-if="notice"
             type="success"
@@ -309,6 +312,11 @@
 </template>
 
 <script setup lang="ts">
+import DesktopTrustedKeys from "@/components/admin/DesktopTrustedKeys.vue";
+import { IS_OFFLINE, IS_LAN_CLIENT } from "@/config";
+
+/** デスクトップ版のオフラインモードのホスト（信頼する鍵は main が持つ） */
+const isDesktopOffline = IS_OFFLINE && !IS_LAN_CLIENT;
 // 管理者向け: ゲームの拡張機能（.ugex）のインストール・更新（新しい版のアップロード）・現行の版の切り替え・有効/無効。
 // 権限の判定はサーバーが API ごとに行うので、ここでの isAdmin は画面の出し分けにだけ使う。
 import { computed, onMounted, ref } from "vue";

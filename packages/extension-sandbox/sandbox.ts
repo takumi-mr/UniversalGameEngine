@@ -18,6 +18,7 @@
 import { posix } from "node:path";
 import {
   newQuickJSWASMModuleFromVariant,
+  newVariant,
   type QuickJSContext,
   type QuickJSHandle,
   type QuickJSRuntime,
@@ -33,6 +34,19 @@ import {
   type ThrownError,
 } from "@engine/extension-sandbox/codec";
 import { loadGuestRuntime } from "@engine/extension-sandbox/guestRuntime";
+
+/**
+ * QuickJS の WASM。普段はパッケージの .wasm ファイルを読む。サーバーを 1 つの実行ファイルにまとめたとき
+ * （デスクトップ版のオフラインモードのサイドカー、apps/backend/scripts/buildSidecar.ts）はファイルが無いので、
+ * ビルドが埋め込んだバイト列（UGE_SANDBOX_WASM_BASE64）から作る
+ */
+function quickJsVariant(): typeof releaseSyncVariant {
+  const embedded = process.env.UGE_SANDBOX_WASM_BASE64;
+  if (!embedded) return releaseSyncVariant;
+  const bytes = Buffer.from(embedded, "base64");
+  const wasmBinary = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  return newVariant(releaseSyncVariant, { wasmBinary });
+}
 
 export interface SandboxLimits {
   /** 1 回の呼び出しの上限（ms） */
@@ -249,7 +263,7 @@ export class ExtensionSandbox {
     const given = Object.entries(options.limits ?? {}).filter(([, v]) => v !== undefined);
     const limits: SandboxLimits = { ...DEFAULT_SANDBOX_LIMITS, ...Object.fromEntries(given) };
     const [wasm, guestRuntime] = await Promise.all([
-      newQuickJSWASMModuleFromVariant(releaseSyncVariant),
+      newQuickJSWASMModuleFromVariant(quickJsVariant()),
       loadGuestRuntime(),
     ]);
     const runtime = wasm.newRuntime();

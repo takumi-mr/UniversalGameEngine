@@ -9,7 +9,9 @@
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { readFileSync } from "node:fs";
 import type { BunPlugin } from "bun";
+import { guestRuntimeBuildCommand, runBuildCommand } from "@engine/extension-sandbox/guestRuntime";
 
 const BACKEND_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = resolve(BACKEND_DIR, "../..");
@@ -43,14 +45,26 @@ const stubUiPlugin: BunPlugin = {
   },
 };
 
+// 拡張機能のサンドボックス（packages/extension-sandbox）が実行時にファイルから読むもの（QuickJS の WASM と、
+// bun build でまとめるゲスト側のコード）は、実行ファイルの中では読めないので、ここで作って埋め込む
+const SANDBOX_DIR = join(REPO_ROOT, "packages/extension-sandbox");
+const quickJsWasm = readFileSync(
+  Bun.resolveSync("@jitl/quickjs-wasmfile-release-sync/wasm", SANDBOX_DIR),
+).toString("base64");
+const guestRuntime = await runBuildCommand(guestRuntimeBuildCommand(), 120_000);
+
 const result = await Bun.build({
-  // Worker のエントリも同梱する（WorkerAIPlayer が new Worker で起動する）
-  entrypoints: [join(BACKEND_DIR, "server.ts"), join(BACKEND_DIR, "ai/ai-worker.ts")],
+  // Worker のエントリも同梱する（WorkerAIPlayer・拡張機能のインストール時の適合性テスト）
+  entrypoints: [
+    join(BACKEND_DIR, "server.ts"),
+    join(BACKEND_DIR, "ai/ai-worker.ts"),
+    join(BACKEND_DIR, "extensions/conformance-worker.ts"),
+  ],
   compile: {
     outfile,
     ...(values.target ? { target: values.target as Bun.Build.CompileTarget } : {}),
   },
-  // エントリを実行ファイルの中で同じ階層に置く（Worker を "./ai-worker.ts" で指せるように）
+  // エントリを実行ファイルの中で同じ階層に置く（Worker を "./ai-worker.ts" などで指せるように）
   naming: "[name].[ext]",
   plugins: [stubUiPlugin],
   // 名前は縮めない（エラーのスタックトレースを読めるように。中身を隠す目的のものではない）
@@ -59,6 +73,8 @@ const result = await Bun.build({
     "process.env.NODE_ENV": JSON.stringify("production"),
     // WorkerAIPlayer が同梱した Worker を "./ai-worker.ts"（実行ファイルの中のエントリの名前）で起動する
     "process.env.UGE_STANDALONE_BUILD": JSON.stringify("1"),
+    "process.env.UGE_SANDBOX_WASM_BASE64": JSON.stringify(quickJsWasm),
+    "process.env.UGE_SANDBOX_GUEST_RUNTIME": JSON.stringify(guestRuntime),
   },
 });
 

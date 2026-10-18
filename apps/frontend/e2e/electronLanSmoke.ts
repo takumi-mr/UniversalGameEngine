@@ -14,7 +14,8 @@
 // 前提: アプリをビルドしておく（サイドカーも作られる）: bun run build:electron --dir。Chrome が入っていること
 // （UGE_E2E_CHROME で実行ファイルを指定もできる）
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -83,6 +84,7 @@ async function loginAsGuest(page: Page, name: string) {
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
+  const work = mkdtempSync(path.join(tmpdir(), "uge-lan-e2e-"));
   const pageErrors: string[] = [];
   let log = "";
   let child: ChildProcess | undefined;
@@ -92,7 +94,11 @@ async function main() {
   let guest: Page | undefined;
   try {
     // --- ホスト: アプリを LAN に公開して起動 ---
-    const env: NodeJS.ProcessEnv = { ...process.env };
+    // データの置き場所（userData）は毎回まっさらに
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      UGE_USER_DATA_DIR: path.join(work, "user-data"),
+    };
     delete env.ELECTRON_RUN_AS_NODE;
     const args = ["--offline", "--lan", `--remote-debugging-port=${CDP_PORT}`];
     if (process.platform === "linux") args.push("--no-sandbox");
@@ -119,14 +125,11 @@ async function main() {
     watchPage(host, "host", pageErrors);
     const h = host;
     await h.waitForLoadState("load");
-    await h.evaluate(() => localStorage.clear());
-    await h.goto("app://bundle/");
-    await h.waitForURL(/^app:\/\/bundle\/login/, { timeout: 30_000 });
     const apiBaseUrl = await h.evaluate(() => window.electronAPI?.apiBaseUrl);
     if (apiBaseUrl !== `http://127.0.0.1:${LAN_PORT}`) {
       throw new Error(`the LAN server should listen on ${LAN_PORT}: ${String(apiBaseUrl)}`);
     }
-    await loginAsGuest(h, "Host");
+    // ホストはローカルの管理者アカウントでログインした状態で始まる
     await h.goto("app://bundle/selection");
     await h.locator('[data-testid="offline-badge"]').click();
     const lanUrls = await h.evaluate(() => window.electronAPI?.lanUrls ?? []);
@@ -220,6 +223,12 @@ async function main() {
     await chrome?.close().catch(() => {});
     await app?.close().catch(() => {});
     child?.kill();
+    // 終わったサーバーがファイルを放すのを待ちきれないことがある（Windows）。片付けの失敗では落とさない
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch (err) {
+      console.warn(`could not remove ${work}: ${String(err)}`);
+    }
   }
 }
 

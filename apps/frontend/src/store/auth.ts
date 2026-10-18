@@ -48,17 +48,33 @@ interface AuthResponse {
   displayName?: string;
 }
 
+/**
+ * デスクトップ版のオフラインモードのホストは、main が手元のサーバーに作ったローカルの管理者アカウントで
+ * ログインした状態で始める（electronAPI.localSession。サーバーはインメモリなので起動のたびに作り直す）
+ */
+function adoptLocalSession(): void {
+  const local = typeof window !== "undefined" ? window.electronAPI?.localSession : undefined;
+  if (!local) return;
+  localStorage.setItem("game_username", local.userId);
+  localStorage.setItem("game_token", local.token);
+  localStorage.removeItem("game_display_name");
+  localStorage.removeItem("game_is_guest");
+}
+
 export const useAuthStore = defineStore("auth", {
-  state: () => ({
-    username: localStorage.getItem("game_username") || null,
-    displayName: localStorage.getItem("game_display_name") || null,
-    token: localStorage.getItem("game_token") || null,
-    isGuest: localStorage.getItem("game_is_guest") === "true",
-    /** 管理者か（GET /auth/me。管理画面への導線を出すかの判断にだけ使い、権限はサーバーが API ごとに確かめる） */
-    isAdmin: false,
-    /** アカウントの登録日時（GET /auth/me。設定画面に出す） */
-    createdAt: null as string | null,
-  }),
+  state: () => {
+    adoptLocalSession();
+    return {
+      username: localStorage.getItem("game_username") || null,
+      displayName: localStorage.getItem("game_display_name") || null,
+      token: localStorage.getItem("game_token") || null,
+      isGuest: localStorage.getItem("game_is_guest") === "true",
+      /** 管理者か（GET /auth/me。管理画面への導線を出すかの判断にだけ使い、権限はサーバーが API ごとに確かめる） */
+      isAdmin: false,
+      /** アカウントの登録日時（GET /auth/me。設定画面に出す） */
+      createdAt: null as string | null,
+    };
+  },
   getters: {
     isLoggedIn: (state) => !!state.token && !!state.username,
     effectiveDisplayName: (state) => state.displayName || state.username || "",
