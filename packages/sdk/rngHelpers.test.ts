@@ -5,8 +5,10 @@ import {
   createWeightedTable,
   pickIndex,
   pickOne,
+  sample,
   shuffled,
   shuffleInPlace,
+  takeRandom,
   weightedChoice,
   weightedDrawMany,
 } from "@engine/sdk/rngHelpers";
@@ -59,6 +61,27 @@ describe("消費の仕方（契約）", () => {
     pickOne(rng, ["a", "b", "c"]);
     pickIndex(rng, 1);
     expect(calls).toEqual(["int(0,2)", "int(0,0)"]);
+  });
+
+  it("takeRandom は nextInt(0, n - 1) を 1 回、sample は残りの数で min(count, n) 回", () => {
+    const { rng, calls } = recordingRng();
+    takeRandom(rng, [1, 2, 3]);
+    sample(rng, [1, 2, 3, 4], 2);
+    sample(rng, [1, 2], 5);
+    sample(rng, [1, 2], 0);
+    expect(calls).toEqual(["int(0,2)", "int(0,3)", "int(0,2)", "int(0,1)", "int(0,0)"]);
+  });
+
+  it("sample は素朴な「splice で抜き取る」繰り返しと同じ並びになる", () => {
+    const items = Array.from({ length: 20 }, (_, i) => i);
+    const a = recordingRng(9).rng;
+    const b = recordingRng(9).rng;
+    const pool = [...items];
+    const naive: number[] = [];
+    while (naive.length < 7 && pool.length > 0) {
+      naive.push(pool.splice(a.nextInt(0, pool.length - 1), 1)[0]!);
+    }
+    expect(sample(b, items, 7)).toEqual(naive);
   });
 
   it("シャッフルは i = n - 1 .. 1 の順に nextInt(0, i)", () => {
@@ -153,6 +176,26 @@ describe("重み付きの抽選", () => {
   });
 });
 
+describe("重複なしの抽選", () => {
+  it("takeRandom は選んだ値を配列から取り除く", () => {
+    const arr = ["a", "b", "c"];
+    const taken = takeRandom(scriptedRng([], [1]), arr);
+    expect(taken).toBe("b");
+    expect(arr).toEqual(["a", "c"]);
+  });
+
+  it("sample は重複せず、元の配列を変えず、足りなければ全部を返す", () => {
+    const { rng } = recordingRng(5);
+    const items = [1, 2, 3, 4, 5, 6];
+    const picked = sample(rng, items, 4);
+    expect(new Set(picked).size).toBe(4);
+    expect(picked.every((x) => items.includes(x))).toBe(true);
+    expect(items).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(sample(rng, items, 10).sort()).toEqual(items);
+    expect(sample(rng, [], 3)).toEqual([]);
+  });
+});
+
 describe("壊れた引数は RangeError", () => {
   const { rng } = recordingRng();
   it.each([
@@ -168,6 +211,9 @@ describe("壊れた引数は RangeError", () => {
     ["確率が NaN", () => chance(rng, Number.NaN)],
     ["空の配列から 1 つ", () => pickOne(rng, [])],
     ["長さ 0", () => pickIndex(rng, 0)],
+    ["空の配列から抜き取る", () => takeRandom(rng, [])],
+    ["sample の count が負", () => sample(rng, [1], -1)],
+    ["sample の count が小数", () => sample(rng, [1], 0.5)],
   ])("%s", (_, run) => {
     expect(run).toThrow(RangeError);
   });

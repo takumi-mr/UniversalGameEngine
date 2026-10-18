@@ -312,7 +312,9 @@ import {
   createWeightedTable,
   pickOne,
   requireRng,
+  sample,
   shuffled,
+  takeRandom,
   weightedDrawMany,
 } from "@engine/sdk";
 
@@ -322,13 +324,15 @@ const SPAWN = createWeightedTable([4, 2], [1, 9]);
 const r = requireRng(rng);
 const deck = shuffled(r, buildDeck()); // フィッシャー–イェーツ
 const first = pickOne(r, playerIds); // 一様に 1 人
+const offered = sample(r, pool, 3); // 重複なしで 3 つ（足りなければ全部）
+const stolen = takeRandom(r, hand); // 手札から 1 枚抜き取る（hand は変わる）
 const crit = chance(r, 0.25); // 25% で true
 const value = SPAWN.pick(r);
 const pulls = weightedDrawMany(r, ["N", "R", "SR"], [80, 17, 3], 10); // 10 連（各回独立）
 ```
 
 乱数の消費の仕方は契約で、変えると記録済みの対局のリプレイが別の展開になります。
-自分で書いたループ（`nextInt(0, i)` のフィッシャー–イェーツ・`arr[nextInt(0, n - 1)]`・`nextFloat() < p`）は同じ消費の仕方なので、部品に置き換えても結果は変わりません。
+自分で書いたループ（`nextInt(0, i)` のフィッシャー–イェーツ・`arr[nextInt(0, n - 1)]`・`arr.splice(nextInt(0, n - 1), 1)`・`nextFloat() < p`）は同じ消費の仕方なので、部品に置き換えても結果は変わりません。
 
 ※ゲームの進行中、エンジンはクライアントシード・サーバーシードから初期化された `ProvablyFairRNG` インスタンスを `reduce` 関数に注入し、一貫した乱数シーケンスを提供します。
 

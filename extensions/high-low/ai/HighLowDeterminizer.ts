@@ -1,4 +1,10 @@
-import { type IAIStateDeterminizer, type IGameRNG, isSecret } from "@engine/sdk";
+import {
+  isSecret,
+  requireRng,
+  shuffleInPlace,
+  type IAIStateDeterminizer,
+  type IGameRNG,
+} from "@engine/sdk";
 import {
   secretDeck,
   type Card,
@@ -17,7 +23,6 @@ function isSameCard(a: Card | null, b: Card): boolean {
  */
 export class HighLowDeterminizer implements IAIStateDeterminizer<HighLowState> {
   determinize(maskedState: HighLowState, _viewpointPlayerId: string, rng?: IGameRNG): HighLowState {
-    const random = () => rng?.nextFloat() ?? Math.random();
     const unseen: Card[] = [];
     for (const suit of SUITS) {
       for (let rank = 1; rank <= 13; rank++) {
@@ -28,10 +33,7 @@ export class HighLowDeterminizer implements IAIStateDeterminizer<HighLowState> {
       }
     }
 
-    for (let i = unseen.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
-    }
+    shuffleInPlace(requireRng(rng, "HighLowDeterminizer"), unseen);
 
     // 山札は Secret<Card[]>。マスク済み状態では枚数分の "?" の配列に展開されているので、どちらでも枚数を取れるようにする
     const deck: unknown = maskedState.deck;

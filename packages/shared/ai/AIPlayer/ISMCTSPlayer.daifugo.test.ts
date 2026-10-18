@@ -6,6 +6,7 @@ import {
 } from "@engine/ext-daifugo/rules/DaifugoRuleset";
 import { DaifugoDeterminizer } from "@engine/ext-daifugo/ai/DaifugoDeterminizer";
 import { InformationSetMCTSPlayer } from "@engine/shared/ai/AIPlayer/ISMCTSPlayer";
+import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
 
 const AI = "ai";
 const OPPONENTS = ["p2", "p3"];
@@ -44,7 +45,10 @@ describe("InformationSetMCTSPlayer (Daifugo)", () => {
   const ai = new InformationSetMCTSPlayer(AI, DaifugoRuleset, determinizer, { iterations: 500 });
 
   function legalActionsFor(state: DaifugoState) {
-    return DaifugoRuleset.getLegalActions(determinizer.determinize(state, AI), AI);
+    return DaifugoRuleset.getLegalActions(
+      determinizer.determinize(state, AI, new MersenneTwisterRNG(1)),
+      AI,
+    );
   }
 
   it("leads with the joker to guarantee the win when opponents hold one card each", async () => {

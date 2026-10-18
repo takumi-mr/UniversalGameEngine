@@ -26,7 +26,7 @@ import {
   type BaseGameState,
   type GameRuleset,
   type IGameRNG,
-  pickIndex,
+  takeRandom,
   pickOne,
 } from "@engine/sdk";
 
@@ -367,7 +367,7 @@ function executeCardEffect(
       const hand = [...target.hand.value];
       const discardCount = Math.floor(hand.length / 2);
       for (let i = 0; i < discardCount; i++) {
-        hand.splice(pickIndex(requireRng(rng, "Equilibrium"), hand.length), 1);
+        takeRandom(requireRng(rng, "Equilibrium"), hand);
       }
       setHand(target, hand);
       break;
@@ -383,7 +383,7 @@ function executeCardEffect(
     case "Mind_Control": {
       const hand = [...target.hand.value];
       if (hand.length === 0) break;
-      const [stolen] = hand.splice(pickIndex(requireRng(rng, "Equilibrium"), hand.length), 1);
+      const stolen = takeRandom(requireRng(rng, "Equilibrium"), hand);
       setHand(target, hand);
       setHand(actor, [...actor.hand.value, stolen]);
       break;

@@ -6,6 +6,7 @@ import {
   type DaifugoState,
 } from "@engine/ext-daifugo/rules/DaifugoRuleset";
 import { DaifugoDeterminizer } from "@engine/ext-daifugo/ai/DaifugoDeterminizer";
+import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
 
 const AI = "ai";
 const OPPONENTS = ["p2", "p3"];
@@ -53,6 +54,7 @@ function expectWithinDeck(cards: Card[]): void {
 }
 
 describe("DaifugoDeterminizer", () => {
+  const rng = new MersenneTwisterRNG(1);
   const determinizer = new DaifugoDeterminizer();
 
   it("deals unseen cards to opponents matching their hand sizes", () => {
@@ -60,7 +62,7 @@ describe("DaifugoDeterminizer", () => {
     const played = ["4H", "4D", "KC"];
     const state = maskedState(own, [5, 7], { playedCards: played });
 
-    const result = determinizer.determinize(state, AI);
+    const result = determinizer.determinize(state, AI, rng);
 
     expect(result.hands[AI].value).toEqual(own);
     expect(result.hands.p2.value).toHaveLength(5);
@@ -73,7 +75,7 @@ describe("DaifugoDeterminizer", () => {
     const own = ["JR"];
     const state = maskedState(own, [26, 27]);
 
-    const result = determinizer.determinize(state, AI);
+    const result = determinizer.determinize(state, AI, rng);
 
     const opponentJokers = [...result.hands.p2.value, ...result.hands.p3.value].filter(
       (c) => c === "JR",
@@ -90,7 +92,7 @@ describe("DaifugoDeterminizer", () => {
       p3: createSecret(["AS"], ["p3"]),
     };
 
-    const result = determinizer.determinize(state, AI);
+    const result = determinizer.determinize(state, AI, rng);
 
     expect(result.hands[AI].value).toEqual(own);
     expect(result.hands.p2.value).toHaveLength(3);
@@ -99,7 +101,7 @@ describe("DaifugoDeterminizer", () => {
   });
 
   it("wraps every hand in a Secret visible only to its owner", () => {
-    const result = determinizer.determinize(maskedState(["3S"], [2, 2]), AI);
+    const result = determinizer.determinize(maskedState(["3S"], [2, 2]), AI, rng);
     for (const id of [AI, ...OPPONENTS]) {
       expect(result.hands[id].__isSecret).toBe(true);
       expect(result.hands[id].visibleTo).toEqual([id]);
@@ -109,14 +111,14 @@ describe("DaifugoDeterminizer", () => {
   it("does not mutate the masked state", () => {
     const state = maskedState(["3S", "JR"], [4, 4], { playedCards: ["9H"] });
     const before = structuredClone(state);
-    determinizer.determinize(state, AI);
+    determinizer.determinize(state, AI, rng);
     expect(state).toEqual(before);
   });
 
   it("re-samples opponent hands on every call", () => {
     const state = maskedState(["3S"], [10, 10]);
-    const first = determinizer.determinize(state, AI).hands.p2.value.join(",");
-    const second = determinizer.determinize(state, AI).hands.p2.value.join(",");
+    const first = determinizer.determinize(state, AI, rng).hands.p2.value.join(",");
+    const second = determinizer.determinize(state, AI, rng).hands.p2.value.join(",");
     expect(first).not.toBe(second);
   });
 });
