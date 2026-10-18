@@ -27,7 +27,10 @@ export default defineGameExtension({
   tensorAdapter: ConnectFourTensorAdapter,
   ui: {
     category: "Board Games",
+    // 盤は 3D（Board.vue が three/ConnectFour3D.ts を載せる）。three はホストが渡すので、盤面の遅延チャンクの中だけで使う
     board: vueBoard(() => import("./Board.vue")),
+    // 効果音（Kenney の素材を同梱）
+    sound: () => import("./sound"),
     // ロビー・ヘルプに出す文言と、盤面の文言（ロケールごと。en は必須）。
     // ホストが games.connect_four の下に取り込むので、盤面からは t("games.connect_four.xxx") で読める
     messages: {
