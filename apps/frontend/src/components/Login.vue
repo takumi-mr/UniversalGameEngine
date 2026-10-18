@@ -38,6 +38,17 @@
                 </p>
               </div>
 
+              <v-alert
+                v-if="IS_OFFLINE"
+                type="info"
+                variant="tonal"
+                density="compact"
+                class="mb-4"
+                data-testid="offline-notice"
+              >
+                {{ $t("auth.offline_notice") }}
+              </v-alert>
+
               <v-tabs v-model="mode" grow color="primary" class="mb-6" :disabled="loading">
                 <v-tab value="login" data-testid="tab-login">{{ $t("auth.login_tab") }}</v-tab>
                 <v-tab value="register" data-testid="tab-register">
@@ -168,12 +179,14 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { AuthError, useAuthStore } from "@/store/auth";
+import { IS_OFFLINE } from "@/config";
 
 const router = useRouter();
 const authStore = useAuthStore();
 const { t } = useI18n();
 
-const mode = ref<"login" | "register" | "guest">("login");
+// オフラインモード（デスクトップ版の手元のサーバー）はアカウントを保存しない（閉じると消える）ので、ゲストで始める
+const mode = ref<"login" | "register" | "guest">(IS_OFFLINE ? "guest" : "login");
 const username = ref("");
 const password = ref("");
 const passwordConfirm = ref("");

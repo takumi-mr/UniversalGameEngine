@@ -8,6 +8,10 @@ import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 
 /** electron/preload.ts が contextBridge で公開する API（型はそちらと揃える） */
 export interface ElectronAPI {
+  /** オフラインモードの手元のサーバー（electron/offlineServer.ts）。オンラインなら undefined */
+  apiBaseUrl?: string;
+  offline: boolean;
+
   createGame: (options?: GameCreateOptions) => Promise<string>;
   connect: (gameId: string, options?: { asSpectator?: boolean }) => Promise<void>;
   disconnect: () => Promise<void>;

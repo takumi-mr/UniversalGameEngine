@@ -45,10 +45,21 @@ bun run test:watch    # watch モード
 
 ```bash
 bun run build          # ブラウザ版のビルド
-bun run build:electron # Electron デスクトップアプリのパッケージング（出力は release/）
+bun run build:electron # Electron デスクトップアプリのパッケージング（出力は release/。オフラインモードのサーバーも作って同梱する）
+bun run build:sidecar  # オフラインモードのサーバーだけを作る（sidecar/uge-server(.exe)）
 ```
 
-パッケージ版の画面は `file://` ではなく `app://bundle/` で配る（`electron/appProtocol.ts`。history モードのルーターと `/sounds/...` などのルート絶対パスをそのまま使うため）。接続先のサーバーはビルド時の `VITE_API_BASE_URL` で決まる。
+パッケージ版の画面は `file://` ではなく `app://bundle/` で配る（`electron/appProtocol.ts`。history モードのルーターと `/sounds/...` などのルート絶対パスをそのまま使うため）。接続先のサーバーはビルド時の `VITE_API_BASE_URL` で決まる（オフラインモードを除く）。
+
+### オフラインモード（デスクトップ版）
+
+インターネットにつながず、この PC だけで遊ぶモード（AI 対戦・同じ PC での対戦）。メニューの「モード → オフラインモード」で切り替える（アプリを起動し直す。設定は userData の `offline.json`）。起動時の `--offline` / `--online` でも選べる。
+
+- ゲームサーバーは `apps/backend` をそのまま使う。`apps/backend/scripts/buildSidecar.ts` が Bun の standalone executable（1 ファイル）にまとめ、electron-builder が `extraResources` の `sidecar/` に同梱する。main（`electron/offlineServer.ts`）がそれを子プロセスとして起動する（開発中は `bun run apps/backend/server.ts`）。
+- サーバーは `IN_MEMORY_STORE`（Redis / MongoDB なし）、`127.0.0.1` の空いているポートだけで待ち受け、gRPC は起動しない。データはアプリを閉じると消える。標準入力が閉じたら終わるので、アプリが落ちてもサーバーは残らない。
+- 接続先は preload の `electronAPI.apiBaseUrl` で画面に渡す（`src/config.ts` が `VITE_API_BASE_URL` より優先する）。CSP は Electron のビルドだけ `127.0.0.1` の任意のポートを許す。
+- 画面は別のセッション（`persist:offline`）で開くので、ログイン状態（localStorage）はオンラインと混ざらない。アカウントは保存されないので、ログイン画面はゲストで始める。JWT の鍵は `offline.json` に残すので、起動し直してもゲストのログインは続く。
+- 使えないもの: gRPC のボット・学習済みモデルの対戦相手、管理画面からの拡張機能のインストール（署名の鍵を持たないため）。
 
 ### Electron のスモークテスト
 
@@ -57,6 +68,7 @@ bun run build:electron # Electron デスクトップアプリのパッケージ�
 ```bash
 VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir   # インストーラを作らず release/<platform>-unpacked だけ
 bun run test:electron   # VS Code のターミナルでは ELECTRON_RUN_AS_NODE を外す（スクリプトが外して起動する）
+bun run test:electron:offline   # オフラインモード: 同梱のサーバーでゲストとして AI と 1 手（e2e/electronOfflineSmoke.ts）
 ```
 
 ### Content Security Policy

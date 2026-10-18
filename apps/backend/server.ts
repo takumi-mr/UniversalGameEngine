@@ -6,7 +6,7 @@ import { Server } from "socket.io";
 import Redis from "ioredis";
 import { createAdapter } from "@socket.io/redis-adapter";
 
-import { isClusterMode, REDIS_URL, TRUST_PROXY } from "@engine/backend/config";
+import { GRPC_ENABLED, isClusterMode, REDIS_URL, TRUST_PROXY } from "@engine/backend/config";
 import authRoutes from "@engine/backend/routes/auth";
 import roomsRoutes from "@engine/backend/routes/rooms";
 import gameRoutes from "@engine/backend/routes/game";
@@ -20,7 +20,6 @@ import { setupSocketIO } from "@engine/backend/socket";
 import { startCleanupSweeper } from "@engine/backend/socket/roomManager";
 import { startDeadlineSweeper } from "@engine/backend/store/deadlineSweeper";
 import { startBotForfeitSweeper } from "@engine/backend/bots/presence";
-import { startGrpcServer } from "@engine/backend/grpc-server";
 import { INSTANCE_ID } from "@engine/backend/network/io";
 
 process.on("uncaughtException", (err) => {
@@ -85,16 +84,27 @@ const stopDeadlineSweeper = startDeadlineSweeper();
 // 切断した登録済みボットの猶予つき離席（予約はストアにあるので、どのインスタンスが拾ってもよい）
 const stopBotForfeitSweeper = startBotForfeitSweeper();
 
-const PORT = process.env.PORT || 3000;
-httpServer.listen(PORT, () => {
-  console.log(`🚀 Realtime Engine Platform running on port ${PORT}`);
+const PORT = Number(process.env.PORT ?? 3000);
+// 待ち受けるアドレス（未設定なら全インターフェイス）。オフラインモードは 127.0.0.1 だけにする
+const HOST = process.env.HOST || undefined;
+httpServer.listen(PORT, HOST, () => {
+  const address = httpServer.address();
+  const port = typeof address === "object" && address ? address.port : PORT;
+  // デスクトップ版はこの行から実際のポートを読む（PORT=0 で空いているポートを選ばせるため）
+  console.log(`🚀 Realtime Engine Platform running on port ${port}`);
 });
 
 const GRPC_PORT = process.env.GRPC_PORT || 50051;
-const grpcServer = startGrpcServer(GRPC_PORT).catch((err) => {
-  console.error("[gRPC] startup failed:", err);
-  return null;
-});
+// 遅延 import: grpc-server は読み込んだ時点で proto をファイルから読むので、使わないとき（オフラインモードの
+// 1 ファイルの実行ファイル。proto を同梱していない）は読み込まない
+const grpcServer = GRPC_ENABLED
+  ? import("@engine/backend/grpc-server")
+      .then(({ startGrpcServer }) => startGrpcServer(GRPC_PORT))
+      .catch((err) => {
+        console.error("[gRPC] startup failed:", err);
+        return null;
+      })
+  : Promise.resolve(null);
 
 // --- Graceful shutdown ---
 // スケールイン時に接続を切ってから終了する。状態はすべてストアにあるので、
@@ -118,3 +128,10 @@ const shutdown = async (signal: string) => {
 };
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+// オフラインモード（デスクトップ版が子プロセスとして起動する）: 親とつないだ標準入力が閉じたら終わる。
+// 親が強制終了しても（will-quit が呼ばれなくても）サーバーだけが残らないように
+if (process.env.EXIT_ON_STDIN_CLOSE === "true") {
+  process.stdin.on("end", () => shutdown("stdin closed"));
+  process.stdin.on("close", () => shutdown("stdin closed"));
+  process.stdin.resume();
+}

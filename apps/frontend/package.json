@@ -8,8 +8,10 @@
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "dev:electron": "BUILD_TARGET=electron vite",
-    "build:electron": "vue-tsc -b && BUILD_TARGET=electron vite build && electron-builder",
+    "build:electron": "vue-tsc -b && BUILD_TARGET=electron vite build && bun run build:sidecar && electron-builder",
+    "build:sidecar": "bun ../backend/scripts/buildSidecar.ts",
     "test:electron": "node e2e/electronSmoke.ts",
+    "test:electron:offline": "node e2e/electronOfflineSmoke.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -21,6 +23,16 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "sidecar",
+        "to": "sidecar",
+        "filter": [
+          "uge-server",
+          "uge-server.exe"
+        ]
+      }
     ]
   },
   "dependencies": {

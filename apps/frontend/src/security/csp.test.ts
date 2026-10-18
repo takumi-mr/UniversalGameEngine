@@ -43,4 +43,18 @@ describe("contentSecurityPolicy", () => {
     expect(csp["connect-src"]).toEqual(["'self'", "blob:", "data:"]);
     expect(csp["script-src"]).toEqual(["'self'"]);
   });
+
+  it("Electron のビルドは手元のサーバー（オフラインモード、127.0.0.1 の任意のポート）も許す", () => {
+    const csp = directives(contentSecurityPolicy("https://api.example.com", { localServer: true }));
+    expect(csp["connect-src"]).toEqual([
+      "'self'",
+      "blob:",
+      "data:",
+      "https://api.example.com",
+      "http://127.0.0.1:*",
+      "wss://api.example.com",
+      "ws://127.0.0.1:*",
+    ]);
+    expect(csp["script-src"]).toEqual(["'self'", "https://api.example.com", "http://127.0.0.1:*"]);
+  });
 });
