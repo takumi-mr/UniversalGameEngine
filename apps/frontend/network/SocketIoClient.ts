@@ -20,6 +20,23 @@ export interface RoomInfo {
   rulesVersion: string;
   /** AI・ボットの席の ID（ヒントを出せるか = 人間の相手がいないかの判定に使う） */
   botPlayerIds?: string[];
+  /** プライベートの部屋か。そうなら PIN（部屋に入れた人に招待用に渡される） */
+  private?: boolean;
+  pin?: string;
+}
+
+/** join-game の条件 */
+export interface JoinOptions {
+  asSpectator?: boolean;
+  clientSeed?: string;
+  /** プライベートの部屋の PIN */
+  pin?: string;
+}
+
+/** 部屋に入れなかった（プライベートの部屋。サーバーの join-denied） */
+export interface JoinDeniedEvent {
+  gameId: string;
+  code: "PIN_REQUIRED" | "PIN_INVALID" | "RATE_LIMITED";
 }
 
 /**
@@ -48,7 +65,7 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
   private socket: Socket;
   public gameId: string | null = null;
   /** join-game に付けたオプション（再接続時に同じ条件で入り直すために保持する） */
-  private joinOptions: { asSpectator?: boolean; clientSeed?: string } | undefined;
+  private joinOptions: JoinOptions | undefined;
   private localState: TState | null = null;
 
   /** meta.action はその更新を生んだアクション（サーバーが同梱したときだけ。演出・効果音用） */
@@ -58,6 +75,8 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
   public onChatMessage: (chat: ChatMessage) => void = () => {};
   /** 部屋に入ったときに届く部屋の情報（ルールの版）。state-update より先に届く */
   public onRoomInfo: (info: RoomInfo) => void = () => {};
+  /** 部屋に入れなかった（プライベートの部屋で PIN が無い・違う） */
+  public onJoinDenied: (event: JoinDeniedEvent) => void = () => {};
   /** 自分の手が拒否された（理由つき） */
   public onActionRejected: (event: ActionRejectedEvent) => void = () => {};
   /** 求めたヒントが届いた */
@@ -154,6 +173,10 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
       this.onRoomInfo(info);
     });
 
+    this.socket.on("join-denied", (event: JoinDeniedEvent) => {
+      this.onJoinDenied(event);
+    });
+
     this.socket.on("error-message", (msg: string) => {
       this.onError(msg);
     });
@@ -195,6 +218,7 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
       this.socket.emit("request-create-game", {
         type: gameType,
         options: gameOptions,
+        ...(options?.private ? { private: true } : {}),
       });
 
       // 1回だけ返信を待つ。サーバーが作成を拒否したとき（ボットが選べない等）は error-message が返る
@@ -219,10 +243,7 @@ export class SocketIoClient<TState extends BaseGameState, TAction> implements IN
     });
   }
 
-  public async connect(
-    gameId: string,
-    options?: { asSpectator?: boolean; clientSeed?: string },
-  ): Promise<void> {
+  public async connect(gameId: string, options?: JoinOptions): Promise<void> {
     if (gameId) {
       this.gameId = gameId;
       this.joinOptions = options;

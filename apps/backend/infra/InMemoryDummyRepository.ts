@@ -3,6 +3,7 @@ import type {
   IGameRepository,
   SessionRecord,
   GameRecordChunk,
+  StoredGameRecord,
 } from "@engine/shared/stores/repository";
 import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/sdk";
 
@@ -26,7 +27,7 @@ export class InMemoryDummyRepository<
   // リプレイ記録（HybridGameRepository と同じ追記の契約。テストで検証できるよう実際に持つ）
   private records = new Map<
     string,
-    { record: GameRecord<TState, BaseGameAction>; persistedVersion: number }
+    { record: StoredGameRecord<TState, BaseGameAction>; persistedVersion: number }
   >();
 
   async save(gameId: string, state: TState, isFinished = false): Promise<void> {
@@ -151,7 +152,7 @@ export class InMemoryDummyRepository<
     });
   }
 
-  async loadGameRecord(gameId: string): Promise<GameRecord<TState, BaseGameAction> | null> {
+  async loadGameRecord(gameId: string): Promise<StoredGameRecord<TState, BaseGameAction> | null> {
     const entry = this.records.get(gameId);
     return entry ? JSON.parse(JSON.stringify(entry.record)) : null;
   }
@@ -167,6 +168,7 @@ export class InMemoryDummyRepository<
           gameId,
           ...(chunk.gameType !== undefined && { gameType: chunk.gameType }),
           ...(chunk.rulesVersion !== undefined && { rulesVersion: chunk.rulesVersion }),
+          ...(chunk.private && { private: true }),
           initialState: chunk.initialState,
           actions: [],
           serverSeedHash: chunk.serverSeedHash,

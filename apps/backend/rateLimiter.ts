@@ -14,6 +14,8 @@ import {
   ANALYZE_RATE_WINDOW_MS,
   HINT_RATE_LIMIT,
   HINT_RATE_WINDOW_MS,
+  ROOM_PIN_RATE_LIMIT,
+  ROOM_PIN_RATE_WINDOW_MS,
 } from "@engine/backend/config";
 
 export class SlidingWindowRateLimiter {
@@ -82,6 +84,12 @@ export const analyzeLimiters = {
   builtin: new SlidingWindowRateLimiter(ANALYZE_BUILTIN_POSITIONS_PER_MIN, ANALYZE_RATE_WINDOW_MS),
   bot: new SlidingWindowRateLimiter(ANALYZE_BOT_POSITIONS_PER_MIN, ANALYZE_RATE_WINDOW_MS),
 };
+
+/** プライベートの部屋の PIN を試す回数の制限（`user:<id>` と `ip:<addr>` の両方で数える。store/roomAccess.ts） */
+export const roomPinLimiter = new SlidingWindowRateLimiter(
+  ROOM_PIN_RATE_LIMIT,
+  ROOM_PIN_RATE_WINDOW_MS,
+);
 
 /** ログイン / アカウント登録のレート制限（接続元 IP ごと） */
 export const authLimiter = new SlidingWindowRateLimiter(AUTH_RATE_LIMIT, AUTH_RATE_WINDOW_MS);

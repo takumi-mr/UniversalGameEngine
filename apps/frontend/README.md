@@ -68,7 +68,7 @@ bun run build:sidecar  # オフラインモードのサーバーだけを作る�
 - 手元のサーバーを `0.0.0.0` の決まったポート `47100`（`LAN_PORT`。使われていたら空いているポート）で待ち受け、画面（`dist/`）もサーバーが配る（`apps/backend/routes/site.ts`、`STATIC_DIR`）。サーバーは別プロセスで asar を読めないので、`dist/` は `asarUnpack` で外に出してある。
 - 画面のルート（`/rooms/...` など）は API と同じパスなので、ページの移動（`Accept: text/html`）だけに `index.html` を返す。参加者の接続先は、サーバーが `public/runtime-config.js` の代わりに返す `runtime-config.js`（このページのオリジン）で決まる（`src/config.ts`）。
 - 接続先はホストの画面のバーの「LAN に公開中」（`src/components/OfflineBadge.vue`）とメニューの「LAN の接続先を表示」に出る。
-- 同じネットワークの誰でも参加できる（部屋の PIN などはまだ無い）。共有の Wi-Fi では公開しない。初めて公開するとき、Windows はファイアウォールの許可を求める（許可しないと他の PC から届かない）。
+- 同じネットワークの誰でも参加できる。知らない人を入れたくない部屋は「プライベートの部屋（PIN で参加）」で作り、対局画面に出る 6 桁の PIN を伝える。共有の Wi-Fi では公開しない。初めて公開するとき、Windows はファイアウォールの許可を求める（許可しないと他の PC から届かない）。
 - 参加者のページは http なので secure context ではない。クリップボード・OS の通知は使えない（対局には要らない）。
 
 ### Electron のスモークテスト

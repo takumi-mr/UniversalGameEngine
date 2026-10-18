@@ -389,5 +389,24 @@
     "lan_none": "LAN のアドレスが見つかりません。ネットワークにつながっているか確かめてください。",
     "lan_warning": "同じネットワークの誰でも参加できます。カフェなどの共有の Wi-Fi では公開しないでください。",
     "lan_client_desc": "LAN のホストにつないでいます。ホストのアプリを閉じると遊べなくなります。"
+  },
+  "rooms": {
+    "private": {
+      "create_menu": "プライベートの部屋（PIN で参加）",
+      "label": "プライベートの部屋にする",
+      "hint": "PIN を知っている人だけが参加・観戦できます。PIN は対局画面に出ます",
+      "badge": "プライベート",
+      "pin_chip": "PIN",
+      "pin_title": "PIN を入力",
+      "pin_desc": "プライベートの部屋です。部屋を作った人から聞いた 6 桁の PIN を入力してください",
+      "pin_label": "PIN（6 桁）",
+      "pin_submit": "入る",
+      "pin_errors": {
+        "PIN_REQUIRED": "PIN を入力してください",
+        "PIN_INVALID": "PIN が違います",
+        "RATE_LIMITED": "試した回数が多すぎます。少し待ってからもう一度試してください",
+        "PIN_FORMAT": "6 桁の数字を入力してください"
+      }
+    }
   }
 }

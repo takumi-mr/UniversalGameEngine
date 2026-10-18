@@ -7,6 +7,8 @@ export interface RoomSummary {
   id: string;
   type: string;
   playerCount: number;
+  /** プライベートの部屋（入るには PIN が要る） */
+  private?: boolean;
   // 以下は /rooms/my（自分が着席している部屋）だけが返す
   status?: "WAITING" | "PLAYING" | "FINISHED";
   /** 非同期対局（1 手 N 日）か */

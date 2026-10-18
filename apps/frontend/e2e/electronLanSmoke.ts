@@ -6,7 +6,8 @@
 //   1. ホスト: 同梱のサーバーが LAN に公開され（決まったポート）、画面のバーに「LAN に公開中」と接続先が出る
 //   2. 参加者: ブラウザでホストのサーバーを開くだけで画面が出る（サーバーが dist と runtime-config.js を配る）。
 //      接続先がこのページのオリジンになり、オフラインの案内つきのログイン画面になる
-//   3. ホストが人間同士の三目並べの部屋を作り、参加者がその URL を開いて着席し、互いに 1 手ずつ指せる
+//   3. ホストがプライベートの部屋（人間同士の三目並べ）を作り、画面に出る PIN を参加者に伝える。参加者がその URL を
+//      開くと PIN を求められ、違う PIN は断られ、正しい PIN で着席して、互いに 1 手ずつ指せる
 //   どちらかで CSP の違反が報告されたら失敗にする
 //
 // 参加者は 127.0.0.1 から開く（CI に LAN が無くても動くように。サーバーは 0.0.0.0 で待ち受けている）。
@@ -157,22 +158,33 @@ async function main() {
     await loginAsGuest(g, "Guest");
     console.log("ok: guest opened the host in a browser and logged in");
 
-    // --- ホストが人間同士の部屋を作り、参加者が URL を開いて着席 → 1 手ずつ ---
+    // --- ホストがプライベートの部屋を作り、参加者が URL を開いて PIN で着席 → 1 手ずつ ---
     await h.goto("app://bundle/rooms/tictactoe");
     await h
       .getByRole("button", { name: /新しいルームを作成|create new room/i })
       .first()
       .click();
-    await h.locator('[data-testid="create-human"]').click();
-    const confirm = h.locator('[data-testid="create-confirm"]');
-    await confirm.waitFor({ timeout: 2_000 }).then(
-      () => confirm.click(),
-      () => undefined,
-    );
+    await h.locator('[data-testid="create-private"]').click();
+    await h.locator('[data-testid="create-confirm"]').click();
     await h.waitForURL(/\/game\/tictactoe\//, { timeout: 15_000 });
+    const pin =
+      (await h.locator('[data-testid="room-pin"] .pin-value').textContent())?.trim() ?? "";
+    if (!/^\d{6}$/.test(pin)) throw new Error(`the host should see a 6-digit PIN: ${pin}`);
     const gamePath = new URL(h.url()).pathname;
+
     await g.goto(`${origin}${gamePath}`);
+    const pinInput = g.locator('[data-testid="pin-input"] input');
+    await pinInput.waitFor({ timeout: 15_000 });
+    await pinInput.fill(pin === "000000" ? "111111" : "000000");
+    await g.locator('[data-testid="pin-submit"]').click();
+    await g.locator('[data-testid="pin-dialog"] .v-messages__message').waitFor({ timeout: 10_000 });
+    console.log("ok: a wrong PIN was refused");
+    await pinInput.fill(pin);
+    await g.locator('[data-testid="pin-submit"]').click();
     await g.locator(".tictactoe-board .cell").first().waitFor({ timeout: 15_000 });
+    // 部屋に入れた人には、招待用に PIN が出る
+    await g.locator('[data-testid="room-pin"]').waitFor({ timeout: 5_000 });
+    console.log("ok: guest joined the private room with the PIN");
     await h.locator(".tictactoe-board .cell").first().waitFor({ timeout: 15_000 });
 
     // どちらが先手かは決まっていないので、駒が増えるまで両方で空いているマスを押す（手番でない方は断られる）

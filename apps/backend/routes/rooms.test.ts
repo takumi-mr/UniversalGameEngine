@@ -65,8 +65,8 @@ describe("Rooms Routes", () => {
     expect(response.body.rooms).toHaveLength(3);
     expect(response.body.rooms).toEqual(
       expect.arrayContaining([
-        { id: "room1", type: "tictactoe", playerCount: 2, bots: [] },
-        { id: "room2", type: "reversi", playerCount: 1, bots: [] },
+        { id: "room1", type: "tictactoe", playerCount: 2, bots: [], private: false },
+        { id: "room2", type: "reversi", playerCount: 1, bots: [], private: false },
       ]),
     );
   });
@@ -118,12 +118,13 @@ describe("Rooms Routes", () => {
     expect(response.body.rooms).toHaveLength(2);
     expect(response.body.rooms).toEqual(
       expect.arrayContaining([
-        { id: "room2", type: "reversi", playerCount: 1, bots: [] },
+        { id: "room2", type: "reversi", playerCount: 1, bots: [], private: false },
         {
           id: "room3",
           type: "reversi",
           playerCount: 0,
           bots: [{ playerId: "bot_1_abc", aiType: "grpc_bot", name: "grpc_bot 1" }],
+          private: false,
         },
       ]),
     );

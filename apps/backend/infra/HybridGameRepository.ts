@@ -6,6 +6,7 @@ import type {
   IGameRepository,
   SessionRecord,
   GameRecordChunk,
+  StoredGameRecord,
 } from "@engine/shared/stores/repository";
 import type { GameRecord, BaseGameState, BaseGameAction } from "@engine/sdk";
 
@@ -60,7 +61,7 @@ interface GameDocument<T> extends Document {
 
 interface ReplayDocument<TState extends BaseGameState> extends Document {
   _id: string;
-  record: GameRecord<TState, BaseGameAction>;
+  record: StoredGameRecord<TState, BaseGameAction>;
   /** record.actions がどの version まで記録済みか（appendGameRecord の重複排除用） */
   persistedVersion?: number;
   createdAt: Date;
@@ -274,9 +275,9 @@ export class HybridGameRepository<TState extends BaseGameState> implements IGame
     console.log(`[Replay] Game record saved for ${gameId}`);
   }
 
-  async loadGameRecord(gameId: string): Promise<GameRecord<TState, BaseGameAction> | null> {
+  async loadGameRecord(gameId: string): Promise<StoredGameRecord<TState, BaseGameAction> | null> {
     const doc = await this.replayCollection.findOne({ _id: gameId });
-    return doc ? (doc.record as GameRecord<TState, BaseGameAction>) : null;
+    return doc ? (doc.record as StoredGameRecord<TState, BaseGameAction>) : null;
   }
 
   /**
@@ -301,6 +302,7 @@ export class HybridGameRepository<TState extends BaseGameState> implements IGame
             gameId,
             ...(chunk.gameType !== undefined && { gameType: chunk.gameType }),
             ...(chunk.rulesVersion !== undefined && { rulesVersion: chunk.rulesVersion }),
+            ...(chunk.private && { private: true }),
             initialState: chunk.initialState,
             actions: [],
             serverSeedHash: chunk.serverSeedHash,

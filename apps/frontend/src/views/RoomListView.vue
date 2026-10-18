@@ -65,6 +65,15 @@
                       </template>
                       <v-list-item-title>Quick AI Match (Random)</v-list-item-title>
                     </v-list-item>
+                    <v-list-item
+                      data-testid="create-private"
+                      @click="requestCreate(undefined, { private: true })"
+                    >
+                      <template #prepend>
+                        <v-icon icon="mdi-lock-outline" class="mr-2" />
+                      </template>
+                      <v-list-item-title>{{ $t("rooms.private.create_menu") }}</v-list-item-title>
+                    </v-list-item>
                     <v-list-item data-testid="create-async" @click="requestAsyncCreate()">
                       <template #prepend>
                         <v-icon icon="mdi-calendar-clock" class="mr-2" />
@@ -104,7 +113,12 @@
                 <v-card class="room-card rounded-xl pa-4" border="none">
                   <v-card-item>
                     <template #prepend>
-                      <v-icon icon="mdi-door-open" color="primary" size="32" />
+                      <v-icon
+                        :icon="room.private ? 'mdi-lock' : 'mdi-door-open'"
+                        :color="room.private ? 'warning' : 'primary'"
+                        size="32"
+                        :data-testid="room.private ? 'room-private' : undefined"
+                      />
                     </template>
                     <v-card-title class="text-h6 font-weight-bold mb-1">
                       {{ $t("common.room_no", { id: room.id.slice(0, 4) }) }}
@@ -136,7 +150,7 @@
                       color="primary"
                       variant="tonal"
                       class="rounded-lg font-weight-bold"
-                      @click="joinRoom(room.id)"
+                      @click="joinRoom(room.id, !!room.private)"
                     >
                       {{ $t("common.join_match") }}
                     </v-btn>
@@ -178,6 +192,21 @@
         </v-card-title>
         <v-card-text class="text-center text-medium-emphasis">
           {{ $t("common.choose_join_mode") }}
+          <v-text-field
+            v-if="selectedRoomPrivate"
+            v-model="joinPin"
+            :label="$t('rooms.private.pin_label')"
+            :hint="$t('rooms.private.pin_desc')"
+            :error-messages="joinPinError ? $t('rooms.private.pin_errors.PIN_FORMAT') : undefined"
+            persistent-hint
+            inputmode="numeric"
+            maxlength="6"
+            prepend-inner-icon="mdi-lock"
+            density="compact"
+            variant="outlined"
+            class="rounded-lg mt-4 text-left"
+            data-testid="join-pin-input"
+          />
           <v-text-field
             v-if="usesRng"
             v-model="joinSeed"
@@ -234,6 +263,16 @@
             :fields="optionFields"
             :invalid-keys="invalidOptionKeys"
             class="mt-2"
+          />
+          <v-switch
+            v-model="createPrivate"
+            :label="$t('rooms.private.label')"
+            :hint="$t('rooms.private.hint')"
+            persistent-hint
+            color="warning"
+            density="compact"
+            class="mt-2"
+            data-testid="create-private-switch"
           />
           <v-text-field
             v-if="usesRng"
@@ -349,6 +388,16 @@
             class="mt-6"
           />
 
+          <v-switch
+            v-model="customPrivate"
+            :label="$t('rooms.private.label')"
+            :hint="$t('rooms.private.hint')"
+            persistent-hint
+            color="warning"
+            density="compact"
+            class="mt-2"
+            data-testid="custom-private-switch"
+          />
           <v-text-field
             v-if="usesRng"
             v-model="customSeed"
@@ -408,6 +457,7 @@ import CreateOptionsForm from "@/components/CreateOptionsForm.vue";
 import TimeControlField from "@/components/TimeControlField.vue";
 import { ASYNC_TURN_DAYS_OPTION } from "@/asyncPlay/timeControl";
 import { SocketIoClient } from "../../network/SocketIoClient";
+import { isPinShaped, recallRoomPin, rememberRoomPin } from "@/rooms/roomPins";
 import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
 import { useDisplay } from "vuetify";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
@@ -435,18 +485,25 @@ const showJoinDialog = ref(false);
 const selectedRoomId = ref<string | null>(null);
 // Provably Fair: 参加時に自分が提出する seed（任意。全員分を合成してから使われる）
 const joinSeed = ref("");
+// プライベートの部屋に入るときの PIN（入力したものはタブの中で覚え、対局画面が join-game に付ける）
+const selectedRoomPrivate = ref(false);
+const joinPin = ref("");
+const joinPinError = ref(false);
 
 // クイック作成（Play with Human / Quick AI Match）用の状態。乱数を使うゲームでは作成前に seed を聞く
 const showCreateDialog = ref(false);
 const pendingCreateAi = ref<string | undefined>(undefined);
 // Provably Fair: 部屋作成時に指定する seed（任意。他の参加者の seed と合成される）
 const createSeed = ref("");
+// プライベートの部屋にする（サーバーが PIN を作る。対局画面に出るので、入ってほしい人に伝える）
+const createPrivate = ref(false);
 
 // カスタムマッチ用の状態
 const showCustomSetup = ref(false);
 const customSlots = ref<string[]>([]);
 // Provably Fair: 部屋作成時に指定する seed（任意。他の参加者の seed と合成される）
 const customSeed = ref("");
+const customPrivate = ref(false);
 const playerTypeOptions = [
   { label: "👤 Human", value: "human" },
   { label: "🎲 Random AI", value: "random" },
@@ -518,6 +575,7 @@ const openCustomSetup = () => {
   customSlots.value = Array.from({ length: min }, () => "human");
   createError.value = "";
   customSeed.value = "";
+  customPrivate.value = false;
   resetRuleOptions();
   asyncTurnDays.value = null;
   showCustomSetup.value = true;
@@ -550,11 +608,13 @@ const fetchRooms = () => roomStore.fetchRooms(gameType.value);
 onMounted(fetchRooms);
 
 // 作成メニューから: ルールの設定があるゲーム・乱数を使うゲームはダイアログを挟み、どちらも無ければすぐ作る
-const requestCreate = (aiType?: string) => {
+const requestCreate = (aiType?: string, opts: { private?: boolean } = {}) => {
   resetRuleOptions();
   asyncTurnDays.value = null;
   asyncDialog.value = false;
-  if (!usesRng.value && optionFields.value.length === 0) {
+  createPrivate.value = !!opts.private;
+  // プライベートはダイアログで確かめてから作る（設定も乱数も無いゲームでも）
+  if (!opts.private && !usesRng.value && optionFields.value.length === 0) {
     createNewRoom(aiType);
     return;
   }
@@ -570,17 +630,18 @@ const requestAsyncCreate = () => {
   asyncDialog.value = true;
   pendingCreateAi.value = undefined;
   createSeed.value = "";
+  createPrivate.value = false;
   showCreateDialog.value = true;
 };
 
 const confirmCreate = async () => {
-  await createNewRoom(pendingCreateAi.value, createSeed.value);
+  await createNewRoom(pendingCreateAi.value, createSeed.value, createPrivate.value);
   showCreateDialog.value = false;
 };
 
 // ゲームルーム作成（レガシー互換: addAi で全スロットを同じAIで埋める）
 // seed は作成直後の着席（createGame の自動 join）で提出する。参加者と同じく提出 seed として記録・表示される
-const createNewRoom = async (aiType?: string, seed?: string) => {
+const createNewRoom = async (aiType?: string, seed?: string, isPrivate = false) => {
   creating.value = true;
   try {
     const gameOptions = await buildGameOptions();
@@ -595,6 +656,7 @@ const createNewRoom = async (aiType?: string, seed?: string) => {
       type: gameType.value.toUpperCase().replace(/-/g, "_"),
       gameOptions,
       ...(seed ? { joinClientSeed: seed } : {}),
+      ...(isPrivate ? { private: true } : {}),
     });
     client.disconnect();
     router.push(`/game/${gameType.value}/${id}`);
@@ -618,6 +680,7 @@ const startCustomMatch = async () => {
     const id = await client.createGame({
       type: gameType.value.toUpperCase().replace(/-/g, "_"),
       gameOptions,
+      ...(customPrivate.value ? { private: true } : {}),
     });
     client.disconnect();
     showCustomSetup.value = false;
@@ -639,14 +702,24 @@ const startCustomMatch = async () => {
   }
 };
 
-const joinRoom = (roomId: string) => {
+const joinRoom = (roomId: string, isPrivate = false) => {
   selectedRoomId.value = roomId;
+  selectedRoomPrivate.value = isPrivate;
   joinSeed.value = "";
+  joinPin.value = recallRoomPin(roomId) ?? "";
+  joinPinError.value = false;
   showJoinDialog.value = true;
 };
 
 const confirmJoin = (asSpectator: boolean) => {
   if (!selectedRoomId.value) return;
+  if (selectedRoomPrivate.value) {
+    if (!isPinShaped(joinPin.value)) {
+      joinPinError.value = true;
+      return;
+    }
+    rememberRoomPin(selectedRoomId.value, joinPin.value);
+  }
   const query: Record<string, string> = {};
   if (asSpectator) query.spectate = "true";
   if (joinSeed.value) query.seed = joinSeed.value;

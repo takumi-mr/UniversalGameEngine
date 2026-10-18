@@ -126,6 +126,13 @@ export const HINT_THINK_TIME_MS = Math.max(50, Number(process.env.HINT_THINK_TIM
 export const HINT_RATE_LIMIT = Math.max(1, Number(process.env.HINT_RATE_LIMIT) || 10);
 export const HINT_RATE_WINDOW_MS = 60 * 1000;
 
+/**
+ * プライベートの部屋の PIN を試せる回数（ユーザーごと・接続元 IP ごと / 分）。
+ * PIN は 6 桁なので、総当たりで当てられないように絞る（インスタンスローカルな計数）
+ */
+export const ROOM_PIN_RATE_LIMIT = Math.max(1, Number(process.env.ROOM_PIN_RATE_LIMIT) || 10);
+export const ROOM_PIN_RATE_WINDOW_MS = 60 * 1000;
+
 /** リプレイの解析（局面ごとの AI 評価）の 1 局面あたりの思考時間（ms） */
 export const ANALYZE_THINK_TIME_MS = Math.max(50, Number(process.env.ANALYZE_THINK_TIME_MS) || 300);
 /**
