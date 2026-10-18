@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-10-18
+
+SDK `~0.1.12` が必要です。
+
+### 追加
+
+- `uge-ext audit <dir> [--json [<file>]]`（雛形の `npm run audit`）: エントリからたどれるソース（`.ts`・`.vue`）を決まりで調べる。外への通信（`fetch`・`WebSocket`・`sendBeacon`・`location`）・ストレージ（`localStorage`・`document.cookie`）・HTML の差し込み（`innerHTML`・`v-html`・`<script>`）・ページの外とのやりとり（`postMessage`・`Worker`）と、レビューを効かなくする書き方（`eval`・`new Function`・計算した名前でのグローバルの参照・`.constructor`・文字列でない `import()`・難読化）を見つけると終了コード 1。どうしても要る箇所は `// uge-audit-allow <rule>: <理由>` で通す（報告に残る）。バンドルに入る依存のパッケージを一覧に出す。署名する前に CI で走らせる。
+
 ## [0.1.17] - 2026-10-18
 
 SDK `~0.1.12` が必要です。

@@ -5,7 +5,7 @@ import en from "@engine/ext-novel/locales/en.json";
 
 const novelExtension = defineGameExtension({
   type: "novel",
-  version: "1.0.1",
+  version: "1.0.2",
   name: "回路のゆりかご - EVE Protocol -",
   ruleset: NovelRuleset,
   minPlayers: 1,

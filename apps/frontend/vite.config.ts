@@ -1,16 +1,49 @@
 import { fileURLToPath, URL } from "node:url";
 import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import electron from "vite-plugin-electron/simple";
+import { contentSecurityPolicy } from "./src/security/csp";
 
 const PROTO_PATH = fileURLToPath(
   new URL("../../packages/shared/network/game.proto", import.meta.url),
 );
 
+/**
+ * ビルドした index.html に Content Security Policy の <meta> を入れる（src/security/csp.ts）。
+ * 開発サーバー（vite）には入れない（HMR のインラインのスクリプト・eval を止めないように）。
+ * Electron のパッケージ版も同じビルドなので同じ CSP になる
+ */
+function cspPlugin(apiBaseUrl: string): Plugin {
+  return {
+    name: "uge-csp",
+    apply: "build",
+    transformIndexHtml(html) {
+      return {
+        html,
+        tags: [
+          {
+            tag: "meta",
+            attrs: {
+              "http-equiv": "Content-Security-Policy",
+              content: contentSecurityPolicy(apiBaseUrl),
+            },
+            injectTo: "head-prepend",
+          },
+        ],
+      };
+    },
+  };
+}
+
 // https://vite.dev/config/
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  // API のサーバー（src/config.ts の API_BASE_URL と同じ値・同じ既定）
+  const apiBaseUrl =
+    process.env.VITE_API_BASE_URL ||
+    loadEnv(mode, process.cwd(), "VITE_").VITE_API_BASE_URL ||
+    "http://127.0.0.1:3000";
   // 環境変数などでElectronモードかどうかを判定
   const isElectron = process.env.BUILD_TARGET === "electron";
   return {
@@ -26,7 +59,9 @@ export default defineConfig(() => {
       dedupe: ["vue"],
     },
     plugins: [
-      vue(), // Electronモードの時だけプラグインを有効化
+      vue(),
+      cspPlugin(apiBaseUrl),
+      // Electronモードの時だけプラグインを有効化
       isElectron &&
         electron({
           main: {

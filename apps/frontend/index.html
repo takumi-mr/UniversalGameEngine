@@ -5,6 +5,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>frontend</title>
+    <!-- zod に new Function を試させない（CSP で eval を許していない。public/zod-config.js）。モジュールより先に読む -->
+    <script src="/zod-config.js"></script>
   </head>
   <body>
     <div id="app"></div>

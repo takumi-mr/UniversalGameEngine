@@ -90,5 +90,8 @@
     "simple-git-hooks": "^2.13.1",
     "typescript-eslint": "^8.57.1",
     "vue-tsc": "^3.2.6"
+  },
+  "patchedDependencies": {
+    "riichi@1.2.0": "patches/riichi@1.2.0.patch"
   }
 }

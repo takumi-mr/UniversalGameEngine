@@ -42,6 +42,7 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]`    | 雛形からプロジェクトを作る。型名（`MyGameRuleset` など）・CSS のクラス・表示名は type と `--title` から作る。`--minimal` は強化学習用の変換（`tensorAdapter.ts`）と効果音（`sound.ts`）を入れない |
 | `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]] [--sign-key <file> \| --sign]`          | バンドル（ブラウザ向け・サーバー向け・manifest.json）を作る。`--pack` で `.ugex` も作る。`--sign-key` で署名する（下の「署名」）                                                                  |
+| `uge-ext audit <dir> [--json [<file>]]`                                                           | ソースを決まりで調べる（下の「audit」）。見つかれば終了コード 1                                                                                                                                   |
 | `uge-ext check <dir> [--out <dir>]`                                                               | ビルドして適合性テスト（例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる）を走らせる。通らなければ終了コード 1                                      |
 | `uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> \| --sign]`                     | ビルド済みのバンドルを `.ugex` にする                                                                                                                                                             |
 | `uge-ext keygen [--out <key-file>]`                                                               | 署名の鍵を作る（既定 `uge-signing-key.txt`。上書きしない）。公開鍵を表示する                                                                                                                      |
@@ -49,6 +50,30 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 | `uge-ext analyze <dir> [--sweep <key>[=<v1>,...]] [--skill <n>] [--mirror <n>] [--json [<file>]]` | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）                                                                                                                  |
 
 できた `.ugex` は、ホストの管理者が管理画面（`/admin/extensions`）からアップロードします。同じ拡張機能を更新するときは `package.json` の `version` を上げてください。
+
+### audit
+
+`uge-ext audit .`（`npm run audit`）は、エントリからたどれるソース（`.ts`・`.vue`。テストや生成用のスクリプトは含まない）を決まりで調べます。
+ホストは拡張機能の画面とルールをページと同じ権限で動かすので、署名する前に必ず通してください（拡張機能のリポジトリの CI で、テスト → audit → 署名）。
+
+| 決まり            | 止めるもの                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `eval`            | `eval`・`new Function`・文字列の `setTimeout`                                                    |
+| `computed-global` | `window[x]`・`globalThis[x]` のように計算した名前でグローバルを引く                              |
+| `constructor`     | `.constructor`・`__proto__`（eval を使わずに eval する抜け道）                                   |
+| `with`            | `with` 文                                                                                        |
+| `dynamic-import`  | 文字列でない `import()`                                                                          |
+| `network`         | `fetch`・`XMLHttpRequest`・`WebSocket`・`sendBeacon`・`window.open`・`location` への代入         |
+| `storage`         | `localStorage`・`sessionStorage`・`indexedDB`・`document.cookie`（ホストのトークンが入っている） |
+| `dom-injection`   | `innerHTML` への代入・`v-html`・`document.write`・`<script>` / `<iframe>` などの作成・`on*` 属性 |
+| `messaging`       | `postMessage`・`parent` / `top` / `opener`・`Worker`・`BroadcastChannel`                         |
+| `obfuscation`     | 500 文字を超える行・base64 / 16 進の長い塊・`\x` / `\u` のエスケープ・`_0x` の名前・`atob`       |
+
+どうしても要る箇所は、その行か 1 行上に `// uge-audit-allow <決まり>: <理由>` と書くと通ります（報告に「review these」として残るので、レビューで必ず見てください）。
+バンドルに入る依存のパッケージは中を調べず、一覧に出します（どのパッケージを入れたかもレビューしてください）。
+
+これは悪意のある作者を止める仕組みではありません（JavaScript では決まりをすり抜ける書き方がいくらでもあります）。うっかり書いた危ないコードを止め、
+すり抜けに使う書き方を禁じて、人のレビューが効く形にするためのものです。ホストの画面には CSP があり、外のサーバーへの通信はブラウザが止めます。
 
 ### 署名
 

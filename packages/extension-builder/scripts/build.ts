@@ -29,7 +29,14 @@ const BUILDER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE_ROOT = resolve(BUILDER_ROOT, "../sdk/templates/game-extension");
 
 /** 同梱せずに依存として残すもの（公開用の package.json の dependencies / peerDependencies になる） */
-const RUNTIME_DEPENDENCIES = ["vite", "@vitejs/plugin-vue", "es-module-lexer", "fflate", "zod"];
+const RUNTIME_DEPENDENCIES = [
+  "vite",
+  "@vitejs/plugin-vue",
+  "@babel/parser",
+  "es-module-lexer",
+  "fflate",
+  "zod",
+];
 
 interface BuilderPackageJson {
   version: string;

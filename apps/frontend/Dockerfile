@@ -6,6 +6,8 @@ WORKDIR /app
 
 # Copy root files for dependency resolution
 COPY package.json bun.lock tsconfig.base.json ./
+# bun install が当てる依存のパッチ（package.json の patchedDependencies）
+COPY patches patches
 COPY packages/sdk packages/sdk
 COPY packages/extension-host packages/extension-host
 COPY packages/extension-sandbox/package.json packages/extension-sandbox/package.json

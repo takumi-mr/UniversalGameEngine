@@ -13,6 +13,9 @@
 // uge-ext pack <バンドルのディレクトリ> [--out <.ugex のパス>] [--sign-key <秘密鍵のファイル> | --sign]
 //   ビルド済みのバンドルを .ugex にする。--sign-key（または --sign で環境変数 UGE_SIGNING_KEY）で署名する。
 //   build --pack にも同じ --sign-key / --sign を付けられる。
+// uge-ext audit <拡張機能のディレクトリ> [--json [<file>]]
+//   ソースに、ブラウザで動かして困ること（外への通信・ストレージ・HTML の差し込み）や、レビューを効かなくする書き方
+//   （eval・名前を組み立てたグローバルの参照・constructor・難読化）が無いかを決まりで調べる（audit.ts）。見つかれば終了コード 1。
 // uge-ext keygen [--out <秘密鍵のファイル>]
 //   署名の鍵を作る（既定 ./uge-signing-key.txt。上書きしない）。公開鍵をホストの EXTENSION_TRUSTED_KEYS に入れる。
 // uge-ext sign <バンドルのディレクトリ | .ugex> [--sign-key <秘密鍵のファイル> | --sign]
@@ -35,6 +38,7 @@ import { buildExtension } from "@engine/extension-builder/build";
 import { checkExtension, formatReports } from "@engine/extension-builder/check";
 import { BUILDER_VERSION, initExtension } from "@engine/extension-builder/init";
 import { packBundleToFile, signArchive, signBundleDir } from "@engine/extension-builder/pack";
+import { auditExtension, formatAudit } from "@engine/extension-builder/audit";
 import { generateSigningKey, importSigningKey } from "@engine/sdk/extension/signature";
 import { startDevServer } from "@engine/extension-builder/dev";
 import {
@@ -45,7 +49,17 @@ import {
   type AnalyzeRequest,
 } from "@engine/extension-builder/analyze";
 
-const COMMANDS = ["init", "build", "check", "pack", "dev", "analyze", "keygen", "sign"] as const;
+const COMMANDS = [
+  "init",
+  "build",
+  "check",
+  "audit",
+  "pack",
+  "dev",
+  "analyze",
+  "keygen",
+  "sign",
+] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** 使い方を出して終わる。--help で求められたときは標準出力・終了コード 0、引数の誤りなら標準エラー・2 */
@@ -55,6 +69,7 @@ function usage(requested = false): never {
       "usage: uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]\n" +
       "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]] [--sign-key <file> | --sign]\n" +
       "       uge-ext check <extension-dir> [--out <dir>]\n" +
+      "       uge-ext audit <extension-dir> [--json [<file>]]\n" +
       "       uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> | --sign]\n" +
       "       uge-ext keygen [--out <key-file>]\n" +
       "       uge-ext sign <bundle-dir | file.ugex> [--sign-key <file> | --sign]\n" +
@@ -166,7 +181,7 @@ for (let i = 0; i < rest.length; i++) {
   } else if (command === "analyze" && arg === "--sweep") {
     const [key, values] = splitPair(rest[++i] ?? usage());
     analyze.sweep = { key, values: values?.split(",").map(parseOptionValue) };
-  } else if (command === "analyze" && arg === "--json") {
+  } else if ((command === "analyze" || command === "audit") && arg === "--json") {
     json = true;
     const next = rest[i + 1];
     if (next !== undefined && !next.startsWith("--") && target !== undefined) jsonPath = rest[++i];
@@ -216,7 +231,9 @@ try {
       // 次の手順は、作ったディレクトリの名前を入れて出す（今いる場所からの相対パス）
       const dir = relative(process.cwd(), result.dir) || ".";
       console.log(`\n次に: cd ${dir} && npm install && npm run dev`);
-      console.log("     （npm test / npm run check / npm run analyze / npm run build も使えます）");
+      console.log(
+        "     （npm test / npm run check / npm run audit / npm run analyze / npm run build も使えます）",
+      );
       break;
     }
     case "pack": {
@@ -278,6 +295,20 @@ try {
         process.exit(1);
       }
       console.log("✅ All games passed the conformance tests.");
+      break;
+    }
+    case "audit": {
+      const report = await auditExtension({ root: target! });
+      if (json && !jsonPath) console.log(JSON.stringify(report, null, 2));
+      else {
+        console.log(formatAudit(report));
+        if (jsonPath) await writeFile(jsonPath, JSON.stringify(report, null, 2));
+      }
+      if (!report.ok) {
+        console.error("❌ The audit found code that the reviewers should not have to trust.");
+        process.exit(1);
+      }
+      console.log("✅ No findings (review the allowed lines and the bundled packages above).");
       break;
     }
     case "analyze": {

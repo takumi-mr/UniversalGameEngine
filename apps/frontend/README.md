@@ -59,6 +59,17 @@ VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir   # イン�
 bun run test:electron   # VS Code のターミナルでは ELECTRON_RUN_AS_NODE を外す（スクリプトが外して起動する）
 ```
 
+### Content Security Policy
+
+ビルドした `index.html`（ブラウザ版・Electron のパッケージ版）には CSP の `<meta>` が入る（`src/security/csp.ts`、`vite.config.ts` の `uge-csp`。開発サーバーには入れない）。
+ゲームの拡張機能の画面はページと同じ権限で動くので、通信してよい先をこのページ・API のサーバー（`VITE_API_BASE_URL`。HTTP と WebSocket、拡張機能のバンドル・画像・音源）・Google Fonts だけにし、
+`eval` / `new Function`・インラインのスクリプト・`<iframe>`・`<object>` を許さない。これで、拡張機能のコードに悪意があっても、トークンを `fetch`・WebSocket・画像・`sendBeacon`・スクリプトの差し込みで外へ送れない
+（画面の移動 `location = ...` は CSP では止まらない）。
+
+- zod は `new Function` が使えるかを試すので、`public/zod-config.js`（`index.html` から zod より先に読む）で `jitless` にしている。
+- 麻雀の `riichi` は点数の足し算に `eval` を使っていたので、パッチ（`patches/riichi@1.2.0.patch`、ルートの `patchedDependencies`）で外している。
+- 新しく外のサービス（フォント・CDN など）を使うときは `csp.ts` に足す。足さないと読み込めず、Electron の e2e（`electronSmoke.ts`）が CSP の違反で落ちる。
+
 ## 🚀 技術ハイライト
 
 ### 1. マルチプラットフォーム対応 (Electron)

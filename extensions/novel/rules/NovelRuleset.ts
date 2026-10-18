@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { resolveLocaleText } from "./types";
 import { cradleScenario } from "./scenarioData";
+import { evaluateExpression } from "@engine/ext-novel/rules/condition";
 
 export interface NovelOptions {
   [key: string]: unknown;
@@ -137,8 +138,7 @@ function evaluateCondition(condition: string, state: NovelState): boolean {
       sanity: state.sanity,
       syncRate: state.syncRate,
     };
-    const fn = new Function(...Object.keys(scope), `return ${condition}`);
-    return !!fn(...Object.values(scope));
+    return !!evaluateExpression(condition, scope);
   } catch (_e) {
     return false;
   }

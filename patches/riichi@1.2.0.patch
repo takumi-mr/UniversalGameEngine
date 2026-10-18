@@ -1,0 +1,13 @@
+diff --git a/index.js b/index.js
+index b22cb028ce5cb5944356a2a73780d8f35f1cc8ed..ae23d32777a58bcef8747552551e2485e6d28df7 100644
+--- a/index.js
++++ b/index.js
+@@ -315,7 +315,7 @@ class Riichi {
+             this.tmpResult.oya = [ceil100(base*6)]
+             this.tmpResult.ko = [ceil100(base*4)]
+         }
+-        this.tmpResult.ten = this.isOya ? eval(this.tmpResult.oya.join('+')) : eval(this.tmpResult.ko.join('+'))
++        this.tmpResult.ten = (this.isOya ? this.tmpResult.oya : this.tmpResult.ko).reduce((sum, n) => sum + n, 0)
+         this.tmpResult.text += ' ' + this.tmpResult.ten + '点'
+         if (this.isTsumo) {
+             this.tmpResult.text += '('

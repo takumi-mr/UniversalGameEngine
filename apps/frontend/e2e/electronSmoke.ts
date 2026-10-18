@@ -8,6 +8,7 @@
 //      インストールでき、ゲーム一覧に出る
 //   3. そのゲームで AI 対戦の部屋を作り、盤面が出て、手を指せる
 //   4. 深いルートで再読み込みしても画面が出る / ルート絶対パスの静的ファイルが app:// で引ける
+//   どこかで CSP（src/security/csp.ts）の違反が報告されたら失敗にする
 //
 // 前提: アプリは VITE_API_BASE_URL=<UGE_E2E_API（既定 http://127.0.0.1:3123）> でビルドしておく
 //   VITE_API_BASE_URL=http://127.0.0.1:3123 bun run build:electron --dir
@@ -189,6 +190,10 @@ async function main() {
       context.pages().find((p) => p.url().startsWith("app://")),
     );
     page.on("pageerror", (err) => pageErrors.push(err.message));
+    // CSP（src/security/csp.ts）で止められたものがあれば失敗にする（画面・拡張機能が必要なものを止めていないか）
+    page.on("console", (msg) => {
+      if (msg.text().includes("Content Security Policy")) pageErrors.push(`CSP: ${msg.text()}`);
+    });
     const p = page;
 
     // 1. 画面が出る（前に動かしたときのログイン状態が残っていることがあるので消してから）

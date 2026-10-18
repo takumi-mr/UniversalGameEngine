@@ -9,6 +9,7 @@ export type StarRecord = Record<string, number>;
 
 export function loadStars(): StarRecord {
   try {
+    // uge-audit-allow storage: このブラウザにクリアしたステージだけを覚える（この拡張機能のキーだけを読み書きする）
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
     if (typeof parsed !== "object" || parsed === null) return {};
@@ -27,6 +28,7 @@ export function recordStars(record: StarRecord, stageId: string, stars: number):
   if ((record[stageId] ?? 0) >= stars) return record;
   const next = { ...record, [stageId]: stars };
   try {
+    // uge-audit-allow storage: このブラウザにクリアしたステージだけを覚える（この拡張機能のキーだけを読み書きする）
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // 保存できなくても遊べる

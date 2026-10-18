@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { contentSecurityPolicy } from "@/security/csp";
+
+const directives = (policy: string) =>
+  Object.fromEntries(
+    policy.split("; ").map((d) => {
+      const [name, ...sources] = d.split(" ");
+      return [name!, sources];
+    }),
+  );
+
+describe("contentSecurityPolicy", () => {
+  it("API のサーバー（HTTP と WebSocket）とこのページだけに通信させ、eval とインラインのスクリプトを許さない", () => {
+    const csp = directives(contentSecurityPolicy("http://127.0.0.1:3123"));
+    expect(csp["connect-src"]).toEqual([
+      "'self'",
+      "blob:",
+      "data:",
+      "http://127.0.0.1:3123",
+      "ws://127.0.0.1:3123",
+    ]);
+    expect(csp["script-src"]).toEqual(["'self'", "http://127.0.0.1:3123"]);
+    expect(csp["img-src"]).toEqual(["'self'", "data:", "blob:", "http://127.0.0.1:3123"]);
+    expect(Object.values(csp).flat()).not.toContain("'unsafe-eval'");
+    expect(csp["script-src"]).not.toContain("'unsafe-inline'");
+    expect(csp["object-src"]).toEqual(["'none'"]);
+    expect(csp["frame-src"]).toEqual(["'none'"]);
+  });
+
+  it("https の API は wss、パスは落としてオリジンだけにする", () => {
+    const csp = directives(contentSecurityPolicy("https://api.example.com/base/"));
+    expect(csp["connect-src"]).toEqual([
+      "'self'",
+      "blob:",
+      "data:",
+      "https://api.example.com",
+      "wss://api.example.com",
+    ]);
+  });
+
+  it("API が相対（同じオリジン）なら 'self' だけ", () => {
+    const csp = directives(contentSecurityPolicy("/api"));
+    expect(csp["connect-src"]).toEqual(["'self'", "blob:", "data:"]);
+    expect(csp["script-src"]).toEqual(["'self'"]);
+  });
+});
