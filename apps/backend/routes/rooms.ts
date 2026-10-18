@@ -16,6 +16,8 @@ interface RoomSummary {
   playerCount: number;
   /** 着席している AI ボット（外部の gRPC ボットが自分の席を見つけるために使う） */
   bots: BotSpec[];
+  /** プライベートの部屋（入るには PIN が要る。PIN そのものは返さない） */
+  private: boolean;
 }
 
 /** 自分が着席している部屋（/rooms/my）。非同期対局で「どこが自分の番か」を一覧で出すための項目つき */
@@ -42,7 +44,13 @@ const listRooms = async (filter?: (type: string) => boolean): Promise<RoomSummar
         countRoomSockets(gameId),
         repo.loadSession(gameId),
       ]);
-      return { id: gameId, type, playerCount, bots: record?.bots ?? [] };
+      return {
+        id: gameId,
+        type,
+        playerCount,
+        bots: record?.bots ?? [],
+        private: !!record?.access,
+      };
     }),
   );
 };
@@ -78,6 +86,7 @@ router.get("/my", async (_req, res) => {
         type,
         playerCount: await countRoomSockets(gameId),
         bots: record?.bots ?? [],
+        private: !!record?.access,
         status: state.status,
         async: isAsyncGame(state),
         isMyTurn: playing && (state.activePlayers ?? []).some(isMe),

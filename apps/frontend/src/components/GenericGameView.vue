@@ -7,6 +7,10 @@
         <div class="room-id">
           🔑 Room: <span>{{ roomId }}</span>
         </div>
+        <!-- プライベートの部屋: 招待する人に伝える PIN -->
+        <div v-if="roomPin" class="room-pin" data-testid="room-pin">
+          🔒 {{ $t("rooms.private.pin_chip") }}: <span class="pin-value">{{ roomPin }}</span>
+        </div>
         <div class="status-pill" :class="statusClass">
           {{ connectionStatus }}
         </div>
@@ -151,6 +155,43 @@
       :state="gameState"
     />
 
+    <!-- プライベートの部屋の PIN の入力（PIN が無い・違うと入れない） -->
+    <v-dialog v-model="pinDialog" max-width="400" persistent>
+      <v-card class="rounded-xl pa-4" data-testid="pin-dialog">
+        <v-card-title class="text-h6 font-weight-bold text-center">
+          🔒 {{ $t("rooms.private.pin_title") }}
+        </v-card-title>
+        <v-card-text>
+          <p class="text-body-2 text-medium-emphasis mb-4">{{ $t("rooms.private.pin_desc") }}</p>
+          <v-text-field
+            v-model="pinInput"
+            :label="$t('rooms.private.pin_label')"
+            :error-messages="pinError ? $t(`rooms.private.pin_errors.${pinError}`) : undefined"
+            inputmode="numeric"
+            maxlength="6"
+            autofocus
+            variant="outlined"
+            data-testid="pin-input"
+            @keyup.enter="submitPin"
+          />
+        </v-card-text>
+        <v-card-actions class="flex-column gap-2">
+          <v-btn
+            block
+            color="primary"
+            variant="flat"
+            size="large"
+            class="rounded-lg font-weight-bold"
+            data-testid="pin-submit"
+            @click="submitPin"
+          >
+            {{ $t("rooms.private.pin_submit") }}
+          </v-btn>
+          <v-btn block variant="text" @click="leavePinDialog">{{ $t("common.cancel") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- Notification Snackbar -->
     <v-snackbar v-model="showSnackbar" :color="snackbarColor" location="top" class="rounded-lg">
       {{ snackbarMsg }}
@@ -176,6 +217,7 @@ import { useGameSound } from "@/sound/useGameSound";
 import { useAuthStore } from "@/store/auth";
 import { useUIStore } from "@/store/ui";
 import { API_BASE_URL } from "@/config";
+import { forgetRoomPin, isPinShaped, recallRoomPin, rememberRoomPin } from "@/rooms/roomPins";
 import {
   effectiveDeadline,
   isAsyncGame,
@@ -225,6 +267,11 @@ const clockSkew = ref(0);
 const roomRulesVersion = ref<string | undefined>(undefined);
 // AI・ボットの席（人間の相手がいない対局でだけヒントを出せる）
 const botPlayerIds = ref<string[]>([]);
+// プライベートの部屋の PIN（部屋に入れたらサーバーが渡す。招待用に出す）と、入れなかったときの入力
+const roomPin = ref<string | undefined>(undefined);
+const pinDialog = ref(false);
+const pinInput = ref("");
+const pinError = ref<"PIN_REQUIRED" | "PIN_INVALID" | "RATE_LIMITED" | "PIN_FORMAT" | null>(null);
 // ヒント（考えた局面の version ごと。局面が進んだら盤面に渡さない）
 const hint = ref<{ version: number; action: GameAction } | null>(null);
 const hintLoading = ref(false);
@@ -386,6 +433,17 @@ onMounted(() => {
   client.onRoomInfo = (info) => {
     roomRulesVersion.value = info.rulesVersion;
     botPlayerIds.value = info.botPlayerIds ?? [];
+    roomPin.value = info.private ? info.pin : undefined;
+    pinDialog.value = false;
+  };
+
+  // プライベートの部屋に入れなかった（PIN が無い・違う・試しすぎ）。PIN を聞いて入り直す
+  client.onJoinDenied = (event) => {
+    if (event.gameId !== props.roomId) return;
+    if (event.code !== "PIN_REQUIRED") forgetRoomPin(props.roomId);
+    pinError.value = event.code === "PIN_REQUIRED" && !pinInput.value ? null : event.code;
+    connectionStatus.value = "Private room";
+    pinDialog.value = true;
   };
 
   // 自分の手が拒否された理由（ゲームの文言 → ホスト共通の文言 → サーバーの英語の順）
@@ -409,14 +467,35 @@ onMounted(() => {
     notify(t(`help.hint_unavailable.${event.code}`), "info");
   };
 
-  client.connect(props.roomId, {
-    asSpectator: !!props.spectate,
-    clientSeed: props.joinSeed || undefined,
-  });
+  connectToRoom(recallRoomPin(props.roomId));
   clockTimer = setInterval(() => {
     now.value = Date.now();
   }, 250);
 });
+
+/** 部屋に入る（プライベートの部屋なら PIN を付けて。再接続でも同じ条件で入り直す） */
+function connectToRoom(pin?: string) {
+  client.connect(props.roomId, {
+    asSpectator: !!props.spectate,
+    clientSeed: props.joinSeed || undefined,
+    ...(pin ? { pin } : {}),
+  });
+}
+
+function submitPin() {
+  if (!isPinShaped(pinInput.value)) {
+    pinError.value = "PIN_FORMAT";
+    return;
+  }
+  pinError.value = null;
+  rememberRoomPin(props.roomId, pinInput.value);
+  connectToRoom(pinInput.value.trim());
+}
+
+function leavePinDialog() {
+  pinDialog.value = false;
+  router.push(`/rooms/${props.gameType}`);
+}
 
 // Removed joinAsSpectator as it is now handled in RoomListView
 
@@ -497,6 +576,16 @@ function onSendChat({
   font-size: 1.4rem;
   font-weight: 700;
   color: rgb(var(--v-theme-primary));
+}
+.room-pin {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.room-pin .pin-value {
+  font-family: "JetBrains Mono", monospace;
+  letter-spacing: 0.15em;
+  color: rgb(var(--v-theme-primary));
+  user-select: all;
 }
 .room-id {
   font-size: 0.8rem;

@@ -154,6 +154,17 @@ Socket.io の接続には `auth.token` にログインで得た JWT が必要で
 - **手の拒否**: `dispatch-action` を拒否すると、送った本人に `action-rejected { gameId, scope, code, params?, message }` を返す（`SocketGameServer.dispatchActionWithReason`）。`scope: "game"` はルールセットの `explainInvalidAction` の理由（画面は `games.<type>.rejections.<code>`）、`"engine"` は共通の理由（`NOT_SEATED` / `MALFORMED` / `NOT_YOUR_TURN` / `NOT_PLAYING` / `INVALID`。画面は `help.rejections.<code>`）。
 - **ヒント**: `request-hint { gameId }` → `hint { gameId, version, action }` か `hint-unavailable { gameId, code }`（`help/hints.ts`）。盤面がヒントを描けるゲーム（`ui.help.hints`）で、手番のプレイヤーに人間の相手がいないときだけ。AI には見える情報だけを渡し（`getAiView`）、Worker の MCTS で `HINT_THINK_TIME_MS`（既定 1000ms）考える。回数は `HINT_RATE_LIMIT`（1 ユーザーあたり / 分、既定 10）。`room-info` の `botPlayerIds` で、画面は人間の相手がいるかを判断してボタンを出す。
 
+## 🔒 プライベートの部屋（`store/roomAccess.ts`）
+
+部屋を作るときに `request-create-game` の `private: true`（`options` の外。ルールの設定ではなく入室の設定なので `sanitizeCreateOptions` は通さない）を付けると、サーバーが 6 桁の PIN（`crypto.randomInt`）を作り、作成者にだけ `game-created` の第 2 引数 `{ pin }` で返す。
+
+- **入れる人**: 作成者・着席しているプレイヤー・正しい PIN を出した人（`join-game` の `pin`）。入れなければ `join-denied { gameId, code: "PIN_REQUIRED" | "PIN_INVALID" | "RATE_LIMITED" }` を返し、部屋には入れない（観戦も同じ）。判定はストアの最新の記録で行う。
+- **PIN を試す回数**: ユーザーごと・接続元 IP ごとに `ROOM_PIN_RATE_LIMIT` 回 / 分（既定 10。ゲストを作り直しても IP で止まる）。比較は `timingSafeEqual`。
+- **PIN の置き場所**: 部屋の記録（`SessionRecord.access`）だけ。配信する状態・一覧（`GET /rooms` は `private: true` だけ）には入らない。部屋に入れた人には `room-info` の `pin` で渡す（招待用）。
+- **同じ判定を通す口**: `send-chat`（部屋に入ったソケットだけ）、`GET /game/:id/state`（作成者・プレイヤーだけ。403 `PRIVATE_ROOM`）、gRPC の `StreamEvents` / `SendChat`（PIN の口が無いので作成者・プレイヤーだけ。`PERMISSION_DENIED`）。着手は元から着席しているプレイヤーだけ。
+- **リプレイ**: 記録に `private` が付き、`GET /replays/:id`・解析は、その対局に着席したプレイヤー（初期状態の席と `JOIN`）にだけ返す（他の人には 404）。
+- **限界**: 簡易の認証で、PIN を知っている人は誰でも入れる。部屋の ID は一覧に出る。
+
 ## 🧩 ステートレス構成（複数インスタンス）
 
 バックエンドは何台並べても同じ対局を扱えるように作られている（`IN_MEMORY_STORE` / テスト以外では常にこのモード）。

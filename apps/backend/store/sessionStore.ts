@@ -25,7 +25,12 @@ import { calculateStateHash } from "@engine/shared";
 import { streamManager } from "@engine/backend/network/StreamManager";
 import type { IAIPlayer } from "@engine/shared/ai/IAIPlayer";
 import { gameRegistry } from "@engine/extension-host";
-import type { IGameRepository, BotSpec, SessionRecord } from "@engine/shared/stores/repository";
+import type {
+  IGameRepository,
+  BotSpec,
+  RoomAccess,
+  SessionRecord,
+} from "@engine/shared/stores/repository";
 import { useInMemoryStore, REDIS_URL, MONGO_URL, REPLAY_FLUSH_SIZE } from "@engine/backend/config";
 import { createBotPlayer } from "@engine/backend/ai/botFactory";
 import { fetchLocalSockets, publishClusterEvent, getIoInstance } from "@engine/backend/network/io";
@@ -110,6 +115,8 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
   public isRatingProcessed: boolean = false;
   // 非同期対局で最後に通知した手番（同じ手番を二度知らせない。SessionRecord.turnNoticeKey）
   public turnNoticeKey?: string;
+  // プライベートの部屋の入室の設定（PIN・作成者。SessionRecord.access、store/roomAccess.ts）。公開の部屋は undefined
+  public access?: RoomAccess;
 
   /** 何手溜まったらリプレイ記録へ追記して履歴を切り詰めるか（テストで差し替え可能） */
   public static replayFlushSize = REPLAY_FLUSH_SIZE;
@@ -152,6 +159,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       isRatingProcessed: this.isRatingProcessed,
       rulesVersion: this.rulesVersion,
       ...(this.turnNoticeKey !== undefined ? { turnNoticeKey: this.turnNoticeKey } : {}),
+      ...(this.access ? { access: this.access } : {}),
     };
   }
 
@@ -175,6 +183,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       this.isRatingProcessed = saved.isRatingProcessed;
     }
     this.turnNoticeKey = saved.turnNoticeKey;
+    this.access = saved.access;
   }
 
   /**
@@ -298,6 +307,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
         initialState: record.initialState,
         gameType: this.gameType,
         rulesVersion: this.rulesVersion,
+        ...(this.access ? { private: true } : {}),
         serverSeedHash: record.serverSeedHash,
         clientSeed: record.clientSeed,
         fromVersion,
@@ -704,6 +714,7 @@ export async function ensureSession(gameId: string): Promise<GameSession | null>
   engine.loadState(saved.state, saved.replay);
   const session = createSession(gameId, engine, type, rulesVersion);
   session.server.restoreBots(saved.bots ?? []);
+  session.server.access = saved.access;
   console.log(`[ensureSession] Game ${gameId} restored from storage (type: ${type})`);
   return session;
 }

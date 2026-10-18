@@ -29,6 +29,13 @@ class ResizeObserverStub {
   disconnect() {}
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+// v-switch（プライベートの部屋）が prefers-reduced-motion を見るが jsdom には matchMedia がない
+vi.stubGlobal("matchMedia", (query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener() {},
+  removeEventListener() {},
+}));
 
 function mountView(gameType: string) {
   route.params.gameType = gameType;
@@ -164,6 +171,67 @@ describe("RoomListView の部屋作成", () => {
       type: "MINESWEEPER",
       gameOptions: { rows: 3, cols: 3, mineCount: 8 },
     });
+    wrapper.unmount();
+  });
+
+  it("プライベートの部屋は、設定も乱数も無いゲームでもダイアログで確かめてから private で作る", async () => {
+    const wrapper = mountView("chess");
+    await clickCreateItem(wrapper, "create-private");
+
+    expect(createGame).not.toHaveBeenCalled();
+    const toggle = document.querySelector(
+      "[data-testid=create-private-switch] input",
+    ) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    (document.querySelector("[data-testid=create-confirm]") as HTMLElement).click();
+    await flushPromises();
+
+    expect(createGame).toHaveBeenCalledWith({ type: "CHESS", gameOptions: {}, private: true });
+    expect(push).toHaveBeenCalledWith("/game/chess/room-1");
+    wrapper.unmount();
+  });
+});
+
+describe("RoomListView のプライベートの部屋への参加", () => {
+  beforeEach(() => {
+    push.mockClear();
+    sessionStorage.clear();
+    document.body.innerHTML = "";
+  });
+
+  it("鍵つきの部屋は PIN を聞き、6 桁でなければ進まず、入力した PIN を覚えて対局画面へ", async () => {
+    const wrapper = mountView("chess");
+    useRoomStore().rooms = [
+      { id: "secret-room", type: "chess", playerCount: 1, private: true },
+      { id: "open-room", type: "chess", playerCount: 1, private: false },
+    ];
+    await flushPromises();
+    expect(document.querySelectorAll("[data-testid=room-private]").length).toBe(1);
+
+    const joinButtons = wrapper.findAll("button").filter((b) => b.text().includes("参加"));
+    await joinButtons[0]!.trigger("click");
+    await flushPromises();
+    const pin = document.querySelector("[data-testid=join-pin-input] input") as HTMLInputElement;
+    expect(pin).not.toBeNull();
+
+    const joinAsPlayer = () =>
+      [...document.querySelectorAll(".v-dialog button")].find((b) =>
+        b.textContent?.includes("プレイヤーとして"),
+      ) as HTMLElement;
+    pin.value = "12ab";
+    pin.dispatchEvent(new Event("input"));
+    await flushPromises();
+    joinAsPlayer().click();
+    await flushPromises();
+    expect(push).not.toHaveBeenCalled();
+
+    pin.value = "123456";
+    pin.dispatchEvent(new Event("input"));
+    await flushPromises();
+    joinAsPlayer().click();
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith({ path: "/game/chess/secret-room", query: {} });
+    expect(sessionStorage.getItem("uge-room-pin:secret-room")).toBe("123456");
     wrapper.unmount();
   });
 });

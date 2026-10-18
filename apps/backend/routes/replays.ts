@@ -16,6 +16,7 @@ import {
   type PositionEvaluator,
 } from "@engine/backend/replays/analyze";
 import { resolveBotEvaluator } from "@engine/backend/bots/service";
+import { isReplayParticipant } from "@engine/backend/store/roomAccess";
 
 const router = Router();
 
@@ -26,10 +27,16 @@ type LoadResult =
   | { ok: true; record: GameRecord<BaseGameState, BaseGameAction> }
   | { ok: false; status: number; body: Record<string, unknown> };
 
-/** 終局した記録を、再生できるルールがあることを確かめて読み込む（取得と解析で共通） */
-async function loadFinishedRecord(gameId: string): Promise<LoadResult> {
+/**
+ * 終局した記録を、再生できるルールがあることを確かめて読み込む（取得と解析で共通）。
+ * プライベートの部屋の記録は、その対局に着席したプレイヤーにだけ返す（他の人には無いものとして 404）
+ */
+async function loadFinishedRecord(gameId: string, userId: string): Promise<LoadResult> {
   const record = await repo.loadGameRecord(gameId);
   if (!record || record.finalServerSeed === undefined) {
+    return { ok: false, status: 404, body: { error: "Replay not found" } };
+  }
+  if (record.private && !isReplayParticipant(record, userId)) {
     return { ok: false, status: 404, body: { error: "Replay not found" } };
   }
 
@@ -71,7 +78,7 @@ router.get("/:gameId", async (req, res) => {
   const { gameId } = req.params;
 
   try {
-    const loaded = await loadFinishedRecord(gameId);
+    const loaded = await loadFinishedRecord(gameId, authedUserId(res));
     if (!loaded.ok) return res.status(loaded.status).json(loaded.body);
     res.json(loaded.record);
   } catch (err) {
@@ -117,7 +124,7 @@ router.post("/:gameId/analyze", express.json({ limit: "256kb" }), async (req, re
   }
 
   try {
-    const loaded = await loadFinishedRecord(gameId);
+    const loaded = await loadFinishedRecord(gameId, authedUserId(res));
     if (!loaded.ok) return res.status(loaded.status).json(loaded.body);
     if (!loaded.record.gameType) {
       return res.status(409).json({ error: "Record has no game type" });

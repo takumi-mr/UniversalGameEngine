@@ -3,6 +3,7 @@ import { authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import { ensureSession, withSession } from "@engine/backend/store/sessionStore";
 import { getIoInstance, updatePresence } from "@engine/backend/socket/roomManager";
 
+import { isRoomMember } from "@engine/backend/store/roomAccess";
 const router = Router();
 
 // /game 配下はすべて認証が必要（userId は authedUserId(res) で取り出す）
@@ -45,6 +46,10 @@ router.get("/:gameId/state", async (req, res) => {
 
   // ポーリングは別インスタンスの更新を見逃しやすいので、返す前にストアと同期する
   await session.server.refreshFromStore();
+  // プライベートの部屋は作成者・着席しているプレイヤーだけ（PIN で入る観戦は Socket.io の join-game で）
+  if (!isRoomMember(session.server.access, session.server.engine.getState(), userId)) {
+    return res.status(403).json({ error: "This room is private", code: "PRIVATE_ROOM" });
+  }
   res.json({ state: session.server.getPollingState(userId) });
 });
 

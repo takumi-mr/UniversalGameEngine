@@ -389,5 +389,24 @@
     "lan_none": "No LAN address found. Check the network connection.",
     "lan_warning": "Anyone on the same network can join. Do not share on public Wi-Fi.",
     "lan_client_desc": "You are connected to a host on your LAN. The game stops when the host app closes."
+  },
+  "rooms": {
+    "private": {
+      "create_menu": "Private room (join with PIN)",
+      "label": "Make it a private room",
+      "hint": "Only people with the PIN can join or watch. The PIN is shown on the game screen",
+      "badge": "Private",
+      "pin_chip": "PIN",
+      "pin_title": "Enter PIN",
+      "pin_desc": "This is a private room. Enter the 6-digit PIN from the person who created it",
+      "pin_label": "PIN (6 digits)",
+      "pin_submit": "Join",
+      "pin_errors": {
+        "PIN_REQUIRED": "Enter the PIN",
+        "PIN_INVALID": "Wrong PIN",
+        "RATE_LIMITED": "Too many attempts. Wait a moment and try again",
+        "PIN_FORMAT": "Enter 6 digits"
+      }
+    }
   }
 }

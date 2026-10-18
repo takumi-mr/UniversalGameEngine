@@ -38,7 +38,32 @@ export interface SessionRecord<TState extends BaseGameState> {
    * 復元時に今のルールとメジャーが違えば復元しない。無ければ LEGACY_RULES_VERSION
    */
   rulesVersion?: string;
+  /**
+   * プライベートの部屋（作成時に private を指定）。入れるのは作成者・着席したプレイヤー・PIN を知っている人だけ
+   * （apps/backend/store/roomAccess.ts）。PIN は配信する状態には入らず、ここにだけある
+   */
+  access?: RoomAccess;
 }
+
+/** プライベートの部屋の入室の設定 */
+export interface RoomAccess {
+  /** 6 桁の数字 */
+  pin: string;
+  /** 部屋を作ったユーザー（着席していなくても入れる） */
+  ownerId: string;
+}
+
+/**
+ * 保存されたリプレイ記録。SDK の GameRecord に、ホストだけが使う項目を足したもの
+ * （SDK の契約は変えない。GET /replays/:id はそのまま返すので、秘密の値は入れない）
+ */
+export type StoredGameRecord<
+  TState extends BaseGameState,
+  TAction extends BaseGameAction,
+> = GameRecord<TState, TAction> & {
+  /** プライベートの部屋の記録（参加したプレイヤーにだけ返す。routes/replays.ts） */
+  private?: boolean;
+};
 
 /**
  * リプレイ記録（GameRecord）への追記単位。
@@ -51,6 +76,8 @@ export interface GameRecordChunk<TState extends BaseGameState, TAction extends B
   /** 記録がまだ無いときの作成用: ゲームタイプとルールのバージョン */
   gameType?: string;
   rulesVersion?: string;
+  /** 記録がまだ無いときの作成用: プライベートの部屋の記録か */
+  private?: boolean;
   serverSeedHash: string;
   clientSeed: string;
   /** actions[0] を適用する前の version（= 記録済みの末尾と一致するはず） */
@@ -74,7 +101,7 @@ export interface IGameRepository<TState extends BaseGameState> {
    * 既に記録済みの version までのアクションは重複しないよう捨てる（Redis から古い履歴で復元されたときの再送対策）。
    */
   appendGameRecord(gameId: string, chunk: GameRecordChunk<TState, BaseGameAction>): Promise<void>;
-  loadGameRecord(gameId: string): Promise<GameRecord<TState, BaseGameAction> | null>;
+  loadGameRecord(gameId: string): Promise<StoredGameRecord<TState, BaseGameAction> | null>;
 
   // --- セッション（複数インスタンスで共有する真実の状態） ---
   saveSession(gameId: string, record: SessionRecord<TState>, isFinished?: boolean): Promise<void>;

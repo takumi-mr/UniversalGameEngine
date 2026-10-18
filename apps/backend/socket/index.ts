@@ -12,8 +12,10 @@ import {
   onRemoteStateChanged,
   normalizeGameType,
   sessionDefinition,
+  repo,
   type DispatchRejection,
 } from "@engine/backend/store/sessionStore";
+import { checkRoomEntry, createRoomAccess } from "@engine/backend/store/roomAccess";
 import { computeHint } from "@engine/backend/help/hints";
 import { gameRegistry } from "@engine/extension-host";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
@@ -46,6 +48,8 @@ import {
 interface JoinGameOptions {
   asSpectator?: boolean;
   clientSeed?: unknown;
+  /** プライベートの部屋の PIN（作成者・着席済みのプレイヤーは要らない。store/roomAccess.ts） */
+  pin?: unknown;
 }
 
 /** 他インスタンスからのクラスタイベントを購読する（Redis アダプタ使用時のみ届く） */
@@ -106,10 +110,14 @@ export const setupSocketIO = (io: Server) => {
 
     // 部屋の作成リクエスト
     socket.on("request-create-game", async (payload: unknown) => {
-      const { type, options: rawOptions } =
-        payload && typeof payload === "object"
-          ? (payload as { type?: unknown; options?: unknown })
-          : {};
+      // private はルールの設定ではなく部屋の入室の設定なので、options の外で受ける（sanitizeCreateOptions を通さない）
+      const {
+        type,
+        options: rawOptions,
+        private: isPrivate,
+      } = payload && typeof payload === "object"
+        ? (payload as { type?: unknown; options?: unknown; private?: unknown })
+        : {};
       if (typeof type !== "string") {
         socket.emit("error-message", "Game type is required");
         return;
@@ -172,6 +180,8 @@ export const setupSocketIO = (io: Server) => {
         };
         const engine = new UniversalEngine(def.ruleset, engineOptions);
         const { server } = createSession(gameId, engine, normalizedType);
+        // プライベートの部屋: PIN を作り、作成者にだけ返す（参加者は PIN で入る）
+        if (isPrivate === true) server.access = createRoomAccess(userId);
 
         // プレイヤー構成に基づいてスロットを割り当てる
         const state = engine.getState();
@@ -225,8 +235,8 @@ export const setupSocketIO = (io: Server) => {
         // 他のインスタンスからも見えるように保存する（全員 AI なら配信をきっかけに AI が動き出す）
         await server.commit();
 
-        // 作成した本人に ID を送り返す
-        socket.emit("game-created", gameId);
+        // 作成した本人に ID を送り返す（プライベートの部屋なら PIN も）
+        socket.emit("game-created", gameId, server.access ? { pin: server.access.pin } : undefined);
         console.log(`Game ${gameId} created via WebSocket by ${userId}`);
 
         // 誰もいない状態で作成されるため、すぐにクリーンアップ対象にする（参加しなければ5分後に消える）
@@ -242,6 +252,25 @@ export const setupSocketIO = (io: Server) => {
       const asSpectator = options?.asSpectator ?? false;
       // Provably Fair: 着席する本人が提出した seed（不正な形式なら無視して貢献なし扱い）
       const clientSeed = sanitizeJoinSeed(options?.clientSeed);
+
+      // プライベートの部屋は、作成者・着席済みのプレイヤー・PIN を知っている人だけが入れる（観戦も同じ）。
+      // 判定はストアの最新の記録で行う（別のインスタンスで着席した人に PIN を求めないように）
+      if (typeof gameId !== "string") return;
+      const record = await repo.loadSession(gameId);
+      const denial = record
+        ? checkRoomEntry(
+            record.access,
+            record.state,
+            userId,
+            options?.pin,
+            socket.handshake.address,
+          )
+        : undefined;
+      if (denial) {
+        socket.emit("join-denied", { gameId, code: denial });
+        return;
+      }
+
       await clearRoomCleanup(gameId);
       socket.join(gameId);
 
@@ -302,6 +331,8 @@ export const setupSocketIO = (io: Server) => {
         gameType: result.server.gameType,
         rulesVersion: result.server.rulesVersion,
         botPlayerIds: result.server.bots.map((b) => b.playerId),
+        // プライベートの部屋の PIN（ここまで来た人は作成者・プレイヤー・PIN を知っている人。招待に使う）
+        ...(result.server.access ? { private: true, pin: result.server.access.pin } : {}),
       });
       socket.emit("state-update", result.server.engine.getMaskedState(targetId));
 
@@ -341,6 +372,8 @@ export const setupSocketIO = (io: Server) => {
       if (typeof gameId !== "string") return;
       const session = await ensureSession(gameId);
       if (!session) return;
+      // プライベートの部屋は、入室の判定を通って部屋に入った人だけが話せる
+      if (session.server.access && !socket.rooms.has(gameId)) return;
       // 判定・配信範囲は gRPC SendChat と共通（chat.ts）
       await deliverChat(io, gameId, session, {
         userId,

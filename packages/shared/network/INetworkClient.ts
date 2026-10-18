@@ -24,6 +24,8 @@ export interface GameCreateOptions {
    * 着席済みの人の再 join では seed は受け付けられないので、作成時に渡す必要がある
    */
   joinClientSeed?: string;
+  /** プライベートの部屋にする（サーバーが PIN を作る。参加者は PIN で入る） */
+  private?: boolean;
   [key: string]: unknown;
 }
 

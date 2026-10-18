@@ -17,6 +17,7 @@ import {
   normalizeGameType,
   sessionDefinition,
 } from "@engine/backend/store/sessionStore";
+import { isRoomMember } from "@engine/backend/store/roomAccess";
 import { gameRegistry } from "@engine/extension-host";
 import { aiTensorRegistry } from "@engine/extension-host";
 // 組み込みテンソルアダプタ（reversi 等）を aiTensorRegistry に登録する
@@ -103,6 +104,10 @@ const unauthenticatedStream = (auth: Principal | null, call: ErrorEmitter): auth
   call.emit("error", statusError(grpc.status.UNAUTHENTICATED, UNAUTHENTICATED_MESSAGE));
   return true;
 };
+/** プライベートの部屋（store/roomAccess.ts）に、作成者でも着席したプレイヤーでもない人が来たとき */
+const PRIVATE_ROOM_MESSAGE =
+  "This room is private. Join it with the PIN from the app (gRPC has no PIN)";
+
 /** ユーザー用 RPC にボットトークンで来たら PERMISSION_DENIED を返して true */
 const botTokenForbidden = (auth: Principal, callback: StatusCallback): boolean => {
   if (!auth.botId) return false;
@@ -239,6 +244,9 @@ const gameServiceHandlers: GameServiceHandlers = {
         code: grpc.status.NOT_FOUND,
         message: "Game session not found",
       });
+    // プライベートの部屋は作成者・着席しているプレイヤーだけ（gRPC には PIN を渡す口が無い）
+    if (!isRoomMember(session.server.access, session.server.engine.getState(), userId))
+      return callback({ code: grpc.status.PERMISSION_DENIED, message: PRIVATE_ROOM_MESSAGE });
 
     // 判定・配信範囲は Socket.io の send-chat と共通（chat.ts）。
     // private はプレイヤーだけが送れ、宛先指定なら送信者と宛先にしか届かない
@@ -265,10 +273,14 @@ const gameServiceHandlers: GameServiceHandlers = {
     const userId = auth.userId;
 
     const { gameId } = call.request;
-    streamManager.addStream(gameId, userId, call);
-
     // 初回の状態を送信（別インスタンスで作られた対局でもストアから復元できる）
     const session = await ensureSession(gameId);
+    // プライベートの部屋は作成者・着席しているプレイヤーだけが購読できる
+    if (session && !isRoomMember(session.server.access, session.server.engine.getState(), userId)) {
+      call.emit("error", statusError(grpc.status.PERMISSION_DENIED, PRIVATE_ROOM_MESSAGE));
+      return;
+    }
+    streamManager.addStream(gameId, userId, call);
     if (session) {
       const state = session.server.engine.getState();
       const players = state.players

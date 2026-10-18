@@ -85,6 +85,7 @@
         "@types/ioredis": "^5.0.0",
         "@types/socket.io": "^3.0.2",
         "@types/supertest": "^6.0.2",
+        "socket.io-client": "^4.8.3",
         "supertest": "^7.0.0",
       },
       "peerDependencies": {
@@ -432,7 +433,7 @@
     },
     "extensions/novel": {
       "name": "@engine/ext-novel",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": {
         "zod": "^4.6.5",
       },
@@ -651,7 +652,7 @@
     },
     "packages/extension-builder": {
       "name": "@engine/extension-builder",
-      "version": "0.1.17",
+      "version": "0.1.22",
       "bin": {
         "uge-ext": "cli.ts",
       },
@@ -734,7 +735,7 @@
     },
     "packages/sdk": {
       "name": "@engine/sdk",
-      "version": "0.1.12",
+      "version": "0.1.15",
       "devDependencies": {
         "@types/bun": "latest",
         "@types/three": "^0.183.1",

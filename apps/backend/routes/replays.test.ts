@@ -121,4 +121,36 @@ describe("Replay Routes", () => {
       (await request(app).get("/replays/nope").set("Authorization", "Bearer nope")).status,
     ).toBe(401);
   });
+
+  test("プライベートの部屋の記録は、その対局に着席したプレイヤーにだけ返す", async () => {
+    const engine = new UniversalEngine(TicTacToeRuleset, {});
+    await repo.appendGameRecord("private1", {
+      initialState: engine.getState(),
+      gameType: "tictactoe",
+      rulesVersion: "1.0.0",
+      private: true,
+      serverSeedHash: "h",
+      clientSeed: "c",
+      fromVersion: 0,
+      actions: [
+        { type: "JOIN", playerId: "alice" },
+        { type: "JOIN", playerId: "bob" },
+      ],
+      stateHashes: [],
+      finalServerSeed: "s",
+    });
+    const as = (userId: string) => `Bearer ${jwt.sign({ userId }, JWT_SECRET)}`;
+
+    const player = await request(app).get("/replays/private1").set("Authorization", as("bob"));
+    expect(player.status).toBe(200);
+    expect(player.body.private).toBe(true);
+    // 着席していない人には、無いものとして返す（あることも教えない）
+    const outsider = await request(app).get("/replays/private1").set("Authorization", as("eve"));
+    expect(outsider.status).toBe(404);
+    const analyze = await request(app)
+      .post("/replays/private1/analyze")
+      .set("Authorization", as("eve"))
+      .send({ positions: [{ step: 0 }] });
+    expect(analyze.status).toBe(404);
+  });
 });
