@@ -44,6 +44,7 @@ const isSuitOrder = (value: unknown): value is [Suit, Suit, Suit] =>
 /** 保存した好みを読む。壊れた値・古い形は既定に戻す */
 export function loadHandOrder(): HandOrder {
   try {
+    // uge-audit-allow storage: このブラウザに理牌の好みだけを覚える（キー uge.mahjong.handOrder など、この拡張機能の項目だけを読み書きする）
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_HAND_ORDER };
     const parsed = JSON.parse(raw) as Partial<Record<keyof HandOrder, unknown>>;
@@ -60,6 +61,7 @@ export function loadHandOrder(): HandOrder {
 
 export function saveHandOrder(order: HandOrder) {
   try {
+    // uge-audit-allow storage: このブラウザに理牌の好みだけを覚える（キー uge.mahjong.handOrder など、この拡張機能の項目だけを読み書きする）
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(order));
   } catch {
     // 保存できなくても、その場の並びには使える

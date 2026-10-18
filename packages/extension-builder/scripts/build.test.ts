@@ -52,7 +52,7 @@ describe("ビルダーの公開用のビルド", () => {
       publishConfig: { registry: "https://npm.pkg.github.com" },
     });
     expect(Object.keys(packageJson.dependencies as object).sort()).toEqual(
-      ["@vitejs/plugin-vue", "es-module-lexer", "fflate", "vite", "zod"].sort(),
+      ["@babel/parser", "@vitejs/plugin-vue", "es-module-lexer", "fflate", "vite", "zod"].sort(),
     );
     expect(Object.keys(packageJson.peerDependencies as object).sort()).toEqual(
       [SDK_PACKAGE_NAME, "vue"].sort(),

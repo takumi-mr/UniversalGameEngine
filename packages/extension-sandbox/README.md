@@ -72,5 +72,6 @@ QuickJS はインタプリタで、値は毎回複製するので、ネイティ
   守るには盤面を別オリジンの `<iframe sandbox>` に移し、`postMessage` で状態とアクションをやりとりする形にする必要がある（盤面の契約 `GameBoard` の作り直し）。
   代わりに、ホストは信頼する鍵で署名したバンドルだけを読み込む（信頼モデル。`@engine/extension-host/trust`、[apps/backend/README.md](../../apps/backend/README.md) の「署名」）。
   鍵を持つ人（拡張機能のリポジトリの CI）が確かめたものだけが、ブラウザでもサーバーでも動く。
+  補助として、署名する前に `uge-ext audit` でソースを決まりで調べ、ホストの画面の CSP（`apps/frontend/src/security/csp.ts`）が外のサーバーへの通信を止める。
 - **ビルダー**: `uge-ext check` / `uge-ext dev`（作者の手元）はバンドルをネイティブで読む。作者自身のコードなので守る必要は無いが、サンドボックスでだけ
   起きる違い（凍結した引数の書き換えなど）はインストールするまで分からない。Node の組み込みの import はビルドの時点で断る。

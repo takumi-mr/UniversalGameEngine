@@ -16,6 +16,7 @@ const empty = (): NonogramProgress => ({ cleared: [], best: {} });
 
 export function loadProgress(): NonogramProgress {
   try {
+    // uge-audit-allow storage: このブラウザにクリアしたステージだけを覚える（この拡張機能のキーだけを読み書きする）
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return empty();
     const parsed: unknown = JSON.parse(raw);
@@ -52,6 +53,7 @@ export function recordClear(
     best: newBest ? { ...progress.best, [puzzleId]: elapsedMs } : progress.best,
   };
   try {
+    // uge-audit-allow storage: このブラウザにクリアしたステージだけを覚える（この拡張機能のキーだけを読み書きする）
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // 保存できなくても遊べる
