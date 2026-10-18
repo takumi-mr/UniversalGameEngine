@@ -111,6 +111,22 @@ export class GameRegistry {
     this.current.set(type, version);
   }
 
+  /**
+   * そのバージョンの定義を外す（拡張機能の版を止めたとき）。現行だったら、残りのうち最新を現行にする。
+   * 残りが無ければそのゲームごと外す。外したら true
+   */
+  unregister(type: string, version: string): boolean {
+    const versions = this.games.get(type);
+    if (!versions?.delete(version)) return false;
+    if (versions.size === 0) {
+      this.games.delete(type);
+      this.current.delete(type);
+    } else if (this.current.get(type) === version) {
+      this.current.set(type, this.listVersions(type).at(-1)!.version);
+    }
+    return true;
+  }
+
   /** 登録済みの全ゲームの現行の定義（登録順） */
   list(): AnyGameDefinition[] {
     return [...this.games.keys()].map((type) => this.getDefinition(type)!);

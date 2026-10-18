@@ -214,10 +214,10 @@
   "extensionsAdmin": {
     "nav": "Manage extensions",
     "title": "Game extensions",
-    "description": "Upload a built extension (.ugex) to add or update games without restarting the server (uploading a newer version of the same extension updates it; older versions stay for rooms in progress and replays). Conformance tests (exceptions, determinism, randomness, action schema) run before installation.",
+    "description": "Upload a built extension (.ugex) to add or update games without restarting the server (uploading a newer version of the same extension updates it; older versions stay for rooms in progress and replays). Only extensions signed with a key this server trusts can be installed. Conformance tests (exceptions, determinism, randomness, action schema) run before installation.",
     "not_admin": "Only administrators can use this page.",
     "file_label": "Extension file (.ugex)",
-    "file_hint": "Create one with bun run ext:build <extension-dir> --pack.",
+    "file_hint": "Create one with uge-ext build <extension-dir> --pack --sign-key <private-key-file> (or sign an existing .ugex with uge-ext sign).",
     "install": "Install",
     "installed": "Installed",
     "installed_notice": "Installed {name}. It is now in the game list.",
@@ -252,12 +252,37 @@
       "LOAD_FAILED": "The server could not load the extension.",
       "FORBIDDEN": "Only administrators can do this.",
       "NOT_FOUND": "The extension was not found.",
-      "VERSION_NOT_NEWER": "This version is older than an installed one. Use \"Make current\" in the list to roll back."
+      "VERSION_NOT_NEWER": "This version is older than an installed one. Use \"Make current\" in the list to roll back.",
+      "UNSIGNED": "The extension is not signed (sign it with uge-ext sign using a key this server trusts).",
+      "UNTRUSTED_KEY": "The extension is signed with a key this server does not trust.",
+      "INVALID_SIGNATURE": "The signature is broken, or the contents were changed after signing.",
+      "REVOKED": "The signature was added, but this version is revoked."
     },
     "versions": "Versions",
     "current": "Current",
     "activate": "Make current",
-    "activated_notice": "{id} now uses v{version}."
+    "activated_notice": "{id} now uses v{version}.",
+    "signed_by": "Signed by {name}",
+    "unsigned_allowed": "Unsigned (allowed for development)",
+    "not_loaded": "Not loaded",
+    "rejections": {
+      "UNSIGNED": "Not signed. Upload the same version signed with a trusted key to load it.",
+      "UNTRUSTED_KEY": "Signed with a key this server does not trust (key {keyId}).",
+      "INVALID_SIGNATURE": "The signature is broken, or the contents were changed after signing.",
+      "REVOKED": "This version is revoked.",
+      "LOAD_FAILED": "Could not be loaded."
+    },
+    "revoked_by": "Revoked by {user} on {date}",
+    "revoke": "Revoke this version",
+    "unrevoke": "Stop revoking",
+    "revoke_title": "Revoke {id} v{version}",
+    "revoke_text": "A revoked version is not loaded and is removed from the game list and from new rooms. Rooms created with it continue on another version that can run them (same rules major version), or cannot continue otherwise. You can undo this at any time.",
+    "revoke_reason": "Reason (optional; shown on this page)",
+    "cancel": "Cancel",
+    "revoked_notice": "Revoked {id} v{version}.",
+    "unrevoked_notice": "Stopped revoking {id} v{version} and loaded it.",
+    "unrevoke_rejected_notice": "Stopped revoking {id} v{version}, but it could not be loaded (see the reason in the list).",
+    "signature_added_notice": "Added the signature to {name}. This version is now loaded."
   },
   "adminUsers": {
     "nav": "Administrators",

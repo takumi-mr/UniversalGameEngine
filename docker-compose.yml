@@ -13,6 +13,8 @@ services:
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is not set (copy .env.example to .env and set a long random secret)}
       # 拡張機能をインストールできる管理者（カンマ区切りのユーザー名）
       - ADMIN_USERS=${ADMIN_USERS:-}
+      # 拡張機能を署名する鍵の公開鍵（uge-ext keygen が出す）。これで署名されたものだけを読み込む
+      - EXTENSION_TRUSTED_KEYS=${EXTENSION_TRUSTED_KEYS:-}
     volumes:
       # ビルド済みの拡張機能（bun run ext:build の出力）。置いたら backend を再起動する
       - ./installed-extensions:/app/installed-extensions:ro

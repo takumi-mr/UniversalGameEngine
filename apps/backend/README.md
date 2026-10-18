@@ -110,6 +110,7 @@ Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SA
 
 - **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS` と、管理画面で任命したユーザー。「管理者」の節）が `.ugex`（`bun run ext:build <dir> --pack`）をアップロードする。
   1. `archive.ts` が展開して検査する（manifest の形式・ファイルの一覧と SHA-256 の一致・パス・大きさ `EXTENSION_MAX_BYTES`）。
+     続いて**署名**を確かめる（下の「署名」。信頼する鍵で署名されていなければ 422 `UNSIGNED` / `UNTRUSTED_KEY` / `INVALID_SIGNATURE`）。
   2. ストアとの重複・登録済みの `type`・SDK の互換を確かめる。
   3. `EXTENSIONS_CACHE_DIR` に展開し、**適合性テスト**（`@engine/shared/conformance`: 例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる。`reduce` に渡す状態は凍結する）を **Bun の Web Worker で制限時間つき**（`EXTENSION_CONFORMANCE_TIMEOUT_MS`）で、本番と同じくサンドボックスで読んで走らせる（Node の組み込みを import するバンドルはここで `LOAD_FAILED`）。
   4. 通ったものだけをストア（`extensions` コレクション。アーカイブも同じドキュメント。`IN_MEMORY_STORE` / テストはインメモリ）に保存して登録し、`uge:extensions-changed` で他のインスタンスに知らせる。
@@ -120,13 +121,27 @@ Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SA
 - **手で置く（dir）**: `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`、Docker では `/app/installed-extensions` にボリュームをマウント）の直下に出力ディレクトリを置いて再起動する。API からは変更できない。
 - AI ワーカーはストアに触らない。手で置いたものは起動時に読み、管理画面からのものは要求に付いてくる `bundleRoot`（展開先）から読む。
 
-| API                               | 認証   | 内容                                                                                                                                                                                                                                                                                               |
-| --------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /extensions`                 | なし   | 有効なバンドルの `{ baseUrl, manifest }[]`                                                                                                                                                                                                                                                         |
-| `GET /extensions/files/<dir>/...` | なし   | バンドルのファイル（manifest に載っているものだけ。無効なものも配る）                                                                                                                                                                                                                              |
-| `GET /extensions/admin`           | 管理者 | 読み込んだ全バンドル（手で置いたもの・無効なものを含む）                                                                                                                                                                                                                                           |
-| `POST /extensions/admin`          | 管理者 | `.ugex`（`application/octet-stream`）をインストール。201 で適合性テストの結果も返す。失敗は `code`（`INVALID_ARCHIVE` / `INTEGRITY` / `ALREADY_INSTALLED` / `TYPE_CONFLICT` / `INCOMPATIBLE_SDK` / `CONFORMANCE_FAILED`（`details` に結果）/ `CONFORMANCE_TIMEOUT` / `LOAD_FAILED` / `TOO_LARGE`） |
-| `PATCH /extensions/admin`         | 管理者 | `{ id, enabled }` で有効・無効を切り替える                                                                                                                                                                                                                                                         |
+### 署名（信頼する拡張機能だけを動かす）
+
+ホストは**信頼する鍵（`EXTENSION_TRUSTED_KEYS`）で署名されたバンドルだけ**をインストール・読み込みする（`@engine/extension-host/trust`）。
+署名が表すのは「その鍵を持つ人（拡張機能のリポジトリの CI など）が確かめた」ことなので、鍵はホストの外に置き、ホストは公開鍵だけを持つ
+（サーバーが自動で署名する形にすると、アップロードできる人なら何にでも署名をもらえてしまう）。
+
+- **形式**: `signature.json`（manifest.json の隣。manifest.files には載らない）に、manifest.json のバイト列への Ed25519 の署名。manifest.files に全ファイルの SHA-256 があるので、これでバンドル全体を守る（`@engine/sdk/extension/signature`）。
+- **鍵と署名**: `uge-ext keygen` で鍵を作り、`uge-ext build <dir> --pack --sign-key <秘密鍵>`（CI なら `--sign` で環境変数 `UGE_SIGNING_KEY`）、作った .ugex には `uge-ext sign <file.ugex>`。公開鍵を `EXTENSION_TRUSTED_KEYS`（`名前:base64` をカンマ区切り。鍵を入れ替える間は 2 つ並べる）に入れる。
+- **確かめる場所**: インストール時に加えて、読み込むたび（ストア・`EXTENSIONS_DIR`・AI ワーカー・学習サーバー。`readBundleAt`）。ストアやディスクを書き換えられても、鍵を外しても、信頼しないバンドルは動かない。
+- **読み込まなかったもの**は管理画面（`GET /extensions/admin` の `state: "rejected"`）に理由つきで出す（`UNSIGNED` / `UNTRUSTED_KEY` / `INVALID_SIGNATURE` / `REVOKED` / `LOAD_FAILED`）。配信（`GET /extensions`・ファイル）にも出さない。
+- **署名を後から付ける**: ストアにある同じ版（manifest がちょうど同じ）の署名つきの .ugex をアップロードすると、アーカイブを置き換えて読み込む（200 `signatureAdded: true`。署名を求める前に入れた版のため）。中身が違えば 409 `ALREADY_INSTALLED`。
+- **版を止める**: `PATCH /extensions/admin { id, version, revoked: true, reason? }` で、その版を読み込まない（読み込み済みなら登録から外し、そのゲームの部屋のキャッシュを捨てる。部屋は動かせる別の版（ルールのメジャーが同じ）があればそれで復元され、無ければ復元しない）。状態は `extension_states` の `revoked`（他のインスタンスも `uge:extensions-changed` で追いつく）。`revoked: false` でやめる（署名を確かめて読み込み直す）。ストアの版だけ（手で置いたものはディレクトリを消す）。
+- **開発用**: `EXTENSION_ALLOW_UNSIGNED=true` なら署名の無いバンドルも読む（管理画面に「署名なし」と出る）。署名があって合わない・知らない鍵のものは読まない。本番では設定しない。
+
+| API                               | 認証   | 内容                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /extensions`                 | なし   | 有効なバンドルの `{ baseUrl, manifest }[]`                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET /extensions/files/<dir>/...` | なし   | バンドルのファイル（manifest に載っているものだけ。無効なものも配る）                                                                                                                                                                                                                                                                                                                                          |
+| `GET /extensions/admin`           | 管理者 | 全バンドル（手で置いたもの・無効なもの・読み込まなかったもの（`state: "rejected"` と `rejection`）を含む。読み込んだものは `signature`）                                                                                                                                                                                                                                                                       |
+| `POST /extensions/admin`          | 管理者 | `.ugex`（`application/octet-stream`）をインストール。201 で適合性テストの結果も返す。失敗は `code`（`INVALID_ARCHIVE` / `INTEGRITY` / `ALREADY_INSTALLED` / `TYPE_CONFLICT` / `INCOMPATIBLE_SDK` / `CONFORMANCE_FAILED`（`details` に結果）/ `CONFORMANCE_TIMEOUT` / `LOAD_FAILED` / `TOO_LARGE` / `UNSIGNED` / `UNTRUSTED_KEY` / `INVALID_SIGNATURE`）。同じ版に署名を付けたときは 200 `signatureAdded: true` |
+| `PATCH /extensions/admin`         | 管理者 | `{ id, enabled }` で有効・無効、`{ id, activeVersion }` で現行の版、`{ id, version, revoked, reason? }` でその版を止める・やめる                                                                                                                                                                                                                                                                               |
 
 置いた・アップロードしたコードはサーバーでそのまま実行される（署名・サンドボックスは今後）。管理者は信頼できる人だけにする。
 

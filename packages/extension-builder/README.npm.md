@@ -41,12 +41,32 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 | コマンド                                                                                          | 内容                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]`    | 雛形からプロジェクトを作る。型名（`MyGameRuleset` など）・CSS のクラス・表示名は type と `--title` から作る。`--minimal` は強化学習用の変換（`tensorAdapter.ts`）と効果音（`sound.ts`）を入れない |
-| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`                                        | バンドル（ブラウザ向け・サーバー向け・manifest.json）を作る。`--pack` で `.ugex` も作る                                                                                                           |
+| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]] [--sign-key <file> \| --sign]`          | バンドル（ブラウザ向け・サーバー向け・manifest.json）を作る。`--pack` で `.ugex` も作る。`--sign-key` で署名する（下の「署名」）                                                                  |
 | `uge-ext check <dir> [--out <dir>]`                                                               | ビルドして適合性テスト（例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる）を走らせる。通らなければ終了コード 1                                      |
-| `uge-ext pack <bundle-dir> [--out <file.ugex>]`                                                   | ビルド済みのバンドルを `.ugex` にする                                                                                                                                                             |
+| `uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> \| --sign]`                     | ビルド済みのバンドルを `.ugex` にする                                                                                                                                                             |
+| `uge-ext keygen [--out <key-file>]`                                                               | 署名の鍵を作る（既定 `uge-signing-key.txt`。上書きしない）。公開鍵を表示する                                                                                                                      |
+| `uge-ext sign <bundle-dir \| file.ugex> [--sign-key <file> \| --sign]`                            | ビルド済みのバンドル・作った `.ugex` に署名する                                                                                                                                                   |
 | `uge-ext analyze <dir> [--sweep <key>[=<v1>,...]] [--skill <n>] [--mirror <n>] [--json [<file>]]` | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）                                                                                                                  |
 
 できた `.ugex` は、ホストの管理者が管理画面（`/admin/extensions`）からアップロードします。同じ拡張機能を更新するときは `package.json` の `version` を上げてください。
+
+### 署名
+
+ホストは、**ホストが信頼する鍵で署名した `.ugex` だけ**をインストールします（署名の無いもの・知らない鍵のもの・署名した後に書き換えたものは断り、
+インストール済みでも読み込みません）。署名はコードを確かめた人（拡張機能のリポジトリの CI など）が付けるもので、鍵はホストに渡しません。
+
+```bash
+npx uge-ext keygen --out ~/.uge/signing-key.txt   # 一度だけ。表示された公開鍵をホストの管理者に渡す（EXTENSION_TRUSTED_KEYS）
+npx uge-ext build . --pack --sign-key ~/.uge/signing-key.txt
+# CI では秘密鍵を Secret に置き、環境変数 UGE_SIGNING_KEY に入れて --sign
+UGE_SIGNING_KEY="$SIGNING_KEY" npx uge-ext build . --pack --sign
+# 作った .ugex に後から署名する
+npx uge-ext sign my-game-1.0.0.ugex --sign-key ~/.uge/signing-key.txt
+```
+
+秘密鍵はリポジトリに入れないでください。署名が表すのは「この鍵を持つ人が確かめた」ことなので、鍵が漏れたらホストの管理者に伝えて
+`EXTENSION_TRUSTED_KEYS` から外してもらいます（その鍵で署名したバンドルはすべて読み込まれなくなります）。特定の版だけを止めることは、
+ホストの管理画面からできます。
 
 `uge-ext dev <dir> [--port <port>] [--host <host>]` で開発サーバーを開けます（既定 http://127.0.0.1:5170）。
 止めるときは、開いている端末で Ctrl+C を押します。バックグラウンドで動かしたときは、待ち受けているポート（既定 5170）のプロセスを止めます（macOS / Linux: `kill $(lsof -t -i :5170)`、Windows: `netstat -ano | findstr :5170` で PID を調べて `taskkill /PID <PID> /F`）。

@@ -59,7 +59,7 @@ scope.onmessage = (event) => {
       Math.min(60_000, input.stateIdleMs),
     );
     (sweeper as { unref?: () => void }).unref?.();
-    loadBundlesFromDir(input.extensionsDir, undefined, { trusted: input.trustExtensions })
+    loadBundlesFromDir(input.extensionsDir, undefined, { native: input.trustExtensions })
       .then(() => scope.postMessage({ type: "ready" }))
       .catch((err: unknown) => scope.postMessage({ type: "init-error", error: errorText(err) }));
     return;

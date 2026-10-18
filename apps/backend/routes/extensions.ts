@@ -4,9 +4,11 @@
 //   GET   /extensions                 読み込んだバンドルの一覧（manifest・ファイルの置き場所 baseUrl・active）。認証なし。
 //                                     active はゲーム一覧に出す現行の版（有効な拡張機能の現行の版）。それ以外は作成済みの部屋・リプレイの画面用
 //   GET   /extensions/files/<dir>/…   バンドルのファイル（manifest に載っているものだけ）。認証なし
-//   GET   /extensions/admin           読み込んだ全バンドル（無効なもの・手で置いたものを含む）。管理者のみ
-//   POST  /extensions/admin           .ugex（application/octet-stream）をインストールする。管理者のみ
-//   PATCH /extensions/admin           { id, enabled?, activeVersion? } で有効・無効、現行の版を切り替える。管理者のみ
+//   GET   /extensions/admin           全バンドル（無効なもの・手で置いたもの・読み込まなかったもの（署名が信頼できない・
+//                                     止めた版）を含む。読み込まなかったものは state: "rejected" と理由）。管理者のみ
+//   POST  /extensions/admin           .ugex（application/octet-stream）をインストールする（同じ版に署名を付けるのもこれ）。管理者のみ
+//   PATCH /extensions/admin           { id, enabled?, activeVersion? } で有効・無効、現行の版を切り替える。
+//                                     { id, version, revoked, reason? } でその版を止める・止めるのをやめる。管理者のみ
 // ゲームの一覧・画面のコードは秘密ではないので配信は認証しない（ログイン画面より前にゲーム一覧を出せるように）。
 // 無効にしたバンドルのファイルも配る（既存の部屋のクライアントが画面を読み込めるように）。
 import { raw, Router, type Response } from "express";
@@ -20,8 +22,11 @@ import {
   listInstalledBundles,
   loadInstalledBundles,
   activateVersion,
+  listRejectedBundles,
   setExtensionEnabled,
+  setVersionRevoked,
   type InstalledBundle,
+  type RejectedBundle,
 } from "@engine/backend/extensions/installedBundles";
 
 const router = Router();
@@ -29,18 +34,40 @@ const router = Router();
 const baseUrl = (bundle: InstalledBundle) =>
   `/extensions/files/${encodeURIComponent(bundle.dirName)}/`;
 
-/** 管理画面に出す 1 件 */
+/** 管理画面に出す 1 件（読み込んだ版） */
 const adminView = (bundle: InstalledBundle) => ({
   id: bundle.manifest.id,
   version: bundle.manifest.version,
   source: bundle.source,
+  state: "loaded" as const,
   enabled: bundle.enabled,
   active: bundle.active,
   games: bundle.manifest.games,
   sdk: bundle.manifest.sdk,
+  signature: bundle.trust,
   installedBy: bundle.stored?.installedBy ?? null,
   installedAt: bundle.stored?.installedAt ?? null,
   baseUrl: baseUrl(bundle),
+});
+
+/** 管理画面に出す 1 件（読み込まなかった版。manifest が読めなければディレクトリ名を出す） */
+const rejectedView = (bundle: RejectedBundle) => ({
+  id: bundle.manifest?.id ?? bundle.dirName,
+  version: bundle.manifest?.version ?? "",
+  source: bundle.source,
+  state: "rejected" as const,
+  enabled: false,
+  active: false,
+  games: bundle.manifest?.games ?? [],
+  sdk: bundle.manifest?.sdk ?? "",
+  rejection: {
+    code: bundle.code,
+    message: bundle.message,
+    keyId: bundle.keyId ?? null,
+    revoked: bundle.revoked ?? null,
+  },
+  installedBy: bundle.stored?.installedBy ?? null,
+  installedAt: bundle.stored?.installedAt ?? null,
 });
 
 router.get("/", (_req, res) => {
@@ -80,7 +107,7 @@ const sendInstallError = (res: Response, err: unknown) => {
 
 router.get("/admin", async (_req, res) => {
   await loadInstalledBundles();
-  res.json(listInstalledBundles().map(adminView));
+  res.json([...listInstalledBundles().map(adminView), ...listRejectedBundles().map(rejectedView)]);
 });
 
 router.post("/admin", raw({ type: () => true, limit: EXTENSION_MAX_BYTES }), async (req, res) => {
@@ -90,22 +117,61 @@ router.post("/admin", raw({ type: () => true, limit: EXTENSION_MAX_BYTES }), asy
     return;
   }
   try {
-    const { bundle, reports } = await installExtension(
+    const { bundle, reports, signatureAdded } = await installExtension(
       new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
       authedUserId(res),
     );
-    res.status(201).json({ extension: adminView(bundle), reports });
+    res
+      .status(signatureAdded ? 200 : 201)
+      .json({ extension: adminView(bundle), reports, signatureAdded: signatureAdded ?? false });
   } catch (err) {
     sendInstallError(res, err);
   }
 });
 
 router.patch("/admin", async (req, res) => {
-  const { id, enabled, activeVersion } = (req.body ?? {}) as {
+  const { id, enabled, activeVersion, version, revoked, reason } = (req.body ?? {}) as {
     id?: unknown;
     enabled?: unknown;
     activeVersion?: unknown;
+    version?: unknown;
+    revoked?: unknown;
+    reason?: unknown;
   };
+  // 版を止める・止めるのをやめる
+  if (revoked !== undefined) {
+    if (
+      typeof id !== "string" ||
+      typeof version !== "string" ||
+      typeof revoked !== "boolean" ||
+      (reason !== undefined && (typeof reason !== "string" || reason.length > 500))
+    ) {
+      res.status(400).json({
+        error: "id (string), version (string) and revoked (boolean) are required",
+      });
+      return;
+    }
+    const result = await setVersionRevoked(
+      id,
+      version,
+      revoked,
+      authedUserId(res),
+      typeof reason === "string" && reason.trim() ? reason.trim() : undefined,
+    );
+    if (!result) {
+      res.status(404).json({ error: "Not installed from the admin page", code: "NOT_FOUND" });
+      return;
+    }
+    res.json({
+      status: result.status,
+      extension: result.bundle
+        ? adminView(result.bundle)
+        : result.rejected
+          ? rejectedView(result.rejected)
+          : null,
+    });
+    return;
+  }
   const valid =
     typeof id === "string" &&
     (enabled === undefined || typeof enabled === "boolean") &&

@@ -27,17 +27,30 @@ export class InMemoryExtensionRepository implements IExtensionRepository {
     return true;
   }
 
+  async replaceArchive(
+    id: string,
+    version: string,
+    archive: Uint8Array,
+    sha256: string,
+  ): Promise<boolean> {
+    const entry = this.versions.get(key(id, version));
+    if (!entry) return false;
+    entry.record = { ...entry.record, sha256 };
+    entry.archive = archive.slice();
+    return true;
+  }
+
   async listStates(): Promise<ExtensionState[]> {
-    return [...this.states.values()].map((s) => ({ ...s }));
+    return [...this.states.values()].map((s) => structuredClone(s));
   }
 
   async getState(id: string): Promise<ExtensionState | null> {
     const state = this.states.get(id);
-    return state ? { ...state } : null;
+    return state ? structuredClone(state) : null;
   }
 
   async putState(state: ExtensionState): Promise<void> {
-    this.states.set(state.id, { ...state });
+    this.states.set(state.id, structuredClone(state));
   }
 
   /** テスト用: すべて消す */

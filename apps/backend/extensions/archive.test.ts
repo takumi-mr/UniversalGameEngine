@@ -23,10 +23,18 @@ describe("unpackExtensionArchive", () => {
     const { manifest, archive } = bundleFixture("archive_ok");
     const unpacked = unpackExtensionArchive(archive, LIMIT);
     expect(unpacked.manifest).toEqual(manifest);
+    // 署名（signature.json）は manifest.files に載らないが、アーカイブに入っていてよい
     expect([...unpacked.files.keys()].sort()).toEqual(
-      ["index.css", "index.js", "manifest.json", "server/index.js"].sort(),
+      ["index.css", "index.js", "manifest.json", "server/index.js", "signature.json"].sort(),
     );
+    expect(unpacked.signatureBytes).toBeDefined();
+    expect(new TextDecoder().decode(unpacked.manifestBytes)).toBe(JSON.stringify(manifest));
     expect(unpacked.sha256).toMatch(/^[0-9a-f]{64}$/);
+    const unsigned = unpackExtensionArchive(
+      bundleFixture("archive_ok", { signWith: false }).archive,
+      LIMIT,
+    );
+    expect(unsigned.signatureBytes).toBeUndefined();
   });
 
   it("zip でないもの・manifest の無いもの・壊れた manifest は拒否する", () => {

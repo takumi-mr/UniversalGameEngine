@@ -30,7 +30,7 @@ import { useInMemoryStore, REDIS_URL, MONGO_URL, REPLAY_FLUSH_SIZE } from "@engi
 import { createBotPlayer } from "@engine/backend/ai/botFactory";
 import { fetchLocalSockets, publishClusterEvent, getIoInstance } from "@engine/backend/network/io";
 import { processSessionRatings } from "@engine/backend/rating/ratingService";
-import { ensureGameType } from "@engine/backend/extensions/installedBundles";
+import { ensureGameType, onExtensionsUnloaded } from "@engine/backend/extensions/installedBundles";
 import { sendTurnNotices, type TurnNotice } from "@engine/backend/asyncPlay/turnNotifier";
 import { ASYNC_ROOM_TIMEOUT_MS } from "@engine/backend/config";
 
@@ -739,6 +739,15 @@ export function dropLocalSession(gameId: string): void {
   sessions.delete(gameId);
   session.server.dispose();
 }
+
+// 拡張機能の版を止めて登録から外したら、そのゲームの部屋のキャッシュを捨てる（止めた版のルールで動き続けないように）。
+// 状態はストアにあるので、次に触られたときに、その版を動かせる別の版があればそれで復元される（無ければ復元しない）
+onExtensionsUnloaded((extensions) => {
+  const types = new Set(extensions.map((e) => e.type));
+  for (const [gameId, session] of sessions) {
+    if (types.has(session.server.gameType)) dropLocalSession(gameId);
+  }
+});
 
 /**
  * 別インスタンスが対局を進めたときの処理。

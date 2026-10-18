@@ -3,12 +3,32 @@ import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 
-/** GET /extensions/admin の 1 件（apps/backend/routes/extensions.ts の adminView と揃える） */
+/** 読み込んだ版の署名 */
+export type SignatureView =
+  | { status: "trusted"; keyId: string; keyName: string }
+  /** 署名は無いが、サーバーの EXTENSION_ALLOW_UNSIGNED（開発用）で読み込んだ */
+  | { status: "unsigned-allowed" };
+
+/** 読み込まなかった理由 */
+export interface RejectionView {
+  code: "UNSIGNED" | "UNTRUSTED_KEY" | "INVALID_SIGNATURE" | "REVOKED" | "LOAD_FAILED";
+  message: string;
+  keyId: string | null;
+  revoked: { version: string; reason?: string; by: string; at: string } | null;
+}
+
+/**
+ * GET /extensions/admin の 1 件（apps/backend/routes/extensions.ts の adminView / rejectedView と揃える）。
+ * state: "loaded" は読み込んだ版（signature あり）、"rejected" は読み込まなかった版（rejection あり。署名・停止など）
+ */
 export interface AdminExtensionView {
   id: string;
   version: string;
   /** store: 管理画面からインストール / dir: サーバーの EXTENSIONS_DIR に手で置いたもの（ここからは変えられない） */
   source: "store" | "dir";
+  state: "loaded" | "rejected";
+  signature?: SignatureView;
+  rejection?: RejectionView;
   enabled: boolean;
   /** その拡張機能の現行の版か（古い版は作成済みの部屋・リプレイのために残る） */
   active: boolean;
@@ -80,15 +100,42 @@ export const useExtensionsAdminStore = defineStore("extensionsAdmin", {
       }
     },
 
-    /** .ugex をアップロードしてインストールする。成功したらゲーム一覧にも反映する */
-    async install(file: Blob): Promise<ConformanceReportView[]> {
-      const result = await this.request<{ reports: ConformanceReportView[] }>("", {
+    /**
+     * .ugex をアップロードしてインストールする（インストール済みの同じ版なら署名を付ける。signatureAdded）。
+     * 成功したらゲーム一覧にも反映する
+     */
+    async install(
+      file: Blob,
+    ): Promise<{ reports: ConformanceReportView[]; signatureAdded: boolean }> {
+      const result = await this.request<{
+        reports: ConformanceReportView[];
+        signatureAdded?: boolean;
+      }>("", {
         method: "POST",
         headers: { "Content-Type": "application/octet-stream" },
         body: file,
       });
       await Promise.all([this.fetchAll(), refreshRemoteExtensions()]);
-      return result.reports;
+      return { reports: result.reports, signatureAdded: result.signatureAdded ?? false };
+    },
+
+    /**
+     * その版を止める（revoked: true）・止めるのをやめる（false）。
+     * 結果の status は revoked / loaded（やめて読み込んだ）/ rejected（やめたが読み込めなかった）
+     */
+    async setRevoked(
+      id: string,
+      version: string,
+      revoked: boolean,
+      reason?: string,
+    ): Promise<"revoked" | "loaded" | "rejected"> {
+      const result = await this.request<{ status: "revoked" | "loaded" | "rejected" }>("", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, version, revoked, ...(reason ? { reason } : {}) }),
+      });
+      await Promise.all([this.fetchAll(), refreshRemoteExtensions()]);
+      return result.status;
     },
 
     /** インストール済みの版を現行にする（戻す） */

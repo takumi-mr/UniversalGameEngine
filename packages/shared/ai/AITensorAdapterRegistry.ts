@@ -16,6 +16,11 @@ class AITensorAdapterRegistry {
     );
   }
 
+  /** そのゲームのアダプタを外す（拡張機能の版を止めて、そのゲームのアダプタが無くなったとき） */
+  public unregister(gameType: string): void {
+    this.adapters.delete(gameType.toLowerCase());
+  }
+
   /** アダプタが登録されているゲームタイプ（小文字）。gRPC ボットが指せるゲームの一覧に使う */
   public getRegisteredTypes(): string[] {
     return [...this.adapters.keys()];

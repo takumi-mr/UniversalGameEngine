@@ -7,7 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUNDLE_FORMAT, SDK_VERSION } from "@engine/sdk/extension/bundle";
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
-import { loadBundlesFromDir } from "@engine/extension-host/bundleDir";
+import { loadBundlesFromDir, type RejectedBundleDir } from "@engine/extension-host/bundleDir";
+import type { TrustPolicy } from "@engine/extension-host/trust";
+import { parseTrustedKeys, toBase64 } from "@engine/sdk/extension/signature";
+import {
+  OTHER_KEY,
+  signatureFor,
+  TEST_KEY,
+} from "@engine/backend/extensions/__fixtures__/bundleFixture";
 
 let dir: string;
 
@@ -30,18 +37,34 @@ export default [{ type: ${JSON.stringify(type)}, version: "1.0.0", name: ${JSON.
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** バンドルを書く。manifest がオブジェクトなら、サーバー向けのエントリのハッシュを files に入れる（tamper で中身だけ差し替える） */
-async function writeBundle(name: string, manifest: unknown, serverEntry?: string, tamper?: string) {
+/** 署名の判定（TEST_KEY を信頼する。署名の無いものは読まない） */
+let policy: TrustPolicy;
+
+/**
+ * バンドルを書く。manifest がオブジェクトなら、サーバー向けのエントリのハッシュを files に入れる（tamper で中身だけ差し替える）。
+ * 既定で TEST_KEY で署名する（signWith: false なら署名しない）
+ */
+async function writeBundle(
+  name: string,
+  manifest: unknown,
+  serverEntry?: string,
+  tamper?: string,
+  signWith: typeof TEST_KEY | false = TEST_KEY,
+) {
   const root = join(dir, name);
   await mkdir(join(root, "server"), { recursive: true });
   const withFiles =
     typeof manifest === "object" && manifest !== null && serverEntry !== undefined
       ? { ...manifest, files: { "server/index.js": sha256(serverEntry) } }
       : manifest;
-  await writeFile(
-    join(root, "manifest.json"),
-    typeof withFiles === "string" ? withFiles : JSON.stringify(withFiles),
-  );
+  const manifestText = typeof withFiles === "string" ? withFiles : JSON.stringify(withFiles);
+  await writeFile(join(root, "manifest.json"), manifestText);
+  if (signWith) {
+    await writeFile(
+      join(root, "signature.json"),
+      signatureFor(new TextEncoder().encode(manifestText), signWith),
+    );
+  }
   if (serverEntry !== undefined) {
     await writeFile(join(root, "server", "index.js"), tamper ?? serverEntry);
   }
@@ -49,6 +72,10 @@ async function writeBundle(name: string, manifest: unknown, serverEntry?: string
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "uge-installed-"));
+  policy = {
+    keys: await parseTrustedKeys(`test:${toBase64(TEST_KEY.publicKey)}`),
+    allowUnsigned: false,
+  };
 });
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
@@ -86,7 +113,7 @@ export default [{ type: "node_import", version: "1.0.0", name: "x", ruleset: { r
     const error = spyOn(console, "error").mockImplementation(() => {});
     const log = spyOn(console, "log").mockImplementation(() => {});
     try {
-      const loaded = await loadBundlesFromDir(dir, (exts) => registered.push(...exts));
+      const loaded = await loadBundlesFromDir(dir, (exts) => registered.push(...exts), { policy });
       expect(loaded.map((b) => b.dirName)).toEqual(["a-good"]);
       expect(loaded[0]!.manifest.id).toBe("@test/good_game");
       expect(registered.map((e) => e.type)).toEqual(["good_game"]);
@@ -107,9 +134,13 @@ export default [{ type: "node_import", version: "1.0.0", name: "x", ruleset: { r
     await writeBundle("clash", manifestFor("clash_game"), serverEntryFor("clash_game"));
     const error = spyOn(console, "error").mockImplementation(() => {});
     try {
-      const loaded = await loadBundlesFromDir(dir, () => {
-        throw new Error('Game type "clash_game" is already registered');
-      });
+      const loaded = await loadBundlesFromDir(
+        dir,
+        () => {
+          throw new Error('Game type "clash_game" is already registered');
+        },
+        { policy },
+      );
       expect(loaded).toEqual([]);
       expect(error).toHaveBeenCalledTimes(1);
     } finally {
@@ -128,12 +159,12 @@ export default [{ type: "node_import", version: "1.0.0", name: "x", ruleset: { r
       `${probe("tampered_probe")}
 // changed`,
     );
-    const where = async (trusted: boolean) => {
+    const where = async (native: boolean) => {
       const registered: AnyGameExtension[] = [];
       const error = spyOn(console, "error").mockImplementation(() => {});
       const log = spyOn(console, "log").mockImplementation(() => {});
       try {
-        await loadBundlesFromDir(dir, (exts) => registered.push(...exts), { trusted });
+        await loadBundlesFromDir(dir, (exts) => registered.push(...exts), { native, policy });
         expect(error).toHaveBeenCalledTimes(1); // tampered
       } finally {
         error.mockRestore();
@@ -146,7 +177,65 @@ export default [{ type: "node_import", version: "1.0.0", name: "x", ruleset: { r
     expect(await where(true)).toBe("object");
   });
 
+  it("信頼する鍵の署名だけを読む。署名なし・知らない鍵・合わない署名は理由つきで読まない", async () => {
+    await writeBundle("a-signed", manifestFor("signed_game"), serverEntryFor("signed_game"));
+    await writeBundle(
+      "b-unsigned",
+      manifestFor("unsigned_game"),
+      serverEntryFor("unsigned_game"),
+      undefined,
+      false,
+    );
+    await writeBundle(
+      "c-other-key",
+      manifestFor("other_key_game"),
+      serverEntryFor("other_key_game"),
+      undefined,
+      OTHER_KEY,
+    );
+    await writeBundle("d-forged", manifestFor("forged_game"), serverEntryFor("forged_game"));
+    // 署名した後に manifest を書き換えた
+    await writeFile(
+      join(dir, "d-forged", "manifest.json"),
+      JSON.stringify({ ...manifestFor("forged_game"), version: "9.9.9" }),
+    );
+
+    const registered: AnyGameExtension[] = [];
+    const rejected: RejectedBundleDir[] = [];
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const loaded = await loadBundlesFromDir(dir, (exts) => registered.push(...exts), {
+        policy,
+        onRejected: (r) => rejected.push(r),
+      });
+      expect(loaded.map((b) => [b.dirName, b.trust])).toEqual([
+        ["a-signed", { status: "trusted", keyId: TEST_KEY.keyId, keyName: "test" }],
+      ]);
+      expect(rejected.map((r) => [r.dirName, (r.error as { code?: string }).code])).toEqual([
+        ["b-unsigned", "UNSIGNED"],
+        ["c-other-key", "UNTRUSTED_KEY"],
+        ["d-forged", "INVALID_SIGNATURE"],
+      ]);
+      // manifest が読めたものは、管理画面に出せるように渡す
+      expect(rejected[0]!.manifest?.id).toBe("@test/unsigned_game");
+
+      // EXTENSION_ALLOW_UNSIGNED（開発用）なら署名の無いものだけ読む
+      registered.length = 0;
+      const relaxed = await loadBundlesFromDir(dir, (exts) => registered.push(...exts), {
+        policy: { ...policy, allowUnsigned: true },
+      });
+      expect(relaxed.map((b) => [b.dirName, b.trust.status])).toEqual([
+        ["a-signed", "trusted"],
+        ["b-unsigned", "unsigned-allowed"],
+      ]);
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it("ディレクトリが無ければ何も読み込まない", async () => {
-    expect(await loadBundlesFromDir(join(dir, "nothing"), () => {})).toEqual([]);
+    expect(await loadBundlesFromDir(join(dir, "nothing"), () => {}, { policy })).toEqual([]);
   });
 });

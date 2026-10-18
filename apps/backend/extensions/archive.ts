@@ -2,6 +2,7 @@
 //
 // アップロードされた拡張機能（.ugex = `uge-ext build` の出力ディレクトリを zip にしたもの）を展開して検査する。
 // 中身を 1 バイトも書き出す前に、manifest の形式・ファイルの一覧とハッシュの一致・大きさの上限を確かめる。
+// 署名（signature.json。manifest.files には載らない）はここでは読むだけで、信頼するかは installedBundles が判定する。
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 import {
@@ -9,6 +10,7 @@ import {
   parseExtensionManifest,
   type ExtensionManifest,
 } from "@engine/sdk/extension/bundle";
+import { SIGNATURE_FILE } from "@engine/sdk/extension/signature";
 
 /** インストールの失敗。status は HTTP のステータス、code はフロントの文言のキー */
 export class ExtensionInstallError extends Error {
@@ -26,8 +28,12 @@ export class ExtensionInstallError extends Error {
 
 export interface UnpackedBundle {
   manifest: ExtensionManifest;
-  /** バンドルのルートからの相対パス → 中身（manifest.json を含む） */
+  /** バンドルのルートからの相対パス → 中身（manifest.json・signature.json を含む） */
   files: Map<string, Uint8Array>;
+  /** manifest.json のバイト列（署名の対象） */
+  manifestBytes: Uint8Array;
+  /** signature.json のバイト列（無ければ undefined） */
+  signatureBytes?: Uint8Array;
   /** アーカイブ全体の SHA-256（同じものの再アップロードの判定に使う） */
   sha256: string;
 }
@@ -108,7 +114,7 @@ export function unpackExtensionArchive(archive: Uint8Array, maxBytes: number): U
   // manifest の files とアーカイブの中身がちょうど一致し、ハッシュも合うこと
   const listed = new Set(Object.keys(manifest.files));
   for (const name of files.keys()) {
-    if (name !== "manifest.json" && !listed.has(name)) {
+    if (name !== "manifest.json" && name !== SIGNATURE_FILE && !listed.has(name)) {
       throw new ExtensionInstallError("INTEGRITY", 400, `${name} is not listed in manifest.files`);
     }
   }
@@ -125,5 +131,11 @@ export function unpackExtensionArchive(archive: Uint8Array, maxBytes: number): U
     }
   }
 
-  return { manifest, files, sha256: sha256Hex(archive) };
+  return {
+    manifest,
+    files,
+    manifestBytes,
+    signatureBytes: files.get(SIGNATURE_FILE),
+    sha256: sha256Hex(archive),
+  };
 }
