@@ -22,4 +22,4 @@ data:
   BOTS_PER_USER_LIMIT: "20"
   # ゲームの拡張機能を署名する鍵の公開鍵（uge-ext keygen が出す。`名前:base64` をカンマ区切り）。
   # これで署名された .ugex だけをインストール・読み込みする（空なら何も入れられない）
-  EXTENSION_TRUSTED_KEYS: ""
+  EXTENSION_TRUSTED_KEYS: "uge-trademarked-games:k1UYgnLca1xHsqqaokkFIupxWrMlsT9tuAN8XikwO40="

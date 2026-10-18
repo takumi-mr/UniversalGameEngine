@@ -5,33 +5,67 @@
 //
 // まとめるのは別のプロセスの `bun build`。同じプロセスの Bun.build は、Bun.build を使った Worker（インストール時の
 // 適合性テスト）が終わった後に呼ぶと "Unexpected reading file" で失敗する（Bun 1.3 の不具合）ため。
+// 別のプロセスが終わらないと、拡張機能の読み込み（管理画面からのインストール・起動時の読み込み）が止まったままになるので、
+// 時間の上限（EXTENSION_SANDBOX_BUILD_TIMEOUT_MS、既定 60 秒）を過ぎたら止めて失敗にする（次に読み込むときに作り直す）。
 import { join } from "node:path";
 
 const ENTRY = join(import.meta.dir, "guest", "runtime.ts");
 
+/** `bun build` の時間の上限の既定（ms） */
+export const DEFAULT_GUEST_BUILD_TIMEOUT_MS = 60_000;
+
+const buildTimeoutMs = (): number => {
+  const n = Number(process.env.EXTENSION_SANDBOX_BUILD_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_GUEST_BUILD_TIMEOUT_MS;
+};
+
 let built: Promise<string> | null = null;
 
-async function build(): Promise<string> {
-  const proc = Bun.spawn(
-    [process.execPath, "build", ENTRY, "--format", "iife", "--target", "browser", "--minify"],
-    { stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } },
-  );
-  const [code, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (exitCode !== 0 || code.length === 0) {
-    throw new Error(
-      `[sandbox] The guest runtime could not be built (exit ${exitCode}):\n${stderr}`,
-    );
+/**
+ * コマンドを動かして標準出力を返す。終了コードが 0 でない・出力が空なら例外。
+ * timeoutMs を過ぎたらプロセスを止めて例外（出力の読み取りも待たない）
+ */
+export async function runBuildCommand(cmd: string[], timeoutMs: number): Promise<string> {
+  const proc = Bun.spawn(cmd, {
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, NO_COLOR: "1" },
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      proc.kill();
+      reject(
+        new Error(`[sandbox] Building the guest runtime did not finish within ${timeoutMs} ms`),
+      );
+    }, timeoutMs);
+  });
+  try {
+    const [code, stderr, exitCode] = await Promise.race([
+      Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]),
+      timedOut,
+    ]);
+    if (exitCode !== 0 || code.length === 0) {
+      throw new Error(
+        `[sandbox] The guest runtime could not be built (exit ${exitCode}):\n${stderr}`,
+      );
+    }
+    return code;
+  } finally {
+    clearTimeout(timer);
   }
-  return code;
 }
 
 /** サンドボックスの中で最初に評価するスクリプト */
 export function loadGuestRuntime(): Promise<string> {
-  built ??= build().catch((err: unknown) => {
+  built ??= runBuildCommand(
+    [process.execPath, "build", ENTRY, "--format", "iife", "--target", "browser", "--minify"],
+    buildTimeoutMs(),
+  ).catch((err: unknown) => {
     built = null;
     throw err;
   });
