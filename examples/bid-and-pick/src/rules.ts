@@ -14,8 +14,8 @@ import {
   createSecret,
   defineFlowRuleset,
   requireRng,
+  shuffled,
   type FlowState,
-  type IGameRNG,
   type Secret,
   type TurnOrder,
 } from "@takumi-mr/uge-sdk";
@@ -91,16 +91,6 @@ export const scoreOf = (state: BidAndPickState, seat: Seat) => sum(state.taken[s
 /** 1..n の札 */
 const cardsUpTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
-/** フィッシャー–イェーツ。乱数はエンジンが渡すものだけを使う（Math.random は使わない） */
-function shuffle<T>(items: T[], rng: IGameRNG): T[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = rng.nextInt(0, i);
-    [result[i], result[j]] = [result[j]!, result[i]!];
-  }
-  return result;
-}
-
 /** 入札が始まるとき: 賞品を 2 枚めくる（前のラウンドの選択・捨て札が済んで offer が空のとき） */
 const revealPrizes = (state: BidAndPickState): BidAndPickState => {
   if (state.offer.length > 0 || state.deckCount === 0) return state;
@@ -153,7 +143,8 @@ export const BidAndPickRuleset = defineFlowRuleset<
   // 初期状態（flow はヘルパーが足す）。賞品の山は 1..N を 2 組まぜたもの（1 ラウンドに 2 枚使う）
   setup: (options, rng) => {
     const handSize = options?.handSize ?? DEFAULT_HAND_SIZE;
-    const deck = shuffle([...cardsUpTo(handSize), ...cardsUpTo(handSize)], requireRng(rng));
+    // 乱数はエンジンが渡すものだけを使う（Math.random は使わない）。シャッフルは SDK の部品で
+    const deck = shuffled(requireRng(rng), [...cardsUpTo(handSize), ...cardsUpTo(handSize)]);
     return {
       status: "WAITING",
       players: { "1": null, "2": null },
