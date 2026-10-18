@@ -4,11 +4,8 @@
 // ルールは同期的に動くので、無限ループするルールでもメインスレッドを止めないよう、ここで動かして制限時間で打ち切る
 // （runConformance.ts の runConformanceInWorker）。この Worker のレジストリには登録しない。
 // Bun の Web Worker として動く（メッセージで { root } を受け取り、結果を 1 回だけ返す）。
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { loadExtensionBundle } from "@engine/sdk/extension/loader";
-import { coreSharedModules, installSharedModules } from "@engine/extension-host/sharedModules";
+// バンドルは本番と同じくサンドボックスで読む（readBundleAt）ので、サンドボックスで動かないバンドルはここで落ちる。
+import { readBundleAt } from "@engine/extension-host/bundleDir";
 import {
   runGameConformance,
   type ConformanceReport,
@@ -31,12 +28,7 @@ interface WorkerScope {
 const scope = globalThis as unknown as WorkerScope;
 
 async function run({ root }: ConformanceWorkerInput): Promise<ConformanceWorkerOutput> {
-  installSharedModules(coreSharedModules);
-  const { extensions } = await loadExtensionBundle({
-    manifest: JSON.parse(await readFile(join(root, "manifest.json"), "utf8")),
-    target: "server",
-    importEntry: (path) => import(pathToFileURL(join(root, path)).href),
-  });
+  const { extensions } = await readBundleAt(root);
   return { ok: true, reports: extensions.map((def) => runGameConformance(def)) };
 }
 

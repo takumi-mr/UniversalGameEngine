@@ -72,18 +72,26 @@ task rl                     # = bun run apps/rl-server/server.ts（gRPC :50052�
 cd apps/rl-server && bun dev  # 保存すると再起動する
 ```
 
-| 環境変数           | 既定                                | 説明                                                                                                             |
-| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `RL_GRPC_PORT`     | `50052`                             | gRPC のポート（ゲームサーバーの 50051 と並べて動かせるように別にしてある）                                       |
-| `RL_GRPC_HOST`     | `127.0.0.1`                         | 待ち受けるアドレス。別のマシン・コンテナから繋ぐときだけ変える                                                   |
-| `RL_ENV_IDLE_MS`   | `600000`（10 分）                   | 使われない環境を捨てるまでの時間                                                                                 |
-| `RL_MAX_ENVS`      | `4096`                              | 同時に持てる環境の数。超えると `CreateGame` が `RESOURCE_EXHAUSTED`                                              |
-| `RL_SIM_WORKERS`   | 論理 CPU の数の半分                 | `BatchSimulate` を計算する Worker の数。`0` ならメインスレッドだけ。同じマシンで PyTorch も CPU を使うなら減らす |
-| `RL_STATE_IDLE_MS` | `600000`（10 分）                   | 局面の番号で覚えたグループを、使われないまま残しておく時間                                                       |
-| `RL_SIM_MIN_CHUNK` | `4`                                 | 1 つの Worker に渡す局面の最小の件数                                                                             |
-| `EXTENSIONS_DIR`   | `<リポジトリ>/installed-extensions` | ビルド済みの拡張機能（ゲームサーバーと同じ形式）。起動時に読む（Worker も）                                      |
+| 環境変数              | 既定                                | 説明                                                                                                                |
+| --------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `RL_GRPC_PORT`        | `50052`                             | gRPC のポート（ゲームサーバーの 50051 と並べて動かせるように別にしてある）                                          |
+| `RL_GRPC_HOST`        | `127.0.0.1`                         | 待ち受けるアドレス。別のマシン・コンテナから繋ぐときだけ変える                                                      |
+| `RL_ENV_IDLE_MS`      | `600000`（10 分）                   | 使われない環境を捨てるまでの時間                                                                                    |
+| `RL_MAX_ENVS`         | `4096`                              | 同時に持てる環境の数。超えると `CreateGame` が `RESOURCE_EXHAUSTED`                                                 |
+| `RL_SIM_WORKERS`      | 論理 CPU の数の半分                 | `BatchSimulate` を計算する Worker の数。`0` ならメインスレッドだけ。同じマシンで PyTorch も CPU を使うなら減らす    |
+| `RL_STATE_IDLE_MS`    | `600000`（10 分）                   | 局面の番号で覚えたグループを、使われないまま残しておく時間                                                          |
+| `RL_SIM_MIN_CHUNK`    | `4`                                 | 1 つの Worker に渡す局面の最小の件数                                                                                |
+| `EXTENSIONS_DIR`      | `<リポジトリ>/installed-extensions` | ビルド済みの拡張機能（ゲームサーバーと同じ形式）。起動時に読む（Worker も）                                         |
+| `RL_TRUST_EXTENSIONS` | `false`                             | `true` で `EXTENSIONS_DIR` のバンドルをサンドボックスに入れず、ネイティブで動かす（下の「拡張機能のゲームの速さ」） |
 
 テンソルアダプタ（`GameDefinition.tensorAdapter`）の無いゲームは `CreateGame` が `UNIMPLEMENTED` を返します。
+
+### 拡張機能のゲームの速さ（`RL_TRUST_EXTENSIONS`）
+
+エンジン（`UniversalEngine`）と組み込みのゲームはいつもネイティブで動きます。`EXTENSIONS_DIR` に置いたバンドルのルールは、ゲームサーバーと同じく
+既定ではサンドボックス（[@engine/extension-sandbox](../../packages/extension-sandbox/README.md)。QuickJS）の中で動くので、`BatchSimulate` がネイティブより 5〜10 倍遅くなります。
+中身を確かめた、自分で置いたバンドルだけなら `RL_TRUST_EXTENSIONS=true` でネイティブに読めます（メインスレッドと Simulate の Worker の両方）。
+その場合バンドルのコードはこのプロセスの権限で何でもでき、1 回の呼び出しの時間・メモリの上限もかかりません。`manifest.files` のハッシュの確認は同じく行います。
 
 ## テスト
 

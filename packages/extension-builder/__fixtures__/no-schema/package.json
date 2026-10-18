@@ -1,0 +1,8 @@
+{
+  "name": "@fixture/ext-no-schema",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ビルダーのテスト用: ルールセットが actionSchema を持たない（適合性テストに落ちる）拡張機能",
+  "type": "module",
+  "main": "index.ts"
+}

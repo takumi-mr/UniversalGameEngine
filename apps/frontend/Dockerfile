@@ -8,6 +8,7 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.base.json ./
 COPY packages/sdk packages/sdk
 COPY packages/extension-host packages/extension-host
+COPY packages/extension-sandbox/package.json packages/extension-sandbox/package.json
 COPY packages/extension-builder/package.json packages/extension-builder/package.json
 # ゲーム（拡張機能）。インストール済みの一覧は packages/extension-host/installed.ts
 COPY extensions extensions

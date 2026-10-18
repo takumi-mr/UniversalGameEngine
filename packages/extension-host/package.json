@@ -37,6 +37,7 @@
     "@engine/ext-tsume-shogi": "workspace:*",
     "@engine/ext-twin-mirror": "workspace:*",
     "@engine/ext-werewolf": "workspace:*",
+    "@engine/extension-sandbox": "workspace:*",
     "@engine/sdk": "workspace:*",
     "@engine/shared": "workspace:*",
     "zod": "^4.6.5"

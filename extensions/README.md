@@ -279,6 +279,8 @@ export const MyModularRuleset: GameRuleset<MyState, MyAction> = {
 - `Date.now()` や `new Date()` など、現在時刻に依存するロジック
 - `Math.random()`等に依存したランダムなID生成（UUID等）
 - 外部API通信、DBアクセス、ファイルアクセスなどの副作用（Side Effects）
+  （ビルド済みのバンドルとして入れたゲームは、サーバーではサンドボックスの中で動くので、そもそも Node の組み込み（`fs`・`assert` など）・
+  `fetch`・タイマーを使えない。[packages/extension-sandbox/README.md](../packages/extension-sandbox/README.md)）
 - （JavaScript特有）`Set` や `Map` のイテレーション順序に強く依存したロジックの実装
 
 ### 🎲 乱数の正しい扱い方 (RNG Injection)

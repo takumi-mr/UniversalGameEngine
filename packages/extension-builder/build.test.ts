@@ -1,5 +1,5 @@
 // ビルダー: 拡張機能をバンドルにし、ホストと同じ手順（loadExtensionBundle）で読み込めること。
-// 題材は SDK の雛形（石取り。Vue の盤面・効果音・スタイルあり）と、Node の組み込みを使うテスト用の拡張機能。
+// 題材は SDK の雛形（石取り。Vue の盤面・効果音・スタイルあり）と、Node の組み込みを使う（ので断る）テスト用の拡張機能。
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
@@ -136,14 +136,10 @@ describe("buildExtension（SDK の雛形）", () => {
 });
 
 describe("buildExtension（Node の組み込みを使う拡張機能）", () => {
-  it("サーバー向けのビルドでは本物の組み込みを使う（ブラウザ向けの空のモジュールにしない）", async () => {
-    const { outDir } = await buildExtension({ root: FIXTURE_DIR, outDir: join(work, "builtin") });
-    const { extensions } = await loadBuilt(outDir, "server");
-    const { sameTiles } = extensions[0]!.ruleset as unknown as {
-      sameTiles: (a: number[], b: number[]) => boolean;
-    };
-    expect(sameTiles([1, 2, 3], [1, 2, 3])).toBe(true);
-    expect(sameTiles([1, 2, 3], [1, 2, 4])).toBe(false);
+  it("ビルドが失敗する（ホストのサンドボックスでは Node の組み込みを使えず、ブラウザ向けの空のモジュールにもしない）", async () => {
+    await expect(
+      buildExtension({ root: FIXTURE_DIR, outDir: join(work, "builtin") }),
+    ).rejects.toThrow('"assert" is a Node built-in module');
   }, 60_000);
 
   it("package.json の無いディレクトリはエラー", async () => {

@@ -1,0 +1,18 @@
+{
+  "name": "@engine/extension-sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ビルド済みの拡張機能（バンドル）のサーバー向けのコードを QuickJS（WASM）の中で動かすサンドボックス。ファイル・ネットワーク・プロセスに触れさせず、1 回の呼び出しの時間とメモリに上限をかける",
+  "type": "module",
+  "main": "sandbox.ts",
+  "types": "sandbox.ts",
+  "dependencies": {
+    "@engine/sdk": "workspace:*",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

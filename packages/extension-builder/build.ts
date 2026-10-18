@@ -47,19 +47,15 @@ interface PackageJson {
   main?: string;
 }
 
-type BundleTarget = "browser" | "server";
-
 /** サーバー向けのビルドの置き場所（バンドルのルートからの相対） */
 const SERVER_DIR = "server";
 
 /** 共有モジュールの import を書き換えるプラグイン */
-function sharedImportsPlugin(target: BundleTarget): Plugin {
+function sharedImportsPlugin(): Plugin {
   return {
     name: "uge-shared-imports",
     async renderChunk(code, chunk) {
-      const { code: rewritten } = await rewriteSharedImports(code, chunk.fileName, {
-        allowNodeBuiltins: target === "server",
-      });
+      const { code: rewritten } = await rewriteSharedImports(code, chunk.fileName);
       return { code: rewritten, map: null };
     },
   };
@@ -139,7 +135,7 @@ export async function buildExtension(
     // アセットの URL をチャンクからの相対（import.meta.url 基準）にする。バンドルはホストの
     // /extensions/files/<dir>/ などから配られ、置き場所はビルドの時点では決まらないため
     base: "./",
-    plugins: [vue(), sharedImportsPlugin("browser")],
+    plugins: [vue(), sharedImportsPlugin()],
     build: {
       outDir,
       emptyOutDir: true,
@@ -152,12 +148,13 @@ export async function buildExtension(
   });
 
   // サーバー向け: ルールはサーバーが正本として動かすので、Node 向けに解決したものを別に作る
-  // （ブラウザ向けのビルドでは Node の組み込み（assert など）が空のモジュールに置き換わり、黙って挙動が変わるため）
+  // （ブラウザ向けのビルドでは Node の組み込み（assert など）が空のモジュールに置き換わり、黙って挙動が変わるため）。
+  // ホストはこれをサンドボックスで動かすので、Node の組み込みが残っていたら（rewriteSharedImports が）ビルドを失敗させる
   await build({
     root,
     configFile: false,
     logLevel: "warn",
-    plugins: [stubVuePlugin(), sharedImportsPlugin("server")],
+    plugins: [stubVuePlugin(), sharedImportsPlugin()],
     ssr: { noExternal: true, target: "node" },
     build: {
       outDir: join(outDir, SERVER_DIR),

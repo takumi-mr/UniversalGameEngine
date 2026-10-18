@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { checkExtension, formatReports } from "@engine/extension-builder/check";
 
 const TEMPLATE = join(import.meta.dir, "..", "sdk", "templates", "game-extension");
-const BROKEN = join(import.meta.dir, "__fixtures__", "node-builtin");
+const BROKEN = join(import.meta.dir, "__fixtures__", "no-schema");
 
 let tmp: string;
 beforeAll(async () => {
@@ -29,7 +29,7 @@ describe("checkExtension", () => {
     const result = await checkExtension({ root: BROKEN, outDir: join(tmp, "broken") });
     expect(result.ok).toBe(false);
     const text = formatReports(result.reports);
-    expect(text).toContain("❌ node_builtin_fixture");
+    expect(text).toContain("❌ no_schema_fixture");
     expect(text).toContain("✗ actionSchema");
   }, 60_000);
 });

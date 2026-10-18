@@ -124,7 +124,9 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
 
 - **ブラウザ向けとサーバー向けを別にビルドする**: ルールはサーバーが正本として動かします。ブラウザ向けのビルドでは Node の組み込み
   （`assert` など）が空のモジュールに置き換わり、黙って挙動が変わる（例: 麻雀で使う riichi の一盃口判定は `assert.deepStrictEqual` に頼る）ので、
-  サーバーは Node 向けに解決した `server/` を読みます。
+  サーバーは別にビルドした `server/` を読みます。ホストは `server/` を**サンドボックス**（[@engine/extension-sandbox](../extension-sandbox/README.md)。QuickJS）で
+  動かし、そこでは Node の組み込みを import できないので、サーバー向けのビルドに Node の組み込みが残っているとビルドを失敗させます
+  （黙って空のモジュールにも、インストールできないバンドルにもしない）。
 - **共有モジュールはバンドルに含めない**: SDK（公開エントリのみ）・`vue`・`vue-i18n`・`vuetify`・`three`・`zod` は、ホストと同じ実体でなければ壊れる
   （SDK の provide キーやサブゲームの解決、Vue のリアクティビティ）ので、`import { ref } from "vue"` を
   `const { ref } = await globalThis.__UGE_SHARED__.import("vue")` に書き換えます（`rewriteSharedImports.ts`）。

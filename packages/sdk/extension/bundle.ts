@@ -7,8 +7,9 @@
 //   index.js        ブラウザ向けのエントリ（ESM）。拡張機能の index.ts と同じく AnyGameExtension[] を default export する。
 //                   盤面・効果音は遅延チャンク（chunks/*.js）
 //   *.css           画面のスタイル（manifest.styles。ホストが画面を出す前に読み込む）
-//   server/index.js サーバー向けのエントリ（Node 向けに解決し、盤面は空）。ルールはサーバーが正本として動かすので、
-//                   ブラウザ向けに置き換えられた依存（Node の組み込みなど）では動かさない
+//   server/index.js サーバー向けのエントリ（盤面は空）。ルールはサーバーが正本として動かすので、ブラウザ向けに置き換えられた
+//                   依存では動かさない。ホストはこれをサンドボックス（@engine/extension-sandbox。QuickJS）で動かすので、
+//                   Node の組み込みは import できない（ビルダーが断る）。import できるのは共有モジュールと server/ の下のファイルだけ
 //
 // 共有モジュール: SDK・Vue などホストと同じ実体でなければ壊れるもの（SDK の GAME_HOST_KEY やサブゲームの解決、
 // Vue のリアクティビティ）はバンドルに含めず、ホストが提供する。ビルダーは `import ... from "vue"` を

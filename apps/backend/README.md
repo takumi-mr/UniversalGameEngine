@@ -100,12 +100,18 @@ bun test                # bun:test（ルートからは `bun run test`）
 
 ## 🧩 ゲームの拡張機能（`extensions/`）
 
-ビルド済みの拡張機能（`bun run ext:build` の出力。形式は `@engine/sdk/extension/bundle`）を 2 通りで受け付ける。どちらも読み込むのは Node 向けのビルド（`server/index.js`）。
+ビルド済みの拡張機能（`bun run ext:build` の出力。形式は `@engine/sdk/extension/bundle`）を 2 通りで受け付ける。どちらも読み込むのはサーバー向けのビルド（`server/index.js`）。
+
+**バンドルのコードはサンドボックスで動かす**（[packages/extension-sandbox/README.md](../../packages/extension-sandbox/README.md)）。ゲームサーバー・AI ワーカー・学習サーバー・適合性テストは
+バンドルを `import` せず、`readBundleAt`（`@engine/extension-host/bundleDir`）が QuickJS（WASM）の中で読む。中からはファイル・環境変数・ネットワーク・
+Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SANDBOX_CALL_TIMEOUT_MS`、既定 5 秒）・読み込みの時間（`EXTENSION_SANDBOX_LOAD_TIMEOUT_MS`、既定 15 秒）・
+メモリ（`EXTENSION_SANDBOX_MEMORY_MB`、既定 256）に上限がある（超えるとその呼び出しが例外になるだけで、サーバーは止まらない）。読む前に、サーバー向けのファイルが
+`manifest.files` の SHA-256 と一致することを確かめる（手で置いたものも）。組み込みのゲーム（`installed.ts`）はサンドボックスに入れない。
 
 - **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS` と、管理画面で任命したユーザー。「管理者」の節）が `.ugex`（`bun run ext:build <dir> --pack`）をアップロードする。
   1. `archive.ts` が展開して検査する（manifest の形式・ファイルの一覧と SHA-256 の一致・パス・大きさ `EXTENSION_MAX_BYTES`）。
   2. ストアとの重複・登録済みの `type`・SDK の互換を確かめる。
-  3. `EXTENSIONS_CACHE_DIR` に展開し、**適合性テスト**（`@engine/shared/conformance`: 例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる。`reduce` に渡す状態は凍結する）を **Bun の Web Worker で制限時間つき**（`EXTENSION_CONFORMANCE_TIMEOUT_MS`）で走らせる。
+  3. `EXTENSIONS_CACHE_DIR` に展開し、**適合性テスト**（`@engine/shared/conformance`: 例外なく進むか・決定論・`Math.random` を使わない・合法手が `actionSchema` を通る・マスクできる。`reduce` に渡す状態は凍結する）を **Bun の Web Worker で制限時間つき**（`EXTENSION_CONFORMANCE_TIMEOUT_MS`）で、本番と同じくサンドボックスで読んで走らせる（Node の組み込みを import するバンドルはここで `LOAD_FAILED`）。
   4. 通ったものだけをストア（`extensions` コレクション。アーカイブも同じドキュメント。`IN_MEMORY_STORE` / テストはインメモリ）に保存して登録し、`uge:extensions-changed` で他のインスタンスに知らせる。
   - 他のインスタンスはストアから展開して読み込む（`syncStoredBundles`）。通知を取りこぼしても、知らないゲームの部屋の復元（`ensureSession`）・部屋作成で `ensureGameType` が追いつく。
   - **無効化**（`PATCH /extensions/admin`）は一覧から隠して新しい部屋を作らせないだけ（読み込んだコードは取り除けないので、進行中の部屋はそのまま続き、再起動後も読み込む）。

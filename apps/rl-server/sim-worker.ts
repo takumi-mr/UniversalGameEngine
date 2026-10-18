@@ -15,7 +15,15 @@ import {
 } from "@engine/rl-server/stateStore";
 
 export type SimWorkerInput =
-  | { type: "init"; extensionsDir: string; owner: number; epoch: number; stateIdleMs: number }
+  | {
+      type: "init";
+      extensionsDir: string;
+      /** バンドルをサンドボックスに入れずにネイティブで読む（RL_TRUST_EXTENSIONS） */
+      trustExtensions: boolean;
+      owner: number;
+      epoch: number;
+      stateIdleMs: number;
+    }
   | { type: "batch"; id: number; segment: Uint8Array }
   | { type: "states"; id: number; request: StatesOp };
 
@@ -51,7 +59,7 @@ scope.onmessage = (event) => {
       Math.min(60_000, input.stateIdleMs),
     );
     (sweeper as { unref?: () => void }).unref?.();
-    loadBundlesFromDir(input.extensionsDir)
+    loadBundlesFromDir(input.extensionsDir, undefined, { trusted: input.trustExtensions })
       .then(() => scope.postMessage({ type: "ready" }))
       .catch((err: unknown) => scope.postMessage({ type: "init-error", error: errorText(err) }));
     return;
