@@ -71,6 +71,7 @@ bun run build:sidecar  # オフラインモードのサーバーだけを作る�
 - 手元のサーバーを `0.0.0.0` の決まったポート `47100`（`LAN_PORT`。使われていたら空いているポート）で待ち受け、画面（`dist/`）もサーバーが配る（`apps/backend/routes/site.ts`、`STATIC_DIR`）。サーバーは別プロセスで asar を読めないので、`dist/` は `asarUnpack` で外に出してある。
 - 画面のルート（`/rooms/...` など）は API と同じパスなので、ページの移動（`Accept: text/html`）だけに `index.html` を返す。参加者の接続先は、サーバーが `public/runtime-config.js` の代わりに返す `runtime-config.js`（このページのオリジン）で決まる（`src/config.ts`）。
 - 接続先はホストの画面のバーの「LAN に公開中」（`src/components/OfflineBadge.vue`）とメニューの「LAN の接続先を表示」に出る。
+- **自動発見（mDNS / DNS-SD）**: LAN に公開しているあいだ、ホストは `_uge._tcp` を広告する（`electron/lanDiscovery.ts`、`bonjour-service`）。別の PC のデスクトップ版はメニューの「モード → LAN のホストを探す…」で見つけ、選んだホストの画面を別のウィンドウで開く（preload を渡さず、セッション `persist:lan-client` を分け、ホストの外へのページの移動・新しいウィンドウを止める）。開く URL は応答を送ってきたアドレス（同じネットワークのホストのアドレス）を先に使う（広告には WSL・VPN などの仮想のアダプターのアドレスも入るため）。ブラウザには mDNS でサービスを探す API が無いので、ブラウザの参加者は今までどおり URL で開く。`bonjour-service` は CommonJS なので main（ESM）にまとめず外に出す（`vite.config.ts`、`packaging.test.ts`）。
 - 同じネットワークの誰でも参加できる。知らない人を入れたくない部屋は「プライベートの部屋（PIN で参加）」で作り、対局画面に出る 6 桁の PIN を伝える。共有の Wi-Fi では公開しない。初めて公開するとき、Windows はファイアウォールの許可を求める（許可しないと他の PC から届かない）。
 - 参加者のページは http なので secure context ではない。クリップボード・OS の通知は使えない（対局には要らない）。
 

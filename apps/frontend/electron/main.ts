@@ -14,6 +14,7 @@ import {
 import { statSync } from "node:fs";
 import { networkInterfaces, userInfo } from "node:os";
 import { parseTrustedKeys } from "@engine/sdk/extension/signature";
+import { advertiseHost, discoverHosts, type Advertisement, type LanHost } from "./lanDiscovery";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { GrpcNetworkClient } from "../network/GrpcNetworkClient";
@@ -72,6 +73,13 @@ function serveDist(distDir: string, target: Session = session.defaultSession) {
 
 let mainWindow: BrowserWindow | null = null;
 let offlineServer: OfflineServer | null = null;
+/** LAN に公開しているあいだの mDNS の広告（他の PC のデスクトップ版が「LAN のホストを探す」で見つける） */
+let advertisement: Advertisement | null = null;
+/** 「LAN のホストを探す」で開いたウィンドウ（同じ URL は 1 つ） */
+const lanClientWindows = new Map<string, BrowserWindow>();
+/** LAN のホストの画面を開くウィンドウのセッション（このアプリの画面・オフラインの画面と分ける） */
+const LAN_CLIENT_PARTITION = "persist:lan-client";
+
 /** オフラインモードのホストのログイン（ローカルの管理者アカウント。画面に渡してログインを省く） */
 let localSession: LocalSession | null = null;
 
@@ -222,11 +230,84 @@ function installModeMenu(server: OfflineServer | null, lan: boolean) {
           enabled: !!server && lan,
           click: () => server && showLanAddresses(server),
         },
+        { type: "separator" },
+        {
+          label: ja ? "LAN のホストを探す…" : "Find LAN hosts…",
+          click: () => void findLanHosts(),
+        },
       ],
     }),
   );
   Menu.setApplicationMenu(menu);
 }
+/**
+ * LAN のホスト（オフラインモードを LAN に公開した別の PC）を mDNS で探し、選んだものの画面を開く。
+ * 自分が LAN に公開していれば、自分は一覧に出さない
+ */
+async function findLanHosts() {
+  const ja = isJapanese();
+  const own = offlineServer ? lanUrls(networkInterfaces(), offlineServer.url) : [];
+  const hosts = await discoverHosts(3000, { exclude: own });
+  const parent = mainWindow ?? undefined;
+  if (hosts.length === 0) {
+    const options = {
+      type: "info" as const,
+      title: ja ? "LAN のホスト" : "LAN hosts",
+      message: ja ? "LAN のホストが見つかりませんでした。" : "No LAN host was found.",
+      detail: ja
+        ? "ホストのアプリで「モード → LAN に公開」になっているか、同じネットワークにつながっているかを確かめてください。見つからないときは、ホストの画面に出る URL をブラウザで開いても参加できます。"
+        : "Check that the host app has Mode → Share on LAN turned on and that both are on the same network. You can also open the URL shown on the host's screen in a browser.",
+    };
+    if (parent) await dialog.showMessageBox(parent, options);
+    else await dialog.showMessageBox(options);
+    return;
+  }
+  const options = {
+    type: "question" as const,
+    title: ja ? "LAN のホスト" : "LAN hosts",
+    message: ja ? "参加するホストを選んでください。" : "Choose a host to join.",
+    detail: hosts.map((h) => `${h.name}  ${h.url}`).join("\n"),
+    buttons: [...hosts.map((h) => h.name), ja ? "キャンセル" : "Cancel"],
+    cancelId: hosts.length,
+  };
+  const { response } = parent
+    ? await dialog.showMessageBox(parent, options)
+    : await dialog.showMessageBox(options);
+  const chosen = hosts[response];
+  if (chosen) openLanHostWindow(chosen);
+}
+
+/**
+ * LAN のホストが配る画面を開く。このアプリの API（preload）は渡さず、セッションも分ける。
+ * ホストの外へのページの移動・新しいウィンドウは開かない
+ */
+function openLanHostWindow(host: LanHost) {
+  const existing = lanClientWindows.get(host.url);
+  if (existing && !existing.isDestroyed()) {
+    existing.focus();
+    return;
+  }
+  const origin = new URL(host.url).origin;
+  const win = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    title: host.name,
+    webPreferences: {
+      partition: LAN_CLIENT_PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (event, url) => {
+    if (new URL(url).origin !== origin) event.preventDefault();
+  });
+  win.on("closed", () => lanClientWindows.delete(host.url));
+  lanClientWindows.set(host.url, win);
+  void win.loadURL(host.url);
+}
+
 // Renderer 側でゲームごとの型に解釈するので、ここでは共通の基底型で扱う
 let grpcClient: GrpcNetworkClient<BaseGameState, BaseGameAction> | null = null;
 
@@ -289,6 +370,17 @@ app.whenReady().then(async () => {
   installModeMenu(offlineServer, lan);
   const lanAddresses = offlineServer && lan ? lanUrls(networkInterfaces(), offlineServer.url) : [];
   createWindow(offlineServer?.url, lanAddresses);
+  // LAN に公開しているあいだ、他の PC のデスクトップ版から見つけられるように広告する
+  if (offlineServer && lan) {
+    try {
+      advertisement = advertiseHost(
+        localSession?.userId ?? adminName(),
+        Number(new URL(offlineServer.url).port),
+      );
+    } catch (err) {
+      console.error("[lan] cannot advertise on mDNS:", err);
+    }
+  }
 
   // gRPCクライアントの初期化 (URLやトークンはログイン機能実装後に動的に渡すことも可能です)
   grpcClient = new GrpcNetworkClient("localhost:50051");
@@ -316,6 +408,9 @@ app.whenReady().then(async () => {
 app.on("will-quit", () => {
   offlineServer?.stop();
   offlineServer = null;
+  // 「いなくなった」を知らせる（待たない。届かなくても他の PC の一覧は TTL で消える）
+  void advertisement?.stop();
+  advertisement = null;
 });
 
 app.on("window-all-closed", () => {

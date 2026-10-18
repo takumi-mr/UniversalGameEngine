@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { discoverHosts } from "../electron/lanDiscovery.ts";
 
 const FRONTEND_DIR = fileURLToPath(new URL("..", import.meta.url));
 const CDP_PORT = Number(process.env.UGE_E2E_CDP_PORT ?? "9335");
@@ -138,6 +139,15 @@ async function main() {
     }
     await h.keyboard.press("Escape");
     console.log(`ok: host is sharing on LAN (${lanUrls.join(", ") || "no LAN address here"})`);
+
+    // ホストは mDNS で広告している（他の PC のデスクトップ版の「LAN のホストを探す」が見つける）
+    const found = await waitFor(
+      "the host on mDNS",
+      async () =>
+        (await discoverHosts(2_000)).find((host) => new URL(host.url).port === String(LAN_PORT)),
+      20_000,
+    );
+    console.log(`ok: the host was found on mDNS as "${found.name}" (${found.url})`);
 
     // --- 参加者: 別のブラウザでホストのサーバーを開く ---
     chrome = await chromium.launch({
