@@ -388,6 +388,22 @@
       "pointOther": "{name}: best {best}, played {played}",
       "move": "Move",
       "played": "played"
+    },
+    "file": {
+      "finished_hint": "The game is over. Until the room is cleaned up automatically, you can watch the replay or save it to a file.",
+      "open": "Watch replay",
+      "save": "Save replay",
+      "saved": "Saved the replay as {name}.",
+      "load": "Load from file",
+      "load_prompt": "Choose a saved replay file (.uge-replay.json).",
+      "open_file": "Open a saved replay"
+    },
+    "errors": {
+      "NOT_FOUND": "Replay not found (the room was cleaned up, or the game is still going).",
+      "INCOMPATIBLE": "This record was made with rules v{recorded}, which the installed v{installed} cannot replay.",
+      "FAILED": "Could not load the replay ({status}).",
+      "INVALID_FILE": "This is not a replay file.",
+      "UNKNOWN_GAME": "The game in this file ({type}) is not installed."
     }
   },
   "offline": {

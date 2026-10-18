@@ -11,6 +11,14 @@
       <ThemeSwitcher :class="{ 'mr-2': !mobile }" />
       <LanguageSwitcher />
 
+      <!-- 保存したリプレイのファイルを開く -->
+      <v-btn
+        icon="mdi-movie-open-play-outline"
+        variant="text"
+        :title="$t('replay.file.open_file')"
+        data-testid="open-replay-file"
+        @click="router.push(`/replay/${gameType}`)"
+      />
       <v-btn
         icon="mdi-help-circle-outline"
         variant="text"
@@ -129,6 +137,16 @@
                   <v-card-text class="py-4">
                     <div class="d-flex align-center">
                       <v-chip
+                        v-if="room.status === 'FINISHED'"
+                        prepend-icon="mdi-flag-checkered"
+                        variant="tonal"
+                        size="small"
+                        class="rounded-lg mr-2"
+                        data-testid="room-finished"
+                      >
+                        {{ $t("replay.finished") }}
+                      </v-chip>
+                      <v-chip
                         prepend-icon="mdi-account-group"
                         color="secondary"
                         variant="tonal"
@@ -144,12 +162,25 @@
                     </div>
                   </v-card-text>
 
-                  <v-card-actions>
+                  <v-card-actions class="flex-column gap-2">
+                    <!-- 終局した部屋: 自動で片付けられるまでリプレイを見られる -->
+                    <v-btn
+                      v-if="room.status === 'FINISHED'"
+                      block
+                      color="secondary"
+                      variant="tonal"
+                      prepend-icon="mdi-movie-open-play"
+                      class="rounded-lg font-weight-bold ma-0"
+                      data-testid="room-replay"
+                      @click="router.push(`/replay/${gameType}/${room.id}`)"
+                    >
+                      {{ $t("replay.file.open") }}
+                    </v-btn>
                     <v-btn
                       block
                       color="primary"
                       variant="tonal"
-                      class="rounded-lg font-weight-bold"
+                      class="rounded-lg font-weight-bold ma-0"
                       @click="joinRoom(room.id, !!room.private)"
                     >
                       {{ $t("common.join_match") }}

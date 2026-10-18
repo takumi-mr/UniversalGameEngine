@@ -1,5 +1,7 @@
 <template>
+  <!-- 別のゲームの記録を読み込むと /replay/<そのゲーム> に移るので、パスごとに作り直す -->
   <GenericReplayView
+    :key="route.fullPath"
     :game-type="route.params.gameType as string"
     :game-emoji="gameEmoji"
     :record-id="recordId"

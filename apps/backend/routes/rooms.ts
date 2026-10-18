@@ -18,6 +18,8 @@ interface RoomSummary {
   bots: BotSpec[];
   /** プライベートの部屋（入るには PIN が要る。PIN そのものは返さない） */
   private: boolean;
+  /** 対局の状態。終局した部屋は、自動で片付けられるまでリプレイ（GET /replays/:id）を見られる */
+  status?: "WAITING" | "PLAYING" | "FINISHED";
 }
 
 /** 自分が着席している部屋（/rooms/my）。非同期対局で「どこが自分の番か」を一覧で出すための項目つき */
@@ -50,6 +52,7 @@ const listRooms = async (filter?: (type: string) => boolean): Promise<RoomSummar
         playerCount,
         bots: record?.bots ?? [],
         private: !!record?.access,
+        ...(record?.state.status ? { status: record.state.status } : {}),
       };
     }),
   );

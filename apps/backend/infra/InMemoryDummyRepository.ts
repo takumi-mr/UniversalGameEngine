@@ -50,11 +50,10 @@ export class InMemoryDummyRepository<
     record: SessionRecord<TState>,
     isFinished = false,
   ): Promise<void> {
-    // 呼び出し側のオブジェクトと共有しないよう、Redis と同じく JSON を経由して保存する
+    // 呼び出し側のオブジェクトと共有しないよう、Redis と同じく JSON を経由して保存する。
+    // 終局しても消さない（HybridGameRepository と同じ。部屋は空室の掃除で消え、それまで一覧に出てリプレイを見られる）
+    void isFinished;
     this.sessionStore.set(gameId, JSON.parse(JSON.stringify(record)));
-    if (isFinished) {
-      this.sessionStore.delete(gameId);
-    }
   }
 
   async loadSession(gameId: string): Promise<SessionRecord<TState> | null> {

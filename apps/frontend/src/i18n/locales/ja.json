@@ -388,6 +388,22 @@
       "pointOther": "{name}: 最善 {best}、実際 {played}",
       "move": "手",
       "played": "指した手"
+    },
+    "file": {
+      "finished_hint": "対局が終わりました。部屋が自動で片付けられるまで、リプレイを見たりファイルに保存したりできます。",
+      "open": "リプレイを見る",
+      "save": "リプレイを保存",
+      "saved": "リプレイを {name} に保存しました。",
+      "load": "ファイルから読み込む",
+      "load_prompt": "保存したリプレイのファイル（.uge-replay.json）を選んでください。",
+      "open_file": "保存したリプレイを開く"
+    },
+    "errors": {
+      "NOT_FOUND": "リプレイが見つかりません（部屋が片付けられたか、まだ対局中です）。",
+      "INCOMPATIBLE": "この記録はルール v{recorded} で作られていて、入っている v{installed} では再生できません。",
+      "FAILED": "リプレイを読み込めませんでした（{status}）。",
+      "INVALID_FILE": "リプレイのファイルとして読めません。",
+      "UNKNOWN_GAME": "このファイルのゲーム（{type}）は入っていません。"
     }
   },
   "offline": {
