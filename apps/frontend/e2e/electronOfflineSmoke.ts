@@ -2,22 +2,31 @@
 //
 // デスクトップ版のオフラインモードのスモークテスト（bun run test:electron:offline）。Node 22.18+ で実行する
 // （electronSmoke.ts と同じ理由）。ビルド済みのアプリを `--offline` で起動し、CDP で操作して次を確かめる:
-//   1. 同梱のサーバー（resources/sidecar、apps/backend/scripts/buildSidecar.ts）が起動し、ログイン画面が出る。
-//      オフラインの案内が出て、ゲストのタブが開いている
-//   2. ゲストでログインし、組み込みのゲーム（三目並べ）で AI 対戦の部屋を作り、手を指すと AI（Worker）が指し返す
+//   1. 同梱のサーバー（resources/sidecar、apps/backend/scripts/buildSidecar.ts）が起動し、ホストはローカルの
+//      管理者アカウントでログインした状態で始まる（ログイン画面を出さない）
+//   2. 組み込みのゲーム（三目並べ）で AI 対戦の部屋を作り、手を指すと AI（Worker）が指し返す
+//   3. 管理画面から署名した .ugex（SDK の雛形の石取り）をインストールでき、そのゲームで AI と指せる
+//      （サイドカーの中のサンドボックス・適合性テスト。信頼する鍵は UGE_EXTENSION_TRUSTED_KEYS で渡す）
+//   4. アプリを起動し直しても、インストールした拡張機能が残っている（EXTENSIONS_STORE_DIR）
 //   どこかで CSP（src/security/csp.ts。手元のサーバーのポートは起動ごとに決まる）の違反が報告されたら失敗にする
 //
 // 前提: アプリをビルドしておく（サイドカーも作られる）: bun run build:electron --dir
 // バックエンドは起動しない（アプリが自分で起動する）。インターネットにもつながない。
+// データの置き場所（userData）は毎回まっさらな一時ディレクトリ（UGE_USER_DATA_DIR）。
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright-core";
 
 const FRONTEND_DIR = fileURLToPath(new URL("..", import.meta.url));
+const REPO_DIR = path.resolve(FRONTEND_DIR, "../..");
 const CDP_PORT = Number(process.env.UGE_E2E_CDP_PORT ?? "9334");
 const OUT_DIR = process.env.UGE_E2E_OUT ?? path.join(FRONTEND_DIR, "e2e-results");
+const EXTENSION_ID = "@example/ext-nim";
+const GAME_TYPE = "nim_template";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,80 +67,139 @@ function findPackagedApp(): string {
   return found;
 }
 
+function run(command: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(command, args, { cwd: REPO_DIR, stdio: "inherit" });
+    proc.on("error", reject);
+    proc.on("exit", (code) =>
+      code === 0 ? resolve() : reject(new Error(`${command} ${args.join(" ")} exited ${code}`)),
+    );
+  });
+}
+
 const pieceCount = (page: Page) => page.locator(".tictactoe-board .piece").count();
+const stoneCount = (page: Page) => page.locator(".nim-board .nim-stone").count();
+
+interface RunningApp {
+  child: ChildProcess;
+  browser: Browser;
+  page: Page;
+}
+
+/** アプリを起動して、画面（app://）が出るまで待つ */
+async function launchApp(
+  env: NodeJS.ProcessEnv,
+  pageErrors: string[],
+  appendLog: (d: Buffer) => void,
+): Promise<RunningApp> {
+  const args = ["--offline", `--remote-debugging-port=${CDP_PORT}`];
+  if (process.platform === "linux") args.push("--no-sandbox");
+  const child = spawn(findPackagedApp(), args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  child.stdout?.on("data", appendLog);
+  child.stderr?.on("data", appendLog);
+  const browser = await waitFor("CDP", () =>
+    chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`).catch(() => undefined),
+  );
+  // サーバーの起動を待ってからウィンドウが開く（オフラインの画面は別のセッション persist:offline）
+  const page = await waitFor(
+    "app window",
+    async () =>
+      browser
+        .contexts()
+        .flatMap((c) => c.pages())
+        .find((p) => p.url().startsWith("app://")),
+    60_000,
+  );
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.text().includes("Content Security Policy")) pageErrors.push(`CSP: ${msg.text()}`);
+  });
+  await page.waitForLoadState("load");
+  return { child, browser, page };
+}
+
+/** アプリを閉じる（CDP で閉じると main の will-quit が走り、サーバーも止まる） */
+async function closeApp(app: RunningApp) {
+  if (app.child.exitCode === null) {
+    const exited = new Promise((resolve) => app.child.once("exit", resolve));
+    await app.browser.close().catch(() => {});
+    await Promise.race([exited, sleep(10_000)]);
+  }
+  app.child.kill();
+}
+
+async function createAiRoom(p: Page, gameType: string) {
+  await p.goto(`app://bundle/rooms/${gameType}`);
+  await p
+    .getByRole("button", { name: /新しいルームを作成|create new room/i })
+    .first()
+    .click();
+  await p.locator('[data-testid="create-ai"]').click();
+  const confirm = p.locator('[data-testid="create-confirm"]');
+  await confirm.waitFor({ timeout: 2_000 }).then(
+    () => confirm.click(),
+    () => undefined,
+  );
+  await p.waitForURL(new RegExp(`/game/${gameType}/`), { timeout: 15_000 });
+}
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
+  const work = mkdtempSync(path.join(tmpdir(), "uge-offline-e2e-"));
   const pageErrors: string[] = [];
   let log = "";
-  let child: ChildProcess | undefined;
-  let browser: Browser | undefined;
-  let page: Page | undefined;
+  const appendLog = (d: Buffer) => {
+    log = (log + d.toString()).slice(-20_000);
+  };
+  let app: RunningApp | undefined;
   try {
+    // --- 署名の鍵と .ugex（SDK の雛形の石取り）。鍵はアプリに UGE_EXTENSION_TRUSTED_KEYS で信頼させる ---
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const signingKey = path.join(work, "signing-key.txt");
+    writeFileSync(
+      signingKey,
+      privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
+    );
+    const spki = publicKey.export({ format: "der", type: "spki" });
+    const trustedKey = `e2e:${spki.subarray(spki.length - 32).toString("base64")}`;
+    const ugex = path.join(work, "nim.ugex");
+    await run("bun", [
+      "packages/extension-builder/cli.ts",
+      "build",
+      "packages/sdk/templates/game-extension",
+      "--out",
+      path.join(work, "nim"),
+      "--pack",
+      ugex,
+      "--sign-key",
+      signingKey,
+    ]);
+
     // ELECTRON_RUN_AS_NODE が残っていると Node として起動してしまう（VS Code のターミナルなど）
-    const env: NodeJS.ProcessEnv = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const args = ["--offline", `--remote-debugging-port=${CDP_PORT}`];
-    if (process.platform === "linux") args.push("--no-sandbox");
-    child = spawn(findPackagedApp(), args, { env, stdio: ["ignore", "pipe", "pipe"] });
-    const append = (d: Buffer) => {
-      log = (log + d.toString()).slice(-20_000);
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      UGE_USER_DATA_DIR: path.join(work, "user-data"),
+      UGE_EXTENSION_TRUSTED_KEYS: trustedKey,
     };
-    child.stdout?.on("data", append);
-    child.stderr?.on("data", append);
-    child.on("exit", (code) => pageErrors.push(`electron exited (${code})`));
+    delete env.ELECTRON_RUN_AS_NODE;
 
-    browser = await waitFor("CDP", () =>
-      chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`).catch(() => undefined),
-    );
-    // サーバーの起動を待ってからウィンドウが開く（オフラインの画面は別のセッション persist:offline）
-    page = await waitFor(
-      "app window",
-      async () =>
-        browser!
-          .contexts()
-          .flatMap((c) => c.pages())
-          .find((p) => p.url().startsWith("app://")),
-      60_000,
-    );
-    page.on("pageerror", (err) => pageErrors.push(err.message));
-    page.on("console", (msg) => {
-      if (msg.text().includes("Content Security Policy")) pageErrors.push(`CSP: ${msg.text()}`);
-    });
-    const p = page;
-
-    // 1. ログイン画面（前に動かしたときのログイン状態が残っていることがあるので消してから）
-    await p.waitForLoadState("load");
-    await p.evaluate(() => localStorage.clear());
-    await p.goto("app://bundle/");
-    await p.waitForURL(/^app:\/\/bundle\/login/, { timeout: 30_000 });
-    await p.locator('[data-testid="offline-notice"]').waitFor({ timeout: 15_000 });
+    // 1. ホストはログインした状態で始まる
+    app = await launchApp(env, pageErrors, appendLog);
+    let p = app.page;
     const apiBaseUrl = await p.evaluate(() => window.electronAPI?.apiBaseUrl);
     if (!apiBaseUrl?.startsWith("http://127.0.0.1:")) {
       throw new Error(`unexpected offline server url: ${String(apiBaseUrl)}`);
     }
-    console.log(`ok: login screen with the offline notice (server ${apiBaseUrl})`);
+    await p.goto("app://bundle/selection");
+    await p.locator('[data-testid="offline-badge"]').waitFor({ timeout: 15_000 });
+    if (p.url().includes("/login")) throw new Error("the host should not see the login screen");
+    const hostName = await p.evaluate(() => localStorage.getItem("game_username"));
+    console.log(`ok: host is logged in without the login screen as ${hostName} (${apiBaseUrl})`);
 
-    // 2. ゲストでログイン → 三目並べで AI 対戦 → 指すと AI が指し返す
-    await p.locator('[data-testid="guest-display-name"] input').fill("Offline");
-    await p.locator('[data-testid="submit-guest"]').click();
-    await p.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
-    console.log("ok: logged in as a guest");
-
-    await p.goto("app://bundle/rooms/tictactoe");
-    await p
-      .getByRole("button", { name: /新しいルームを作成|create new room/i })
-      .first()
-      .click();
-    await p.locator('[data-testid="create-ai"]').click();
-    const confirm = p.locator('[data-testid="create-confirm"]');
-    await confirm.waitFor({ timeout: 2_000 }).then(
-      () => confirm.click(),
-      () => undefined,
-    );
-    await p.waitForURL(/\/game\/tictactoe\//, { timeout: 15_000 });
+    // 2. 三目並べで AI 対戦。先手が AI のこともある（AI の手番に押したマスは断られる）ので、
+    //    自分の駒と AI の返しの 2 つが増えるまで試す
+    await createAiRoom(p, "tictactoe");
     await p.locator(".tictactoe-board .cell").first().waitFor({ timeout: 15_000 });
-    // 先手が AI のこともある（AI の手番に押したマスは断られる）ので、自分の駒と AI の返しの 2 つが増えるまで試す
     const played = await waitFor(
       "a move and the AI reply",
       async () => {
@@ -149,18 +217,65 @@ async function main() {
     );
     console.log(`ok: played against the AI offline (${played.before} -> ${played.after} pieces)`);
 
+    // 3. 管理画面から .ugex をインストール → そのゲームで AI と指す
+    await p.goto("app://bundle/admin/extensions");
+    await p.locator('[data-testid="trusted-keys"]').waitFor({ timeout: 15_000 });
+    await p.locator('[data-testid="file"] input[type=file]').setInputFiles(ugex);
+    await p.locator('[data-testid="install"]').click();
+    await waitFor(
+      "extension installed",
+      async () => {
+        const list = (await (await fetch(new URL("/extensions", apiBaseUrl))).json()) as {
+          manifest?: { id?: string };
+        }[];
+        return list.some((b) => b.manifest?.id === EXTENSION_ID) ? true : undefined;
+      },
+      90_000,
+    );
+    console.log("ok: a signed extension was installed offline from the admin screen");
+
+    await createAiRoom(p, GAME_TYPE);
+    await p.locator(".nim-board .nim-stone").first().waitFor({ timeout: 15_000 });
+    const take = p.locator(".nim-actions button:not(.nim-resign):enabled").first();
+    await take.waitFor({ timeout: 15_000 });
+    const before = await stoneCount(p);
+    await take.click();
+    await waitFor("stones to decrease", async () =>
+      (await stoneCount(p)) < before ? true : undefined,
+    );
+    console.log(`ok: played the extension game offline (${before} -> ${await stoneCount(p)})`);
+
+    // 4. 起動し直しても拡張機能が残っている
+    await closeApp(app);
+    app = await launchApp(env, pageErrors, appendLog);
+    p = app.page;
+    await p.goto("app://bundle/selection");
+    await p
+      .getByText(/石取り（雛形）|Nim \(template\)/)
+      .first()
+      .waitFor({ timeout: 30_000 });
+    console.log("ok: the installed extension is still there after restarting the app");
+
     if (pageErrors.length > 0) throw new Error(`page errors:\n${pageErrors.join("\n")}`);
     console.log("electron offline smoke test passed");
   } catch (err) {
-    if (page)
-      await page.screenshot({ path: path.join(OUT_DIR, "offline-failure.png") }).catch(() => {});
+    if (app) {
+      await app.page
+        .screenshot({ path: path.join(OUT_DIR, "offline-failure.png") })
+        .catch(() => {});
+    }
     console.error(err);
     if (pageErrors.length > 0) console.error(`page errors:\n${pageErrors.join("\n")}`);
     console.error(`--- electron ---\n${log}`);
     process.exitCode = 1;
   } finally {
-    await browser?.close().catch(() => {});
-    child?.kill();
+    if (app) await closeApp(app);
+    // 終わったサーバーがファイルを放すのを待ちきれないことがある（Windows）。片付けの失敗では落とさない
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch (err) {
+      console.warn(`could not remove ${work}: ${String(err)}`);
+    }
   }
 }
 

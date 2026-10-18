@@ -58,8 +58,11 @@ bun run build:sidecar  # オフラインモードのサーバーだけを作る�
 - ゲームサーバーは `apps/backend` をそのまま使う。`apps/backend/scripts/buildSidecar.ts` が Bun の standalone executable（1 ファイル）にまとめ、electron-builder が `extraResources` の `sidecar/` に同梱する。main（`electron/offlineServer.ts`）がそれを子プロセスとして起動する（開発中は `bun run apps/backend/server.ts`）。
 - サーバーは `IN_MEMORY_STORE`（Redis / MongoDB なし）、`127.0.0.1` の空いているポートだけで待ち受け、gRPC は起動しない。データはアプリを閉じると消える。標準入力が閉じたら終わるので、アプリが落ちてもサーバーは残らない。
 - 接続先は preload の `electronAPI.apiBaseUrl` で画面に渡す（`src/config.ts` が `VITE_API_BASE_URL` より優先する）。CSP は Electron のビルドだけ `127.0.0.1` の任意のポートを許す。
-- 画面は別のセッション（`persist:offline`）で開くので、ログイン状態（localStorage）はオンラインと混ざらない。アカウントは保存されないので、ログイン画面はゲストで始める。JWT の鍵は `offline.json` に残すので、起動し直してもゲストのログインは続く。
-- 使えないもの: gRPC のボット・学習済みモデルの対戦相手、管理画面からの拡張機能のインストール（署名の鍵を持たないため）。
+- 画面は別のセッション（`persist:offline`）で開くので、ログイン状態（localStorage）はオンラインと混ざらない。
+- **ホストはログインしない**: main が起動のたびに手元のサーバーにローカルの管理者アカウント（OS のユーザー名から。使えなければ `host`）を作り、preload の `electronAPI.localSession` で画面に渡す（`src/store/auth.ts` の `adoptLocalSession`）。LAN の参加者のアカウントは保存されないので、ログイン画面はゲストで始める。JWT の鍵は `offline.json` に残すので、起動し直してもゲストのログインは続く。
+- **拡張機能**: ホストは管理者なので、管理画面（`/admin/extensions`）から `.ugex` を入れられる（検査・署名・適合性テストはオンラインと同じ）。入れたものは userData の `extension-store/` に残る（`EXTENSIONS_STORE_DIR`、`apps/backend/extensions/FileExtensionRepository.ts`）。信頼する鍵は、アプリに組み込んだもの（ビルド時の `UGE_BUILTIN_TRUSTED_KEYS`）・管理画面の「信頼する鍵」で足したもの（`offline.json` の `trustedKeys`。足すとアプリが起動し直す）・起動時の `UGE_EXTENSION_TRUSTED_KEYS`。拡張機能のサーバー向けのコードはサイドカーの中の QuickJS で動く（WASM とゲスト側のコードはサイドカーを作るときに埋め込む）。
+- データの置き場所（userData）は `UGE_USER_DATA_DIR` で変えられる（e2e・持ち運び用）。
+- 使えないもの: gRPC のボット・学習済みモデルの対戦相手。
 
 #### LAN に公開（他の PC から参加する）
 

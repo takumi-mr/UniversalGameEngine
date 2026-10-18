@@ -14,6 +14,23 @@ const argValue = (prefix: string) =>
 const apiBaseUrl = argValue(API_BASE_URL_ARG);
 /** LAN に公開しているときの、他の PC から開く URL（カンマ区切り） */
 const lanUrls = argValue("--uge-lan-urls=")?.split(",").filter(Boolean) ?? [];
+/** オフラインモードのホストのログイン（main がローカルの管理者アカウントで作ったもの） */
+const localSession = (() => {
+  const encoded = argValue("--uge-local-session=");
+  if (!encoded) return undefined;
+  try {
+    // sandbox の preload には Buffer が無いので atob で読む（base64url → base64）
+    const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
+    const json = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+    const parsed: unknown = JSON.parse(json);
+    const s = parsed as { userId?: unknown; token?: unknown };
+    return typeof s.userId === "string" && typeof s.token === "string"
+      ? { userId: s.userId, token: s.token }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+})();
 
 contextBridge.exposeInMainWorld("electronAPI", {
   // オフラインモードの接続先（src/config.ts が VITE_API_BASE_URL より優先する）。オンラインなら undefined
@@ -21,6 +38,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   offline: apiBaseUrl !== undefined,
   // LAN に公開しているときの接続先（画面のバーに出す。src/components/OfflineBadge.vue）
   lanUrls,
+  localSession,
+  // 拡張機能に署名した鍵のうち信頼するもの（管理画面の拡張機能。足すとアプリが起動し直す）
+  listTrustedKeys: () => ipcRenderer.invoke("offline:trusted-keys"),
+  addTrustedKey: (key: string) => ipcRenderer.invoke("offline:add-trusted-key", key),
 
   // --- Vue から Main へ送信 (Commands) ---
   createGame: (options: GameCreateOptions) => ipcRenderer.invoke("grpc:createGame", options),

@@ -31,7 +31,7 @@ bun dev          # HTTP (:3000) + Socket.io + gRPC (:50051) を同時に起動�
 ```
 
 Redis / MongoDB なしで起動する場合はリポジトリルートで `task dev:memory`（`IN_MEMORY_STORE=true`。1 プロセスだけ・データは再起動で消える。認証などは本番と同じ）を使います。
-デスクトップ版のオフラインモードは、このサーバーを 1 つの実行ファイルにまとめたもの（`bun scripts/buildSidecar.ts`。画面だけの import は空にする）を `IN_MEMORY_STORE=true HOST=127.0.0.1 PORT=0 GRPC_ENABLED=false EXIT_ON_STDIN_CLOSE=true` で起動する（`PORT=0` は空いているポート。実際のポートは起動の行 `running on port N` に出る）。LAN に公開するときは `HOST=0.0.0.0` と `STATIC_DIR=<フロントの dist>` で画面も配る（`routes/site.ts`。ページの移動だけを画面に回し、`/runtime-config.js` で接続先をこのページのオリジンにする）。詳しくは [apps/frontend/README.md](../frontend/README.md) の「オフラインモード」。
+デスクトップ版のオフラインモードは、このサーバーを 1 つの実行ファイルにまとめたもの（`bun scripts/buildSidecar.ts`。画面だけの import は空にする）を `IN_MEMORY_STORE=true HOST=127.0.0.1 PORT=0 GRPC_ENABLED=false EXIT_ON_STDIN_CLOSE=true` で起動する（`PORT=0` は空いているポート。実際のポートは起動の行 `running on port N` に出る）。LAN に公開するときは `HOST=0.0.0.0` と `STATIC_DIR=<フロントの dist>` で画面も配る（`routes/site.ts`。ページの移動だけを画面に回し、`/runtime-config.js` で接続先をこのページのオリジンにする）。ホストのアカウントを管理者にする（`ADMIN_USERS`）ので、拡張機能は管理画面から入れられ、`EXTENSIONS_STORE_DIR` に残る（`extensions/FileExtensionRepository.ts`。1 プロセスだけが使う前提）。拡張機能のサンドボックスが実行時にファイルから読むもの（QuickJS の WASM と `bun build` でまとめるゲスト側のコード）と Worker（AI・適合性テスト）は、`buildSidecar.ts` が実行ファイルに埋め込む（`UGE_SANDBOX_WASM_BASE64` / `UGE_SANDBOX_GUEST_RUNTIME` / `UGE_STANDALONE_BUILD` を define する）。詳しくは [apps/frontend/README.md](../frontend/README.md) の「オフラインモード」。
 強化学習の環境 API（`Reset` / `Step` / `Simulate`）はこのサーバーには無く、学習サーバー [apps/rl-server](../rl-server/README.md)（`task rl`）にあります。
 
 ### Lint / Format / Test

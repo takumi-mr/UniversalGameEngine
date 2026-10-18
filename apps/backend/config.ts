@@ -187,6 +187,14 @@ export const EXTENSION_MAX_BYTES = Math.min(
 );
 
 /**
+ * 管理画面からインストールした拡張機能をファイルに残すディレクトリ（extensions/FileExtensionRepository.ts）。
+ * 設定すると MongoDB / インメモリの代わりにこれを使う。デスクトップ版のオフラインモード（IN_MEMORY_STORE で 1 プロセス）で、
+ * 入れた拡張機能が再起動で消えないように。1 プロセスだけが使う前提
+ */
+export const EXTENSIONS_STORE_DIR: string | undefined =
+  process.env.EXTENSIONS_STORE_DIR || undefined;
+
+/**
  * アップロードされた拡張機能を展開して読み込むローカルの置き場所（インスタンスごと。消えてもストアから作り直す）。
  * 既定は OS の一時ディレクトリの下
  */

@@ -38,6 +38,10 @@
 超えるとその呼び出しが `SandboxError`（`code: "TIMEOUT"` / `"OUT_OF_MEMORY"`）になり、ホストの側では例外になるだけで済む
 （サンドボックスはその後も使える）。拡張機能ごとに WASM のインスタンスを分けている。
 
+サーバーを 1 つの実行ファイルにまとめたとき（デスクトップ版のオフラインモードのサイドカー、`apps/backend/scripts/buildSidecar.ts`）は、
+QuickJS の `.wasm` も、ゲスト側のコードをまとめる `bun` もソースも無い。ビルドが両方を作って埋め込み（`UGE_SANDBOX_WASM_BASE64` /
+`UGE_SANDBOX_GUEST_RUNTIME` を define）、`sandbox.ts` / `guestRuntime.ts` はそれがあれば使う。
+
 ## 境界の越え方（`codec.ts`）
 
 - 値は JSON の文字列で渡す。状態・アクションは JSON にできる値なので、`JSON.stringify` / `JSON.parse` だけで済ませる（`isPlainData`）。

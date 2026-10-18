@@ -283,7 +283,17 @@
     "revoked_notice": "{id} v{version} を止めました。",
     "unrevoked_notice": "{id} v{version} を止めるのをやめて、読み込みました。",
     "unrevoke_rejected_notice": "{id} v{version} を止めるのをやめましたが、読み込めませんでした（理由は一覧に出ています）。",
-    "signature_added_notice": "{name} の署名を付けました。この版を読み込みます。"
+    "signature_added_notice": "{name} の署名を付けました。この版を読み込みます。",
+    "trusted_keys": {
+      "title": "信頼する鍵",
+      "description": "オフラインモードでは、ここにある鍵で署名された拡張機能（.ugex）だけをインストールできます。拡張機能の作者から公開鍵（uge-ext keygen の出す「名前:base64」）を受け取って足してください。",
+      "none": "信頼する鍵がまだありません。",
+      "add_label": "公開鍵（名前:base64）",
+      "add": "足す",
+      "restart_hint": "足すとアプリが起動し直します。",
+      "source_builtin": "組み込み",
+      "source_user": "追加"
+    }
   },
   "adminUsers": {
     "nav": "管理者の設定",

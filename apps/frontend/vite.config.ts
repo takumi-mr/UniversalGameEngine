@@ -74,6 +74,13 @@ export default defineConfig(({ mode }) => {
                   external: ["@grpc/grpc-js", "@grpc/proto-loader"],
                 },
               },
+              // オフラインモードで信頼する、拡張機能に署名した鍵（アプリに組み込む。electron/main.ts）。
+              // 公式の拡張機能に署名する鍵の公開鍵をビルド時に UGE_BUILTIN_TRUSTED_KEYS で渡す
+              define: {
+                "process.env.UGE_BUILTIN_TRUSTED_KEYS": JSON.stringify(
+                  process.env.UGE_BUILTIN_TRUSTED_KEYS ?? "",
+                ),
+              },
               // GrpcNetworkClient が実行時に読む proto をバンドルの隣に置く（パッケージ版の app.asar に入る）
               plugins: [
                 {

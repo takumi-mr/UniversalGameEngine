@@ -7,6 +7,7 @@
 // Electron に依存しない部分（起動・ポートの読み取り・設定の保存）をここに置き、単体テストする（offlineServer.test.ts）
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { parseTrustedKeys } from "@engine/sdk/extension/signature";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { NetworkInterfaceInfo } from "node:os";
 import path from "node:path";
@@ -55,16 +56,27 @@ export interface LanOptions {
   port: number;
 }
 
+export interface OfflineServerOptions {
+  /** LAN に公開する（全インターフェイスで待ち受けて画面も配る） */
+  lan?: LanOptions;
+  /** このアプリの持ち主（ホスト）のローカルアカウント。管理者にする（拡張機能のインストール） */
+  adminUser?: string;
+  /** 拡張機能に署名した鍵のうち信頼するもの（`名前:base64`） */
+  trustedKeys?: readonly string[];
+}
+
 /**
  * サーバーに渡す環境変数。データの置き場所（拡張機能）は userData の下、JWT の鍵は保存したもの
  * （再起動してもゲストのログインが続くように。ゲストのトークンはサーバーに記録を持たない）。
- * 既定はこの PC だけ（127.0.0.1・空いているポート）、lan を渡すと全インターフェイスで待ち受けて画面も配る
+ * 既定はこの PC だけ（127.0.0.1・空いているポート）、lan を渡すと全インターフェイスで待ち受けて画面も配る。
+ * 管理画面から入れた拡張機能は EXTENSIONS_STORE_DIR に残す（再起動しても消えない）
  */
 export function offlineServerEnv(
   dataDir: string,
   jwtSecret: string,
-  lan?: LanOptions,
+  options: OfflineServerOptions = {},
 ): Record<string, string> {
+  const { lan, adminUser, trustedKeys = [] } = options;
   return {
     IN_MEMORY_STORE: "true",
     HOST: lan ? "0.0.0.0" : "127.0.0.1",
@@ -75,8 +87,49 @@ export function offlineServerEnv(
     EXIT_ON_STDIN_CLOSE: "true",
     JWT_SECRET: jwtSecret,
     EXTENSIONS_DIR: path.join(dataDir, "extensions"),
+    EXTENSIONS_STORE_DIR: path.join(dataDir, "extension-store"),
     EXTENSIONS_CACHE_DIR: path.join(dataDir, "extensions-cache"),
+    ...(adminUser ? { ADMIN_USERS: adminUser } : {}),
+    ...(trustedKeys.length ? { EXTENSION_TRUSTED_KEYS: trustedKeys.join(",") } : {}),
   };
+}
+
+/** サーバーの内部の ID と重なる名前（apps/backend/auth/password.ts の予約語と同じ考え） */
+const RESERVED_NAME = /^(spectator|anonymous|guest|bot_)/i;
+
+/**
+ * ホストのローカルアカウントの名前。OS のユーザー名から使える文字（英数字と _、3〜20 文字）だけを取り、
+ * 使えなければ "host"
+ */
+export function localAdminName(osUserName: string): string {
+  const name = osUserName.replace(/[^A-Za-z0-9_]/g, "").slice(0, 20);
+  return name.length >= 3 && !RESERVED_NAME.test(name) ? name : "host";
+}
+
+export interface LocalSession {
+  userId: string;
+  token: string;
+}
+
+/**
+ * 起動した手元のサーバーにホストのアカウントを作り、ログインしたトークンを返す（ホストはログインしなくてよい）。
+ * サーバーはインメモリなので起動のたびに作る。パスワードは使い捨て（誰にも見せない）
+ */
+export async function createLocalSession(
+  serverUrl: string,
+  username: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LocalSession> {
+  const res = await fetchImpl(`${serverUrl}/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username, password: randomBytes(24).toString("base64url") }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { token?: unknown; userId?: unknown };
+  if (!res.ok || typeof body.token !== "string" || typeof body.userId !== "string") {
+    throw new Error(`cannot create the local account ${username} (${res.status})`);
+  }
+  return { userId: body.userId, token: body.token };
 }
 
 /** オフラインモードの設定（userData/offline.json）。JWT の鍵は初めて使うときに作って残す */
@@ -85,6 +138,8 @@ interface OfflineSettings {
   /** LAN に公開する（他の PC から参加できる）。オフラインモードのときだけ効く */
   lan?: boolean;
   jwtSecret?: string;
+  /** 利用者が足した、拡張機能に署名した鍵のうち信頼するもの（`名前:base64`。管理画面から足す） */
+  trustedKeys?: string[];
 }
 
 const settingsFile = (dataDir: string) => path.join(dataDir, "offline.json");
@@ -97,6 +152,9 @@ export function readOfflineSettings(dataDir: string): OfflineSettings {
     return {
       enabled: r.enabled === true,
       ...(r.lan === true ? { lan: true } : {}),
+      ...(Array.isArray(r.trustedKeys)
+        ? { trustedKeys: r.trustedKeys.filter((k): k is string => typeof k === "string") }
+        : {}),
       ...(typeof r.jwtSecret === "string" && r.jwtSecret.length >= 32
         ? { jwtSecret: r.jwtSecret }
         : {}),
@@ -118,6 +176,21 @@ export function ensureJwtSecret(dataDir: string): string {
   const jwtSecret = randomBytes(32).toString("base64url");
   writeOfflineSettings(dataDir, { ...settings, jwtSecret });
   return jwtSecret;
+}
+
+/**
+ * 信頼する鍵を足す（`uge-ext keygen` の出す `名前:base64` か `base64`）。形が正しくなければ例外。
+ * 足したら手元のサーバーを起動し直すと効く
+ */
+export async function addTrustedKey(dataDir: string, key: string): Promise<void> {
+  const trimmed = key.trim();
+  const parsed = await parseTrustedKeys(trimmed);
+  if (parsed.length !== 1) throw new Error("Enter one public key (name:base64)");
+  const settings = readOfflineSettings(dataDir);
+  const keys = settings.trustedKeys ?? [];
+  const known = await parseTrustedKeys(keys.join(","));
+  if (known.some((k) => k.keyId === parsed[0]!.keyId)) return;
+  writeOfflineSettings(dataDir, { ...settings, trustedKeys: [...keys, trimmed] });
 }
 
 /**

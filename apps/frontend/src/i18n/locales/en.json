@@ -283,7 +283,17 @@
     "revoked_notice": "Revoked {id} v{version}.",
     "unrevoked_notice": "Stopped revoking {id} v{version} and loaded it.",
     "unrevoke_rejected_notice": "Stopped revoking {id} v{version}, but it could not be loaded (see the reason in the list).",
-    "signature_added_notice": "Added the signature to {name}. This version is now loaded."
+    "signature_added_notice": "Added the signature to {name}. This version is now loaded.",
+    "trusted_keys": {
+      "title": "Trusted keys",
+      "description": "In offline mode, only extensions (.ugex) signed with one of these keys can be installed. Get the public key (\"name:base64\" from uge-ext keygen) from the extension author and add it.",
+      "none": "No trusted keys yet.",
+      "add_label": "Public key (name:base64)",
+      "add": "Add",
+      "restart_hint": "The app restarts after adding a key.",
+      "source_builtin": "Built-in",
+      "source_user": "Added"
+    }
   },
   "adminUsers": {
     "nav": "Administrators",

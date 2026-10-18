@@ -9,7 +9,11 @@ import type {
   ConformanceWorkerOutput,
 } from "@engine/backend/extensions/conformance-worker";
 
-const WORKER_PATH = path.resolve(__dirname, "conformance-worker.ts");
+// 1 つの実行ファイルにまとめたとき（オフラインモードのサイドカー）は、同梱したエントリをソースの名前の
+// 相対パスで指す（WorkerAIPlayer と同じ。scripts/buildSidecar.ts）
+const WORKER_PATH = process.env.UGE_STANDALONE_BUILD
+  ? "./conformance-worker.ts"
+  : path.resolve(__dirname, "conformance-worker.ts");
 
 export class ConformanceTimeoutError extends Error {
   constructor(timeoutMs: number) {

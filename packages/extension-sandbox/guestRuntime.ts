@@ -60,12 +60,26 @@ export async function runBuildCommand(cmd: string[], timeoutMs: number): Promise
   }
 }
 
-/** サンドボックスの中で最初に評価するスクリプト */
+/** guest/runtime.ts をまとめるコマンド（apps/backend/scripts/buildSidecar.ts も同じものを使う） */
+export const guestRuntimeBuildCommand = (bun: string = process.execPath): string[] => [
+  bun,
+  "build",
+  ENTRY,
+  "--format",
+  "iife",
+  "--target",
+  "browser",
+  "--minify",
+];
+
+/**
+ * サンドボックスの中で最初に評価するスクリプト。サーバーを 1 つの実行ファイルにまとめたとき（オフラインモードの
+ * サイドカー）は、ソースも bun も無いので、ビルドが埋め込んだもの（UGE_SANDBOX_GUEST_RUNTIME）を使う
+ */
 export function loadGuestRuntime(): Promise<string> {
-  built ??= runBuildCommand(
-    [process.execPath, "build", ENTRY, "--format", "iife", "--target", "browser", "--minify"],
-    buildTimeoutMs(),
-  ).catch((err: unknown) => {
+  const embedded = process.env.UGE_SANDBOX_GUEST_RUNTIME;
+  if (embedded) return Promise.resolve(embedded);
+  built ??= runBuildCommand(guestRuntimeBuildCommand(), buildTimeoutMs()).catch((err: unknown) => {
     built = null;
     throw err;
   });

@@ -12,14 +12,19 @@ import {
   type Session,
 } from "electron";
 import { statSync } from "node:fs";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, userInfo } from "node:os";
+import { parseTrustedKeys } from "@engine/sdk/extension/signature";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { GrpcNetworkClient } from "../network/GrpcNetworkClient";
 import { APP_SCHEME, APP_URL, resolveAppRequest } from "./appProtocol";
 import {
+  addTrustedKey,
+  createLocalSession,
   ensureJwtSecret,
   LAN_PORT,
+  localAdminName,
+  type LocalSession,
   lanUrls,
   offlineServerCommand,
   offlineServerEnv,
@@ -36,6 +41,10 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// データの置き場所（userData）を変える（e2e で毎回まっさらにする・持ち運び用）。ready より前に決める
+if (process.env.UGE_USER_DATA_DIR)
+  app.setPath("userData", path.resolve(process.env.UGE_USER_DATA_DIR));
 
 // 本番ビルドの画面は app://bundle/ で配る（理由は appProtocol.ts）
 protocol.registerSchemesAsPrivileged([
@@ -63,6 +72,8 @@ function serveDist(distDir: string, target: Session = session.defaultSession) {
 
 let mainWindow: BrowserWindow | null = null;
 let offlineServer: OfflineServer | null = null;
+/** オフラインモードのホストのログイン（ローカルの管理者アカウント。画面に渡してログインを省く） */
+let localSession: LocalSession | null = null;
 
 /**
  * オフラインモードの画面のセッション。localStorage（ログイン状態）をオンラインと分ける
@@ -87,6 +98,34 @@ function wantsOffline(): boolean {
 const wantsLan = (): boolean =>
   process.argv.includes("--lan") || readOfflineSettings(app.getPath("userData")).lan === true;
 
+/** ホストのローカルアカウントの名前（OS のユーザー名から） */
+const adminName = (): string => {
+  try {
+    return localAdminName(userInfo().username);
+  } catch {
+    return localAdminName("");
+  }
+};
+
+/**
+ * 拡張機能に署名した鍵のうち信頼するもの。アプリに組み込んだもの（ビルド時の UGE_BUILTIN_TRUSTED_KEYS）・
+ * 利用者が管理画面から足したもの（offline.json）・起動時の環境変数 UGE_EXTENSION_TRUSTED_KEYS（テスト・手元用）
+ */
+function trustedKeySources(): { builtin: string[]; user: string[] } {
+  const split = (text: string | undefined) =>
+    (text ?? "")
+      .split(/[\s,]+/)
+      .map((k) => k.trim())
+      .filter(Boolean);
+  return {
+    builtin: [
+      ...split(process.env.UGE_BUILTIN_TRUSTED_KEYS),
+      ...split(process.env.UGE_EXTENSION_TRUSTED_KEYS),
+    ],
+    user: readOfflineSettings(app.getPath("userData")).trustedKeys ?? [],
+  };
+}
+
 /**
  * オフラインモードの手元のサーバーを起動する。失敗したら知らせて undefined（オンラインで続ける）。
  * LAN に公開するときは決まったポート（LAN_PORT）で、使われていたら空いているポートで
@@ -97,14 +136,15 @@ async function startLocalServer(lan: boolean): Promise<OfflineServer | undefined
     app.isPackaged ? process.resourcesPath : undefined,
     path.resolve(__dirname, "../../.."),
   );
+  const keys = trustedKeySources();
   const start = (port?: number) =>
     startOfflineServer(
       cmd,
-      offlineServerEnv(
-        dataDir,
-        ensureJwtSecret(dataDir),
-        port === undefined ? undefined : { staticDir: unpackedPath(distDir), port },
-      ),
+      offlineServerEnv(dataDir, ensureJwtSecret(dataDir), {
+        ...(port === undefined ? {} : { lan: { staticDir: unpackedPath(distDir), port } }),
+        adminUser: adminName(),
+        trustedKeys: [...keys.builtin, ...keys.user],
+      }),
       { log: (line) => console.log(`[offline-server] ${line}`) },
     );
   try {
@@ -209,6 +249,12 @@ function createWindow(apiBaseUrl?: string, lanUrls: string[] = []) {
             additionalArguments: [
               `--uge-api-base-url=${apiBaseUrl}`,
               ...(lanUrls.length ? [`--uge-lan-urls=${lanUrls.join(",")}`] : []),
+              // ホストのログイン（preload が electronAPI.localSession として渡す）
+              ...(localSession
+                ? [
+                    `--uge-local-session=${Buffer.from(JSON.stringify(localSession)).toString("base64url")}`,
+                  ]
+                : []),
             ],
           }
         : {}),
@@ -229,6 +275,13 @@ app.whenReady().then(async () => {
   const offline = wantsOffline();
   const lan = offline && wantsLan();
   if (offline) offlineServer = (await startLocalServer(lan)) ?? null;
+  // ホストはローカルの管理者アカウントでログインした状態で始める（拡張機能のインストールもできる）
+  if (offlineServer) {
+    localSession = await createLocalSession(offlineServer.url, adminName()).catch((err) => {
+      console.error("[offline] cannot create the local account:", err);
+      return null;
+    });
+  }
   if (!process.env.VITE_DEV_SERVER_URL) {
     serveDist(distDir);
     if (offlineServer) serveDist(distDir, session.fromPartition(OFFLINE_PARTITION));
@@ -270,6 +323,31 @@ app.on("window-all-closed", () => {
 });
 
 // --- Renderer (Vue) からの要求を受け取って gRPC サーバーへ送信 ---
+// --- オフラインモード: 拡張機能に署名した鍵（管理画面から） ---
+ipcMain.handle("offline:trusted-keys", async () => {
+  const { builtin, user } = trustedKeySources();
+  const describe = async (list: string[], source: "builtin" | "user") =>
+    (await parseTrustedKeys(list.join(",")).catch(() => [])).map((k) => ({
+      name: k.name,
+      keyId: k.keyId,
+      source,
+    }));
+  return [...(await describe(builtin, "builtin")), ...(await describe(user, "user"))];
+});
+
+// 鍵を足したら、手元のサーバーに読ませるためにアプリを起動し直す
+ipcMain.handle("offline:add-trusted-key", async (_event, key: unknown) => {
+  if (typeof key !== "string") return { ok: false, error: "Enter a public key" };
+  try {
+    await addTrustedKey(app.getPath("userData"), key);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+  app.relaunch({ args: process.argv.slice(1) });
+  app.quit();
+  return { ok: true };
+});
+
 ipcMain.handle("grpc:createGame", async (_event, options) => {
   return await grpcClient?.createGame(options);
 });
