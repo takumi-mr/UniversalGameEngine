@@ -10,7 +10,8 @@
       "@engine/sdk": ["../sdk/index.ts"],
       "@engine/sdk/*": ["../sdk/*"],
       "@engine/extension-host": ["./index.ts"],
-      "@engine/extension-host/*": ["./*"]
+      "@engine/extension-host/*": ["./*"],
+      "@engine/extension-sandbox/*": ["../extension-sandbox/*"]
     }
   },
   "include": ["."]

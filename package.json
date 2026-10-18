@@ -76,6 +76,7 @@
     "@engine/ext-werewolf": "workspace:*",
     "@engine/extension-builder": "workspace:*",
     "@engine/extension-host": "workspace:*",
+    "@engine/extension-sandbox": "workspace:*",
     "@engine/rl-server": "workspace:*",
     "@engine/sdk": "workspace:*",
     "@engine/shared": "workspace:*",

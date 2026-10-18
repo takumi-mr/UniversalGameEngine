@@ -1,0 +1,15 @@
+{
+  // 厳しさは ../../tsconfig.base.json に統一。
+  // パッケージ内の import も `@engine/extension-sandbox/*`。実行時は root の node_modules の workspace symlink で解決する。
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": ["bun"],
+    "paths": {
+      "@engine/sdk": ["../sdk/index.ts"],
+      "@engine/sdk/*": ["../sdk/*"],
+      "@engine/extension-sandbox/*": ["./*"]
+    }
+  },
+  "include": ["."]
+}

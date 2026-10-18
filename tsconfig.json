@@ -21,7 +21,8 @@
       "@engine/sdk/*": ["./packages/sdk/*"],
       "@engine/shared/*": ["./packages/shared/*"],
       "@engine/extension-host": ["./packages/extension-host/index.ts"],
-      "@engine/extension-host/*": ["./packages/extension-host/*"]
+      "@engine/extension-host/*": ["./packages/extension-host/*"],
+      "@engine/extension-sandbox/*": ["./packages/extension-sandbox/*"]
     }
   },
   "include": [

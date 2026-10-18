@@ -74,10 +74,10 @@ import { vueBoard } from "@takumi-mr/uge-sdk/ui/GameUI";
     ).rejects.toThrow("@takumi-mr/uge-sdk/GameRules");
   });
 
-  it("サーバー向けでは Node の組み込みを残す", async () => {
-    const src = `import assert from "assert";\nimport { readFile } from "node:fs";\n`;
-    const { code } = await rewriteSharedImports(src, "x.js", { allowNodeBuiltins: true });
-    expect(code).toBe(src);
+  it("Node の組み込みは理由つきで断る（ホストはサンドボックスで動かすので使えない）", async () => {
+    for (const src of [`import assert from "assert";`, `import { readFile } from "node:fs";`]) {
+      await expect(rewriteSharedImports(src, "x.js")).rejects.toThrow("Node built-in module");
+    }
   });
 
   it("共有モジュールからの再エクスポートはエラー（バンドルで提供する値がホストと食い違うため）", async () => {

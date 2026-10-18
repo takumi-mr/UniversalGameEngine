@@ -82,24 +82,16 @@ export interface RewriteResult {
   shared: string[];
 }
 
-/**
- * チャンク 1 つの共有モジュールの import を書き換える。
- * 相対パス（./ ../）の import はそのまま残し、それ以外（共有でもバンドル内でもないもの）が残っていたら例外にする
- * （ホストで解決できないため）。
- */
-export interface RewriteOptions {
-  /** Node の組み込み（assert・node:fs など）の import をそのまま残す（サーバー向けのビルド） */
-  allowNodeBuiltins?: boolean;
-}
-
 const NODE_BUILTINS: ReadonlySet<string> = new Set(builtinModules);
 const isNodeBuiltin = (id: string) => id.startsWith("node:") || NODE_BUILTINS.has(id);
 
-export async function rewriteSharedImports(
-  code: string,
-  fileName: string,
-  options: RewriteOptions = {},
-): Promise<RewriteResult> {
+/**
+ * チャンク 1 つの共有モジュールの import を書き換える。
+ * 相対パス（./ ../）の import はそのまま残し、それ以外（共有でもバンドル内でもないもの）が残っていたら例外にする
+ * （ホストで解決できないため）。Node の組み込み（assert・node:fs など）も断る: ホストはサーバー向けのコードを
+ * サンドボックス（@engine/extension-sandbox。QuickJS）で動かし、そこでは Node の組み込みを import できないため
+ */
+export async function rewriteSharedImports(code: string, fileName: string): Promise<RewriteResult> {
   await init;
   const [imports] = parse(code, fileName);
   const shared = new Set<string>();
@@ -114,7 +106,12 @@ export async function rewriteSharedImports(
       throw new Error(`${fileName}: import without a static specifier`);
     }
     if (written.startsWith("./") || written.startsWith("../")) return;
-    if (options.allowNodeBuiltins && isNodeBuiltin(written)) return;
+    if (isNodeBuiltin(written)) {
+      throw new Error(
+        `${fileName}: "${written}" is a Node built-in module. The host runs extensions in a sandbox ` +
+          `where Node built-in modules are not available; write the code without it or bundle a package that does not need Node.`,
+      );
+    }
     // 公開名の SDK（@takumi-mr/uge-sdk/...）はワークスペースの名前（@engine/sdk/...）の共有モジュールとして受け取る
     const specifier = toSharedModuleId(written);
     if (!isSharedModuleId(specifier)) {

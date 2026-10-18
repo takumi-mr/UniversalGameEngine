@@ -54,6 +54,8 @@ export interface SimulationPoolOptions {
   minChunk: number;
   /** Worker が読み込むビルド済みの拡張機能（メインスレッドと同じ EXTENSIONS_DIR） */
   extensionsDir: string;
+  /** extensionsDir のバンドルをサンドボックスに入れずにネイティブで読む（RL_TRUST_EXTENSIONS） */
+  trustExtensions?: boolean;
   /** 覚えている局面のグループを、使われないまま残しておく時間（ms） */
   stateIdleMs?: number;
 }
@@ -399,6 +401,7 @@ export class SimulationPool {
       slot.worker.postMessage({
         type: "init",
         extensionsDir: this.options.extensionsDir,
+        trustExtensions: this.options.trustExtensions ?? false,
         owner,
         epoch: this.takeEpoch(),
         stateIdleMs: this.stateIdleMs,

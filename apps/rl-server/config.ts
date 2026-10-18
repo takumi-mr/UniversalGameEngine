@@ -61,6 +61,15 @@ export const RL_SIM_MIN_CHUNK: number = Math.max(
 );
 
 /**
+ * EXTENSIONS_DIR のバンドルを信頼して、サンドボックス（@engine/extension-sandbox）に入れずにネイティブで動かすか（既定 false）。
+ * `true` / `1` で有効。学習の速さ（BatchSimulate）がネイティブと同じになる代わりに、バンドルのコードはこのプロセスの権限で
+ * 何でもできる（ファイル・環境変数・ネットワーク）。中身を確かめた、自分で置いたバンドルだけのときに使う
+ */
+export const RL_TRUST_EXTENSIONS: boolean = ["1", "true"].includes(
+  (process.env.RL_TRUST_EXTENSIONS ?? "").toLowerCase(),
+);
+
+/**
  * ビルド済みの拡張機能（`uge-ext build` の出力）を置くディレクトリ。ゲームサーバーの EXTENSIONS_DIR と同じ形式で、
  * 起動時に読み込む。管理画面からインストールしたゲーム（ゲームサーバーのストア）は読まないので、学習するならここに置く
  */
