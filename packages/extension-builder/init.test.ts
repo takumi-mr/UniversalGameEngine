@@ -126,6 +126,35 @@ describe("initExtension", () => {
     expect(index).toContain("ruleset: LeanRuleset");
   });
 
+  it("コーディングエージェント向けの AGENTS.md と、それを取り込む CLAUDE.md を置く", async () => {
+    for (const minimal of [false, true]) {
+      const dir = join(tmp, `agents-${minimal}`);
+      const result = await initExtension({
+        dir,
+        templateDir: TEMPLATE,
+        type: "card_duel",
+        minimal,
+      });
+      expect(result.files).toEqual(expect.arrayContaining(["AGENTS.md", "CLAUDE.md"]));
+      expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+      const guide = await readFile(join(dir, "AGENTS.md"), "utf8");
+      // 知識は書き写さず、インストールした版の README を指す
+      expect(guide).toContain(`node_modules/${SDK_PACKAGE_NAME}/README.md`);
+      expect(guide).toContain(`node_modules/${BUILDER_PACKAGE_NAME}/README.md`);
+      expect(guide).toContain('t("games.card_duel.');
+      // 書いてある npm スクリプトとファイルは、作ったプロジェクトに実在する（雛形を変えたときにずれない）
+      const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+        scripts: Record<string, string>;
+      };
+      for (const [, script] of guide.matchAll(/npm (?:run )?(\w+)/g)) {
+        expect(script === "test" || script in pkg.scripts).toBe(true);
+      }
+      for (const [, file] of guide.matchAll(/`(src\/[\w.]+)`/g)) {
+        expect(result.files).toContain(file!);
+      }
+    }
+  });
+
   it("--name を使い、type を省略したら name から作る", async () => {
     const result = await initExtension({
       dir: join(tmp, "x"),
