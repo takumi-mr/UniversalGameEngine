@@ -14,17 +14,45 @@ import {
   provide,
   render,
   shallowReactive,
+  watch,
   type AppContext,
   type Component,
+  type Ref,
 } from "vue";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
-import type { GameBoard, GameBoardProps } from "@engine/sdk/ui/board";
+import type { BoardI18n, GameBoard, GameBoardProps } from "@engine/sdk/ui/board";
 import { GAME_HOST_KEY } from "@engine/sdk/ui/gameHost";
 
 /** Vue のホストが盤面に渡す統合（`ctx.integrations.vue`） */
 export interface VueBoardIntegration {
   /** 盤面を載せるホストのアプリの文脈（グローバルコンポーネント・provide・プラグイン） */
   appContext: AppContext;
+}
+
+/**
+ * ホスト向け: vue-i18n（Composition API）の locale と t から、フレームワークを使わない盤面に渡す
+ * `ctx.i18n`（BoardI18n）を作る。コンポーネントの setup の中で呼ぶ（言語の監視はそのコンポーネントと一緒に止まる）
+ */
+export function boardI18nFromVue(
+  locale: Ref<string>,
+  translate: (key: string, params: Record<string, string | number>) => string,
+): BoardI18n {
+  const listeners = new Set<() => void>();
+  watch(locale, () => {
+    for (const listener of [...listeners]) listener();
+  });
+  return {
+    get locale() {
+      return locale.value;
+    },
+    t: (key, params = {}) => translate(key, params),
+    onChange(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
 
 function isVueBoardIntegration(value: unknown): value is VueBoardIntegration {

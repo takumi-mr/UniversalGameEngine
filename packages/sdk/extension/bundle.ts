@@ -18,7 +18,7 @@
 // このファイルは実行時の依存を持たない（バックエンド・フロント・ビルダーのどれからも読む）。
 
 /** SDK のバージョン。バンドルは作ったときの SDK のバージョンを manifest.sdk に持ち、ホストは {@link isSdkCompatible} で照合する */
-export const SDK_VERSION = "0.1.14";
+export const SDK_VERSION = "0.1.15";
 
 /** manifest の形式のバージョン。形式を変えたら上げる */
 export const BUNDLE_FORMAT = 1;

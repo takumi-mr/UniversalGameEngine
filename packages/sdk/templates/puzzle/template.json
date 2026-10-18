@@ -1,0 +1,43 @@
+{
+  "id": "puzzle",
+  "label": "すべり石",
+  "description": "One-player puzzle with a stage collection, easy to hard (rules and stages kept apart)",
+  "type": "slide_template",
+  "prefix": "Slide",
+  "cssPrefix": "slide",
+  "titles": ["Sliding Stones", "すべり石（雛形）", "Sliding Stones (template)"],
+  "files": [
+    {
+      "path": "rules.ts",
+      "about": "ルール（`createSlideRuleset(stages)`。ステージ集を受け取る）と `actionSchema`（zod）"
+    },
+    { "path": "rules.test.ts", "about": "ルールのテスト（vitest + `createTestMatch`）" },
+    {
+      "path": "puzzles/stages.ts",
+      "about": "ステージ集（やさしい順。盤は文字列、`par` は最短手数）"
+    },
+    {
+      "path": "puzzles/solver.ts",
+      "about": "解く道具（幅優先探索）。ステージを作るときとテストで使う"
+    },
+    {
+      "path": "puzzles/stages.test.ts",
+      "about": "全部のステージが解けて、最短手数が `par` と同じことのテスト"
+    },
+    {
+      "path": "Board.vue",
+      "about": "盤面とステージの一覧（星つき）。石は `useSelectAndMove` で動かす"
+    },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。1 人用・最初のステージの設定・文言（ja / en）・ヘルプ"
+    },
+    { "path": "icon.svg" }
+  ],
+  "notes": [
+    "ルールはステージ集を受け取るだけにして、ステージは `src/puzzles/` に分ける。ステージを足すだけで遊べる量が増え、ルールを変えずに難しさを調整できる。",
+    "ステージはやさしい順に並べ、段（`tier`）で見出しを付ける。足したら `npm test` が全部を解いて、解けること・`par` が最短手数であることを確かめる。",
+    "部屋は終わらない（`checkWinCondition` は常に未決着）。解いたら盤面の「次のステージ」で SELECT し、星は `state.cleared` に残す。",
+    "探索が重いパズル（盤が大きい・石が多い）は、`solver.ts` の `maxStates` で打ち切られる。テストが遅くなったら解法を書いて確かめる形に変える。"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "board",
+  "label": "ブレイクスルー",
+  "description": "Two-player board game moving pieces on a grid (useSelectAndMove, tutorial, tensor adapter)",
+  "type": "breakthrough_template",
+  "prefix": "Breakthrough",
+  "cssPrefix": "breakthrough",
+  "titles": ["Breakthrough", "ブレイクスルー（雛形）", "Breakthrough (template)"],
+  "files": [
+    {
+      "path": "rules.ts",
+      "about": "ルール（`defineFlowRuleset`）と `actionSchema`（zod）。盤は 1 次元の配列、手は `MOVE { from, to }`"
+    },
+    { "path": "rules.test.ts", "about": "ルールのテスト（vitest + `createTestMatch`）" },
+    {
+      "path": "Board.vue",
+      "about": "盤面。`useSelectAndMove` が合法手から「駒を選ぶ → 行き先を光らせる → 動かす」を扱う"
+    },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。人数・文言（ja / en）・ヘルプ（図解・チュートリアル）"
+    },
+    { "path": "icon.svg" },
+    { "path": "sound.ts", "about": "効果音（任意）", "optional": true },
+    {
+      "path": "tensorAdapter.ts",
+      "about": "強化学習・外部ボット用の変換（任意。要らなければ消して `index.ts` から外す）",
+      "optional": true
+    },
+    {
+      "path": "tensorAdapter.test.ts",
+      "about": "変換のテスト（行動 ID と合法手の 1 対 1）",
+      "optional": true
+    }
+  ],
+  "notes": [
+    "手は `from` / `to`（マスの index）を持つ形にすると、画面は `useSelectAndMove` だけで動かせる。同じ from / to に複数の手（成る・成らないなど）があると `pending` に候補が入るので、選ぶ画面を足す。",
+    "盤の大きさ・駒の動きを変えたら、`index.ts` のヘルプの局面（マスの番号）と、`tensorAdapter.ts` の観測・行動 ID の数も合わせる。",
+    "自分の駒が下に来るように、席 \"2\" の画面と変換は盤を 180° 回している。向きの無いゲーム（三目並べなど）なら回さなくてよい。"
+  ]
+}

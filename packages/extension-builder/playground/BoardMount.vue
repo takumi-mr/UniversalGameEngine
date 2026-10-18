@@ -9,9 +9,10 @@
 // 拡張機能の盤面を載せる枠（ホストの GameBoardHost.vue と同じ契約: mount(el, ctx) → update / unmount）。
 // Vue の盤面にはこのページの appContext を渡すので、i18n・Vuetify がホストと同じように使える
 import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { AnyGameBoard, AnyGameExtension, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
-import type { VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import { boardI18nFromVue, type VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 const props = defineProps<{
@@ -26,6 +27,9 @@ const emit = defineEmits<{ action: [action: BaseGameAction] }>();
 const container = ref<HTMLElement | null>(null);
 const error = ref<string | null>(null);
 const vue: VueBoardIntegration = { appContext: getCurrentInstance()!.appContext };
+// フレームワークを使わない盤面に渡す文言（ホストと同じ）
+const { locale, t } = useI18n();
+const i18n = boardI18nFromVue(locale, (key, params) => t(key, params));
 let mounted: MountedBoard<BaseGameState> | null = null;
 
 const boardProps = (): GameBoardProps<BaseGameState> => ({
@@ -62,6 +66,7 @@ async function mount() {
       send: (action) => emit("action", action),
       // 盤面がローカルでエンジンを動かすとき（クライアント側予測）に使う。ホストと同じ実装
       host: { createLocalEngine: (ruleset, options = {}) => new UniversalEngine(ruleset, options) },
+      i18n,
       integrations: { vue },
     });
   } catch (err) {

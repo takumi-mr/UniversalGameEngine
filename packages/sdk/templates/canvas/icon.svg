@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="56" rx="4" fill="#e3b96f" />
+  <path d="M12 12v40M22 12v40M32 12v40M42 12v40M52 12v40M12 12h40M12 22h40M12 32h40M12 42h40M12 52h40" stroke="#7c5a2a" stroke-width="1.5" />
+  <circle cx="22" cy="22" r="4.5" fill="#1c1917" />
+  <circle cx="32" cy="32" r="4.5" fill="#1c1917" />
+  <circle cx="42" cy="42" r="4.5" fill="#1c1917" />
+  <circle cx="42" cy="22" r="4.5" fill="#fafaf9" stroke="#1c1917" />
+  <circle cx="22" cy="42" r="4.5" fill="#fafaf9" stroke="#1c1917" />
+</svg>

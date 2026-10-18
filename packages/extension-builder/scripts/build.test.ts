@@ -1,16 +1,17 @@
 // 公開用のビルド（scripts/build.ts）: 出力がワークスペースに頼らずに動くこと。
 // ワークスペースのコードを同梱していること（@engine/... の import が残っていない）、外部の依存と package.json、
-// 雛形のコピー、まとめた CLI が --version と init を実行できることを確かめる
+// 雛形（全部）のコピー、まとめた CLI が --version と init を実行できることを確かめる
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { SDK_PACKAGE_NAME } from "@engine/sdk/extension/bundle";
 import { buildBuilder } from "@engine/extension-builder/scripts/build";
 import {
   BUILDER_PACKAGE_NAME,
   BUILDER_VERSION,
-  TEMPLATE_FILES,
+  listTemplates,
+  templateSourceFiles,
 } from "@engine/extension-builder/init";
 
 // packages/extension-builder の下に出す（外部の依存（vite など）を node_modules から解決できるように）
@@ -90,8 +91,18 @@ describe("ビルダーの公開用のビルド", () => {
     ).toBe(true);
   });
 
-  it("init に使う雛形と README・LICENSE がある", async () => {
-    expect((await readdir(join(OUT, "template"))).sort()).toEqual([...TEMPLATE_FILES].sort());
+  it("init に使う雛形（全部）と README・LICENSE がある", async () => {
+    const sources = await listTemplates(join(import.meta.dir, "..", "..", "sdk", "templates"));
+    const bundled = await listTemplates(join(OUT, "templates"));
+    expect(bundled.map((t) => t.manifest)).toEqual(sources.map((t) => t.manifest));
+    for (const { manifest } of sources) {
+      // サブディレクトリ（puzzles/ など）の中のファイルも数える。区切りは / にそろえる
+      const root = join(OUT, "templates", manifest.id);
+      const copied = (await readdir(root, { recursive: true, withFileTypes: true }))
+        .filter((e) => e.isFile())
+        .map((e) => relative(root, join(e.parentPath, e.name)).replaceAll("\\", "/"));
+      expect(copied.sort()).toEqual(templateSourceFiles(manifest).sort());
+    }
     expect(await readFile(join(OUT, "README.md"), "utf8")).toContain(BUILDER_PACKAGE_NAME);
     expect(await readFile(join(OUT, "LICENSE"), "utf8")).toContain("MIT License");
     expect(await readFile(join(OUT, "CHANGELOG.md"), "utf8")).toContain("## [");
@@ -106,6 +117,16 @@ describe("ビルダーの公開用のビルド", () => {
     const init = runCli("init", dir, "--type", "my_game");
     expect(init.code).toBe(0);
     expect(await readFile(join(dir, "src", "index.ts"), "utf8")).toContain('type: "my_game"');
+
+    const cards = join(tmp, "my-cards");
+    expect(runCli("init", cards, "--template", "cards").code).toBe(0);
+    expect(await readFile(join(cards, "src", "determinizer.ts"), "utf8")).toContain(
+      "MyCardsDeterminizer",
+    );
+    const list = runCli("init", "--list-templates");
+    expect(list.code).toBe(0);
+    expect(list.out).toContain("basic");
+    expect(list.out).toContain("cards");
 
     const bad = runCli("frobnicate");
     expect(bad.code).toBe(2);

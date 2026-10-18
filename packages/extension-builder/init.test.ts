@@ -1,20 +1,24 @@
 // uge-ext init: 雛形から、リポジトリの外で拡張機能を作るプロジェクトを作る
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { SDK_PACKAGE_NAME, SDK_VERSION } from "@engine/sdk/extension/bundle";
 import {
   BUILDER_PACKAGE_NAME,
   BUILDER_VERSION,
+  DEFAULT_TEMPLATE,
   InitError,
   PROJECT_DEPENDENCY_RANGES,
-  TEMPLATE_FILES,
+  TEMPLATE_MANIFEST,
   initExtension,
+  listTemplates,
+  pascalOf,
+  type Template,
 } from "@engine/extension-builder/init";
 
 const REPO = join(import.meta.dir, "..", "..");
-const TEMPLATE = join(REPO, "packages", "sdk", "templates", "game-extension");
+const TEMPLATES = join(REPO, "packages", "sdk", "templates");
 
 interface PackageJson {
   version?: string;
@@ -26,8 +30,10 @@ const readPackageJson = async (path: string) =>
   JSON.parse(await readFile(join(REPO, path), "utf8")) as PackageJson;
 
 let tmp: string;
+let templates: Template[];
 beforeAll(async () => {
   tmp = await mkdtemp(join(tmpdir(), "uge-init-"));
+  templates = await listTemplates(TEMPLATES);
 });
 afterAll(async () => {
   await rm(tmp, { recursive: true, force: true });
@@ -36,8 +42,9 @@ afterAll(async () => {
 describe("initExtension", () => {
   it("雛形を src/ に置き、SDK の import を公開名に、type を指定のものに置き換える", async () => {
     const dir = join(tmp, "dice-game");
-    const result = await initExtension({ dir, templateDir: TEMPLATE, type: "dice_game" });
-    expect(result.name).toBe("dice-game");
+    const result = await initExtension({ dir, templatesDir: TEMPLATES, type: "dice_game" });
+    expect(result).toMatchObject({ name: "dice-game", template: DEFAULT_TEMPLATE });
+    const basic = templates.find((t) => t.manifest.id === DEFAULT_TEMPLATE)!.manifest;
     expect(result.files).toEqual(
       expect.arrayContaining([
         "package.json",
@@ -45,11 +52,11 @@ describe("initExtension", () => {
         ".npmrc",
         ".gitignore",
         "README.md",
-        ...TEMPLATE_FILES.map((f) => `src/${f}`),
+        ...basic.files.map((f) => `src/${f.path}`),
       ]),
     );
-    for (const file of TEMPLATE_FILES) {
-      const source = await readFile(join(dir, "src", file), "utf8");
+    for (const file of basic.files) {
+      const source = await readFile(join(dir, "src", file.path), "utf8");
       expect(source).not.toContain('"@engine/');
       expect(source).not.toContain("nim_template");
     }
@@ -89,7 +96,7 @@ describe("initExtension", () => {
 
   it("型名・CSS のクラス・表示名を作るゲームのものにする（ルールの中身は例として残す）", async () => {
     const dir = join(tmp, "vault");
-    await initExtension({ dir, templateDir: TEMPLATE, type: "vault_duel" });
+    await initExtension({ dir, templatesDir: TEMPLATES, type: "vault_duel" });
     const index = await readFile(join(dir, "src", "index.ts"), "utf8");
     const rules = await readFile(join(dir, "src", "rules.ts"), "utf8");
     const board = await readFile(join(dir, "src", "Board.vue"), "utf8");
@@ -108,7 +115,7 @@ describe("initExtension", () => {
     const titled = join(tmp, "titled");
     await initExtension({
       dir: titled,
-      templateDir: TEMPLATE,
+      templatesDir: TEMPLATES,
       type: "vault_duel",
       title: "金庫破り",
     });
@@ -117,7 +124,12 @@ describe("initExtension", () => {
 
   it("--minimal は強化学習用の変換と効果音を入れない", async () => {
     const dir = join(tmp, "minimal");
-    const result = await initExtension({ dir, templateDir: TEMPLATE, type: "lean", minimal: true });
+    const result = await initExtension({
+      dir,
+      templatesDir: TEMPLATES,
+      type: "lean",
+      minimal: true,
+    });
     expect(result.files).not.toContain("src/tensorAdapter.ts");
     expect(result.files).not.toContain("src/sound.ts");
     const index = await readFile(join(dir, "src", "index.ts"), "utf8");
@@ -131,7 +143,7 @@ describe("initExtension", () => {
       const dir = join(tmp, `agents-${minimal}`);
       const result = await initExtension({
         dir,
-        templateDir: TEMPLATE,
+        templatesDir: TEMPLATES,
         type: "card_duel",
         minimal,
       });
@@ -158,7 +170,7 @@ describe("initExtension", () => {
   it("--name を使い、type を省略したら name から作る", async () => {
     const result = await initExtension({
       dir: join(tmp, "x"),
-      templateDir: TEMPLATE,
+      templatesDir: TEMPLATES,
       name: "@me/ext-card-battle",
     });
     expect(result).toMatchObject({ name: "@me/ext-card-battle", type: "ext_card_battle" });
@@ -166,14 +178,140 @@ describe("initExtension", () => {
 
   it("空でないディレクトリ・不正な type / name は断る", async () => {
     const dir = join(tmp, "not-empty");
-    await initExtension({ dir, templateDir: TEMPLATE });
-    await expect(initExtension({ dir, templateDir: TEMPLATE })).rejects.toBeInstanceOf(InitError);
+    await initExtension({ dir, templatesDir: TEMPLATES });
+    await expect(initExtension({ dir, templatesDir: TEMPLATES })).rejects.toBeInstanceOf(InitError);
     await expect(
-      initExtension({ dir: join(tmp, "t"), templateDir: TEMPLATE, type: "Bad-Type" }),
+      initExtension({ dir: join(tmp, "t"), templatesDir: TEMPLATES, type: "Bad-Type" }),
     ).rejects.toThrow("not a valid game type");
     await expect(
-      initExtension({ dir: join(tmp, "n"), templateDir: TEMPLATE, name: "Bad Name" }),
+      initExtension({ dir: join(tmp, "n"), templatesDir: TEMPLATES, name: "Bad Name" }),
     ).rejects.toThrow("not a valid package name");
+  });
+});
+
+describe("雛形（--template）", () => {
+  // 雛形のディレクトリに置いてよい、src/ に入れないファイル
+  const NOT_COPIED = ["package.json", "README.md", TEMPLATE_MANIFEST];
+
+  it("雛形は 1 つ以上あり、既定の雛形が先頭", () => {
+    expect(templates.map((t) => t.manifest.id)).toEqual(
+      expect.arrayContaining([
+        DEFAULT_TEMPLATE,
+        "cards",
+        "board",
+        "simultaneous",
+        "puzzle",
+        "canvas",
+      ]),
+    );
+    expect(templates[0]!.manifest.id).toBe(DEFAULT_TEMPLATE);
+    expect(new Set(templates.map((t) => t.manifest.id)).size).toBe(templates.length);
+  });
+
+  it("template.json のファイルは雛形のディレクトリのファイルとちょうど同じで、必須のファイルがある", async () => {
+    for (const { dir, manifest } of templates) {
+      const listed = manifest.files.map((f) => f.path).sort();
+      // サブディレクトリ（puzzles/ など）の中も数える。区切りは / にそろえる
+      const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+      const present = entries
+        .filter((e) => e.isFile())
+        .map((e) => relative(dir, join(e.parentPath, e.name)).replaceAll("\\", "/"))
+        .filter((f) => !NOT_COPIED.includes(f))
+        .sort();
+      expect({ id: manifest.id, files: listed }).toEqual({ id: manifest.id, files: present });
+      for (const required of ["index.ts", "rules.ts", "rules.test.ts"]) {
+        expect(listed).toContain(required);
+      }
+      // 盤面は Vue（Board.vue）か、Vue を使わない board.ts
+      expect(listed.some((f) => f === "Board.vue" || f === "board.ts")).toBe(true);
+      // 置き換える表示名・type は、雛形の index.ts に実在する（ずれると置き換わらずに残る）
+      const index = await readFile(join(dir, "index.ts"), "utf8");
+      expect(index).toContain(`type: "${manifest.type}"`);
+      for (const title of manifest.titles)
+        expect(index).toContain(`name: ${JSON.stringify(title)},`);
+    }
+  });
+
+  it("どの雛形も、名前・import・テストを作るプロジェクトのものに置き換える", async () => {
+    for (const { manifest } of templates) {
+      const dir = join(tmp, `each-${manifest.id}`);
+      const result = await initExtension({
+        dir,
+        templatesDir: TEMPLATES,
+        template: manifest.id,
+        type: "my_game",
+        title: "My Title",
+      });
+      expect(result.template).toBe(manifest.id);
+      for (const file of manifest.files) {
+        const source = await readFile(join(dir, "src", file.path), "utf8");
+        const where = `${manifest.id}/${file.path}`;
+        expect({ where, engine: source.includes('"@engine/') }).toEqual({ where, engine: false });
+        expect({ where, type: source.includes(manifest.type) }).toEqual({ where, type: false });
+        expect({ where, bun: source.includes("bun:test") }).toEqual({ where, bun: false });
+        // 型名・関数名（createSlideRuleset の途中も）・定数（SLIDE_STAGES）の接頭辞が残っていない
+        const leftover = new RegExp(
+          `(?<![A-Z0-9_])${manifest.prefix}[A-Z]|\\b${manifest.prefix.toUpperCase()}_[A-Z]`,
+        );
+        expect({ where, prefix: leftover.test(source) }).toEqual({
+          where,
+          prefix: false,
+        });
+        expect({ where, css: source.includes(`${manifest.cssPrefix}-`) }).toEqual({
+          where,
+          css: false,
+        });
+        if (file.path.endsWith(".test.ts")) {
+          expect(source).toContain('from "vitest"');
+        }
+      }
+      const index = await readFile(join(dir, "src", "index.ts"), "utf8");
+      expect(index).toContain('type: "my_game"');
+      expect(index).toContain(`export default`);
+      expect(index.match(/name: "My Title",/g)).toHaveLength(manifest.titles.length);
+      expect(await readFile(join(dir, "src", "rules.ts"), "utf8")).toContain(
+        `${pascalOf("my_game")}Ruleset`,
+      );
+      // ルールのテストはテストの道具（公開版のビルダーの testing エントリ）を使う
+      expect(await readFile(join(dir, "src", "rules.test.ts"), "utf8")).toContain(
+        `from "${BUILDER_PACKAGE_NAME}/testing"`,
+      );
+      const guide = await readFile(join(dir, "AGENTS.md"), "utf8");
+      expect(guide).toContain(`--template ${manifest.id}`);
+      for (const note of manifest.notes ?? []) expect(guide).toContain(note);
+    }
+  });
+
+  it("--minimal は、どの雛形でも任意のファイルとその参照を外す", async () => {
+    for (const { manifest } of templates) {
+      const dir = join(tmp, `minimal-${manifest.id}`);
+      const result = await initExtension({
+        dir,
+        templatesDir: TEMPLATES,
+        template: manifest.id,
+        type: "lean",
+        minimal: true,
+      });
+      for (const file of manifest.files.filter((f) => f.optional)) {
+        expect(result.files).not.toContain(`src/${file.path}`);
+      }
+      const index = await readFile(join(dir, "src", "index.ts"), "utf8");
+      expect(index).not.toContain("tensorAdapter");
+      expect(index).not.toContain('import("./sound")');
+      // ルールはそのままか、ステージ集から作る（パズル）
+      expect(index).toMatch(/ruleset: (LeanRuleset|createLeanRuleset\()/);
+    }
+  });
+
+  it("知らない雛形は、ある雛形を並べて断る", async () => {
+    const error = await initExtension({
+      dir: join(tmp, "unknown"),
+      templatesDir: TEMPLATES,
+      template: "chess960",
+    }).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(InitError);
+    expect((error as Error).message).toContain("chess960");
+    expect((error as Error).message).toContain(DEFAULT_TEMPLATE);
   });
 });
 

@@ -1,7 +1,9 @@
 // packages/extension-builder/init.ts
 //
-// uge-ext init: SDK の雛形（石取り。packages/sdk/templates/game-extension）から、リポジトリの外で拡張機能を作るプロジェクトを作る。
-// 雛形の import（@engine/sdk/...）は公開名（@takumi-mr/uge-sdk/...）に、ゲームの type（nim_template）は指定のものに置き換える。
+// uge-ext init: SDK の雛形（packages/sdk/templates/<雛形>/）から、リポジトリの外で拡張機能を作るプロジェクトを作る。
+// 雛形は複数あり（石取り・カードゲーム・盤上の駒など）、各ディレクトリの template.json（TemplateManifest）が
+// id・置き換える名前・入れるファイルを持つ。雛形の import（@engine/sdk/...）は公開名（@takumi-mr/uge-sdk/...）に、
+// ゲームの type・型名・CSS のクラス・表示名は指定のものに置き換える。
 // 依存のバージョンの範囲はホスト（このリポジトリ）に合わせる（init.test.ts がワークスペースの package.json と照合する）。
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -9,7 +11,9 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.21";
+export const BUILDER_VERSION = "0.1.22";
+/** ビルダーのワークスペースの中の名前（雛形のテストが import する。作るプロジェクトでは公開名にする） */
+export const BUILDER_WORKSPACE_NAME = "@engine/extension-builder";
 
 /** 作ったプロジェクトが使う依存の範囲（ホストが提供するものはホストに合わせる） */
 export const PROJECT_DEPENDENCY_RANGES = {
@@ -21,66 +25,6 @@ export const PROJECT_DEPENDENCY_RANGES = {
   // 盤面の文言をホストの i18n で読む（ホストが渡す。型と手元の開発のために入れる）
   "vue-i18n": "^11.3.0",
 } as const;
-
-/**
- * 作るプロジェクトのルールのテスト（vitest）。テストの道具（@takumi-mr/uge-extension-builder/testing）で
- * サーバーと同じ経路を通して指す（雛形の rules.test.ts は workspace の bun:test 用なので入れない）
- */
-export const PROJECT_RULES_TEST = `// ルールのテスト（vitest）。テストの道具 createTestMatch は、ビルダーが同梱しているエンジンでルールを動かし、
-// サーバーと同じ経路（着席の確認 → actionSchema → isValidAction → 拒否の理由）で手を指す。
-// 状態は凍結されるので、reduce が state を書き換えるとここで落ちる。
-import { describe, expect, it } from "vitest";
-import { createTestMatch } from "@takumi-mr/uge-extension-builder/testing";
-import { NimRuleset } from "./rules";
-
-const start = () => createTestMatch(NimRuleset, { players: ["alice", "bob"], options: { stones: 5 } });
-
-describe("NimRuleset", () => {
-  it("手番の人だけが取れる", () => {
-    const match = start();
-    const [first] = match.activePlayers;
-    const other = first === "alice" ? "bob" : "alice";
-    expect(match.tryAct(other, { type: "TAKE", count: 1 })).toMatchObject({
-      ok: false,
-      rejection: { code: "NOT_YOUR_TURN" },
-    });
-    match.act(first!, { type: "TAKE", count: 2 });
-    expect(match.state.stones).toBe(3);
-  });
-
-  it("残りより多くは取れず、拒否の理由（explainInvalidAction）が返る", () => {
-    const match = start();
-    const [first] = match.activePlayers;
-    match.act(first!, { type: "TAKE", count: 3 });
-    const [next] = match.activePlayers;
-    match.act(next!, { type: "TAKE", count: 1 });
-    expect(match.tryAct(match.activePlayers[0]!, { type: "TAKE", count: 3 })).toMatchObject({
-      ok: false,
-      rejection: { scope: "game", code: "TOO_MANY", params: { stones: 1 } },
-    });
-  });
-
-  it("最後まで遊べて、リプレイで同じ展開になる", () => {
-    const match = start().playRandom();
-    expect(match.finished).toBe(true);
-    expect(match.result.winnerIds).toHaveLength(1);
-    match.verifyReplay();
-  });
-});
-`;
-
-/**
- * 雛形のうち、作るプロジェクトに入れるファイル（雛形のテストは bun:test 前提なので入れず、vitest のテスト
- * PROJECT_RULES_TEST を作る。README は作り直す）
- */
-export const TEMPLATE_FILES = [
-  "index.ts",
-  "rules.ts",
-  "Board.vue",
-  "sound.ts",
-  "tensorAdapter.ts",
-  "icon.svg",
-];
 
 /**
  * 画像の import（ui.icon / ui.background の `() => import("./icon.png")`）と、ファイルのまま出力させる
@@ -95,8 +39,48 @@ export const ASSET_MODULE_DECLARATIONS = [
   )
   .join("\n");
 
-/** 雛形のゲームの type */
-const TEMPLATE_TYPE = "nim_template";
+/** 雛形のディレクトリに置く、雛形の説明（TemplateManifest） */
+export const TEMPLATE_MANIFEST = "template.json";
+
+/** --template を省いたときの雛形 */
+export const DEFAULT_TEMPLATE = "basic";
+
+/** 雛形のうち、作るプロジェクトの src/ に入れるファイル */
+export interface TemplateFile {
+  /** 雛形のディレクトリからのパス（= src/ からのパス） */
+  path: string;
+  /** 何のファイルか（AGENTS.md のファイルの表に出す）。無ければ表に出さない */
+  about?: string;
+  /** --minimal のときは入れない（強化学習用の変換・効果音など） */
+  optional?: boolean;
+}
+
+/** 雛形の説明（各雛形のディレクトリの template.json） */
+export interface TemplateManifest {
+  /** --template に渡す名前 */
+  id: string;
+  /** 題材（「石取り」など。AGENTS.md に出す） */
+  label: string;
+  /** どんなゲームに向くか（英語 1 行。uge-ext init --help の一覧に出す） */
+  description: string;
+  /** 雛形のゲームの type（作るゲームの type に置き換える） */
+  type: string;
+  /** 型名の接頭辞（NimRuleset の Nim。作るゲームの PascalCase に置き換える） */
+  prefix: string;
+  /** CSS のクラスの接頭辞（nim-board の nim。作るゲームの kebab-case に置き換える） */
+  cssPrefix: string;
+  /** 表示名（`name: "…",` の行。作るゲームの表示名に置き換える） */
+  titles: string[];
+  files: TemplateFile[];
+  /** この雛形で書き換えるときの注意（AGENTS.md の「この雛形について」に箇条書きで出す。Markdown） */
+  notes?: string[];
+}
+
+/** 読み込んだ雛形 */
+export interface Template {
+  dir: string;
+  manifest: TemplateManifest;
+}
 
 const GAME_TYPE_PATTERN = /^[a-z][a-z0-9_]*$/;
 const PACKAGE_NAME_PATTERN = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
@@ -104,8 +88,10 @@ const PACKAGE_NAME_PATTERN = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 export interface InitOptions {
   /** 作るディレクトリ（無いか空であること） */
   dir: string;
-  /** 雛形のディレクトリ（TEMPLATE_FILES がある場所） */
-  templateDir: string;
+  /** 雛形を並べたディレクトリ（その下の、template.json を持つディレクトリが 1 つずつの雛形） */
+  templatesDir: string;
+  /** 雛形の id（template.json の id）。既定は DEFAULT_TEMPLATE */
+  template?: string;
   /** package.json の name（= 拡張機能の id）。既定はディレクトリ名 */
   name?: string;
   /** ゲームの type（小文字スネークケース）。既定はディレクトリ名から作る */
@@ -113,7 +99,7 @@ export interface InitOptions {
   /** 表示名（ゲーム一覧に出る名前）。既定は type から作る（my_game → "My Game"） */
   title?: string;
   /**
-   * 強化学習・外部ボット用の変換（tensorAdapter.ts）と効果音（sound.ts）を入れない。
+   * 雛形の任意のファイル（強化学習・外部ボット用の変換 tensorAdapter.ts・効果音 sound.ts など）を入れない。
    * 最初は要らないことが多いので、ルールと盤面だけで始めたいときに使う
    */
   minimal?: boolean;
@@ -123,6 +109,7 @@ export interface InitResult {
   dir: string;
   name: string;
   type: string;
+  template: string;
   files: string[];
 }
 
@@ -150,6 +137,42 @@ async function isEmptyOrMissing(dir: string): Promise<boolean> {
   }
 }
 
+/** 雛形を並べたディレクトリから、全部の雛形を読む（既定の雛形を先頭に、あとは id 順） */
+export async function listTemplates(templatesDir: string): Promise<Template[]> {
+  const templates: Template[] = [];
+  for (const entry of await readdir(templatesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const dir = join(templatesDir, entry.name);
+    let raw: string;
+    try {
+      raw = await readFile(join(dir, TEMPLATE_MANIFEST), "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw err;
+    }
+    templates.push({ dir, manifest: JSON.parse(raw) as TemplateManifest });
+  }
+  const rank = (t: Template) => (t.manifest.id === DEFAULT_TEMPLATE ? "" : t.manifest.id);
+  return templates.sort((a, b) => rank(a).localeCompare(rank(b)));
+}
+
+/** 雛形を id で引く。無ければ、ある雛形を並べた InitError */
+export async function readTemplate(templatesDir: string, id: string): Promise<Template> {
+  const templates = await listTemplates(templatesDir);
+  const found = templates.find((t) => t.manifest.id === id);
+  if (!found) {
+    const known = templates.map((t) => t.manifest.id).join(", ");
+    throw new InitError(`Unknown template "${id}" (available: ${known})`);
+  }
+  return found;
+}
+
+/** 雛形のディレクトリのうち、公開版のビルダーに同梱するファイル（template.json と、入れるファイル） */
+export const templateSourceFiles = (manifest: TemplateManifest): string[] => [
+  TEMPLATE_MANIFEST,
+  ...manifest.files.map((f) => f.path),
+];
+
 /** my_game → MyGame（型名・識別子の頭に付ける） */
 export const pascalOf = (type: string): string =>
   type
@@ -166,8 +189,7 @@ export const titleOf = (type: string): string =>
     .map((w) => w[0]!.toUpperCase() + w.slice(1))
     .join(" ");
 
-/** --minimal のときに雛形から外すファイル */
-const OPTIONAL_TEMPLATE_FILES: readonly string[] = ["tensorAdapter.ts", "sound.ts"];
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export interface AdaptOptions {
   /** 表示名 */
@@ -178,10 +200,12 @@ export interface AdaptOptions {
 
 /**
  * 雛形のソースを作るプロジェクト用に書き換える: SDK の名前を公開名に、type・型名（Nim〜 → <Pascal>〜）・
- * CSS のクラス（nim-〜）・表示名を作るゲームのものにする。ルールの中身（石取り）は、書き換えて使う例として残す
+ * CSS のクラス（nim-〜）・表示名を作るゲームのものにする。ルールの中身（石取りなど）は、書き換えて使う例として残す。
+ * テスト（*.test.ts）はワークスペースでは bun:test とビルダーのワークスペース名で書いてあるので、vitest と公開名にする
  */
 export function adaptTemplateSource(
   source: string,
+  manifest: TemplateManifest,
   type: string,
   options: AdaptOptions = {},
 ): string {
@@ -190,14 +214,24 @@ export function adaptTemplateSource(
   const title = options.title ?? titleOf(type);
   let out = source
     .replaceAll(`"${SDK_WORKSPACE_NAME}`, `"${SDK_PACKAGE_NAME}`)
-    .replaceAll(TEMPLATE_TYPE, type)
-    // NimRuleset / NimState / NimAction / NimTensorAdapter → <Pascal>Ruleset など
-    .replace(/\bNim(?=[A-Z])/g, pascal)
-    .replace(/\bnim-/g, `${kebab}-`)
-    // 表示名（ゲームの定義と、ロケールごとの文言）
-    .replace(/^(\s*)name: "Nim",$/m, `$1name: ${JSON.stringify(title)},`)
-    .replace(/^(\s*)name: "石取り（雛形）",$/m, `$1name: ${JSON.stringify(title)},`)
-    .replace(/^(\s*)name: "Nim \(template\)",$/m, `$1name: ${JSON.stringify(title)},`);
+    .replaceAll(`"${BUILDER_WORKSPACE_NAME}/`, `"${BUILDER_PACKAGE_NAME}/`)
+    .replaceAll('from "bun:test"', 'from "vitest"')
+    .replaceAll(manifest.type, type)
+    // NimRuleset / NimState / NimTensorAdapter → <Pascal>Ruleset など。createSlideRuleset の途中の接頭辞も
+    .replace(new RegExp(`(?<![A-Z0-9_])${escapeRegExp(manifest.prefix)}(?=[A-Z])`, "g"), pascal)
+    // 定数の接頭辞（SLIDE_STAGES → MY_GAME_STAGES）
+    .replace(
+      new RegExp(`\\b${escapeRegExp(manifest.prefix.toUpperCase())}_(?=[A-Z])`, "g"),
+      `${type.toUpperCase()}_`,
+    )
+    .replace(new RegExp(`\\b${escapeRegExp(manifest.cssPrefix)}-`, "g"), `${kebab}-`);
+  // 表示名（ゲームの定義と、ロケールごとの文言）
+  for (const name of manifest.titles) {
+    out = out.replace(
+      new RegExp(`^(\\s*)name: ${escapeRegExp(JSON.stringify(name))},$`, "m"),
+      (_match, indent: string) => `${indent}name: ${JSON.stringify(title)},`,
+    );
+  }
   if (options.minimal) {
     out = out
       .replace(/^import \{ \w+TensorAdapter \} from "\.\/tensorAdapter";\n/m, "")
@@ -238,9 +272,13 @@ npm run build       # dist/ と、管理画面からアップロードする .ug
  * 知識は書き写さず、インストールした版の README（node_modules）を指す（版が上がってもずれない）。ここに書くのは、
  * どこを読むか・完成の基準・はまりやすい所・README に書きにくい画面の質の基準だけ
  */
-const projectAgentsGuide = (type: string, minimal: boolean) => `# AGENTS.md
+const projectAgentsGuide = (
+  manifest: TemplateManifest,
+  type: string,
+  files: TemplateFile[],
+) => `# AGENTS.md
 
-このプロジェクトは Universal Game Engine のゲーム拡張機能（ゲーム \`${type}\`）です。\`uge-ext init\` の雛形（石取り）から始まっています。
+このプロジェクトは Universal Game Engine のゲーム拡張機能（ゲーム \`${type}\`）です。\`uge-ext init\` の雛形（${manifest.label}。\`--template ${manifest.id}\`）から始まっています。
 ゲームを作るときは、雛形のルール・盤面・文言を作るゲームのものに書き換えます（ファイルの分け方はそのまま使ってください）。
 
 ## 最初に読むもの
@@ -256,17 +294,19 @@ API の説明はここに書き写していません。インストールした�
 
 | ファイル | 中身 |
 | --- | --- |
-| \`src/rules.ts\` | ルール（\`GameRuleset\`）と、クライアントからの手を検証する \`actionSchema\`（zod） |
-| \`src/rules.test.ts\` | ルールのテスト（vitest + \`createTestMatch\`） |
-| \`src/Board.vue\` | 盤面 |
-| \`src/index.ts\` | ゲームの定義（\`defineGameExtension\`）。人数・部屋の設定・文言（ja / en）・ヘルプ |${
-  minimal
-    ? ""
-    : `
-| \`src/sound.ts\` | 効果音（任意） |
-| \`src/tensorAdapter.ts\` | 強化学習・外部ボット用の変換（任意。要らなければ消して \`index.ts\` から外す） |`
-}
+${files
+  .filter((f) => f.about)
+  .map((f) => `| \`src/${f.path}\` | ${f.about} |`)
+  .join("\n")}
+${
+  manifest.notes?.length
+    ? `
+## この雛形について
 
+${manifest.notes.map((note) => `- ${note}`).join("\n")}
+`
+    : ""
+}
 ## 完成の基準
 
 次がすべて通るまで終わりにしないでください。どれかを無効にしたり、テストを消したりして通さないでください。
@@ -324,12 +364,14 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     throw new InitError(`${dir} is not empty`);
   }
 
+  const template = await readTemplate(options.templatesDir, options.template ?? DEFAULT_TEMPLATE);
+  const { manifest } = template;
   const adapt = { title: options.title, minimal: options.minimal };
+  const included = manifest.files.filter((f) => !(options.minimal && f.optional));
   const files: Record<string, string> = {};
-  for (const file of TEMPLATE_FILES) {
-    if (options.minimal && OPTIONAL_TEMPLATE_FILES.includes(file)) continue;
-    const source = await readFile(join(options.templateDir, file), "utf8");
-    files[`src/${file}`] = adaptTemplateSource(source, type, adapt);
+  for (const file of included) {
+    const source = await readFile(join(template.dir, file.path), "utf8");
+    files[`src/${file.path}`] = adaptTemplateSource(source, manifest, type, adapt);
   }
   files["package.json"] = `${JSON.stringify(
     {
@@ -363,7 +405,6 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     null,
     2,
   )}\n`;
-  files["src/rules.test.ts"] = adaptTemplateSource(PROJECT_RULES_TEST, type, adapt);
   files["tsconfig.json"] = `${JSON.stringify(
     {
       compilerOptions: {
@@ -388,7 +429,7 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}\n";
   files[".gitignore"] = "node_modules/\ndist/\n*.ugex\n";
   files["README.md"] = projectReadme(name, type);
-  files["AGENTS.md"] = projectAgentsGuide(type, options.minimal ?? false);
+  files["AGENTS.md"] = projectAgentsGuide(manifest, type, included);
   // Claude Code は CLAUDE.md を読むので、AGENTS.md を取り込むだけのものを置く
   files["CLAUDE.md"] = "@AGENTS.md\n";
 
@@ -397,5 +438,5 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     await mkdir(join(file, ".."), { recursive: true });
     await writeFile(file, content);
   }
-  return { dir, name, type, files: Object.keys(files).sort() };
+  return { dir, name, type, template: manifest.id, files: Object.keys(files).sort() };
 }

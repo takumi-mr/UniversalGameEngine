@@ -1,0 +1,29 @@
+{
+  "id": "canvas",
+  "label": "五目並べ",
+  "description": "Board drawn without Vue (defineGameBoard + Canvas 2D; the same shape fits Three.js / PixiJS)",
+  "type": "gomoku_template",
+  "prefix": "Gomoku",
+  "cssPrefix": "gomoku",
+  "titles": ["Gomoku", "五目並べ（雛形）", "Gomoku (template)"],
+  "files": [
+    { "path": "rules.ts", "about": "ルール（`defineFlowRuleset`）と `actionSchema`（zod）" },
+    { "path": "rules.test.ts", "about": "ルールのテスト（vitest + `createTestMatch`）" },
+    {
+      "path": "board.ts",
+      "about": "盤面（Vue を使わない）。`defineGameBoard({ mount })` で Canvas 2D に描き、`update` / `unmount` を返す"
+    },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。`ui.board: () => import(\"./board\")`・文言（ja / en）・ヘルプ"
+    },
+    { "path": "icon.svg" }
+  ],
+  "notes": [
+    "盤面は `mount(el, ctx)` で `el` の中に要素を作り、`update(props)` で描き直し、`unmount()` で作った要素・イベント・監視（ResizeObserver・`ctx.i18n.onChange`）を全部片付ける。",
+    "Vue を使わないので `useGameSession` は無い。手番・置ける所は `getLegalActions` から決め、ルールの判定を画面に書かない。送るときは `playerId: props.myPlayerId` を付ける。",
+    "文言は `ctx.i18n.t(\"games.<type>.board.xxx\")`（Vue の盤面の `t` と同じキー）。言語が変わったら `ctx.i18n.onChange` で描き直す。",
+    "Three.js などを使うときも同じ形（`mount` で canvas とレンダラーを作り、`unmount` で `dispose`）。three はホストが渡すので `dependencies` に入れず、`peerDependencies` に書く。",
+    "観戦者（`myPlayerId` が無いか `SPECTATOR`）とリプレイでも壊れずに描けること。リプレイでは `ctx.send` は何もしない。"
+  ]
+}

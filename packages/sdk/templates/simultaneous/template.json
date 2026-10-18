@@ -1,0 +1,39 @@
+{
+  "id": "simultaneous",
+  "label": "ユニーク最大",
+  "description": "Everyone picks face down at once, then reveal (2-4 players; Secret picks, maskAction, determinizer)",
+  "type": "unique_template",
+  "prefix": "Unique",
+  "cssPrefix": "unique",
+  "titles": ["Highest Unique", "ユニーク最大（雛形）", "Highest Unique (template)"],
+  "files": [
+    {
+      "path": "rules.ts",
+      "about": "ルール（`defineFlowRuleset` の同時手番 `active: \"all\"`）・`maskAction`・`actionSchema`（zod）"
+    },
+    {
+      "path": "rules.test.ts",
+      "about": "ルールのテスト（vitest + `createTestMatch`。伏せた札の見え方と手の配られ方も確かめる）"
+    },
+    {
+      "path": "determinizer.ts",
+      "about": "決定化: AI とヒントが相手の伏せた札を覗かずに読むため、相手の手札の札で埋める"
+    },
+    {
+      "path": "Board.vue",
+      "about": "盤面（自分の手札・誰が出し終えたか・前のラウンドの結果・点）"
+    },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。人数・部屋の設定（手札の枚数）・決定化・文言（ja / en）・ヘルプ"
+    },
+    { "path": "icon.svg" },
+    { "path": "sound.ts", "about": "効果音（任意）", "optional": true }
+  ],
+  "notes": [
+    "伏せた選択は `createSecret(値, [本人])` で包む。公開の項目（残りの札 `remaining` など）から選択が分からないように、残りから抜くのは開いた後（`onEnd`）にする。",
+    "手そのもの（`PICK` の数）にも秘密があるので `maskAction` で他の人・観戦者に配らない。テストで `view(viewer)` と `actionSeenBy(action, viewer)` の両方を確かめる。",
+    "全員がそろうまで待つのは `turn: { active: \"all\" }` と `endIf`、開いて精算するのは `onEnd`、次のラウンドは `next` に同じフェーズ名。",
+    "状態の形を変えたら `determinizer.ts` も合わせる（`npm run check` が確かめる）。"
+  ]
+}

@@ -12,6 +12,18 @@ vi.mock("@/games/registry", () => ({ loadGameBoard: (type: string) => loadGameBo
 
 const { default: GameBoardHost } = await import("@/components/game/GameBoardHost.vue");
 
+/** ホストのアプリと同じく i18n を入れる（GameBoardHost は盤面に渡す文言 ctx.i18n を作るのに使う） */
+const makeI18n = () =>
+  createI18n({
+    legacy: false,
+    locale: "ja",
+    messages: {
+      ja: { hello: "こんにちは", greet: "{name} さん" },
+      en: { hello: "Hello", greet: "Hi {name}" },
+    },
+  });
+const withI18n = () => ({ global: { plugins: [makeI18n()] } });
+
 const state = (version: number): BaseGameState => ({
   status: "PLAYING",
   players: { "1": "alice" },
@@ -49,6 +61,7 @@ describe("GameBoardHost", () => {
 
     const wrapper = mount(GameBoardHost, {
       props: { gameType: "plain", state: state(1), myPlayerId: "alice", gameId: "g1" },
+      ...withI18n(),
     });
     await flushPromises();
     expect(calls).toEqual(["mount"]);
@@ -70,7 +83,10 @@ describe("GameBoardHost", () => {
     const mountSpy = vi.fn();
     let resolve!: (b: unknown) => void;
     loadGameBoard.mockReturnValue(new Promise((r) => (resolve = r)));
-    const wrapper = mount(GameBoardHost, { props: { gameType: "slow", state: state(1) } });
+    const wrapper = mount(GameBoardHost, {
+      props: { gameType: "slow", state: state(1) },
+      ...withI18n(),
+    });
     wrapper.unmount();
     resolve(defineGameBoard({ mount: mountSpy }));
     await flushPromises();
@@ -79,17 +95,61 @@ describe("GameBoardHost", () => {
 
   it("読み込みに失敗したらエラーを出す", async () => {
     loadGameBoard.mockReturnValue(Promise.reject(new Error("boom")));
-    const wrapper = mount(GameBoardHost, { props: { gameType: "broken", state: state(1) } });
+    const wrapper = mount(GameBoardHost, {
+      props: { gameType: "broken", state: state(1) },
+      ...withI18n(),
+    });
     await flushPromises();
     expect(wrapper.text()).toContain("boom");
   });
 
-  it("Vue の盤面はホストの i18n と GameHost をそのまま使える", async () => {
-    const i18n = createI18n({
-      legacy: false,
-      locale: "ja",
-      messages: { ja: { hello: "こんにちは" }, en: { hello: "Hello" } },
+  it("フレームワークを使わない盤面には ctx.i18n でホストの文言を渡し、言語の切り替えを知らせる", async () => {
+    const i18n = makeI18n();
+    const seen: string[] = [];
+    let offCalled = false;
+    const board = defineGameBoard({
+      mount(el, ctx) {
+        const p = document.createElement("p");
+        const render = () => {
+          p.textContent = `${ctx.i18n!.locale}: ${ctx.i18n!.t("greet", { name: "alice" })}`;
+          seen.push(p.textContent);
+        };
+        const off = ctx.i18n!.onChange(render);
+        render();
+        el.appendChild(p);
+        return {
+          update() {},
+          unmount() {
+            off();
+            offCalled = true;
+            p.remove();
+          },
+        };
+      },
     });
+    loadGameBoard.mockReturnValue(Promise.resolve(board));
+
+    const wrapper = mount(GameBoardHost, {
+      props: { gameType: "canvas", state: state(1) },
+      global: { plugins: [i18n] },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toBe("ja: alice さん");
+
+    i18n.global.locale.value = "en";
+    await flushPromises();
+    expect(wrapper.text()).toBe("en: Hi alice");
+
+    // 外した後は知らせない
+    wrapper.unmount();
+    expect(offCalled).toBe(true);
+    i18n.global.locale.value = "ja";
+    await flushPromises();
+    expect(seen).toEqual(["ja: alice さん", "en: Hi alice"]);
+  });
+
+  it("Vue の盤面はホストの i18n と GameHost をそのまま使える", async () => {
+    const i18n = makeI18n();
     const VueBoard = defineComponent({
       props: { state: { type: Object, required: true } },
       setup() {
