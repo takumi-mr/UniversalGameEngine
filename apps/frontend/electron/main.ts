@@ -12,16 +12,20 @@ import {
   type Session,
 } from "electron";
 import { statSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { GrpcNetworkClient } from "../network/GrpcNetworkClient";
 import { APP_SCHEME, APP_URL, resolveAppRequest } from "./appProtocol";
 import {
   ensureJwtSecret,
+  LAN_PORT,
+  lanUrls,
   offlineServerCommand,
   offlineServerEnv,
   readOfflineSettings,
   startOfflineServer,
+  unpackedPath,
   writeOfflineSettings,
   type OfflineServer,
 } from "./offlineServer";
@@ -66,6 +70,12 @@ let offlineServer: OfflineServer | null = null;
  */
 const OFFLINE_PARTITION = "persist:offline";
 
+/** 画面のビルド（Electron が app://bundle で配る。LAN に公開するときは手元のサーバーも配る） */
+const distDir = path.resolve(process.env.DIST || path.join(__dirname, "../dist"));
+
+/** 起動時に指定できるモード（メニューで切り替えて起動し直すときは外す） */
+const MODE_FLAGS = ["--offline", "--online", "--lan"];
+
 /** オフラインで起動するか: `--offline` / `--online` の指定、無ければ保存した設定（メニューで切り替える） */
 function wantsOffline(): boolean {
   if (process.argv.includes("--offline")) return true;
@@ -73,17 +83,33 @@ function wantsOffline(): boolean {
   return readOfflineSettings(app.getPath("userData")).enabled;
 }
 
-/** オフラインモードの手元のサーバーを起動する。失敗したら知らせて undefined（オンラインで続ける） */
-async function startLocalServer(): Promise<OfflineServer | undefined> {
+/** オフラインモードを LAN に公開するか（`--lan` か保存した設定） */
+const wantsLan = (): boolean =>
+  process.argv.includes("--lan") || readOfflineSettings(app.getPath("userData")).lan === true;
+
+/**
+ * オフラインモードの手元のサーバーを起動する。失敗したら知らせて undefined（オンラインで続ける）。
+ * LAN に公開するときは決まったポート（LAN_PORT）で、使われていたら空いているポートで
+ */
+async function startLocalServer(lan: boolean): Promise<OfflineServer | undefined> {
   const dataDir = app.getPath("userData");
   const cmd = offlineServerCommand(
     app.isPackaged ? process.resourcesPath : undefined,
     path.resolve(__dirname, "../../.."),
   );
+  const start = (port?: number) =>
+    startOfflineServer(
+      cmd,
+      offlineServerEnv(
+        dataDir,
+        ensureJwtSecret(dataDir),
+        port === undefined ? undefined : { staticDir: unpackedPath(distDir), port },
+      ),
+      { log: (line) => console.log(`[offline-server] ${line}`) },
+    );
   try {
-    return await startOfflineServer(cmd, offlineServerEnv(dataDir, ensureJwtSecret(dataDir)), {
-      log: (line) => console.log(`[offline-server] ${line}`),
-    });
+    if (!lan) return await start();
+    return await start(LAN_PORT).catch(() => start(0));
   } catch (err) {
     dialog.showErrorBox(
       isJapanese() ? "オフラインモードを開始できません" : "Cannot start offline mode",
@@ -95,8 +121,43 @@ async function startLocalServer(): Promise<OfflineServer | undefined> {
 
 const isJapanese = () => app.getLocale().startsWith("ja");
 
-/** メニューに「オフラインモード」を足す。切り替えると保存してアプリを起動し直す */
-function installModeMenu(offline: boolean) {
+/** 設定を保存して起動し直す（起動時に付けたモードの指定は外す） */
+function saveAndRelaunch(change: { enabled?: boolean; lan?: boolean }) {
+  const dataDir = app.getPath("userData");
+  writeOfflineSettings(dataDir, { ...readOfflineSettings(dataDir), ...change });
+  app.relaunch({ args: process.argv.slice(1).filter((a) => !MODE_FLAGS.includes(a)) });
+  app.quit();
+}
+
+/** LAN の接続先（他の PC のブラウザで開く URL）を知らせる */
+function showLanAddresses(server: OfflineServer) {
+  const ja = isJapanese();
+  const urls = lanUrls(networkInterfaces(), server.url);
+  const detail = urls.length
+    ? urls.join("\n")
+    : ja
+      ? "LAN のアドレスが見つかりません（ネットワークにつながっているか確かめてください）"
+      : "No LAN address found (check the network connection).";
+  const options = {
+    type: "info" as const,
+    title: ja ? "LAN に公開しています" : "Shared on your LAN",
+    message: ja
+      ? "同じネットワークの PC やスマートフォンのブラウザで、次のアドレスを開くと参加できます。"
+      : "Open this address in a browser on another PC or phone on the same network to join.",
+    detail: [
+      detail,
+      "",
+      ja
+        ? "同じネットワークの誰でも参加できます。カフェなどの共有の Wi-Fi では公開しないでください。"
+        : "Anyone on the same network can join. Do not share on public Wi-Fi.",
+    ].join("\n"),
+  };
+  if (mainWindow) void dialog.showMessageBox(mainWindow, options);
+  else void dialog.showMessageBox(options);
+}
+
+/** メニューに「モード」を足す（オフラインモード・LAN に公開）。切り替えると保存してアプリを起動し直す */
+function installModeMenu(server: OfflineServer | null, lan: boolean) {
   const menu = Menu.getApplicationMenu() ?? new Menu();
   const ja = isJapanese();
   menu.append(
@@ -104,20 +165,22 @@ function installModeMenu(offline: boolean) {
       label: ja ? "モード" : "Mode",
       submenu: [
         {
-          label: ja ? "オフラインモード（この PC だけで遊ぶ）" : "Offline mode (play on this PC)",
+          label: ja ? "オフラインモード（手元のサーバーで遊ぶ）" : "Offline mode (local server)",
           type: "checkbox",
-          checked: offline,
-          click: (item) => {
-            const dataDir = app.getPath("userData");
-            writeOfflineSettings(dataDir, {
-              ...readOfflineSettings(dataDir),
-              enabled: item.checked,
-            });
-            app.relaunch({
-              args: process.argv.slice(1).filter((a) => a !== "--offline" && a !== "--online"),
-            });
-            app.quit();
-          },
+          checked: !!server,
+          click: (item) => saveAndRelaunch({ enabled: item.checked }),
+        },
+        {
+          label: ja ? "LAN に公開（他の PC から参加できる）" : "Share on LAN (others can join)",
+          type: "checkbox",
+          checked: !!server && lan,
+          enabled: !!server,
+          click: (item) => saveAndRelaunch({ lan: item.checked }),
+        },
+        {
+          label: ja ? "LAN の接続先を表示" : "Show LAN address",
+          enabled: !!server && lan,
+          click: () => server && showLanAddresses(server),
         },
       ],
     }),
@@ -127,8 +190,11 @@ function installModeMenu(offline: boolean) {
 // Renderer 側でゲームごとの型に解釈するので、ここでは共通の基底型で扱う
 let grpcClient: GrpcNetworkClient<BaseGameState, BaseGameAction> | null = null;
 
-/** @param apiBaseUrl オフラインモードの手元のサーバー（無ければビルド時の接続先 VITE_API_BASE_URL） */
-function createWindow(apiBaseUrl?: string) {
+/**
+ * @param apiBaseUrl オフラインモードの手元のサーバー（無ければビルド時の接続先 VITE_API_BASE_URL）
+ * @param lanUrls LAN に公開しているときの、他の PC から開く URL（画面のバーに出す）
+ */
+function createWindow(apiBaseUrl?: string, lanUrls: string[] = []) {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -140,7 +206,10 @@ function createWindow(apiBaseUrl?: string) {
         ? {
             partition: OFFLINE_PARTITION,
             // preload が electronAPI.apiBaseUrl として画面に渡す（src/config.ts）
-            additionalArguments: [`--uge-api-base-url=${apiBaseUrl}`],
+            additionalArguments: [
+              `--uge-api-base-url=${apiBaseUrl}`,
+              ...(lanUrls.length ? [`--uge-lan-urls=${lanUrls.join(",")}`] : []),
+            ],
           }
         : {}),
     },
@@ -158,14 +227,15 @@ function createWindow(apiBaseUrl?: string) {
 
 app.whenReady().then(async () => {
   const offline = wantsOffline();
-  if (offline) offlineServer = (await startLocalServer()) ?? null;
+  const lan = offline && wantsLan();
+  if (offline) offlineServer = (await startLocalServer(lan)) ?? null;
   if (!process.env.VITE_DEV_SERVER_URL) {
-    const distDir = path.resolve(process.env.DIST || path.join(__dirname, "../dist"));
     serveDist(distDir);
     if (offlineServer) serveDist(distDir, session.fromPartition(OFFLINE_PARTITION));
   }
-  installModeMenu(!!offlineServer);
-  createWindow(offlineServer?.url);
+  installModeMenu(offlineServer, lan);
+  const lanAddresses = offlineServer && lan ? lanUrls(networkInterfaces(), offlineServer.url) : [];
+  createWindow(offlineServer?.url, lanAddresses);
 
   // gRPCクライアントの初期化 (URLやトークンはログイン機能実装後に動的に渡すことも可能です)
   grpcClient = new GrpcNetworkClient("localhost:50051");
@@ -185,7 +255,7 @@ app.whenReady().then(async () => {
   };
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow(offlineServer?.url);
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(offlineServer?.url, lanAddresses);
   });
 });
 

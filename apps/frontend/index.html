@@ -7,6 +7,8 @@
     <title>frontend</title>
     <!-- zod に new Function を試させない（CSP で eval を許していない。public/zod-config.js）。モジュールより先に読む -->
     <script src="/zod-config.js"></script>
+    <!-- 実行時の設定（LAN に公開したオフラインモードでは、ホストが接続先を渡す。public/runtime-config.js） -->
+    <script src="/runtime-config.js"></script>
   </head>
   <body>
     <div id="app"></div>

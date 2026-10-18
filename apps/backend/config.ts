@@ -53,6 +53,12 @@ export const isClusterMode = (): boolean => !useInMemoryStore();
  */
 export const GRPC_ENABLED: boolean = process.env.GRPC_ENABLED !== "false";
 
+/**
+ * 画面（apps/frontend のビルド dist/）をこのサーバーからも配るときのディレクトリ（routes/site.ts）。未設定なら配らない。
+ * デスクトップ版のオフラインモードで「LAN に公開」したとき、他の PC がブラウザでこのサーバーを開くだけで遊べるように
+ */
+export const STATIC_DIR: string | undefined = process.env.STATIC_DIR || undefined;
+
 export const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 export const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017";
 

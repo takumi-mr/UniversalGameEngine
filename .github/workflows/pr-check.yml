@@ -147,6 +147,10 @@ jobs:
       - name: Run offline smoke test
         run: xvfb-run --auto-servernum bun run test:electron:offline
 
+      # LAN に公開: 参加者はランナーの Chrome でホストのサーバーを開き、人間同士で指し合う
+      - name: Run LAN smoke test
+        run: xvfb-run --auto-servernum bun run test:electron:lan
+
       - name: Upload screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v4

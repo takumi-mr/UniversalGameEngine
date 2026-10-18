@@ -7,10 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ensureJwtSecret,
   offlineServerCommand,
+  LAN_PORT,
+  lanUrls,
   offlineServerEnv,
   readOfflineSettings,
   sidecarFileName,
   startOfflineServer,
+  unpackedPath,
   writeOfflineSettings,
 } from "./offlineServer";
 
@@ -94,6 +97,50 @@ describe("offlineServerCommand / offlineServerEnv", () => {
   });
 });
 
+describe("LAN に公開", () => {
+  it("全インターフェイスで決まったポートを待ち受け、画面も配る", () => {
+    const env = offlineServerEnv("/data", "secret", { staticDir: "/app/dist", port: LAN_PORT });
+    expect(env).toMatchObject({
+      HOST: "0.0.0.0",
+      PORT: String(LAN_PORT),
+      STATIC_DIR: "/app/dist",
+      GRPC_ENABLED: "false",
+    });
+    expect(offlineServerEnv("/data", "secret").STATIC_DIR).toBeUndefined();
+  });
+
+  it("他の PC から開く URL は LAN の IPv4 アドレスだけ（loopback・リンクローカル・IPv6 は除く）", () => {
+    const nic = (address: string, family: "IPv4" | "IPv6", internal = false) => ({
+      address,
+      family,
+      internal,
+      netmask: "",
+      mac: "",
+      cidr: null,
+      ...(family === "IPv6" ? { scopeid: 0 } : {}),
+    });
+    const urls = lanUrls(
+      {
+        lo: [nic("127.0.0.1", "IPv4", true)],
+        eth0: [nic("192.168.1.20", "IPv4"), nic("fe80::1", "IPv6")],
+        wlan0: [nic("10.0.0.5", "IPv4"), nic("169.254.3.4", "IPv4")],
+      } as Parameters<typeof lanUrls>[0],
+      "http://127.0.0.1:47100",
+    );
+    expect(urls).toEqual(["http://192.168.1.20:47100/", "http://10.0.0.5:47100/"]);
+  });
+
+  it("app.asar の中のパスは app.asar.unpacked に（サーバーは別プロセスで asar を読めない）", () => {
+    expect(unpackedPath("C:\\app\\resources\\app.asar\\dist")).toBe(
+      "C:\\app\\resources\\app.asar.unpacked\\dist",
+    );
+    expect(unpackedPath("/opt/app/resources/app.asar/dist")).toBe(
+      "/opt/app/resources/app.asar.unpacked/dist",
+    );
+    expect(unpackedPath("/repo/apps/frontend/dist")).toBe("/repo/apps/frontend/dist");
+  });
+});
+
 describe("オフラインモードの設定", () => {
   let dir: string;
   beforeEach(() => {
@@ -105,6 +152,8 @@ describe("オフラインモードの設定", () => {
     expect(readOfflineSettings(dir)).toEqual({ enabled: false });
     writeOfflineSettings(dir, { enabled: true });
     expect(readOfflineSettings(dir)).toEqual({ enabled: true });
+    writeOfflineSettings(dir, { ...readOfflineSettings(dir), lan: true });
+    expect(readOfflineSettings(dir)).toEqual({ enabled: true, lan: true });
   });
 
   it("JWT の鍵は 1 度作ったら同じものを使い、切り替えても消えない（再起動してもゲストのログインが続く）", () => {

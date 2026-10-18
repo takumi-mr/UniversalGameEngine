@@ -93,7 +93,7 @@
     "password_hint": "At least 8 characters",
     "display_name": "Display name (Nickname)",
     "display_name_hint": "Max 20 characters (Defaults to 'Guest')",
-    "offline_notice": "Offline mode: you are playing on this PC only. Accounts are not kept after the app closes, so play as a guest.",
+    "offline_notice": "Offline mode: you are playing on a local server (this PC or the host on your LAN). Accounts are not kept after the host app closes, so play as a guest.",
     "guest_notice": "Guest games are unrated (casual matches).",
     "login_button": "Log in",
     "register_button": "Create account",
@@ -379,5 +379,15 @@
       "move": "Move",
       "played": "played"
     }
+  },
+  "offline": {
+    "badge": "Offline",
+    "lan_badge": "Shared on LAN",
+    "lan_client_badge": "LAN",
+    "lan_title": "Shared on your LAN",
+    "lan_desc": "Open one of these addresses in a browser on another PC or phone on the same network to join.",
+    "lan_none": "No LAN address found. Check the network connection.",
+    "lan_warning": "Anyone on the same network can join. Do not share on public Wi-Fi.",
+    "lan_client_desc": "You are connected to a host on your LAN. The game stops when the host app closes."
   }
 }
