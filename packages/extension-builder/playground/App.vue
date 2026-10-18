@@ -925,8 +925,9 @@ body {
 }
 .pg-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
   padding: 0.5rem 1rem;
   border-bottom: 1px solid rgba(127, 127, 127, 0.3);
 }

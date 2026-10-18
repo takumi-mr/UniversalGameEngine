@@ -1,4 +1,4 @@
-// テンソルアダプタのテスト（bun:test）。行動 ID と合法手が 1 対 1 に対応することを確かめる。
+// テンソルアダプタのテスト。行動 ID と合法手が 1 対 1 に対応することを確かめる。
 import { describe, expect, test } from "bun:test";
 import { NimRuleset, type NimState } from "./rules";
 import { NimTensorAdapter } from "./tensorAdapter";

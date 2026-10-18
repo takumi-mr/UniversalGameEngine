@@ -1,0 +1,17 @@
+{
+  "name": "@example/ext-gomoku",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ゲーム拡張機能の雛形（五目並べ。Vue を使わず Canvas 2D に描く盤面）。`uge-ext build` でそのままバンドルにできる",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "peerDependencies": {
+    "@engine/sdk": "*",
+    "vue": "^3.5.30",
+    "vue-i18n": "^11.3.0"
+  }
+}

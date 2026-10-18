@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // packages/extension-builder/cli.ts
 //
-// uge-ext init <ディレクトリ> [--name <package name>] [--type <game_type>] [--title <表示名>] [--minimal]
-//   SDK の雛形（石取り）から拡張機能のプロジェクトを作る（@takumi-mr/uge-sdk を使う、リポジトリの外の作者向け）。
+// uge-ext init <ディレクトリ> [--template <id>] [--name <package name>] [--type <game_type>] [--title <表示名>] [--minimal]
+//   SDK の雛形から拡張機能のプロジェクトを作る（@takumi-mr/uge-sdk を使う、リポジトリの外の作者向け）。
+//   雛形は --template で選ぶ（既定は basic = 石取り。一覧は uge-ext init --list-templates）。
 //   型名・CSS のクラス・表示名は type から作る。--minimal は強化学習用の変換と効果音を入れない。
 // uge-ext build <拡張機能のディレクトリ> [--out <出力先>] [--pack [<.ugex のパス>]]
 //   拡張機能をホストが実行時に読み込めるバンドル（manifest.json + index.js + chunks/ + css + server/）にする。
@@ -36,7 +37,12 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildExtension } from "@engine/extension-builder/build";
 import { checkExtension, formatReports } from "@engine/extension-builder/check";
-import { BUILDER_VERSION, initExtension } from "@engine/extension-builder/init";
+import {
+  BUILDER_VERSION,
+  DEFAULT_TEMPLATE,
+  initExtension,
+  listTemplates,
+} from "@engine/extension-builder/init";
 import { packBundleToFile, signArchive, signBundleDir } from "@engine/extension-builder/pack";
 import { auditExtension, formatAudit } from "@engine/extension-builder/audit";
 import { generateSigningKey, importSigningKey } from "@engine/sdk/extension/signature";
@@ -66,7 +72,9 @@ type Command = (typeof COMMANDS)[number];
 function usage(requested = false): never {
   (requested ? console.log : console.error)(
     `uge-ext ${BUILDER_VERSION}\n` +
-      "usage: uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]\n" +
+      "usage: uge-ext init <dir> [--template <id>] [--name <package-name>] [--type <game_type>]\n" +
+      "                    [--title <name>] [--minimal]\n" +
+      "       uge-ext init --list-templates\n" +
       "       uge-ext build <extension-dir> [--out <dir>] [--pack [<file.ugex>]] [--sign-key <file> | --sign]\n" +
       "       uge-ext check <extension-dir> [--out <dir>]\n" +
       "       uge-ext audit <extension-dir> [--json [<file>]]\n" +
@@ -82,16 +90,16 @@ function usage(requested = false): never {
 }
 
 /**
- * 雛形の場所: 公開版は cli.js の隣の template/（scripts/build.ts がコピーする）、
- * ワークスペースでは packages/sdk/templates/game-extension
+ * 雛形を並べたディレクトリ: 公開版は cli.js の隣の templates/（scripts/build.ts がコピーする）、
+ * ワークスペースでは packages/sdk/templates
  */
-function templateDir(): string {
+function templatesDir(): string {
   const candidates = [
-    new URL("./template/", import.meta.url),
-    new URL("../sdk/templates/game-extension/", import.meta.url),
+    new URL("./templates/", import.meta.url),
+    new URL("../sdk/templates/", import.meta.url),
   ].map((url) => fileURLToPath(url));
   const found = candidates.find((dir) => existsSync(dir));
-  if (!found) throw new Error("The extension template is missing from this builder");
+  if (!found) throw new Error("The extension templates are missing from this builder");
   return found;
 }
 
@@ -131,6 +139,8 @@ let name: string | undefined;
 let type: string | undefined;
 let title: string | undefined;
 let minimal = false;
+let template: string | undefined;
+let listTemplatesOnly = false;
 let signKeyPath: string | undefined;
 let signFromEnv = false;
 let port: number | undefined;
@@ -158,6 +168,8 @@ for (let i = 0; i < rest.length; i++) {
   else if (arg === "--type" && command === "init") type = rest[++i] ?? usage();
   else if (arg === "--title" && command === "init") title = rest[++i] ?? usage();
   else if (arg === "--minimal" && command === "init") minimal = true;
+  else if (arg === "--template" && command === "init") template = rest[++i] ?? usage();
+  else if (arg === "--list-templates" && command === "init") listTemplatesOnly = true;
   else if (arg === "--sign-key" && SIGNING_COMMANDS.has(command))
     signKeyPath = rest[++i] ?? usage();
   else if (arg === "--sign" && SIGNING_COMMANDS.has(command)) signFromEnv = true;
@@ -193,8 +205,8 @@ for (let i = 0; i < rest.length; i++) {
   } else if (!target && !arg.startsWith("--")) target = arg;
   else usage();
 }
-// keygen だけは対象を取らない
-if (!target && command !== "keygen") usage();
+// keygen と init --list-templates は対象を取らない
+if (!target && command !== "keygen" && !listTemplatesOnly) usage();
 
 /**
  * 署名の鍵（--sign-key のファイル、--sign なら環境変数 UGE_SIGNING_KEY）。どちらも無ければ undefined。
@@ -218,15 +230,27 @@ async function describeKey(key: string): Promise<string> {
 try {
   switch (command) {
     case "init": {
+      if (listTemplatesOnly) {
+        const templates = await listTemplates(templatesDir());
+        const width = Math.max(...templates.map((t) => t.manifest.id.length));
+        for (const { manifest } of templates) {
+          const mark = manifest.id === DEFAULT_TEMPLATE ? " (default)" : "";
+          console.log(`${manifest.id.padEnd(width)}  ${manifest.description}${mark}`);
+        }
+        break;
+      }
       const result = await initExtension({
         dir: target!,
-        templateDir: templateDir(),
+        templatesDir: templatesDir(),
+        template,
         name,
         type,
         title,
         minimal,
       });
-      console.log(`✅ ${result.name}（game: ${result.type}）→ ${result.dir}`);
+      console.log(
+        `✅ ${result.name}（game: ${result.type}, template: ${result.template}）→ ${result.dir}`,
+      );
       for (const file of result.files) console.log(`   ${file}`);
       // 次の手順は、作ったディレクトリの名前を入れて出す（今いる場所からの相対パス）
       const dir = relative(process.cwd(), result.dir) || ".";

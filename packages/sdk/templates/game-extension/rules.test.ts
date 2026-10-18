@@ -1,56 +1,62 @@
-// ルールの単体テスト（bun:test）。ルールセットは純粋関数なので、エンジンなしで直接呼べる。
-// isValidAction は PLAYING でないと通らないので、着席と開始は状態を手で作る。
-import { describe, expect, test } from "bun:test";
-import { NimRuleset, type NimAction, type NimState } from "./rules";
+// ルールのテスト。テストの道具 createTestMatch は、ビルダーが同梱しているエンジンでルールを動かし、
+// サーバーと同じ経路（着席の確認 → actionSchema → isValidAction → 拒否の理由）で手を指す。
+// 状態は凍結されるので、reduce が state を書き換えるとここで落ちる。
+import { describe, expect, it } from "bun:test";
+import { createTestMatch } from "@engine/extension-builder/testing";
+import { NimRuleset } from "./rules";
 
-const playing = (over: Partial<NimState> = {}): NimState => ({
-  ...NimRuleset.getInitialState({ stones: 5 }),
-  status: "PLAYING",
-  players: { "1": "alice", "2": "bob" },
-  activePlayers: ["alice"],
-  ...over,
-});
+const start = () =>
+  createTestMatch(NimRuleset, { players: ["alice", "bob"], options: { stones: 5 } });
 
-const apply = (state: NimState, action: NimAction): NimState => {
-  expect(NimRuleset.isValidAction(state, action)).toBe(true);
-  const next = NimRuleset.reduce(state, action);
-  const result = NimRuleset.checkWinCondition(next);
-  return result.isFinished && NimRuleset.applyWinResult
-    ? NimRuleset.applyWinResult(next, result)
-    : next;
-};
-
-describe("NimRuleset（雛形）", () => {
-  test("手番の人だけが 1〜3 個取れる", () => {
-    const s = playing();
-    expect(NimRuleset.getLegalActions(s, "alice").map((a) => a.type === "TAKE" && a.count)).toEqual(
-      [1, 2, 3],
-    );
-    expect(NimRuleset.getLegalActions(s, "bob")).toEqual([]);
-    expect(NimRuleset.isValidAction(s, { type: "TAKE", count: 1, playerId: "bob" })).toBe(false);
-    expect(NimRuleset.isValidAction(s, { type: "TAKE", count: 4, playerId: "alice" })).toBe(false);
+describe("NimRuleset", () => {
+  it("手番の人だけが取れる", () => {
+    const match = start();
+    const [first] = match.activePlayers;
+    const other = first === "alice" ? "bob" : "alice";
+    expect(match.tryAct(other, { type: "TAKE", count: 1 })).toMatchObject({
+      ok: false,
+      rejection: { code: "NOT_YOUR_TURN" },
+    });
+    match.act(first!, { type: "TAKE", count: 2 });
+    expect(match.state.stones).toBe(3);
   });
 
-  test("最後の石を取った人が勝つ", () => {
-    let s = playing();
-    s = apply(s, { type: "TAKE", count: 3, playerId: "alice" });
-    expect(s.activePlayers).toEqual(["bob"]);
-    s = apply(s, { type: "TAKE", count: 2, playerId: "bob" });
-    expect(s.status).toBe("FINISHED");
-    expect(NimRuleset.checkWinCondition(s).winnerIds).toEqual(["bob"]);
+  it("4 個以上は取れない（actionSchema が落とす）", () => {
+    const match = start();
+    expect(match.tryAct(match.activePlayers[0]!, { type: "TAKE", count: 4 })).toMatchObject({
+      ok: false,
+      rejection: { code: "MALFORMED" },
+    });
   });
 
-  test("投了すると相手の勝ち", () => {
-    const s = apply(playing(), { type: "RESIGN", playerId: "alice" });
-    expect(NimRuleset.checkWinCondition(s).winnerIds).toEqual(["bob"]);
+  it("残りより多くは取れず、拒否の理由（explainInvalidAction）が返る", () => {
+    const match = start();
+    match.act(match.activePlayers[0]!, { type: "TAKE", count: 3 });
+    match.act(match.activePlayers[0]!, { type: "TAKE", count: 1 });
+    expect(match.tryAct(match.activePlayers[0]!, { type: "TAKE", count: 3 })).toMatchObject({
+      ok: false,
+      rejection: { scope: "game", code: "TOO_MANY", params: { stones: 1 } },
+    });
   });
 
-  test("合法手はすべて actionSchema を通る（サーバーはスキーマで検証してから適用する）", () => {
-    const schema = NimRuleset.actionSchema;
-    if (!schema || typeof schema === "function") throw new Error("static actionSchema expected");
-    for (const { playerId: _p, ...action } of NimRuleset.getLegalActions(playing(), "alice")) {
-      expect(schema.safeParse(action).success).toBe(true);
-    }
-    expect(schema.safeParse({ type: "TAKE", count: 0 }).success).toBe(false);
+  it("最後の石を取った人が勝つ", () => {
+    const match = start();
+    match.act(match.activePlayers[0]!, { type: "TAKE", count: 3 });
+    const last = match.activePlayers[0]!;
+    match.act(last, { type: "TAKE", count: 2 });
+    expect(match.finished).toBe(true);
+    expect(match.result.winnerIds).toEqual([last]);
+  });
+
+  it("投了すると相手の勝ち", () => {
+    const match = start().act("alice", { type: "RESIGN" });
+    expect(match.result.winnerIds).toEqual(["bob"]);
+  });
+
+  it("最後まで遊べて、リプレイで同じ展開になる", () => {
+    const match = start().playRandom();
+    expect(match.finished).toBe(true);
+    expect(match.result.winnerIds).toHaveLength(1);
+    match.verifyReplay();
   });
 });

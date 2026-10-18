@@ -97,7 +97,9 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
 - `cli.ts` と `testing.ts` を Bun.build で Node 向けの ESM（と遅延チャンク）にまとめ、**ワークスペースのコード（SDK・エンジン・適合性テスト）を同梱**します。
   作者のプロジェクトにエンジンを入れずに `uge-ext check` が動き、ビルダーはホスト（`@engine/extension-host`）に依存しません。
   外部の依存として残すのは vite・@vitejs/plugin-vue・es-module-lexer・fflate・zod だけで、vue と `@takumi-mr/uge-sdk` は peer（盤面のコンパイルと型に作者のものを使う）。
-- `uge-ext init` の雛形は `packages/sdk/templates/game-extension` から `TEMPLATE_FILES` を `dist/template/` にコピーしたもの。
+- `uge-ext init` の雛形は `packages/sdk/templates/<雛形>/`（`template.json` を持つディレクトリ。id・置き換える名前・入れるファイル）から、`template.json` と入れるファイルを `dist/templates/<id>/` にコピーしたもの。
+  雛形を足すときはディレクトリと `template.json` を置くだけでよく、`init.test.ts`（ファイルの一覧・名前の置き換え）・`check.test.ts`（適合性テスト）・`audit.test.ts` が全部の雛形を確かめる。
+  雛形のテスト（`rules.test.ts`）はワークスペースの `bun test` でも走り、`init` が `bun:test` → `vitest`・`@engine/extension-builder` → 公開名に直して配る。
   作るプロジェクトの依存の範囲（`PROJECT_DEPENDENCY_RANGES`）はホストに合わせ、`init.test.ts` がワークスペースの package.json と照合します。
 - **manifest の `sdk`** は作者のプロジェクトに入っている `@takumi-mr/uge-sdk` の版です（ワークスペースの中では同梱した `SDK_VERSION`）。
   ビルダーは同梱した SDK でバンドルを確かめるので、それより新しい（互換でない）SDK のプロジェクトは断ります（`sdkVersion.ts`）。

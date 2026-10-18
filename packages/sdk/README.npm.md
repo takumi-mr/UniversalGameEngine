@@ -351,6 +351,14 @@ const { t } = useI18n();
 
 `vue-i18n` はホストが渡す共有モジュールなのでバンドルには入りません。型と手元の開発のために devDependencies に入れます（この SDK の peerDependencies と同じ範囲）。
 
+### Vue を使わない盤面（`defineGameBoard`）
+
+Canvas・Three.js・PixiJS などで直接描くなら、`defineGameBoard({ mount(el, ctx) { ... return { update, unmount } } })` を default export するファイルを `ui.board: () => import("./board")` で遅延ロードします（`uge-ext init --template canvas` の雛形）。
+
+- `mount` では `el` の中にだけ要素を作り、`update(props)` で描き直し、`unmount()` で作った要素・イベント・監視をすべて片付けます。
+- 手番・指せる手は `useGameSession` の代わりにルールの `getLegalActions(props.state, props.myPlayerId)` から決めます。`ctx.send` には `playerId: props.myPlayerId` を付けて送ります。
+- 文言は `ctx.i18n.t("games.<type>.board.xxx", params)`（Vue の盤面の `t` と同じキー）。言語が変わったら `ctx.i18n.onChange(render)` で描き直し、返った関数を `unmount` で呼びます。`ctx.i18n` は 0.1.15 で足したので、古いホストでは無いことがあります（`ctx.i18n?.t(...) ?? key`）。
+
 ## ゲームの画像
 
 `ui.icon`（アイコン。ホストのゲーム一覧などで `emoji` の代わりに出る）と `ui.background`（ゲーム一覧のカードの背景）は任意です。

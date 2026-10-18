@@ -10,9 +10,10 @@
 // 盤面はフレームワーク非依存の mount(el, ctx) で載せ、props が変わるたびに update、外すときに unmount する。
 // Vue の盤面（defineVueBoard）にはこのコンポーネントの appContext を渡すので、ホストの i18n・Vuetify がそのまま使える。
 import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import type { AnyGameBoard, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
-import type { VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import { boardI18nFromVue, type VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
 import { gameRegistry } from "@engine/extension-host";
 import { loadGameBoard } from "@/games/registry";
 import { ensureRemoteGameVersion } from "@/extensionBundles/remoteExtensions";
@@ -37,6 +38,9 @@ const emit = defineEmits<{ (e: "action", action: BaseGameAction): void }>();
 const container = ref<HTMLElement | null>(null);
 const loadError = ref<string | null>(null);
 const vue: VueBoardIntegration = { appContext: getCurrentInstance()!.appContext };
+// フレームワークを使わない盤面に渡す文言（Vue の盤面は appContext の i18n を useI18n で読む）
+const { locale, t } = useI18n();
+const i18n = boardI18nFromVue(locale, (key, params) => t(key, params));
 
 let mounted: MountedBoard<BaseGameState> | null = null;
 // 読み込み中に外された・gameType / rulesVersion が変わったときに、古い読み込み結果を載せないための世代
@@ -84,6 +88,7 @@ async function mountBoard() {
       props: boardProps(),
       send: (action) => emit("action", action),
       host: gameHost,
+      i18n,
       integrations: { vue },
     });
   } catch (err) {

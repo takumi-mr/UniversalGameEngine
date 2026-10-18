@@ -44,8 +44,26 @@ export interface GameHost {
   ): IGameEngine<TState, TAction>;
 }
 
+/**
+ * ホストの文言（拡張機能の messages を含む）。フレームワークを使わない盤面が、Vue の盤面の `useI18n().t` と
+ * 同じ文言を読むためのもの。キーも同じ（`games.<type>.board.xxx`）
+ */
+export interface BoardI18n {
+  /** 今の言語（"ja" / "en" など） */
+  readonly locale: string;
+  /** 文言を引く。`{name}` を params で埋める。無いキーはキーをそのまま返す */
+  t(key: string, params?: Record<string, string | number>): string;
+  /** 言語が変わったら呼ぶ。返した関数で解除する（unmount で必ず解除する） */
+  onChange(listener: () => void): () => void;
+}
+
 /** mount に渡す文脈 */
 export interface BoardContext<S extends BaseGameState, A extends BaseGameAction> {
+  /**
+   * ホストの文言（フレームワークを使わない盤面向け）。SDK 0.1.15 より前のホストには無いので、
+   * 無いときはキーなどで代わりに描く。Vue の盤面は使わない（`useI18n` で同じものを読む）
+   */
+  i18n?: BoardI18n;
   /** 最初の props */
   props: GameBoardProps<S>;
   /** アクションをサーバーへ送る（リプレイでは何もしない） */

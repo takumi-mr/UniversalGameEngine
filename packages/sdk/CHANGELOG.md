@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-10-18
+
+### 追加
+
+- フレームワークを使わない盤面（`defineGameBoard({ mount })`）が文言を読む `BoardContext.i18n`（`BoardI18n`: `locale`・`t(key, params)`・`onChange(listener)`）。キーは Vue の盤面の `t` と同じ（`games.<type>.board.xxx`）。ホストが渡す任意の項目なので、古いホストでは無い。
+- ホスト向けの `boardI18nFromVue(locale, t)`（`@engine/sdk/ui/vueBoard`）: vue-i18n の `locale` と `t` から `BoardI18n` を作る。
+
 ## [0.1.14] - 2026-10-18
 
 ### 追加

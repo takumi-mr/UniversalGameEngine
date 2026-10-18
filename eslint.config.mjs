@@ -145,9 +145,11 @@ export default [
       ],
     },
   },
-  // 5c. 拡張機能の雛形は SDK だけに依存する（独立したパッケージになる想定なので、自分のファイルは相対 import）
+  // 5c. 拡張機能の雛形は SDK だけに依存する（独立したパッケージになる想定なので、自分のファイルは相対 import）。
+  //     テストはテストの道具（@engine/extension-builder/testing）を使う（uge-ext init が公開名に直す）
   {
     files: ["packages/sdk/templates/**/*.{ts,vue}"],
+    ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

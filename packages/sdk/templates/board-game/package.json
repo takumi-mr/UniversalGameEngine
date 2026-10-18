@@ -1,0 +1,17 @@
+{
+  "name": "@example/ext-breakthrough",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ゲーム拡張機能の雛形（ブレイクスルー。盤上で駒を動かす 2 人用）。`uge-ext build` でそのままバンドルにできる",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "peerDependencies": {
+    "@engine/sdk": "*",
+    "vue": "^3.5.30",
+    "vue-i18n": "^11.3.0"
+  }
+}

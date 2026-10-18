@@ -169,4 +169,18 @@ describe("組み込みのゲーム", () => {
     }
     expect(failures).toEqual([]);
   }, 60_000);
+
+  it("uge-ext init の雛形もすべて通る（作ったばかりのプロジェクトが audit で落ちない）", async () => {
+    const templatesDir = join(import.meta.dir, "..", "sdk", "templates");
+    const names = (await readdir(templatesDir)).filter((n) =>
+      existsSync(join(templatesDir, n, "template.json")),
+    );
+    expect(names.length).toBeGreaterThan(1);
+    const failures: string[] = [];
+    for (const name of names) {
+      const report = await auditExtension({ root: join(templatesDir, name) });
+      if (!report.ok) failures.push(`${name}:\n${formatAudit(report)}`);
+    }
+    expect(failures).toEqual([]);
+  }, 60_000);
 });

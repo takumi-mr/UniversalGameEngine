@@ -8,6 +8,28 @@
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-10-18
+
+SDK `~0.1.15` が必要です。
+
+### 追加
+
+- `uge-ext init --template <id>` で雛形を選べるようにした。`basic`（石取り。これまでの雛形で既定）に加えて:
+  - `cards`（手札出し。2〜4 人・手札と山札を `Secret` で隠す・`defineFlowRuleset`・決定化・部屋の設定）
+  - `board`（ブレイクスルー。盤上で駒を動かす・`useSelectAndMove`・チュートリアル・強化学習用の変換）
+  - `simultaneous`（ユニーク最大。全員が同時に伏せて出す・`maskAction`・決定化）
+  - `puzzle`（すべり石。1 人用・ルールとステージ集を分ける・全ステージを解いて最短手数を確かめるテスト）
+  - `canvas`（五目並べ。Vue を使わず `defineGameBoard` で Canvas 2D に描く・`ctx.i18n`）
+
+  `uge-ext init --list-templates` で一覧を出す。
+
+- 開発サーバー（`uge-ext dev`）が、フレームワークを使わない盤面に文言 `ctx.i18n` を渡す（SDK 0.1.15）。
+- `AGENTS.md` のファイルの表と「この雛形について」（雛形ごとの注意）を、選んだ雛形に合わせて書く。
+
+### 変更
+
+- `basic` の雛形のテスト（`src/rules.test.ts`）に、取りすぎの拒否・勝ち・投了を足した。`--minimal` でないときは強化学習用の変換のテスト（`src/tensorAdapter.test.ts`）も入る。
+
 ## [0.1.21] - 2026-10-18
 
 SDK `~0.1.14` が必要です。

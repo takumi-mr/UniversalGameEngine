@@ -1,0 +1,37 @@
+{
+  "id": "cards",
+  "label": "手札出し",
+  "description": "Card game for 2-4 with hidden hands and a deck (Secret, defineFlowRuleset, determinizer)",
+  "type": "shed_template",
+  "prefix": "Shed",
+  "cssPrefix": "shed",
+  "titles": ["Shedding", "手札出し（雛形）", "Shedding (template)"],
+  "files": [
+    {
+      "path": "rules.ts",
+      "about": "ルール（`defineFlowRuleset`）と `actionSchema`（zod）。手札・山札は `Secret`"
+    },
+    {
+      "path": "rules.test.ts",
+      "about": "ルールのテスト（vitest + `createTestMatch`。誰に何が見えるかも確かめる）"
+    },
+    {
+      "path": "determinizer.ts",
+      "about": "決定化: AI とヒントが相手の手札を覗かずに読むため、見えない札を埋め直す"
+    },
+    { "path": "Board.vue", "about": "盤面（自分の手札・場の札・各プレイヤーの枚数）" },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。人数・部屋の設定（配る枚数）・決定化・文言（ja / en）・ヘルプ"
+    },
+    { "path": "icon.svg" },
+    { "path": "sound.ts", "about": "効果音（任意）", "optional": true }
+  ],
+  "notes": [
+    "手札・山札など見せてはいけないものは `createSecret` で包み、枚数のように見せてよいものは別の項目にする。包んでいない項目は観戦者を含む全員に届く。",
+    "画面の合法手（`useGameSession`）はマスク済みの状態で計算される。ルールの中で手札を読むときは、Secret でも中身の配列でも読める `handOf` のような関数を通す。",
+    "状態の形を変えたら `determinizer.ts` も合わせる（`npm run check` が、合法手が同じか・マスクし直すと元に戻るかを確かめる）。",
+    "手番・フェーズは `defineFlowRuleset` が持つ（`state.flow`）。配る・めくるは `onStart`、フェーズを足すなら `phases`（SDK の README の「ターン・フェーズ」）。",
+    "全員が同時に伏せて選ぶゲーム（入札など）は、アクションにも秘密があるので `maskAction` を書く。"
+  ]
+}

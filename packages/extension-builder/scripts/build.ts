@@ -8,7 +8,7 @@
 //    依存として残す。作者のプロジェクトにはエンジンを入れずに uge-ext check とテストが動く
 // 2. testing.ts の型（testing.d.ts）を作る。公開する型は SDK の型だけなので、SDK の import を公開名に直す
 // 3. uge-ext dev のプレイグラウンド（静的ページ）を playground-dist/ にビルドする
-// 4. 雛形（packages/sdk/templates/game-extension の init で使うファイル）を template/ にコピーする
+// 4. 雛形（packages/sdk/templates/<雛形>/ の template.json と init で使うファイル）を templates/<id>/ にコピーする
 // 5. dist/package.json（bin: uge-ext、exports: ./testing）、README.md（README.npm.md）・CHANGELOG.md・LICENSE を置く
 //
 // 公開は dist/ で `npm publish` する（手順は README.md の「公開」）。
@@ -22,11 +22,12 @@ import {
   BUILDER_PACKAGE_NAME,
   BUILDER_VERSION,
   PROJECT_DEPENDENCY_RANGES,
-  TEMPLATE_FILES,
+  listTemplates,
+  templateSourceFiles,
 } from "@engine/extension-builder/init";
 
 const BUILDER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const TEMPLATE_ROOT = resolve(BUILDER_ROOT, "../sdk/templates/game-extension");
+const TEMPLATES_ROOT = resolve(BUILDER_ROOT, "../sdk/templates");
 
 /** 同梱せずに依存として残すもの（公開用の package.json の dependencies / peerDependencies になる） */
 const RUNTIME_DEPENDENCIES = [
@@ -120,9 +121,12 @@ export async function buildBuilder(
   await writeFile(join(outDir, "testing.d.ts"), await testingDeclarations());
   await buildPlayground(join(outDir, "playground-dist"));
 
-  await mkdir(join(outDir, "template"), { recursive: true });
-  for (const file of TEMPLATE_FILES) {
-    await cp(join(TEMPLATE_ROOT, file), join(outDir, "template", file));
+  for (const { dir, manifest } of await listTemplates(TEMPLATES_ROOT)) {
+    const out = join(outDir, "templates", manifest.id);
+    for (const file of templateSourceFiles(manifest)) {
+      await mkdir(dirname(join(out, file)), { recursive: true });
+      await cp(join(dir, file), join(out, file));
+    }
   }
 
   const dependencies = Object.fromEntries(

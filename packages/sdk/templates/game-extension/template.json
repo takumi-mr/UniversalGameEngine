@@ -1,0 +1,36 @@
+{
+  "id": "basic",
+  "label": "石取り",
+  "description": "Two players take turns (Nim). The smallest start: rules, board, help, tutorial, hints",
+  "type": "nim_template",
+  "prefix": "Nim",
+  "cssPrefix": "nim",
+  "titles": ["Nim", "石取り（雛形）", "Nim (template)"],
+  "files": [
+    {
+      "path": "rules.ts",
+      "about": "ルール（`GameRuleset`）と、クライアントからの手を検証する `actionSchema`（zod）"
+    },
+    { "path": "rules.test.ts", "about": "ルールのテスト（vitest + `createTestMatch`）" },
+    { "path": "Board.vue", "about": "盤面" },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。人数・部屋の設定・文言（ja / en）・ヘルプ"
+    },
+    { "path": "icon.svg" },
+    { "path": "sound.ts", "about": "効果音（任意）", "optional": true },
+    {
+      "path": "tensorAdapter.ts",
+      "about": "強化学習・外部ボット用の変換（任意。要らなければ消して `index.ts` から外す）",
+      "optional": true
+    },
+    {
+      "path": "tensorAdapter.test.ts",
+      "about": "変換のテスト（行動 ID と合法手の 1 対 1）",
+      "optional": true
+    }
+  ],
+  "notes": [
+    "手番は `rules.ts` の `turn` と `activePlayers` を自分で進めている。フェーズ（配る → 出す → 精算など）があるゲームは `--template cards` の `defineFlowRuleset` の方が書きやすい。"
+  ]
+}
