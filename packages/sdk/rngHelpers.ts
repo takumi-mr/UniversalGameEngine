@@ -45,6 +45,31 @@ export function pickOne<T>(rng: IGameRNG, items: readonly T[]): T {
 }
 
 /**
+ * 配列から 1 つを一様に選んで取り除き、その値を返す（配列はその場で変わる）。
+ * `nextInt(0, items.length - 1)` を 1 回消費する。空の配列は失敗する。
+ */
+export function takeRandom<T>(rng: IGameRNG, items: T[]): T {
+  if (items.length === 0) throw new RangeError("takeRandom: items must not be empty");
+  return items.splice(pickIndex(rng, items.length), 1)[0]!;
+}
+
+/**
+ * 重複なしで `count` 個を一様に選ぶ（元の配列は変えない）。選んだ順に並ぶ。
+ * 項目が `count` より少なければ全部を（無作為な順で）返す。
+ * 残りの数を m として `nextInt(0, m - 1)` を 1 回ずつ、計 `min(count, items.length)` 回消費する
+ * （`takeRandom` の繰り返しと同じ）。
+ */
+export function sample<T>(rng: IGameRNG, items: readonly T[], count: number): T[] {
+  if (!Number.isInteger(count) || count < 0) {
+    throw new RangeError(`sample: count must be an integer >= 0 (got ${count})`);
+  }
+  const pool = [...items];
+  const out: T[] = [];
+  while (out.length < count && pool.length > 0) out.push(takeRandom(rng, pool));
+  return out;
+}
+
+/**
  * 配列をその場でシャッフルして返す（フィッシャー–イェーツ）。
  * `i = length - 1, ..., 1` の順に `nextInt(0, i)` を 1 回ずつ（計 `length - 1` 回）消費する。
  */

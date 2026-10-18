@@ -21,7 +21,7 @@ import {
   type IGameRNG,
   requireRng,
   resolveSubGame,
-  pickIndex,
+  sample,
 } from "@engine/sdk";
 import { ScenarioEngine, type ScenarioNode } from "@engine/sdk/helpers/ScenarioEngine";
 import {
@@ -138,16 +138,6 @@ function ranking(state: DecathlonState): string[] {
   );
 }
 
-function pickN<T>(items: T[], n: number, rng?: IGameRNG): T[] {
-  const pool = [...items];
-  const out: T[] = [];
-  while (pool.length > 0 && out.length < n) {
-    const i = pickIndex(requireRng(rng, "Decathlon"), pool.length);
-    out.push(pool.splice(i, 1)[0]);
-  }
-  return out;
-}
-
 /** 幕間イベントを評価して、修正と演出文を返す */
 function runInterlude(state: DecathlonState): { modifier: EventModifier; text: string } {
   const ranked = ranking(state);
@@ -170,8 +160,10 @@ function beginEvent(state: DecathlonState, rng?: IGameRNG): DecathlonState {
   const { modifier, text } = runInterlude(state);
   const ranked = ranking(state);
   const pickerId =
-    state.eventIndex === 0 ? pickN(state.playerIds, 1, rng)[0] : ranked[ranked.length - 1];
-  const offeredGames = pickN(state.gamePool, OFFER_COUNT, rng);
+    state.eventIndex === 0
+      ? sample(requireRng(rng, "Decathlon"), state.playerIds, 1)[0]
+      : ranked[ranked.length - 1];
+  const offeredGames = sample(requireRng(rng, "Decathlon"), state.gamePool, OFFER_COUNT);
 
   return {
     ...state,

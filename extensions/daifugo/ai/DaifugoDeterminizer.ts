@@ -1,6 +1,8 @@
 import {
   createSecret,
   isSecret,
+  requireRng,
+  shuffleInPlace,
   type IAIStateDeterminizer,
   type IGameRNG,
   type Secret,
@@ -31,7 +33,6 @@ function removeOnce(deck: Card[], cards: Card[]): void {
  */
 export class DaifugoDeterminizer implements IAIStateDeterminizer<DaifugoState> {
   determinize(maskedState: DaifugoState, viewpointPlayerId: string, rng?: IGameRNG): DaifugoState {
-    const random = () => rng?.nextFloat() ?? Math.random();
     const hands = maskedState.hands as Record<string, MaybeMaskedHand>;
     const ownHand = handCards(hands[viewpointPlayerId]);
 
@@ -39,10 +40,7 @@ export class DaifugoDeterminizer implements IAIStateDeterminizer<DaifugoState> {
     removeOnce(unseen, ownHand);
     removeOnce(unseen, maskedState.playedCards);
 
-    for (let i = unseen.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
-    }
+    shuffleInPlace(requireRng(rng, "DaifugoDeterminizer"), unseen);
 
     const determinizedHands: Record<string, Secret<Card[]>> = {};
     for (const playerId of maskedState.playerIds) {
