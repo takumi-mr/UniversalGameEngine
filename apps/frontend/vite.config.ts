@@ -71,7 +71,9 @@ export default defineConfig(({ mode }) => {
             vite: {
               build: {
                 rollupOptions: {
-                  external: ["@grpc/grpc-js", "@grpc/proto-loader"],
+                  // CommonJS のパッケージは main（ESM）にまとめると中の require("os") などが動かないので、
+                  // node_modules から読む（package.json の dependencies なので electron-builder が同梱する）
+                  external: ["@grpc/grpc-js", "@grpc/proto-loader", "bonjour-service"],
                 },
               },
               // オフラインモードで信頼する、拡張機能に署名した鍵（アプリに組み込む。electron/main.ts）。

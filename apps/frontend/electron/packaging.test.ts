@@ -43,3 +43,15 @@ describe("main プロセスが実行時に読むファイル", () => {
     );
   });
 });
+
+describe("main（ESM）にまとめない CommonJS のパッケージ", () => {
+  it("mDNS（bonjour-service）は外に出し、dependencies に置く（まとめると起動時に require で落ちる）", () => {
+    expect(viteConfigSource).toMatch(/external: \[[^\]]*"bonjour-service"/);
+    const deps = (
+      JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+        dependencies?: Record<string, string>;
+      }
+    ).dependencies;
+    expect(deps?.["bonjour-service"]).toBeDefined();
+  });
+});
