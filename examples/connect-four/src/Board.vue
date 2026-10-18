@@ -1,54 +1,24 @@
 <!--
   四目並べの盤面。ホスト（対局画面・リプレイ画面）が GameBoardProps を渡し、`action` イベントを受け取る。
+  盤は 3D（three/ConnectFour3D.ts。Blender で作ったモデルを読み込む）で、この部品は載せ物と文言・投了のボタンを受け持つ。
   「自分は誰か・どの列に置けるか」は useGameSession（合法手）に任せ、ルール判定をここに書かない。
-  文言はホストの i18n（index.ts の ui.messages → games.connect_four.board.*）、見た目はこのファイルの中で完結させる。
+  文言はホストの i18n（index.ts の ui.messages → games.connect_four.board.*）。
 -->
 <template>
   <div class="c4">
     <p class="c4-status" :class="{ 'c4-status--mine': isMyTurn }">
-      <span v-if="myRole" class="c4-disc c4-disc--small" :class="`c4-disc--${myRole}`" />
+      <span v-if="myRole" class="c4-disc" :class="`c4-disc--${myRole}`" />
       {{ statusText }}
     </p>
 
-    <div class="c4-board" role="grid" :aria-label="t('games.connect_four.name')">
-      <button
-        v-for="col in COLUMNS"
-        :key="col"
-        type="button"
-        class="c4-column"
-        :class="{ 'c4-column--playable': canDrop(col - 1) }"
-        :disabled="!canDrop(col - 1)"
-        :aria-label="`column ${col}`"
-        :data-col="col - 1"
-        @click="drop(col - 1)"
-      >
-        <span
-          v-for="row in ROWS"
-          :key="row"
-          class="c4-cell"
-          :class="{
-            'c4-cell--last': isLast(row - 1, col - 1),
-            'c4-cell--win': isWinning(row - 1, col - 1),
-          }"
-        >
-          <span
-            v-if="cell(row - 1, col - 1)"
-            :key="`${row}-${col}-${cell(row - 1, col - 1)}`"
-            class="c4-disc"
-            :class="[
-              `c4-disc--${cell(row - 1, col - 1)}`,
-              { 'c4-disc--drop': isLast(row - 1, col - 1) },
-            ]"
-            :style="{ '--drop-rows': row }"
-          />
-          <span
-            v-else-if="myRole && canDrop(col - 1) && isLanding(row - 1, col - 1)"
-            class="c4-disc c4-disc--ghost"
-            :class="`c4-disc--${myRole}`"
-          />
-        </span>
-      </button>
-    </div>
+    <div
+      ref="container"
+      class="c4-stage"
+      role="img"
+      :aria-label="t('games.connect_four.name')"
+      data-test="c4-stage"
+    />
+    <p v-if="webglError" class="c4-error">{{ webglError }}</p>
 
     <button
       v-if="isPlayer && isPlaying"
@@ -62,17 +32,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useGameSession, type GameBoardEmits, type GameBoardProps } from "@takumi-mr/uge-sdk/ui";
 import {
   COLUMNS,
   ConnectFourRuleset,
-  ROWS,
-  landingRow,
   type ConnectFourAction,
   type ConnectFourState,
+  type Seat,
 } from "./rules";
+import { ConnectFour3D, type ConnectFourView } from "./three/ConnectFour3D";
 
 const props = defineProps<GameBoardProps<ConnectFourState>>();
 const emit = defineEmits<GameBoardEmits<ConnectFourAction>>();
@@ -84,18 +54,54 @@ const { isPlayer, isPlaying, isMyTurn, myRole, can, send } = useGameSession(
   ConnectFourRuleset,
 );
 
-const cell = (row: number, col: number) => props.state.board[row]?.[col] ?? null;
-const isLast = (row: number, col: number) =>
-  props.state.lastMove?.row === row && props.state.lastMove?.col === col;
-const isWinning = (row: number, col: number) =>
-  !!props.state.winner?.cells.some((c) => c.row === row && c.col === col);
-const isLanding = (row: number, col: number) => landingRow(props.state.board, col) === row;
-
 // 置けるかは合法手から判定する（手番・満杯の列はルールセットが決める）
 const canDrop = (col: number) => can((a) => a.type === "DROP" && a.col === col);
-const drop = (col: number) => {
-  if (canDrop(col)) send({ type: "DROP", col });
-};
+
+const view = (): ConnectFourView => ({
+  board: props.state.board,
+  lastMove: props.state.lastMove,
+  winning: props.state.winner?.cells ?? [],
+  playableColumns: Array.from({ length: COLUMNS }, (_, col) => col).filter(canDrop),
+  mySeat: myRole.value as Seat | undefined,
+});
+
+const container = ref<HTMLElement | null>(null);
+const webglError = ref<string | null>(null);
+let ui: ConnectFour3D | null = null;
+let observer: ResizeObserver | undefined;
+
+onMounted(() => {
+  const el = container.value;
+  if (!el) return;
+  try {
+    ui = new ConnectFour3D(el, {
+      onColumn: (col) => {
+        if (canDrop(col)) send({ type: "DROP", col });
+      },
+    });
+  } catch (err) {
+    // WebGL が使えない環境（古い端末・無効にしたブラウザ）
+    webglError.value = err instanceof Error ? err.message : String(err);
+    return;
+  }
+  ui.update(view());
+  // 対局画面の配置が変わったとき（パネルの開閉など）も盤を収め直す
+  observer = new ResizeObserver(() => {
+    if (ui && el.clientWidth && el.clientHeight) ui.resize(el.clientWidth, el.clientHeight);
+  });
+  observer.observe(el);
+});
+
+watch(
+  () => [props.state, props.myPlayerId] as const,
+  () => ui?.update(view()),
+);
+
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  ui?.dispose();
+  ui = null;
+});
 
 const statusText = computed(() => {
   const state = props.state;
@@ -120,8 +126,6 @@ const statusText = computed(() => {
 
 <style scoped>
 .c4 {
-  --c4-cell: min(11vw, 64px);
-  --c4-gap: calc(var(--c4-cell) * 0.12);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -141,49 +145,18 @@ const statusText = computed(() => {
 .c4-status--mine {
   color: #2563eb;
 }
-.c4-board {
-  display: flex;
-  gap: var(--c4-gap);
-  padding: var(--c4-gap);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #1d4ed8, #1e40af);
-  box-shadow: 0 10px 30px rgba(30, 64, 175, 0.35);
-}
-.c4-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--c4-gap);
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  cursor: default;
-}
-.c4-column--playable {
-  cursor: pointer;
-}
-.c4-column--playable:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-.c4-cell {
+.c4-stage {
   position: relative;
-  width: var(--c4-cell);
-  height: var(--c4-cell);
-  border-radius: 50%;
-  background: #0f172a;
-  box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.45);
+  width: min(100%, 40rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 16px;
 }
 .c4-disc {
-  position: absolute;
-  inset: 6%;
-  border-radius: 50%;
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.2);
-}
-.c4-disc--small {
-  position: static;
   display: inline-block;
   width: 1.1rem;
   height: 1.1rem;
+  border-radius: 50%;
 }
 .c4-disc--1 {
   background: radial-gradient(circle at 35% 35%, #f87171, #dc2626);
@@ -191,34 +164,9 @@ const statusText = computed(() => {
 .c4-disc--2 {
   background: radial-gradient(circle at 35% 35%, #fde047, #eab308);
 }
-.c4-disc--ghost {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.c4-column--playable:hover .c4-disc--ghost {
-  opacity: 0.35;
-}
-.c4-disc--drop {
-  animation: c4-drop 0.35s cubic-bezier(0.3, 0, 0.6, 1);
-}
-@keyframes c4-drop {
-  from {
-    transform: translateY(calc(var(--drop-rows) * -1 * (var(--c4-cell) + var(--c4-gap))));
-  }
-}
-.c4-cell--last {
-  box-shadow:
-    inset 0 4px 8px rgba(0, 0, 0, 0.45),
-    0 0 0 3px rgba(255, 255, 255, 0.7);
-}
-.c4-cell--win .c4-disc {
-  animation: c4-win 0.8s ease-in-out infinite alternate;
-}
-@keyframes c4-win {
-  to {
-    filter: brightness(1.35);
-    transform: scale(0.9);
-  }
+.c4-error {
+  margin: 0;
+  color: #dc2626;
 }
 .c4-resign {
   padding: 0.4rem 1rem;
