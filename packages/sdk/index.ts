@@ -8,6 +8,7 @@ export * from "@engine/sdk/IAITensorAdapter";
 export * from "@engine/sdk/IGameRNG";
 export * from "@engine/sdk/options";
 export * from "@engine/sdk/requireRng";
+export * from "@engine/sdk/rngHelpers";
 export * from "@engine/sdk/rulesVersion";
 export * from "@engine/sdk/subGame";
 export * from "@engine/sdk/validateClientAction";

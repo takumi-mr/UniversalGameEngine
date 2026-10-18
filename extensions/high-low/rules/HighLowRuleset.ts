@@ -7,6 +7,7 @@ import {
   createSecret,
   type Secret,
   type IGameRNG,
+  shuffleInPlace,
 } from "@engine/sdk";
 
 // --- 1. ドメイン（トランプ特有）の型定義 ---
@@ -42,12 +43,7 @@ function createDeck(rng?: IGameRNG): Card[] {
       deck.push({ suit, rank });
     }
   }
-  // フィッシャー–イェーツのシャッフル
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = requireRng(rng).nextInt(0, i);
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return shuffleInPlace(requireRng(rng), deck);
 }
 
 /** 山札を Secret に包む（誰にも見えない。枚数だけ公開） */

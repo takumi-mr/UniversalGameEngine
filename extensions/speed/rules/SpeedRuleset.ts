@@ -7,6 +7,7 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  shuffleInPlace,
 } from "@engine/sdk";
 
 export type Card = string; // e.g., 'AS', '2H', 'TD', 'KC'
@@ -53,12 +54,7 @@ function createDeck(rng?: IGameRNG): Card[] {
       deck.push(`${r}${s}`);
     }
   }
-  // Fisher-Yates shuffle
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = requireRng(rng).nextInt(0, i);
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return shuffleInPlace(requireRng(rng), deck);
 }
 
 export interface SpeedOptions {

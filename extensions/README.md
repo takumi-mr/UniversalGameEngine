@@ -303,6 +303,33 @@ reduce: (state, action, rng) => {
 };
 ```
 
+確率・一様な選択・シャッフル・重み付きの抽選は、自分でループを書かず SDK の部品（`packages/sdk/rngHelpers.ts`）を使ってください。
+引数の検査（空の配列・負の重み・範囲外の確率は `RangeError`）と、乱数の消費の仕方（どのメソッドを何回呼ぶか）を SDK が保証します。
+
+```ts
+import {
+  chance,
+  createWeightedTable,
+  pickOne,
+  requireRng,
+  shuffled,
+  weightedDrawMany,
+} from "@engine/sdk";
+
+// 同じ表で何度も引くなら作り置きする（2048 の 2（90%）/ 4（10%））
+const SPAWN = createWeightedTable([4, 2], [1, 9]);
+
+const r = requireRng(rng);
+const deck = shuffled(r, buildDeck()); // フィッシャー–イェーツ
+const first = pickOne(r, playerIds); // 一様に 1 人
+const crit = chance(r, 0.25); // 25% で true
+const value = SPAWN.pick(r);
+const pulls = weightedDrawMany(r, ["N", "R", "SR"], [80, 17, 3], 10); // 10 連（各回独立）
+```
+
+乱数の消費の仕方は契約で、変えると記録済みの対局のリプレイが別の展開になります。
+自分で書いたループ（`nextInt(0, i)` のフィッシャー–イェーツ・`arr[nextInt(0, n - 1)]`・`nextFloat() < p`）は同じ消費の仕方なので、部品に置き換えても結果は変わりません。
+
 ※ゲームの進行中、エンジンはクライアントシード・サーバーシードから初期化された `ProvablyFairRNG` インスタンスを `reduce` 関数に注入し、一貫した乱数シーケンスを提供します。
 
 ### 🧪 決定論的テスト (Testing Determinism)

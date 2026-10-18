@@ -3,7 +3,7 @@
 // ステージの生成。壁とコマを乱数で置き、開始位置から幅優先でたどって、最短手数が範囲に入る局面を
 // ゴールにする（= 必ず解けて、最短手数がちょうど分かる）。おまかせ問題と、組み込みのステージ作り
 // （puzzles/generateStages.ts）が使う。
-import type { IGameRNG } from "@engine/sdk";
+import { chance, pickOne, type IGameRNG } from "@engine/sdk";
 import {
   explore,
   isFloor,
@@ -35,14 +35,14 @@ function randomFloor(board: Board, rng: IGameRNG, avoid: Pos[]): Pos | undefined
       if (isFloor(board, p) && !avoid.some((q) => samePos(p, q))) cells.push(p);
     }
   }
-  return cells.length ? cells[rng.nextInt(0, cells.length - 1)] : undefined;
+  return cells.length ? pickOne(rng, cells) : undefined;
 }
 
 /** 1 回の試行。条件に合うステージができなければ undefined */
 export function tryGenerate(spec: StageSpec, rng: IGameRNG): ParsedStage | undefined {
   const { width, height } = spec;
   const walls = Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => (rng.nextFloat() < spec.density ? "#" : ".")).join(""),
+    Array.from({ length: width }, () => (chance(rng, spec.density) ? "#" : ".")).join(""),
   );
   const board: Board = { width, height, walls };
   const a = randomFloor(board, rng, []);
@@ -66,7 +66,7 @@ export function tryGenerate(spec: StageSpec, rng: IGameRNG): ParsedStage | undef
     return false;
   });
   if (!best.length) return undefined;
-  return { board, start, goals: best[rng.nextInt(0, best.length - 1)]! };
+  return { board, start, goals: pickOne(rng, best) };
 }
 
 /** 条件に合うステージを作る。見つからなければ最短手数の下限を緩めて作り直す（必ず終わる） */

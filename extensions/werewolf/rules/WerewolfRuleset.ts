@@ -9,6 +9,8 @@ import {
   type BaseGameAction,
   type GameRuleset,
   type IGameRNG,
+  pickOne,
+  shuffleInPlace,
 } from "@engine/sdk";
 
 // --- 型定義 ---
@@ -152,11 +154,7 @@ export function roleComposition(n: number): WerewolfRole[] {
 function assignRoles(playerIds: string[], rng?: IGameRNG): Record<string, WerewolfRole> {
   const roles = roleComposition(playerIds.length);
 
-  // シャッフル（Fisher-Yates）
-  for (let i = roles.length - 1; i > 0; i--) {
-    const j = requireRng(rng).nextInt(0, i);
-    [roles[i], roles[j]] = [roles[j], roles[i]];
-  }
+  shuffleInPlace(requireRng(rng), roles);
 
   // プレイヤーに割り当て
   const assignment: Record<string, WerewolfRole> = {};
@@ -195,7 +193,7 @@ function pickMostVoted(targets: string[], rng?: IGameRNG): string | null {
   const top = Object.keys(tally)
     .filter((t) => tally[t] === max)
     .sort();
-  return top.length === 1 ? top[0] : top[requireRng(rng).nextInt(0, top.length - 1)];
+  return top.length === 1 ? top[0] : pickOne(requireRng(rng), top);
 }
 
 /** プレイヤーを死亡させる（役職は伏せたまま記録する） */

@@ -5,7 +5,7 @@
 // - 盤は 1 行 1 文字列で "#" が通れないマス、"." が通るマス、"S" がスタート
 // - 線はスタートから上下左右のとなりへ進み、通るマスを 1 回ずつ、すべて通ったらクリア
 // - マスは index（row * width + col）で表す
-import type { IGameRNG } from "@engine/sdk";
+import { chance, pickOne, shuffleInPlace, type IGameRNG } from "@engine/sdk";
 
 export interface Grid {
   width: number;
@@ -165,10 +165,7 @@ export function trapScore(g: Grid, rng: IGameRNG, runs = 5, budget = 50_000): nu
       if (++nodes > budget) return true;
       if (length === total) return true;
       const next = nbrs[end]!.filter((n) => !visited[n]);
-      for (let i = next.length - 1; i > 0; i--) {
-        const j = rng.nextInt(0, i);
-        [next[i], next[j]] = [next[j]!, next[i]!];
-      }
+      shuffleInPlace(rng, next);
       for (const n of next) {
         visited[n] = 1;
         if (dfs(n, length + 1)) return true;
@@ -214,12 +211,12 @@ function randomFullPath(width: number, height: number, rng: IGameRNG): number[] 
   let path = serpentine(width, height);
   const moves = width * height * 30;
   for (let m = 0; m < moves; m++) {
-    if (rng.nextFloat() < 0.5) path.reverse();
+    if (chance(rng, 0.5)) path.reverse();
     const end = path[path.length - 1]!;
     const prev = path[path.length - 2];
     const options = neighbors(full, end).filter((n) => n !== prev);
     if (!options.length) continue;
-    const at = path.indexOf(options[rng.nextInt(0, options.length - 1)]!);
+    const at = path.indexOf(pickOne(rng, options));
     path = [...path.slice(0, at + 1), ...path.slice(at + 1).reverse()];
   }
   return path;
@@ -265,7 +262,7 @@ export function tryGenerate(
   );
   if (fullRow || fullCol) return undefined;
   // スタートは線のどちらの端でもよい
-  if (rng.nextFloat() < 0.5) path.reverse();
+  if (chance(rng, 0.5)) path.reverse();
   return { grid: { width, height, blocks, start: path[0]! }, solution: path };
 }
 

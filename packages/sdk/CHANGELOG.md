@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-10-18
+
+### 追加
+
+- 乱数の抽選の共通部品（`rngHelpers.ts`）: 確率 `chance`、一様な `pickOne` / `pickIndex`、シャッフル `shuffleInPlace` / `shuffled`、重み付きの `weightedChoice` / `createWeightedTable`（`WeightedTable`）/ `weightedDrawMany`。どれも渡した `IGameRNG` だけを使い、**乱数の消費の仕方（どのメソッドを何回呼ぶか）を契約として固定**する（同じシードなら同じ結果になり、リプレイが崩れない）。重みがすべて整数（合計 2^32 以下）なら `nextInt(0, 合計 - 1)` を 1 回（確率がちょうど整数比）、小数を含めば `nextFloat()` を 1 回。空の配列・負や NaN の重み・範囲外の確率は `RangeError`。
+
 ## [0.1.12] - 2026-10-18
 
 ### 追加
