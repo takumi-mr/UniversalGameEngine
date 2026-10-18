@@ -17,6 +17,9 @@ installed-extensions/
 # 拡張機能のビルド出力
 extensions/*/dist/
 
+# デスクトップ版のオフラインモードのサーバー（apps/backend/scripts/buildSidecar.ts の出力）
+apps/frontend/sidecar/
+
 # SDK の公開用のビルド（bun run sdk:build）
 packages/sdk/dist/
 packages/sdk/.build-test/

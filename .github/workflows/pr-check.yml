@@ -143,6 +143,10 @@ jobs:
       - name: Run smoke test
         run: xvfb-run --auto-servernum bun run test:electron
 
+      # オフラインモード: 同梱のサーバー（resources/sidecar）を起動し、ゲストで AI と対局する
+      - name: Run offline smoke test
+        run: xvfb-run --auto-servernum bun run test:electron:offline
+
       - name: Upload screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -15,7 +15,7 @@ const PROTO_PATH = fileURLToPath(
  * 開発サーバー（vite）には入れない（HMR のインラインのスクリプト・eval を止めないように）。
  * Electron のパッケージ版も同じビルドなので同じ CSP になる
  */
-function cspPlugin(apiBaseUrl: string): Plugin {
+function cspPlugin(apiBaseUrl: string, localServer: boolean): Plugin {
   return {
     name: "uge-csp",
     apply: "build",
@@ -27,7 +27,7 @@ function cspPlugin(apiBaseUrl: string): Plugin {
             tag: "meta",
             attrs: {
               "http-equiv": "Content-Security-Policy",
-              content: contentSecurityPolicy(apiBaseUrl),
+              content: contentSecurityPolicy(apiBaseUrl, { localServer }),
             },
             injectTo: "head-prepend",
           },
@@ -60,7 +60,8 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       vue(),
-      cspPlugin(apiBaseUrl),
+      // Electron はオフラインモードの手元のサーバー（electron/offlineServer.ts）にもつなぐ
+      cspPlugin(apiBaseUrl, isElectron),
       // Electronモードの時だけプラグインを有効化
       isElectron &&
         electron({

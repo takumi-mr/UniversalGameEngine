@@ -10,6 +10,10 @@
 // （zod は new Function が使えるかを試すので、public/zod-config.js で試させない。riichi の eval はパッチで外してある）。
 // スタイルは Vuetify が <style> を差し込むので 'unsafe-inline'（スタイルからトークンは読めない）。
 //
+// デスクトップ版（Electron）のオフラインモードは、手元のサーバー（electron/offlineServer.ts）が空いているポートで
+// 待ち受けるので、ポートはビルドの時点で決まらない。Electron のビルドだけ { localServer: true } で
+// 127.0.0.1 の任意のポートも許す（この PC の中だけ。外へは出ない）。
+//
 // 守れないもの: 画面の移動（location への代入・window.open）での持ち出しは CSP では止まらない。
 // <meta> の CSP では frame-ancestors（他のサイトに埋め込ませない）は効かないので、必要ならサーバーのヘッダーで付ける。
 
@@ -28,10 +32,21 @@ function apiOrigins(apiBaseUrl: string): { http: string; ws: string } | undefine
   return { http: url.origin, ws: `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}` };
 }
 
-/** CSP の文字列（ディレクティブを ; で区切ったもの） */
-export function contentSecurityPolicy(apiBaseUrl: string): string {
+/** オフラインモードの手元のサーバー（ポートは起動するたびに決まる） */
+const LOCAL_SERVER = { http: "http://127.0.0.1:*", ws: "ws://127.0.0.1:*" };
+
+/**
+ * CSP の文字列（ディレクティブを ; で区切ったもの）
+ * @param options.localServer 手元のサーバー（127.0.0.1 の任意のポート）も API として許す（Electron のビルド）
+ */
+export function contentSecurityPolicy(
+  apiBaseUrl: string,
+  options: { localServer?: boolean } = {},
+): string {
   const api = apiOrigins(apiBaseUrl);
-  const http = api ? [api.http] : [];
+  const local = options.localServer ? [LOCAL_SERVER] : [];
+  const http = [...(api ? [api.http] : []), ...local.map((o) => o.http)];
+  const ws = [...(api ? [api.ws] : []), ...local.map((o) => o.ws)];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", ...http],
@@ -40,7 +55,7 @@ export function contentSecurityPolicy(apiBaseUrl: string): string {
     "img-src": ["'self'", "data:", "blob:", ...http],
     "media-src": ["'self'", "data:", "blob:", ...http],
     // blob: / data: は手元のデータ（three の GLTFLoader が埋め込みのテクスチャを fetch で読む）。外へは出ない
-    "connect-src": ["'self'", "blob:", "data:", ...http, ...(api ? [api.ws] : [])],
+    "connect-src": ["'self'", "blob:", "data:", ...http, ...ws],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],

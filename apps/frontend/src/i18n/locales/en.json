@@ -93,6 +93,7 @@
     "password_hint": "At least 8 characters",
     "display_name": "Display name (Nickname)",
     "display_name_hint": "Max 20 characters (Defaults to 'Guest')",
+    "offline_notice": "Offline mode: you are playing on this PC only. Accounts are not kept after the app closes, so play as a guest.",
     "guest_notice": "Guest games are unrated (casual matches).",
     "login_button": "Log in",
     "register_button": "Create account",

@@ -47,6 +47,12 @@ export const useInMemoryStore = (): boolean =>
  */
 export const isClusterMode = (): boolean => !useInMemoryStore();
 
+/**
+ * gRPC サーバー（GameService: 外部ボット・gRPC クライアント）を起動するか。既定は起動する。
+ * オフラインモード（デスクトップ版が起動する手元のサーバー）では使わないので GRPC_ENABLED=false にする
+ */
+export const GRPC_ENABLED: boolean = process.env.GRPC_ENABLED !== "false";
+
 export const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 export const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017";
 

@@ -7,7 +7,17 @@ import type {
 } from "@engine/shared/network/INetworkClient";
 import type { BaseGameState } from "@engine/sdk";
 
+/** オフラインモードで main が渡す手元のサーバーの URL（main.ts の additionalArguments） */
+const API_BASE_URL_ARG = "--uge-api-base-url=";
+const apiBaseUrl = process.argv
+  .find((arg) => arg.startsWith(API_BASE_URL_ARG))
+  ?.slice(API_BASE_URL_ARG.length);
+
 contextBridge.exposeInMainWorld("electronAPI", {
+  // オフラインモードの接続先（src/config.ts が VITE_API_BASE_URL より優先する）。オンラインなら undefined
+  apiBaseUrl,
+  offline: apiBaseUrl !== undefined,
+
   // --- Vue から Main へ送信 (Commands) ---
   createGame: (options: GameCreateOptions) => ipcRenderer.invoke("grpc:createGame", options),
   connect: (gameId: string, options?: { asSpectator?: boolean }) =>

@@ -17,8 +17,13 @@ import { gameRegistry } from "@engine/extension-host";
 import { findBundleForDefinition } from "@engine/backend/extensions/installedBundles";
 
 // ai-worker.ts のパスを解決する
-// bun run dev では TypeScript ファイルをそのまま実行できるため .ts 拡張子を使用する
-const WORKER_PATH = path.resolve(__dirname, "ai-worker.ts");
+// bun run dev では TypeScript ファイルをそのまま実行できるため .ts 拡張子を使用する。
+// 1 つの実行ファイルにまとめたとき（オフラインモードのサイドカー、scripts/buildSidecar.ts が
+// UGE_STANDALONE_BUILD を埋め込む）は、同梱したエントリをソースの名前の相対パスで指す決まり
+// （__dirname はビルドした時点のソースの場所に固定され、絶対パスや URL では同梱したファイルを読めない）
+const WORKER_PATH = process.env.UGE_STANDALONE_BUILD
+  ? "./ai-worker.ts"
+  : path.resolve(__dirname, "ai-worker.ts");
 
 export type AIType = "minimax" | "mcts";
 
