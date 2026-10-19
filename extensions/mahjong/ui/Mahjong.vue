@@ -11,7 +11,7 @@
 <script setup lang="ts">
 import { MahjongRuleset } from "@engine/ext-mahjong/rules/MahjongRuleset";
 import type { MahjongState, MahjongAction } from "@engine/ext-mahjong/rules/MahjongRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 import MahjongTable from "@engine/ext-mahjong/ui/MahjongTable.vue";
 import { rewrapForRules } from "@engine/ext-mahjong/ui/mahjong";
 

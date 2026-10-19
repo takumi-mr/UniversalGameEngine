@@ -231,7 +231,7 @@ import {
   type LogicCircuitAction,
 } from "@engine/ext-logic-circuit/rules/LogicCircuitRuleset";
 import type { LogicBlock, Connection } from "@engine/ext-logic-circuit/rules/LogicCircuitEngine";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: LogicLabState | LogicCircuitState;

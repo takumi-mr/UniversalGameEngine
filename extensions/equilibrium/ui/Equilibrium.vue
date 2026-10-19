@@ -332,7 +332,7 @@ import {
   type EquilibriumState,
   type PlayerState,
 } from "@engine/ext-equilibrium/rules/EquilibriumRuleset";
-import { useGameSession, revealed } from "@engine/sdk/ui";
+import { useGameSession, revealed } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: EquilibriumState;

@@ -45,7 +45,7 @@ import ShogiBoard3D from "@engine/ext-shogi/ui/ShogiBoard3D.vue";
 import { ShogiRuleset } from "@engine/ext-shogi/rules/ShogiRuleset";
 import type { ShogiState, ShogiAction } from "@engine/ext-shogi/rules/ShogiRuleset";
 import type { ShogiSide } from "@engine/ext-shogi/ui/three/Shogi3DUI";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: ShogiState;

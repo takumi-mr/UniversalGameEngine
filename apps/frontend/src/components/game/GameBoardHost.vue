@@ -14,7 +14,7 @@ import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import type { AnyGameBoard, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
-import { boardI18nFromVue, type VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import { boardI18nFromVue, type VueBoardIntegration } from "@engine/sdk/vue";
 import { gameRegistry } from "@engine/extension-host";
 import { loadGameBoard } from "@/games/registry";
 import { ensureRemoteGameVersion } from "@/extensionBundles/remoteExtensions";

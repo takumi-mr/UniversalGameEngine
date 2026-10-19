@@ -227,7 +227,7 @@ import {
   type CyberProjectile,
 } from "@engine/ext-cyber-strike/rules/CyberStrikeRuleset";
 import { PredictiveEngine } from "@engine/sdk/prediction";
-import { useGameHost } from "@engine/sdk/ui";
+import { useGameHost } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: CyberStrikeState;

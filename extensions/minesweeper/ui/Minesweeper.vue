@@ -89,7 +89,7 @@ import type {
   MinesweeperState,
   MinesweeperAction,
 } from "@engine/ext-minesweeper/rules/MinesweeperRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: MinesweeperState;

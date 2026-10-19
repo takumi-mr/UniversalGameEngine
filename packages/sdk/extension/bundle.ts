@@ -22,7 +22,7 @@
 // このファイルは実行時の依存を持たない（バックエンド・フロント・ビルダーのどれからも読む）。
 
 /** SDK のバージョン。バンドルは作ったときの SDK のバージョンを manifest.sdk に持ち、ホストは {@link isSdkCompatible} で照合する */
-export const SDK_VERSION = "0.1.17";
+export const SDK_VERSION = "0.2.0";
 
 /**
  * manifest の形式のバージョン。形式を変えたら上げる。
@@ -68,9 +68,9 @@ export const SHARED_MODULE_IDS = [
   "@engine/sdk/ui",
   "@engine/sdk/ui/GameUI",
   "@engine/sdk/ui/board",
-  "@engine/sdk/ui/vueBoard",
   "@engine/sdk/ui/three/BaseThreeUI",
   "@engine/sdk/ui/session",
+  "@engine/sdk/vue",
   "@engine/sdk/react",
   "vue",
   "vue-i18n",

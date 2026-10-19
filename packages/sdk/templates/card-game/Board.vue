@@ -70,7 +70,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { useGameSession, type GameBoardEmits, type GameBoardProps } from "@engine/sdk/ui";
+import { useGameSession, type GameBoardEmits, type GameBoardProps } from "@engine/sdk/vue";
 import {
   ShedRuleset,
   handOf,

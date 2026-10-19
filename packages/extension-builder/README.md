@@ -136,7 +136,7 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
 - **ブラウザ向けは何も共有しない（形式 2）**: SDK・`vue`・`vue-i18n`・`vuetify`・`three`・`react`・`zod` もすべてバンドルに含めます。
   ホストはブラウザ向けのエントリを、ページではなく別オリジン扱いの iframe（`sandbox="allow-scripts"`）の中でだけ読み込むので、渡すものがありません
   （ホストのライブラリの版にも縛られません）。作者のプロジェクトに無い画面のライブラリ（React だけのプロジェクトの Vue など）は含めずに残します（使うと iframe の中で失敗します）。
-  プロジェクトの SDK は 0.1.17 以上が要ります（Vue の盤面が自分のアプリと vue-i18n を作れる版。`sdkVersion.ts`）。
+  プロジェクトの SDK は 0.2.x が要ります（同梱した SDK と同じ系列。Vue の盤面が自分のアプリと vue-i18n を作れるのは 0.1.17 から。`sdkVersion.ts`）。
 - **サーバー向けは SDK・zod を共有モジュールで受け取る**: サブゲームの解決などホストと同じ実体でなければ壊れるので、`import { z } from "zod"` を
   `const { z } = await globalThis.__UGE_SHARED__.import("zod")` に書き換えます（`rewriteSharedImports.ts`）。読み込む側（サンドボックス・ビルダー）は
   読み込む前に窓口を置きます。サーバー向けが import した画像・音源（`?url&no-inline`）は、ブラウザ向けのビルドの同じファイルを

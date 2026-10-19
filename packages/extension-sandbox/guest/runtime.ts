@@ -38,7 +38,7 @@ const modules: Record<string, unknown> = {
   "@engine/sdk/ui/GameUI": gameUI,
   "@engine/sdk/ui/board": board,
   // 画面向けの SDK のうち Vue を使わないもの（効果音の定義・ヘルプ・revealed）。ホストのページは効果音（ui.sound の遅延チャンク）を
-  // サンドボックスで読むので、そこから import される。Vue の道具（defineVueBoard・useGameSession など）は無い
+  // サンドボックスで読むので、そこから import される。Vue の道具（@engine/sdk/vue）は無い
   "@engine/sdk/ui": { ...gameUI, ...revealed, ...sound },
   zod,
 };

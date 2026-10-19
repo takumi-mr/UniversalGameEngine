@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { reactive } from "vue";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import type { TicTacToeAction, TicTacToeState } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const makeState = (over: Partial<TicTacToeState> = {}): TicTacToeState => ({
   ...TicTacToeRuleset.getInitialState(),

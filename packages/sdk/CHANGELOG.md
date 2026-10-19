@@ -8,6 +8,32 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-19
+
+Vue で盤面を書く道具を `@takumi-mr/uge-sdk/ui` から新しいエントリ **`@takumi-mr/uge-sdk/vue`** に移した。React 版（`@takumi-mr/uge-sdk/react`）と同じ形になり、
+`@takumi-mr/uge-sdk/ui` は UI フレームワークに依存しない部品（画面の定義・盤面の契約・`revealed`・効果音）だけになる。
+
+**破壊的変更**。0.x の決まりどおりマイナーを上げた。ホストは系列の違う SDK（0.1.x）でビルドしたバンドルを読まない（`isSdkCompatible`）ので、
+0.1.x でビルドした拡張機能は、SDK を `~0.2.0` に上げ、下の書き換えをして、ビルダー 0.2.0 でビルドし直す。
+
+### 変更（破壊的）
+
+- `useGameSession` / `useSelectAndMove` / `useGameHost` / `provideGameHost` / `GAME_HOST_KEY` / `defineVueBoard` / `loadVueBoard` / `boardI18nFromVue` / `VueBoardIntegration` / `VueBoardOptions` / `GameBoardEmits` は `@takumi-mr/uge-sdk/vue` から import する（`@takumi-mr/uge-sdk/ui` からは消えた）。
+  ```diff
+  - import { useGameSession, revealed, type GameBoardEmits, type GameBoardProps } from "@takumi-mr/uge-sdk/ui";
+  + import { useGameSession, revealed, type GameBoardEmits, type GameBoardProps } from "@takumi-mr/uge-sdk/vue";
+  ```
+- 共有モジュールの `@engine/sdk/ui/vueBoard` は `@engine/sdk/vue` になった（形式 1 のバンドルの盤面だけが使っていた。ホストは形式 1 の盤面を出さない）。
+
+### 追加
+
+- `@takumi-mr/uge-sdk/vue` は盤面がよく一緒に使う `revealed`・`GameBoardProps`・`BoardI18n` も出す（React 版と同じ。Vue の盤面は 1 つの import で済む）。
+
+### 変わらないもの
+
+- エントリ（`index.ts`）の `vueBoard(() => import("./Board.vue"))` は今までどおり `@takumi-mr/uge-sdk/ui/GameUI` から import する（中で `@takumi-mr/uge-sdk/vue` を遅延ロードする。エントリはバックエンドも読むので Vue を読まない）。
+- `defineSoundProfile`・`revealed`・`defineGameExtension` など、Vue を使わないものは `@takumi-mr/uge-sdk/ui` のまま。
+
 ## [0.1.17] - 2026-10-19
 
 拡張機能の盤面がホストのページではなく、別オリジン扱いの iframe の中で動くようになった（ホスト側の変更。ビルダー 0.1.25 でビルドしたバンドル）。

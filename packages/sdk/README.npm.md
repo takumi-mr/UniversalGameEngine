@@ -34,18 +34,19 @@ npm install -D vue-i18n # 盤面の文言をホストの i18n で読むとき（
 
 ## 使えるエントリ
 
-| エントリ                                      | 内容                                                                                                                                                                                                  |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@takumi-mr/uge-sdk`                          | ルールの契約: `GameRuleset` / `GameDefinition` / `Secret` / `requireRng` / 作成時オプション（`integerOption` など）/ ターン・フェーズのヘルパー `defineFlowRuleset` / 持ち時間（`effectiveDeadline`） |
-| `@takumi-mr/uge-sdk/ui`                       | 画面の契約と Vue 向けの道具: `defineGameExtension` / `vueBoard` / `defineGameBoard` / `useGameSession` / `defineSoundProfile` など                                                                    |
-| `@takumi-mr/uge-sdk/ui/GameUI`                | 拡張機能のエントリ（`index.ts`）用。Vue を実行しないので、サーバーが読み込んでも動く                                                                                                                  |
-| `@takumi-mr/uge-sdk/ui/board` / `ui/vueBoard` | 盤面の契約（フレームワーク非依存の `mount(el, ctx)`）と Vue の盤面の包み方                                                                                                                            |
-| `@takumi-mr/uge-sdk/react`                    | React で盤面を書く道具: `defineReactBoard` / `useGameSession` / `useSelectAndMove` / `useBoardI18n` / `useGameHost`（下の「React の盤面」）                                                           |
-| `@takumi-mr/uge-sdk/ui/session`               | 盤面のロジック（UI フレームワークに依存しない）: `sessionOf` / `legalActionsOf` / `createSelectAndMove` など。Vue 版・React 版の中身で、Canvas などの盤面からも使える                                 |
-| `@takumi-mr/uge-sdk/ui/three/BaseThreeUI`     | Three.js の盤面の共通基盤                                                                                                                                                                             |
-| `@takumi-mr/uge-sdk/prediction`               | クライアント側予測 `PredictiveEngine`                                                                                                                                                                 |
-| `@takumi-mr/uge-sdk/helpers/ScenarioEngine`   | 分岐シナリオの評価器                                                                                                                                                                                  |
-| `@takumi-mr/uge-sdk/extension/bundle`         | ビルド済みバンドルの形式（manifest・SDK の互換判定）                                                                                                                                                  |
+| エントリ                                    | 内容                                                                                                                                                                                                  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@takumi-mr/uge-sdk`                        | ルールの契約: `GameRuleset` / `GameDefinition` / `Secret` / `requireRng` / 作成時オプション（`integerOption` など）/ ターン・フェーズのヘルパー `defineFlowRuleset` / 持ち時間（`effectiveDeadline`） |
+| `@takumi-mr/uge-sdk/ui`                     | 画面の契約（UI フレームワークに依存しない）: `defineGameExtension` / `vueBoard` / `defineGameBoard` / `defineSoundProfile` / `revealed` など                                                          |
+| `@takumi-mr/uge-sdk/ui/GameUI`              | 拡張機能のエントリ（`index.ts`）用。Vue を実行しないので、サーバーが読み込んでも動く                                                                                                                  |
+| `@takumi-mr/uge-sdk/ui/board`               | 盤面の契約（フレームワーク非依存の `mount(el, ctx)`）                                                                                                                                                 |
+| `@takumi-mr/uge-sdk/vue`                    | Vue で盤面を書く道具: `useGameSession` / `useSelectAndMove` / `useGameHost` / `defineVueBoard` と、`revealed` / `GameBoardProps` / `GameBoardEmits`                                                   |
+| `@takumi-mr/uge-sdk/react`                  | React で盤面を書く道具: `defineReactBoard` / `useGameSession` / `useSelectAndMove` / `useBoardI18n` / `useGameHost`（下の「React の盤面」）                                                           |
+| `@takumi-mr/uge-sdk/ui/session`             | 盤面のロジック（UI フレームワークに依存しない）: `sessionOf` / `legalActionsOf` / `createSelectAndMove` など。Vue 版・React 版の中身で、Canvas などの盤面からも使える                                 |
+| `@takumi-mr/uge-sdk/ui/three/BaseThreeUI`   | Three.js の盤面の共通基盤                                                                                                                                                                             |
+| `@takumi-mr/uge-sdk/prediction`             | クライアント側予測 `PredictiveEngine`                                                                                                                                                                 |
+| `@takumi-mr/uge-sdk/helpers/ScenarioEngine` | 分岐シナリオの評価器                                                                                                                                                                                  |
+| `@takumi-mr/uge-sdk/extension/bundle`       | ビルド済みバンドルの形式（manifest・SDK の互換判定）                                                                                                                                                  |
 
 これ以外のファイルは import できません（ホストが提供しないため、import するとバンドルがホストで動きません）。
 

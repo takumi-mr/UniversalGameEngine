@@ -84,7 +84,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { revealed, useGameSession, type GameBoardEmits, type GameBoardProps } from "@engine/sdk/ui";
+import {
+  revealed,
+  useGameSession,
+  type GameBoardEmits,
+  type GameBoardProps,
+} from "@engine/sdk/vue";
 import { UniqueRuleset, type UniqueAction, type UniqueState } from "./rules";
 
 const props = defineProps<GameBoardProps<UniqueState>>();

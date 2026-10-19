@@ -1,9 +1,9 @@
-// packages/sdk/ui/useGameSession.ts
+// packages/sdk/vue/useGameSession.ts
 //
 // Vue の盤面向け。中身は @engine/sdk/ui/session の sessionOf（React 版は @engine/sdk/react の useGameSession）
 import { computed, type ComputedRef } from "vue";
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
-import type { GameBoardProps } from "@engine/sdk/ui/GameUI";
+import type { GameBoardProps } from "@engine/sdk/ui/board";
 import {
   canAct,
   isHintOf,

@@ -15,6 +15,7 @@ import {
   bundleFixture,
   TEST_TRUSTED_KEYS,
 } from "@engine/backend/extensions/__fixtures__/bundleFixture";
+import { SDK_VERSION } from "@engine/sdk/extension/bundle";
 import { REPOSITORY_FORMAT, type RepositoryIndex } from "@engine/sdk/extension/repository";
 
 const app = express();
@@ -37,7 +38,7 @@ const v1 = bundleFixture(TYPE, { id: ID, version: "1.0.0", name: "Store Game" })
 const v2 = bundleFixture(TYPE, { id: ID, version: "1.1.0", name: "Store Game" });
 const future = bundleFixture("repo_store_future", { id: "@test/repo_future", sdk: "99.0.0" });
 
-const version = (archive: Uint8Array, v: string, url: string, sdk = "0.1.0") => ({
+const version = (archive: Uint8Array, v: string, url: string, sdk = SDK_VERSION) => ({
   version: v,
   sdk,
   url,

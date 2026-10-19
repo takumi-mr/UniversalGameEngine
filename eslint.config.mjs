@@ -41,17 +41,11 @@ const serverBoundary = (dir, forbidden, message) => {
   ];
 };
 
-/** Vue を使う SDK のエントリ（Vue に依存しない層から import させない） */
-const VUE_SDK_MODULES = [
-  "@engine/sdk/ui",
-  "@engine/sdk/ui/vueBoard",
-  "@engine/sdk/ui/gameHost",
-  "@engine/sdk/ui/useGameSession",
-  "@engine/sdk/ui/useSelectAndMove",
-].map((name) => ({
-  name,
-  message: `${name} は Vue を使う（Vue に依存しない層から import しない）`,
-}));
+/** UI フレームワークごとの SDK の道具（@engine/sdk/vue・@engine/sdk/react）。フレームワークに依存しない層から import させない */
+const VUE_SDK = ["@engine/sdk/vue", "@engine/sdk/vue/*"];
+const REACT_SDK = ["@engine/sdk/react", "@engine/sdk/react/*"];
+const VUE_LIBS = ["vue", "vue-i18n", "vuetify"];
+const REACT_LIBS = ["react", "react/*", "react-dom", "react-dom/*"];
 
 export default [
   // 1. Lintの対象外にするディレクトリ
@@ -113,10 +107,15 @@ export default [
     },
   },
   // 5. SDK（@engine/sdk）は拡張機能としてのゲームが依存する契約なので、エンジン実装・サーバー・クライアントに依存しない。
-  //    コア（ui/・react/・templates/ 以外）はバックエンドでも動くよう Vue にも依存しない
+  //    コア（ui/・vue/・react/・templates/ 以外）はバックエンドでも動くよう Vue・React にも依存しない
   {
     files: ["packages/sdk/**/*.ts"],
-    ignores: ["packages/sdk/ui/**", "packages/sdk/react/**", "packages/sdk/templates/**"],
+    ignores: [
+      "packages/sdk/ui/**",
+      "packages/sdk/vue/**",
+      "packages/sdk/react/**",
+      "packages/sdk/templates/**",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -129,18 +128,24 @@ export default [
                 "!@engine/sdk/*",
                 "@/*",
                 ".*",
-                "vue",
-                "@engine/sdk/ui*",
+                ...VUE_LIBS,
+                ...REACT_LIBS,
+                "@engine/sdk/ui",
+                "@engine/sdk/ui/*",
+                ...VUE_SDK,
+                ...REACT_SDK,
               ],
               message:
-                "@engine/sdk のコアは他のワークスペース・Vue・@engine/sdk/ui に依存しない（SDK 内は @engine/sdk/* で import する）",
+                "@engine/sdk のコアは他のワークスペース・Vue・React・@engine/sdk/ui に依存しない（SDK 内は @engine/sdk/* で import する）",
             },
           ],
         },
       ],
     },
   },
-  // 5b. SDK の UI 層（@engine/sdk/ui）は Vue だけを追加で使える
+  // 5b. SDK の UI 層（@engine/sdk/ui）は UI フレームワークに依存しない（画面の定義・盤面の契約・Vue 版と React 版の共通の中身
+  //     session.ts）。three を使うのは ui/three だけ。Vue の盤面を包む GameUI の vueBoard は @engine/sdk/vue を遅延ロードし、
+  //     Vue は型としてだけ（import("vue")）参照する
   {
     files: ["packages/sdk/ui/**/*.ts"],
     rules: {
@@ -149,22 +154,32 @@ export default [
         {
           patterns: [
             {
-              group: ["@engine/*", "!@engine/sdk", "!@engine/sdk/*", "@/*", ".*"],
-              message: "@engine/sdk/ui は @engine/sdk と Vue 以外に依存しない",
+              group: [
+                "@engine/*",
+                "!@engine/sdk",
+                "!@engine/sdk/*",
+                "@/*",
+                ".*",
+                ...VUE_LIBS,
+                ...REACT_LIBS,
+                ...VUE_SDK,
+                ...REACT_SDK,
+              ],
+              message:
+                "@engine/sdk/ui は UI フレームワーク（Vue・React）と @engine/sdk/vue・@engine/sdk/react に依存しない",
             },
           ],
         },
       ],
     },
   },
-  // 5b'. 盤面のロジック（@engine/sdk/ui/session）は Vue 版と React 版の共通の中身なので、どちらにも依存しない
+  // 5b'. Vue 版の SDK（@engine/sdk/vue）は Vue と、フレームワークに依存しない SDK のファイルだけに依存する
   {
-    files: ["packages/sdk/ui/session.ts"],
+    files: ["packages/sdk/vue/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
-          paths: VUE_SDK_MODULES,
           patterns: [
             {
               group: [
@@ -173,12 +188,11 @@ export default [
                 "!@engine/sdk/*",
                 "@/*",
                 ".*",
-                "vue",
-                "react",
-                "react-dom",
-                "react-dom/*",
+                ...REACT_LIBS,
+                ...REACT_SDK,
               ],
-              message: "@engine/sdk/ui/session は UI フレームワーク（Vue・React）に依存しない",
+              message:
+                "@engine/sdk/vue は Vue と、フレームワークに依存しない SDK のファイル（@engine/sdk/ui/session など）だけに依存する",
             },
           ],
         },
@@ -192,7 +206,6 @@ export default [
       "no-restricted-imports": [
         "error",
         {
-          paths: VUE_SDK_MODULES,
           patterns: [
             {
               group: [
@@ -201,12 +214,11 @@ export default [
                 "!@engine/sdk/*",
                 "@/*",
                 ".*",
-                "vue",
-                "vue-i18n",
-                "vuetify",
+                ...VUE_LIBS,
+                ...VUE_SDK,
               ],
               message:
-                "@engine/sdk/react は React と Vue を使わない SDK のファイル（@engine/sdk/ui/session など）だけに依存する",
+                "@engine/sdk/react は React と、フレームワークに依存しない SDK のファイル（@engine/sdk/ui/session など）だけに依存する",
             },
           ],
         },

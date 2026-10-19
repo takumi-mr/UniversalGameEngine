@@ -111,7 +111,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { revealed, useGameSession } from "@engine/sdk/ui";
+import { revealed, useGameSession } from "@engine/sdk/vue";
 import {
   JOKER,
   OldMaidRuleset,

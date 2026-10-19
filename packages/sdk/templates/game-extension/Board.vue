@@ -45,7 +45,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { useGameSession, type GameBoardEmits, type GameBoardProps } from "@engine/sdk/ui";
+import { useGameSession, type GameBoardEmits, type GameBoardProps } from "@engine/sdk/vue";
 import { MAX_TAKE, NimRuleset, type NimAction, type NimState } from "./rules";
 
 const props = defineProps<GameBoardProps<NimState>>();

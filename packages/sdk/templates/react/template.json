@@ -25,7 +25,7 @@
     { "path": "icon.svg" }
   ],
   "notes": [
-    "盤面の道具は `@takumi-mr/uge-sdk/react`（`defineReactBoard`・`useGameSession`・`useSelectAndMove`・`useBoardI18n`・`useGameHost`）。Vue 版（`@takumi-mr/uge-sdk/ui`）と同じ項目で、中身も同じ。",
+    "盤面の道具は `@takumi-mr/uge-sdk/react`（`defineReactBoard`・`useGameSession`・`useSelectAndMove`・`useBoardI18n`・`useGameHost`）。Vue 版（`@takumi-mr/uge-sdk/vue`）と同じ項目で、中身も同じ。",
     "`react` / `react-dom` はホストが渡すので、バンドルには入らない（`dependencies` に入れず、型とテストのために `devDependencies` に置く）。",
     "JSX は盤面のファイル（`.tsx`）だけに書く。サーバーは React を持たないので、ビルダーはサーバー向けのビルドで `.tsx` / `.jsx` を空にする。ルール（`rules.ts`）や `index.ts` のトップレベルで React を import しない。",
     "文言は `useBoardI18n().t(\"games.<type>.board.xxx\")`（Vue の盤面の `t` と同じキー）。言語が変わると描き直す。",

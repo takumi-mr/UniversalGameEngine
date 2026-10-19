@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { ref } from "vue";
-import { useSelectAndMove } from "@engine/sdk/ui";
+import { useSelectAndMove } from "@engine/sdk/vue";
 
 interface Move {
   type: "MOVE" | "RESIGN";

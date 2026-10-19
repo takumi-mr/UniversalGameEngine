@@ -171,7 +171,7 @@ import {
   type WerewolfState,
   type WerewolfTeam,
 } from "@engine/ext-werewolf/rules/WerewolfRuleset";
-import { useGameSession, revealed } from "@engine/sdk/ui";
+import { useGameSession, revealed } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: WerewolfState;

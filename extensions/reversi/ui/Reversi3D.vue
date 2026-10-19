@@ -35,7 +35,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Reversi3DUI } from "@engine/ext-reversi/ui/three/Reversi3DUI";
 import { Reversi3DRuleset } from "@engine/ext-reversi/rules/Reversi3DRuleset";
 import type { GameState, MoveAction } from "@engine/ext-reversi/rules/Reversi3DRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: GameState;

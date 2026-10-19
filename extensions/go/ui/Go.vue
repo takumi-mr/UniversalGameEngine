@@ -53,7 +53,7 @@ import GoBoard3D from "@engine/ext-go/ui/GoBoard3D.vue";
 import { GoRuleset } from "@engine/ext-go/rules/GoRuleset";
 import type { GoState, GoAction } from "@engine/ext-go/rules/GoRuleset";
 import type { GoSide } from "@engine/ext-go/ui/three/GoUI";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: GoState;

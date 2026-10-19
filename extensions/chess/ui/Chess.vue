@@ -43,7 +43,7 @@ import ChessBoard3D from "@engine/ext-chess/ui/ChessBoard3D.vue";
 import { ChessRuleset, isInCheck, PIECES } from "@engine/ext-chess/rules/ChessRuleset";
 import type { ChessState, ChessAction } from "@engine/ext-chess/rules/ChessRuleset";
 import type { ChessSide } from "@engine/ext-chess/ui/three/Chess3DUI";
-import { useGameSession, useSelectAndMove } from "@engine/sdk/ui";
+import { useGameSession, useSelectAndMove } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: ChessState;

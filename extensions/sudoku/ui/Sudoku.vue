@@ -51,7 +51,7 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { SudokuRuleset } from "@engine/ext-sudoku/rules/SudokuRuleset";
 import type { SudokuState, SudokuAction } from "@engine/ext-sudoku/rules/SudokuRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: SudokuState;
