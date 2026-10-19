@@ -21,6 +21,8 @@ import {
   rotateBotToken,
   updateBot,
 } from "@engine/backend/bots/service";
+import { recordAudit } from "@engine/backend/audit/auditStore";
+import type { AuditAction } from "@engine/backend/audit/types";
 
 const router = Router();
 router.use(requireAuth);
@@ -58,28 +60,60 @@ router.get("/mine", async (_req, res) => {
 
 router.post("/", requireRegistered, async (req, res) => {
   const { name, gameTypes, visibility } = body(req);
-  await handle(res, () => registerBot(authedUserId(res), { name, gameTypes, visibility }), 201);
+  await handle(
+    res,
+    async () => {
+      const created = await registerBot(authedUserId(res), { name, gameTypes, visibility });
+      audit(req, res, "bot.create", created.bot.id, {
+        name: created.bot.name,
+        visibility: created.bot.visibility,
+      });
+      return created;
+    },
+    201,
+  );
 });
+
+/** 成功した操作を監査ログに残す（トークンは残さない） */
+const audit = (
+  req: Request,
+  res: Response,
+  action: AuditAction,
+  botId: string,
+  detail?: Record<string, string>,
+) =>
+  void recordAudit(req, {
+    actor: authedUserId(res),
+    action,
+    outcome: "success",
+    target: { type: "bot", id: botId },
+    ...(detail ? { detail } : {}),
+  });
 
 const paramId = (req: Request): string =>
   Array.isArray(req.params.id) ? req.params.id[0]! : (req.params.id as string);
 
 router.patch("/:id", requireRegistered, async (req, res) => {
   const { name, gameTypes, visibility } = body(req);
-  await handle(res, () =>
-    updateBot(authedUserId(res), paramId(req), { name, gameTypes, visibility }),
-  );
+  await handle(res, async () => {
+    const bot = await updateBot(authedUserId(res), paramId(req), { name, gameTypes, visibility });
+    audit(req, res, "bot.update", bot.id, { name: bot.name, visibility: bot.visibility });
+    return bot;
+  });
 });
 
 router.post("/:id/token", requireRegistered, async (req, res) => {
-  await handle(res, async () => ({
-    token: await rotateBotToken(authedUserId(res), paramId(req)),
-  }));
+  await handle(res, async () => {
+    const token = await rotateBotToken(authedUserId(res), paramId(req));
+    audit(req, res, "bot.token_rotated", paramId(req));
+    return { token };
+  });
 });
 
 router.delete("/:id", requireRegistered, async (req, res) => {
   await handle(res, async () => {
     await deleteBot(authedUserId(res), paramId(req));
+    audit(req, res, "bot.delete", paramId(req));
     return { success: true };
   });
 });

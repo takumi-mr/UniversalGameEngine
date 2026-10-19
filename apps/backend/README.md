@@ -76,6 +76,34 @@ bun test                # bun:test（ルートからは `bun run test`）
 
 - 管理者かどうかは JWT に載せず、`requireAdmin`・`GET /auth/me` の `isAdmin` のたびに `isAdmin(userId)` がストアを引く。解除はトークンの期限を待たずにすぐ効く。
 
+## 📋 監査ログと運用の見える化（`audit/`・`observability/`）
+
+### 監査ログ
+
+認証・管理者・拡張機能・ボットの操作を「誰が・いつ・何を・何に・結果・接続元」で残す（`audit/types.ts` の `AUDIT_ACTIONS`）。記録は `recordAudit(req, { actor, action, outcome, target?, detail? })`（`audit/auditStore.ts`）。保存に失敗しても操作は止めず、同じ内容を `[audit]` のログ行にも出すので、保存先が落ちていてもログ基盤からたどれる。**パスワード・トークン・PIN は `detail` に入れない**（リポジトリの URL は問い合わせ部分を落とす）。
+
+| 操作                                                                                                        | いつ                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `auth.register` / `auth.login` / `auth.login_failed`                                                        | 登録・ログイン（失敗は入力された名前と `code`。総当たりを後から見つける） |
+| `auth.password_changed` / `auth.password_change_failed`                                                     | パスワードの変更                                                          |
+| `admin.grant` / `admin.revoke`                                                                              | 管理者の任命・解除                                                        |
+| `extension.install` / `extension.install_failed` / `extension.signature_added`                              | アップロード・ストアからのインストール（`detail.source`・版・署名の鍵）   |
+| `extension.enable` / `extension.disable` / `extension.activate` / `extension.revoke` / `extension.unrevoke` | 有効・無効・現行の版の切り替え・版の停止                                  |
+| `repository.add` / `repository.remove`                                                                      | ストアのリポジトリ（トークンは付けたかどうかだけ）                        |
+| `bot.create` / `bot.update` / `bot.token_rotated` / `bot.delete`                                            | 登録済みボット                                                            |
+
+保存先は `AUDIT_LOG_DIR` があればファイル（`audit-YYYY-MM.jsonl`。デスクトップ版のオフラインモード）、`IN_MEMORY_STORE` / テストならインメモリ（新しい 1 万件）、それ以外は MongoDB の `audit_log`（`at` の TTL インデックス）。保存期間は `AUDIT_RETENTION_DAYS`（既定 365 日）。書き換え・削除の口は無い。
+
+| エンドポイント（管理者のみ）                        | 内容                                                                                                              |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /audit?action=&actor=&outcome=&before=&limit=` | 新しい順 `{ events, next, actions }`。続きは `before=<next>`。`limit` は 1〜200（既定 50）。画面は `/admin/audit` |
+
+### メトリクス・ログ
+
+- **メトリクス**: `METRICS_PORT` を設定すると、そのポートの `GET /metrics` で Prometheus の書式を出す（API のポートとは別。k8s は Pod の annotation `prometheus.io/*` で 9464 を集める）。`uge_http_requests_total` / `uge_http_request_duration_seconds`（ルートは `/rooms/:id` のようなパターン）、`uge_socket_connections`、`uge_sessions_cached`、`uge_game_actions_total{game_type,result}`（`applied` か `rejected:<code>`。ゲームが決める理由は `rejected:game` にまとめる）、`uge_games_finished_total`、`uge_rate_limited_total{limiter}`、`uge_errors_total{kind}`（`uncaught_exception` / `unhandled_rejection` / `http_5xx`）、`uge_audit_events_total` と、プロセスの既定のメトリクス（`uge_process_*` / `uge_nodejs_*`）。値はインスタンスごとなので Prometheus 側で `sum` する。
+- **ログ**: `LOG_FORMAT=json` で `console.*` を 1 行 1 件の JSON（`time` / `level` / `msg` / `instance` と項目。Error は `err.stack`）にする。項目つきで残すものは `logEvent(level, msg, fields)`（`observability/logger.ts`）。
+- **アクセスログ**: すべての HTTP 要求に要求 ID（`X-Request-Id`。来ていれば引き継ぐ）を付け、終わったら `[http]` の行（メソッド・パス・状態・所要時間・ユーザー・接続元）を出す。`/health` と `/metrics` は出さない。`LOG_ACCESS=false` で止める。
+
 ## 🤖 登録済みボット（`bots/`）
 
 外部プロセスのボットを「ユーザーが所有する登録済みエンティティ」として扱う仕組み。従来の **gRPC External 席**（`playersConfig` の `"grpc_bot"`。認証済みなら誰でも `WaitForTurn` / `SubmitTurn` で操作できる）はそのまま残し、登録済みボットは別枠。

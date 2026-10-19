@@ -335,6 +335,63 @@
       "NOT_ADMIN": "That user is not an administrator."
     }
   },
+  "auditLog": {
+    "nav": "Audit log",
+    "title": "Audit log",
+    "description": "A record of sign-in, account, admin, extension and bot operations (who, when, what and the result), newest first.",
+    "not_admin": "Only administrators can use this page.",
+    "filter_action": "Action",
+    "filter_actor": "Username",
+    "filter_outcome": "Result",
+    "apply": "Filter",
+    "outcome_success": "Success",
+    "outcome_failure": "Failure",
+    "empty": "No records.",
+    "more": "Load more",
+    "col_time": "Time",
+    "col_actor": "User",
+    "col_action": "Action",
+    "col_target": "Target",
+    "col_detail": "Details",
+    "col_ip": "Source",
+    "note": "Records cannot be edited or deleted. Passwords and tokens are never recorded. Retention is set on the server (AUDIT_RETENTION_DAYS, default 365 days).",
+    "targets": {
+      "user": "User",
+      "extension": "Extension",
+      "repository": "Repository",
+      "bot": "Bot"
+    },
+    "actions": {
+      "auth_register": "Account created",
+      "auth_login": "Signed in",
+      "auth_login_failed": "Sign-in failed",
+      "auth_password_changed": "Password changed",
+      "auth_password_change_failed": "Password change failed",
+      "admin_grant": "Admin granted",
+      "admin_revoke": "Admin revoked",
+      "extension_install": "Extension installed",
+      "extension_install_failed": "Extension install failed",
+      "extension_signature_added": "Extension signature added",
+      "extension_enable": "Extension enabled",
+      "extension_disable": "Extension disabled",
+      "extension_activate": "Extension version switched",
+      "extension_revoke": "Extension version revoked",
+      "extension_unrevoke": "Extension version reinstated",
+      "repository_add": "Repository added",
+      "repository_remove": "Repository removed",
+      "bot_create": "Bot registered",
+      "bot_update": "Bot updated",
+      "bot_token_rotated": "Bot token reissued",
+      "bot_delete": "Bot deleted"
+    },
+    "errors": {
+      "NETWORK": "Could not reach the server.",
+      "FORBIDDEN": "Only administrators can view this.",
+      "INVALID_ACTION": "Unknown action.",
+      "INVALID_ACTOR": "The username is too long.",
+      "INTERNAL": "Could not read the audit log."
+    }
+  },
   "settings": {
     "title": "Settings",
     "appearance": "Appearance",

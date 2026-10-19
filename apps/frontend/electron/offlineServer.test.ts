@@ -108,6 +108,7 @@ describe("拡張機能・ホストのアカウント", () => {
     });
     expect(env).toMatchObject({
       EXTENSIONS_STORE_DIR: path.join("/data", "extension-store"),
+      AUDIT_LOG_DIR: path.join("/data", "audit-log"),
       ADMIN_USERS: "takumi",
       EXTENSION_TRUSTED_KEYS: "official:AAAA,friend:BBBB",
     });

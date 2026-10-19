@@ -37,6 +37,7 @@ import { resolveBotForSeat } from "@engine/backend/bots/service";
 import type { BotRecord } from "@engine/backend/bots/types";
 import { createGameLimiter, isCreateOptionsWithinLimit } from "@engine/backend/rateLimiter";
 import { deliverChat } from "@engine/backend/chat";
+import { socketConnections } from "@engine/backend/observability/metrics";
 import { userRoom } from "@engine/backend/asyncPlay/turnNotifier";
 import {
   ensureGameType,
@@ -97,6 +98,7 @@ export const setupSocketIO = (io: Server) => {
   io.on("connection", (socket) => {
     const userId = socket.data.userId;
     console.log(`User connected: ${socket.id} (User ID: ${userId})`);
+    socketConnections.inc();
     // ユーザーごとのルーム: 非同期対局の手番の通知（turn-notification）を対局画面の外でも受け取る
     socket.join(userRoom(userId));
 
@@ -467,6 +469,7 @@ export const setupSocketIO = (io: Server) => {
     });
 
     socket.on("disconnect", () => {
+      socketConnections.dec();
       console.log(`User disconnected: ${socket.id} (User ID: ${userId})`);
     });
   });

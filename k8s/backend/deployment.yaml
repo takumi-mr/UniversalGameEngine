@@ -18,6 +18,11 @@ spec:
         app: backend
         app.kubernetes.io/name: backend
         app.kubernetes.io/part-of: universal-game-engine
+      # Prometheus（annotation で対象を見つける設定）に GET :9464/metrics を集めさせる。Service には出さない
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+        prometheus.io/path: "/metrics"
     spec:
       terminationGracePeriodSeconds: 30
       # GitHub Container Registry (GHCR) 用 Secret（公開パッケージの場合は未設定でも pull 可能）
@@ -32,6 +37,8 @@ spec:
               containerPort: 3000
             - name: grpc
               containerPort: 50051
+            - name: metrics
+              containerPort: 9464
           envFrom:
             - configMapRef:
                 name: backend-config

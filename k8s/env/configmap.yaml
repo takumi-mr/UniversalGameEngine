@@ -17,6 +17,11 @@ data:
   TRUST_PROXY: "1"
   AUTH_RATE_LIMIT: "60"
   JWT_EXPIRES_IN: "24h"
+  # 運用の見える化: ログを 1 行 1 件の JSON に（ログ基盤で検索する）、Prometheus のメトリクスを別ポートで出す
+  LOG_FORMAT: "json"
+  METRICS_PORT: "9464"
+  # 監査ログ（MongoDB の audit_log）を残す日数
+  AUDIT_RETENTION_DAYS: "365"
   BOT_PRESENCE_TTL_MS: "30000"
   BOT_OFFLINE_GRACE_MS: "60000"
   BOTS_PER_USER_LIMIT: "20"
