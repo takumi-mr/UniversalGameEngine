@@ -207,6 +207,29 @@ export const EXTENSION_CONFORMANCE_TIMEOUT_MS = Math.max(
   Number(process.env.EXTENSION_CONFORMANCE_TIMEOUT_MS) || 30_000,
 );
 
+/**
+ * 拡張機能のリポジトリ（ストア）のカタログの URL（環境変数 EXTENSION_REPOSITORIES。カンマ区切り）。
+ * 管理画面の「ストア」がここと、管理画面で足したリポジトリのカタログを読む（extensions/repositories.ts）。
+ * ここに書いたものは画面から外せない。http(s) でないものは無視する
+ */
+export const extensionRepositoryUrls = (): string[] =>
+  (process.env.EXTENSION_REPOSITORIES ?? "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter((url) => /^https?:\/\//i.test(url));
+
+/** リポジトリのカタログ・.ugex を取りに行くときの制限時間（ms） */
+export const EXTENSION_REPOSITORY_TIMEOUT_MS = Math.max(
+  1000,
+  Number(process.env.EXTENSION_REPOSITORY_TIMEOUT_MS) || 15_000,
+);
+
+/** 読んだカタログを覚えておく時間（ms）。ストアの「再読み込み」で読み直せる */
+export const EXTENSION_REPOSITORY_CACHE_MS = Math.max(
+  0,
+  Number(process.env.EXTENSION_REPOSITORY_CACHE_MS ?? 10 * 60_000) || 0,
+);
+
 /** 非同期対局（1 手 N 日）で選べる持ち時間（日） */
 export const ASYNC_TURN_DAY_CHOICES = [1, 2, 3, 5, 7, 14] as const;
 

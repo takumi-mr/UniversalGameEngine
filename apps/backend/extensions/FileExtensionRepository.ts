@@ -4,13 +4,15 @@
 // Redis / MongoDB を使わず（IN_MEMORY_STORE）1 プロセスで動くので、管理画面から入れた拡張機能が再起動で消えないように
 // これを使う。1 プロセスだけが使う前提（複数のインスタンスで共有しない）。
 //
-//   <dir>/index.json                  版の一覧（StoredExtension）と拡張機能ごとの状態（ExtensionState）
+//   <dir>/index.json                  版の一覧（StoredExtension）と拡張機能ごとの状態（ExtensionState）・
+//                                     管理画面で足したリポジトリ（ExtensionSource）
 //   <dir>/archives/<sha256>.ugex      アーカイブ（中身の SHA-256 の名前。同じ中身は 1 つ）
 //
 // 書き込みは一時ファイルに書いてから置き換える（途中で落ちても index.json が壊れないように）。
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
+  ExtensionSource,
   ExtensionState,
   IExtensionRepository,
   StoredExtension,
@@ -19,6 +21,7 @@ import type {
 interface IndexFile {
   versions: StoredExtension[];
   states: ExtensionState[];
+  sources: ExtensionSource[];
 }
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -55,9 +58,12 @@ export class FileExtensionRepository implements IExtensionRepository {
       return {
         versions: Array.isArray(index.versions) ? index.versions : [],
         states: Array.isArray(index.states) ? index.states : [],
+        sources: Array.isArray(index.sources) ? index.sources : [],
       };
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return { versions: [], states: [] };
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        return { versions: [], states: [], sources: [] };
+      }
       throw err;
     }
   }
@@ -148,6 +154,31 @@ export class FileExtensionRepository implements IExtensionRepository {
       const index = await this.readIndex();
       index.states = [...index.states.filter((s) => s.id !== state.id), structuredClone(state)];
       await this.writeIndex(index);
+    });
+  }
+
+  listSources(): Promise<ExtensionSource[]> {
+    return this.serial(async () => (await this.readIndex()).sources);
+  }
+
+  putSource(source: ExtensionSource): Promise<void> {
+    return this.serial(async () => {
+      const index = await this.readIndex();
+      const at = index.sources.findIndex((s) => s.url === source.url);
+      if (at >= 0) index.sources[at] = structuredClone(source);
+      else index.sources.push(structuredClone(source));
+      await this.writeIndex(index);
+    });
+  }
+
+  deleteSource(url: string): Promise<boolean> {
+    return this.serial(async () => {
+      const index = await this.readIndex();
+      const rest = index.sources.filter((s) => s.url !== url);
+      if (rest.length === index.sources.length) return false;
+      index.sources = rest;
+      await this.writeIndex(index);
+      return true;
     });
   }
 }

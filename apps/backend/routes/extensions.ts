@@ -9,6 +9,12 @@
 //   POST  /extensions/admin           .ugex（application/octet-stream）をインストールする（同じ版に署名を付けるのもこれ）。管理者のみ
 //   PATCH /extensions/admin           { id, enabled?, activeVersion? } で有効・無効、現行の版を切り替える。
 //                                     { id, version, revoked, reason? } でその版を止める・止めるのをやめる。管理者のみ
+//   GET    /extensions/admin/repositories        登録したリポジトリ（ストア）の一覧（トークンは返さない）。管理者のみ
+//   POST   /extensions/admin/repositories        { url, name?, token? } でリポジトリを足す（カタログが読めることを確かめる）
+//   DELETE /extensions/admin/repositories?url=…  管理画面で足したリポジトリを外す（入れた拡張機能はそのまま）
+//   GET    /extensions/admin/catalog[?refresh=1] 全リポジトリのカタログをまとめたストアの一覧（インストール済みかどうかつき）
+//   POST   /extensions/admin/catalog/install     { repository, id, version? } でリポジトリの .ugex を取ってきてインストールする
+//                                                （アップロードと同じ検査・署名の確認・適合性テスト。extensions/repositories.ts）
 // ゲームの一覧・画面のコードは秘密ではないので配信は認証しない（ログイン画面より前にゲーム一覧を出せるように）。
 // 無効にしたバンドルのファイルも配る（既存の部屋のクライアントが画面を読み込めるように）。
 import { raw, Router, type Response } from "express";
@@ -28,6 +34,13 @@ import {
   type InstalledBundle,
   type RejectedBundle,
 } from "@engine/backend/extensions/installedBundles";
+import {
+  addRepositorySource,
+  getCatalog,
+  installFromRepository,
+  listRepositorySources,
+  removeRepositorySource,
+} from "@engine/backend/extensions/repositories";
 
 const router = Router();
 
@@ -193,6 +206,51 @@ router.patch("/admin", async (req, res) => {
     return;
   }
   res.json(adminView(bundle));
+});
+
+// --- リポジトリ（ストア） ---
+router.get("/admin/repositories", async (_req, res) => {
+  res.json(await listRepositorySources());
+});
+
+router.post("/admin/repositories", async (req, res) => {
+  const { url, name, token } = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    res.status(201).json(await addRepositorySource({ url, name, token }, authedUserId(res)));
+  } catch (err) {
+    sendInstallError(res, err);
+  }
+});
+
+router.delete("/admin/repositories", async (req, res) => {
+  try {
+    await removeRepositorySource(req.query.url);
+    res.status(204).end();
+  } catch (err) {
+    sendInstallError(res, err);
+  }
+});
+
+router.get("/admin/catalog", async (req, res) => {
+  await loadInstalledBundles();
+  res.json(
+    await getCatalog({ refresh: req.query.refresh === "1" || req.query.refresh === "true" }),
+  );
+});
+
+router.post("/admin/catalog/install", async (req, res) => {
+  const { repository, id, version } = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    const { bundle, reports, signatureAdded } = await installFromRepository(
+      { repository, id, version },
+      authedUserId(res),
+    );
+    res
+      .status(signatureAdded ? 200 : 201)
+      .json({ extension: adminView(bundle), reports, signatureAdded: signatureAdded ?? false });
+  } catch (err) {
+    sendInstallError(res, err);
+  }
 });
 
 // raw() の上限を超えたとき（413）などを JSON で返す

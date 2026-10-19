@@ -57,6 +57,7 @@ npm run build       # uge-ext build . --pack  … dist/ と、管理画面から
 | `uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> \| --sign]`                                    | ビルド済みのバンドルを `.ugex` にする                                                                                                                                                                                                                                                                                                                            |
 | `uge-ext keygen [--out <key-file>]`                                                                              | 署名の鍵を作る（既定 `uge-signing-key.txt`。上書きしない）。公開鍵を表示する                                                                                                                                                                                                                                                                                     |
 | `uge-ext sign <bundle-dir \| file.ugex> [--sign-key <file> \| --sign]`                                           | ビルド済みのバンドル・作った `.ugex` に署名する                                                                                                                                                                                                                                                                                                                  |
+| `uge-ext repo-index <file.ugex \| dir>... [--out <file>] [--base-url <url>] [--merge]`                           | `.ugex` からストアのカタログ `uge-repository.json` を作る（下の「ストアで配る」）                                                                                                                                                                                                                                                                                |
 | `uge-ext analyze <dir> [--sweep <key>[=<v1>,...]] [--skill <n>] [--mirror <n>] [--json [<file>]]`                | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）                                                                                                                                                                                                                                                                                 |
 
 できた `.ugex` は、ホストの管理者が管理画面（`/admin/extensions`）からアップロードします。同じ拡張機能を更新するときは `package.json` の `version` を上げてください。
@@ -102,6 +103,19 @@ npx uge-ext sign my-game-1.0.0.ugex --sign-key ~/.uge/signing-key.txt
 秘密鍵はリポジトリに入れないでください。署名が表すのは「この鍵を持つ人が確かめた」ことなので、鍵が漏れたらホストの管理者に伝えて
 `EXTENSION_TRUSTED_KEYS` から外してもらいます（その鍵で署名したバンドルはすべて読み込まれなくなります）。特定の版だけを止めることは、
 ホストの管理画面からできます。
+
+### ストアで配る
+
+`.ugex` とカタログ（`uge-repository.json`）を静的なサイト（GitHub のリリース・GitHub Pages・S3 など）に置くと、ホストの管理者が
+管理画面の「ストア」にカタログの URL を足すだけで、ゲームを探してインストール・更新できます（アップロードと同じく署名と適合性テストを確かめます）。
+
+```bash
+npx uge-ext repo-index my-game-1.0.0.ugex --out uge-repository.json --name "My games"
+# .ugex を別の場所に置くなら URL の頭を渡す。--merge で前のカタログの版を残す
+npx uge-ext repo-index dist/ --out uge-repository.json --base-url https://example.com/ugex/ --merge
+```
+
+カタログには `.ugex` の SHA-256・署名の鍵と、ゲームの説明・人数などが載ります。新しい版を出したらカタログも作り直してください（ホストは「更新あり」と出します）。
 
 `uge-ext dev <dir> [--port <port>] [--host <host>]` で開発サーバーを開けます（既定 http://127.0.0.1:5170）。
 止めるときは、開いている端末で Ctrl+C を押します。バックグラウンドで動かしたときは、待ち受けているポート（既定 5170）のプロセスを止めます（macOS / Linux: `kill $(lsof -t -i :5170)`、Windows: `netstat -ano | findstr :5170` で PID を調べて `taskkill /PID <PID> /F`）。

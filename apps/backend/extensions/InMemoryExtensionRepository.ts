@@ -1,6 +1,7 @@
 // apps/backend/extensions/InMemoryExtensionRepository.ts
 // IN_MEMORY_STORE / テスト用。MongoExtensionRepository と同じ契約（id・版の一意性）で振る舞う
 import type {
+  ExtensionSource,
   ExtensionState,
   IExtensionRepository,
   StoredExtension,
@@ -11,6 +12,7 @@ const key = (id: string, version: string) => `${id}@${version}`;
 export class InMemoryExtensionRepository implements IExtensionRepository {
   private readonly versions = new Map<string, { record: StoredExtension; archive: Uint8Array }>();
   private readonly states = new Map<string, ExtensionState>();
+  private readonly sources = new Map<string, ExtensionSource>();
 
   async listVersions(): Promise<StoredExtension[]> {
     return [...this.versions.values()].map(({ record }) => structuredClone(record));
@@ -53,9 +55,22 @@ export class InMemoryExtensionRepository implements IExtensionRepository {
     this.states.set(state.id, structuredClone(state));
   }
 
+  async listSources(): Promise<ExtensionSource[]> {
+    return [...this.sources.values()].map((s) => structuredClone(s));
+  }
+
+  async putSource(source: ExtensionSource): Promise<void> {
+    this.sources.set(source.url, structuredClone(source));
+  }
+
+  async deleteSource(url: string): Promise<boolean> {
+    return this.sources.delete(url);
+  }
+
   /** テスト用: すべて消す */
   clear(): void {
     this.versions.clear();
     this.states.clear();
+    this.sources.clear();
   }
 }

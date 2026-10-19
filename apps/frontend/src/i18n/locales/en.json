@@ -257,7 +257,19 @@
       "UNSIGNED": "The extension is not signed (sign it with uge-ext sign using a key this server trusts).",
       "UNTRUSTED_KEY": "The extension is signed with a key this server does not trust.",
       "INVALID_SIGNATURE": "The signature is broken, or the contents were changed after signing.",
-      "REVOKED": "The signature was added, but this version is revoked."
+      "REVOKED": "The signature was added, but this version is revoked.",
+      "INVALID_URL": "The URL must start with http:// or https://.",
+      "INVALID_TOKEN": "The token is too long.",
+      "INVALID_REQUEST": "The request is invalid.",
+      "REPOSITORY_FETCH_FAILED": "Could not fetch from the repository.",
+      "INVALID_REPOSITORY": "This is not a valid repository catalog (uge-repository.json).",
+      "REPOSITORY_EXISTS": "This repository has already been added.",
+      "REPOSITORY_FIXED": "Repositories from the server setting (EXTENSION_REPOSITORIES) cannot be removed here.",
+      "REPOSITORY_NOT_FOUND": "The repository was not found.",
+      "NOT_IN_REPOSITORY": "Not listed in the repository's catalog.",
+      "NO_COMPATIBLE_VERSION": "No version can run on this server.",
+      "CHECKSUM_MISMATCH": "The downloaded file does not match the SHA-256 in the catalog (it may have been replaced, or the catalog is stale).",
+      "INDEX_MISMATCH": "The downloaded file contains a different extension or version than the catalog says."
     },
     "versions": "Versions",
     "current": "Current",
@@ -434,5 +446,57 @@
         "PIN_FORMAT": "Enter 6 digits"
       }
     }
+  },
+  "extensionStore": {
+    "title": "Extension store",
+    "nav_hint": "Find games in the repositories you added, and install or update them.",
+    "open": "Open the store",
+    "description": "Browse the games in your repositories (sites that host .ugex files and a catalog) and install or update them directly. As with uploads, only extensions signed with a trusted key that pass the conformance tests are installed.",
+    "search": "Search games",
+    "all_categories": "All categories",
+    "categories": {
+      "Board Games": "Board games",
+      "Card Games": "Card games",
+      "Puzzles": "Puzzles",
+      "Special": "Other"
+    },
+    "filters": {
+      "all": "All",
+      "available": "Not installed",
+      "update": "Updates",
+      "installed": "Installed"
+    },
+    "status": {
+      "installed": "Installed",
+      "incompatible": "Not supported by this server"
+    },
+    "install": "Install",
+    "update": "Update to v{version}",
+    "installed_version": "Using v{version}",
+    "installed_notice": "Installed {name} (v{version}).",
+    "game_count": "{n} games",
+    "players_exact": "{n} players",
+    "players_range": "{min}–{max} players",
+    "games": "Games",
+    "close": "Close",
+    "empty": "No games match.",
+    "no_repositories": "No repositories yet. Add the URL of a catalog (uge-repository.json) under “Repositories” below.",
+    "repository_failed": "Could not load {name}.",
+    "repositories": "Repositories",
+    "repositories_hint": "A repository is a site that hosts .ugex files and a catalog (uge-repository.json) made with uge-ext repo-index. Repositories from the server's EXTENSION_REPOSITORIES setting cannot be removed here.",
+    "repository_url": "Catalog URL",
+    "repository_name": "Display name (optional)",
+    "repository_token": "Access token (private repositories only, optional)",
+    "token_hint": "The token is stored on the server and sent as Authorization: Bearer only to the catalog's origin. It is never shown again.",
+    "add_repository": "Add",
+    "repository_added": "Added the repository.",
+    "remove_confirm": "Remove the repository {url}? (Installed extensions stay installed.)",
+    "from_env": "Server setting",
+    "has_token": "Token",
+    "extension_count": "{n} extensions",
+    "signed_by_hint": "The signing key (keyId) listed in the catalog. The server checks the signature itself when installing",
+    "trust_note": "The catalog only says where to find files. When installing, the server checks the downloaded .ugex against the catalog's SHA-256, then verifies the signature with a trusted key and runs the conformance tests.",
+    "unsigned": "Unsigned",
+    "unsigned_hint": "The catalog lists no signature. This server installs only extensions signed with a key it trusts"
   }
 }

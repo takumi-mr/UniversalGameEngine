@@ -257,7 +257,19 @@
       "UNSIGNED": "署名がありません（uge-ext sign で、このサーバーが信頼する鍵で署名してください）。",
       "UNTRUSTED_KEY": "このサーバーが信頼していない鍵で署名されています。",
       "INVALID_SIGNATURE": "署名が壊れているか、署名した後に中身が書き換えられています。",
-      "REVOKED": "署名は付けましたが、この版は止めています。"
+      "REVOKED": "署名は付けましたが、この版は止めています。",
+      "INVALID_URL": "URL は http:// か https:// で始めてください。",
+      "INVALID_TOKEN": "トークンが長すぎます。",
+      "INVALID_REQUEST": "リクエストが正しくありません。",
+      "REPOSITORY_FETCH_FAILED": "リポジトリから取得できませんでした。",
+      "INVALID_REPOSITORY": "リポジトリのカタログ（uge-repository.json）として読めません。",
+      "REPOSITORY_EXISTS": "このリポジトリはすでに追加されています。",
+      "REPOSITORY_FIXED": "サーバーの設定（EXTENSION_REPOSITORIES）のリポジトリは、ここからは外せません。",
+      "REPOSITORY_NOT_FOUND": "リポジトリが見つかりません。",
+      "NOT_IN_REPOSITORY": "リポジトリのカタログに載っていません。",
+      "NO_COMPATIBLE_VERSION": "このサーバーで動かせる版がありません。",
+      "CHECKSUM_MISMATCH": "取得したファイルがカタログの SHA-256 と一致しません（差し替えられたか、カタログが古い可能性があります）。",
+      "INDEX_MISMATCH": "取得したファイルの中身がカタログの拡張機能・版と一致しません。"
     },
     "versions": "版",
     "current": "現行",
@@ -434,5 +446,57 @@
         "PIN_FORMAT": "6 桁の数字を入力してください"
       }
     }
+  },
+  "extensionStore": {
+    "title": "拡張機能ストア",
+    "nav_hint": "登録したリポジトリからゲームを探して、インストール・更新できます。",
+    "open": "ストアを開く",
+    "description": "登録したリポジトリ（.ugex とカタログを置いたサイト）のゲームを探して、そのままインストール・更新できます。インストールはアップロードと同じく、署名の確認と適合性テストを通ったものだけです。",
+    "search": "ゲームを検索",
+    "all_categories": "すべての分類",
+    "categories": {
+      "Board Games": "ボードゲーム",
+      "Card Games": "カードゲーム",
+      "Puzzles": "パズル",
+      "Special": "その他"
+    },
+    "filters": {
+      "all": "すべて",
+      "available": "未インストール",
+      "update": "更新あり",
+      "installed": "インストール済み"
+    },
+    "status": {
+      "installed": "インストール済み",
+      "incompatible": "このサーバーでは動きません"
+    },
+    "install": "インストール",
+    "update": "v{version} に更新",
+    "installed_version": "v{version} を利用中",
+    "installed_notice": "{name}（v{version}）をインストールしました。",
+    "game_count": "{n} 個のゲーム",
+    "players_exact": "{n} 人",
+    "players_range": "{min}〜{max} 人",
+    "games": "ゲーム",
+    "close": "閉じる",
+    "empty": "条件に合うゲームがありません。",
+    "no_repositories": "リポジトリがまだありません。下の「リポジトリ」からカタログ（uge-repository.json）の URL を足してください。",
+    "repository_failed": "{name} を読み込めませんでした。",
+    "repositories": "リポジトリ",
+    "repositories_hint": "リポジトリは、.ugex と、uge-ext repo-index で作ったカタログ（uge-repository.json）を置いたサイトです。サーバーの環境変数 EXTENSION_REPOSITORIES のものはここからは外せません。",
+    "repository_url": "カタログの URL",
+    "repository_name": "表示名（任意）",
+    "repository_token": "アクセストークン（非公開のリポジトリのみ・任意）",
+    "token_hint": "トークンはサーバーに保存し、カタログと同じオリジンへの通信にだけ Authorization: Bearer で付けます。画面には二度と表示しません。",
+    "add_repository": "追加",
+    "repository_added": "リポジトリを追加しました。",
+    "remove_confirm": "リポジトリ {url} を外しますか？（インストールした拡張機能はそのまま残ります）",
+    "from_env": "サーバーの設定",
+    "has_token": "トークンあり",
+    "extension_count": "{n} 個の拡張機能",
+    "signed_by_hint": "カタログに書かれた署名の鍵（keyId）。信頼するかはインストール時にサーバーが署名そのもので確かめます",
+    "trust_note": "カタログは置き場所を教えるだけです。インストールするとき、サーバーは取ってきた .ugex をカタログの SHA-256 と照合し、信頼する鍵の署名と適合性テストを確かめます。",
+    "unsigned": "署名なし",
+    "unsigned_hint": "カタログに署名の記録がありません。このサーバーは信頼する鍵で署名したものだけをインストールします"
   }
 }

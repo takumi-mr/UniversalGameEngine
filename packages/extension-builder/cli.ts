@@ -27,6 +27,11 @@
 //                 [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]
 //                 [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]
 //   ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（analyze.ts）。--sweep で options の値ごとに比べる。
+// uge-ext repo-index <.ugex | ディレクトリ>... [--out <カタログ>] [--name <名前>] [--description <説明>]
+//                    [--base-url <URL>] [--merge]
+//   .ugex から拡張機能のリポジトリ（ストア）のカタログ（既定 ./uge-repository.json）を作る（repoIndex.ts）。
+//   カタログと .ugex を静的なサイトに置くと、ホストの管理画面の「ストア」から探してインストールできる。
+//   --base-url は .ugex の URL の頭（無ければカタログからの相対パス）、--merge は既存のカタログの版を残す。
 //
 // インストールは、.ugex を管理画面（/admin/extensions）からアップロードするか、
 // 出力先のディレクトリをホストの EXTENSIONS_DIR（既定 <リポジトリ>/installed-extensions）の下に置いて再起動する。
@@ -47,6 +52,8 @@ import { packBundleToFile, signArchive, signBundleDir } from "@engine/extension-
 import { auditExtension, formatAudit } from "@engine/extension-builder/audit";
 import { generateSigningKey, importSigningKey } from "@engine/sdk/extension/signature";
 import { startDevServer } from "@engine/extension-builder/dev";
+import { REPOSITORY_INDEX_FILE } from "@engine/sdk/extension/repository";
+import { writeRepositoryIndex } from "@engine/extension-builder/repoIndex";
 import {
   analyzeExtension,
   formatAnalysis,
@@ -65,6 +72,7 @@ const COMMANDS = [
   "analyze",
   "keygen",
   "sign",
+  "repo-index",
 ] as const;
 type Command = (typeof COMMANDS)[number];
 
@@ -84,7 +92,9 @@ function usage(requested = false): never {
       "       uge-ext dev <extension-dir> [--port <port>] [--host <host>]\n" +
       "       uge-ext analyze <extension-dir> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]\n" +
       "                       [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]\n" +
-      "                       [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]",
+      "                       [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]\n" +
+      "       uge-ext repo-index <file.ugex | dir>... [--out <index.json>] [--name <name>]\n" +
+      "                          [--description <text>] [--base-url <url>] [--merge]",
   );
   process.exit(requested ? 0 : 2);
 }
@@ -148,6 +158,11 @@ let host: string | undefined;
 const analyze: AnalyzeRequest = { config: {} };
 let json = false;
 let jsonPath: string | undefined;
+/** repo-index の入力（.ugex かディレクトリ。複数） */
+const inputs: string[] = [];
+let description: string | undefined;
+let baseUrl: string | undefined;
+let merge = false;
 /** analyze の数の引数 */
 const count = (value: string | undefined): number => {
   const n = Number(value ?? usage());
@@ -164,8 +179,15 @@ const SIGNING_COMMANDS: ReadonlySet<Command> = new Set(["build", "pack", "sign"]
 for (let i = 0; i < rest.length; i++) {
   const arg = rest[i]!;
   if (arg === "--out" && command !== "init") outPath = rest[++i] ?? usage();
-  else if (arg === "--name" && command === "init") name = rest[++i] ?? usage();
-  else if (arg === "--type" && command === "init") type = rest[++i] ?? usage();
+  else if (arg === "--name" && (command === "init" || command === "repo-index"))
+    name = rest[++i] ?? usage();
+  else if (arg === "--description" && command === "repo-index") description = rest[++i] ?? usage();
+  else if (arg === "--base-url" && command === "repo-index") baseUrl = rest[++i] ?? usage();
+  else if (arg === "--merge" && command === "repo-index") merge = true;
+  else if (command === "repo-index" && !arg.startsWith("--")) {
+    inputs.push(arg);
+    target ??= arg;
+  } else if (arg === "--type" && command === "init") type = rest[++i] ?? usage();
   else if (arg === "--title" && command === "init") title = rest[++i] ?? usage();
   else if (arg === "--minimal" && command === "init") minimal = true;
   else if (arg === "--template" && command === "init") template = rest[++i] ?? usage();
@@ -309,6 +331,24 @@ try {
         await signBundleDir(result.outDir, key);
       }
       if (key) console.log(`🔏 signed with key ${await describeKey(key)}`);
+      break;
+    }
+    case "repo-index": {
+      const out = outPath ?? REPOSITORY_INDEX_FILE;
+      const result = await writeRepositoryIndex({
+        inputs,
+        outFile: out,
+        name,
+        description,
+        baseUrl,
+        merge,
+      });
+      for (const warning of result.warnings) console.warn(`⚠️  ${warning}`);
+      const versions = result.index.extensions.reduce((n, e) => n + e.versions.length, 0);
+      console.log(
+        `🗂  ${out}（${result.index.extensions.length} extensions, ${versions} versions; added ${result.added.length}）`,
+      );
+      for (const key of result.added) console.log(`   ${key}`);
       break;
     }
     case "check": {

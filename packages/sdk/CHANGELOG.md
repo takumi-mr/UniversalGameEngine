@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### 追加
+
+- 拡張機能のリポジトリ（ストア）のカタログの形式 `@engine/sdk/extension/repository`（`RepositoryIndex` / `parseRepositoryIndex` / `resolveRepositoryUrl`）。ホストとビルダー（`uge-ext repo-index`）が使う内部の契約で、公開エントリではない（拡張機能のコードからは import しない）。
+
 ## [0.1.15] - 2026-10-18
 
 ### 追加
