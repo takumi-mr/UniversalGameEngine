@@ -82,7 +82,7 @@ import type {
   TowerOfHanoiState,
   TowerOfHanoiAction,
 } from "@engine/ext-tower-of-hanoi/rules/TowerOfHanoiRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: TowerOfHanoiState;

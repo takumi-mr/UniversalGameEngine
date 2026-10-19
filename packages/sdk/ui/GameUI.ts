@@ -1,11 +1,10 @@
 // packages/sdk/ui/GameUI.ts
 //
 // ゲームの画面（盤面・効果音・文言）の定義と、ルールと画面をまとめた拡張機能の定義。
-// Vue は型としてだけ参照し、実行時には読まない（vueBoard は Vue 部分を遅延ロードする）ので、
+// UI フレームワークに依存しない（Vue の盤面を包む vueBoard は @engine/sdk/vue を遅延ロードし、Vue は型としてだけ参照する）ので、
 // このファイルはバックエンド（Vue なし）から import しても動く。
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import type { GameDefinition } from "@engine/sdk/GameDefinition";
-import type { Component } from "vue";
 import type { AnyGameBoard } from "@engine/sdk/ui/board";
 import type { GameSoundProfile } from "@engine/sdk/ui/sound";
 import type { GameHelp } from "@engine/sdk/ui/help";
@@ -34,14 +33,6 @@ export { HELP_VIEWER_ID, helpSeatId } from "@engine/sdk/ui/help";
 export type GameCategory = "Board Games" | "Card Games" | "Puzzles" | "Special";
 
 /**
- * Vue の盤面コンポーネントが発行するイベント。`defineEmits<GameBoardEmits<MyAction>>()`。
- * defineVueBoard が `ctx.send` につなぐ
- */
-export interface GameBoardEmits<A extends BaseGameAction> {
-  (e: "action", action: A): void;
-}
-
-/**
  * ゲーム選択画面などに出す画像。URL（`https://...`・ホストの `public/` からの `/images/...`・data URI）か、
  * 画像ファイルの遅延ロード（`() => import("./assets/icon.png")`。default export が URL）。
  * 遅延ロードならバンドルでは data URI のチャンクになり、使う画面で初めて読む（バックエンドは読まない）
@@ -57,11 +48,12 @@ export type GameBoardLoader = () => Promise<{ default: AnyGameBoard }>;
  * Vue と SDK の Vue 部分は呼ばれたとき（画面を出すとき）に初めて読むので、バックエンドがエントリを読んでも Vue は実行されない
  */
 export function vueBoard(
-  loader: () => Promise<{ default: Component }>,
-  options?: import("@engine/sdk/ui/vueBoard").VueBoardOptions,
+  // Vue は型としてだけ参照する（このファイルは Vue を読まない。import type も ui/ の決まりで使わない）
+  loader: () => Promise<{ default: import("vue").Component }>,
+  options?: import("@engine/sdk/vue").VueBoardOptions,
 ): GameBoardLoader {
   return async () => {
-    const { loadVueBoard } = await import("@engine/sdk/ui/vueBoard");
+    const { loadVueBoard } = await import("@engine/sdk/vue");
     return loadVueBoard(loader, options);
   };
 }

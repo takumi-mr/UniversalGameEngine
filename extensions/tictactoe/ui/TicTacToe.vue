@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import type { TicTacToeState, TicTacToeAction } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: TicTacToeState;

@@ -205,7 +205,7 @@ import {
   type CaveDiveState,
   type TrapType,
 } from "@engine/ext-cave-dive/rules/CaveDiveRuleset";
-import { useGameSession, revealed } from "@engine/sdk/ui";
+import { useGameSession, revealed } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: CaveDiveState;

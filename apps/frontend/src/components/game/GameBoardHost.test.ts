@@ -5,7 +5,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { createI18n, useI18n } from "vue-i18n";
 import type { BaseGameState } from "@engine/sdk/GameRules";
-import { defineGameBoard, defineVueBoard, useGameHost, type GameBoardProps } from "@engine/sdk/ui";
+import { defineGameBoard, type GameBoardProps } from "@engine/sdk/ui";
+import { defineVueBoard, useGameHost } from "@engine/sdk/vue";
 
 const loadGameBoard = vi.fn();
 vi.mock("@/games/registry", () => ({ loadGameBoard: (type: string) => loadGameBoard(type) }));

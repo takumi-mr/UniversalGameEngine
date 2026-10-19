@@ -8,6 +8,16 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-19
+
+SDK `~0.2.0` を同梱する（Vue で盤面を書く道具が `@takumi-mr/uge-sdk/vue` に移った版）。**破壊的変更**: 作者のプロジェクトの SDK も 0.2.x が要る。
+
+### 変更
+
+- `uge-ext init` の雛形の Vue の盤面は `@takumi-mr/uge-sdk/vue` から `useGameSession` などを import する。作るプロジェクトの SDK は `~0.2.0`。
+- 作者のプロジェクトの SDK が 0.1.x ならビルドを断る（`MIN_BUNDLED_SDK` は 0.2.0。0.x はマイナーが違うと互換でなく、0.2.x のホストは 0.1.x のバンドルを読まない）。SDK を `~0.2.0` に上げ、SDK の CHANGELOG の 0.2.0 の書き換えをする。
+- 共有モジュールの `@engine/sdk/ui/vueBoard` を `@engine/sdk/vue` にした。
+
 ## [0.1.25] - 2026-10-19
 
 SDK `~0.1.17` が必要です（作者のプロジェクトの SDK も 0.1.17 以上）。

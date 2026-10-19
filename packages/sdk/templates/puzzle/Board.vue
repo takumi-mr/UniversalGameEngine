@@ -95,7 +95,7 @@ import {
   useSelectAndMove,
   type GameBoardEmits,
   type GameBoardProps,
-} from "@engine/sdk/ui";
+} from "@engine/sdk/vue";
 import { SLIDE_STAGES } from "./puzzles/stages";
 import { createSlideRuleset, type SlideAction, type SlideState } from "./rules";
 

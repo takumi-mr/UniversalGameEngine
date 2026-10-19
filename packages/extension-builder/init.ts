@@ -11,7 +11,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.25";
+export const BUILDER_VERSION = "0.2.0";
 /** ビルダーのワークスペースの中の名前（雛形のテストが import する。作るプロジェクトでは公開名にする） */
 export const BUILDER_WORKSPACE_NAME = "@engine/extension-builder";
 
@@ -269,7 +269,7 @@ const frameworkNotes = (framework: "vue" | "react") =>
         board: "`src/Board.vue`",
         noTopLevel:
           "`src/index.ts` のトップレベルで Vue を import しないでください（サーバーも読みます。盤面は `vueBoard(() => import(...))`）。",
-        session: "`useGameSession`",
+        session: `\`${SDK_PACKAGE_NAME}/vue\` の \`useGameSession\``,
         t: '`t("games.TYPE.…")`',
         forbidden:
           '`src/index.ts` のトップレベルで Vue や `.vue` を import する（サーバーも読む。盤面は `vueBoard(() => import("./Board.vue"))`）。',

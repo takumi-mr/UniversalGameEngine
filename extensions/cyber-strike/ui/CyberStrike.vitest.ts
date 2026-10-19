@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import CyberStrike from "@engine/ext-cyber-strike/ui/CyberStrike.vue";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
-import { GAME_HOST_KEY } from "@engine/sdk/ui";
+import { GAME_HOST_KEY } from "@engine/sdk/vue";
 import { gameHost } from "@/gameHost";
 import {
   CyberStrikeRuleset,

@@ -2,7 +2,7 @@
 //
 // ゲーム画面（盤面）とホストの契約。UI フレームワークに依存しない:
 // ホストは要素を 1 つ渡して `mount(el, ctx)` を呼び、props が変わるたびに `update`、画面を閉じるときに `unmount` する。
-// 盤面は `ctx.send` でアクションを返す。Vue で書くなら `defineVueBoard`（`@engine/sdk/ui/vueBoard`）で包む。
+// 盤面は `ctx.send` でアクションを返す。Vue で書くなら `defineVueBoard`（`@engine/sdk/vue`）で包む。
 // Three.js・Babylon.js・Unity(WebGL) などは mount の中で canvas を作って直接描けばよい。
 // このファイルは Vue も DOM の実装も import しない（バックエンドからも型として参照できる）。
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";

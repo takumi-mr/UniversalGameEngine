@@ -195,7 +195,7 @@ match.verifyReplay(); // リプレイで同じ展開になるか
 - エントリ（`package.json` の `main`）のトップレベルで Vue・React・three を import しない（サーバーも読みます）。盤面は `vueBoard(() => import("./Board.vue"))` か `() => import("./Board")`（React）で遅延ロードにします。
 - SDK は `@takumi-mr/uge-sdk` の公開エントリだけを import できます。ブラウザ向けのビルド（盤面）は SDK・vue・vue-i18n・vuetify・three・react・zod も含めて自分で持ち、ホストの iframe の中で動きます（ホストの Vuetify のコンポーネントは使えないので、色は `--v-theme-*` の CSS 変数で合わせます）。サーバー向けのビルド（ルール）は SDK・zod をホストから受け取り、それ以外のライブラリはバンドルに含まれます。
 - バンドルには、プロジェクトに入っている `@takumi-mr/uge-sdk` の版が記録されます。ホストより新しい SDK でビルドしたものはホストで読めません。
-- `uge-ext check` はこのビルダーに同梱したエンジンで確かめます。ビルダーと SDK は同じ系列（`~0.1`）をそろえてください。
+- `uge-ext check` はこのビルダーに同梱したエンジンで確かめます。ビルダーと SDK は同じ系列（`~0.2`）をそろえてください（0.1.x の SDK のプロジェクトは、SDK の CHANGELOG の 0.2.0 の書き換えをして上げます）。
 - ホストはサーバー向けのコード（ルール）を**サンドボックスの中で動かします**。Node の組み込み（`assert`・`node:fs` など）・`fetch`・タイマーは使えず、
   import していると `uge-ext build` が失敗します。1 回の呼び出し（`reduce` など）は既定で 5 秒、メモリは 256 MiB までです。
   ルールは受け取った状態を書き換えないでください（サンドボックスでは凍結して渡すので `TypeError` になります）。

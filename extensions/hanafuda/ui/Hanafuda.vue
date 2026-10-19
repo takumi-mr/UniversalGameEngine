@@ -139,7 +139,7 @@ import type {
   HanafudaAction,
   Card,
 } from "@engine/ext-hanafuda/rules/HanafudaRuleset";
-import { useGameSession, revealed } from "@engine/sdk/ui";
+import { useGameSession, revealed } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: HanafudaState;

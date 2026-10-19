@@ -150,7 +150,7 @@ import type {
   TexasHoldemState,
   TexasHoldemAction,
 } from "@engine/ext-texas-holdem/rules/TexasHoldemRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: TexasHoldemState;

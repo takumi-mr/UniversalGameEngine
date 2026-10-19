@@ -91,7 +91,7 @@
 import { ref, computed } from "vue";
 import { DaifugoRuleset } from "@engine/ext-daifugo/rules/DaifugoRuleset";
 import type { DaifugoState, DaifugoAction, Card } from "@engine/ext-daifugo/rules/DaifugoRuleset";
-import { useGameSession, revealed } from "@engine/sdk/ui";
+import { useGameSession, revealed } from "@engine/sdk/vue";
 import CardFace from "@engine/ext-daifugo/ui/DaifugoCardFace.vue"; // 後述のカードコンポーネント
 
 const props = defineProps<{

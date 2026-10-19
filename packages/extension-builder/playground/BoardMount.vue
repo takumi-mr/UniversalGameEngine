@@ -13,7 +13,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { AnyGameBoard, AnyGameExtension, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
-import { boardI18nFromVue } from "@engine/sdk/ui/vueBoard";
+import { boardI18nFromVue } from "@engine/sdk/vue";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 const props = defineProps<{

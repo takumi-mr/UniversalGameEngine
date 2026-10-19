@@ -109,7 +109,7 @@
 import { ref, computed } from "vue";
 import { SpeedRuleset } from "@engine/ext-speed/rules/SpeedRuleset";
 import type { SpeedState, SpeedAction, Card } from "@engine/ext-speed/rules/SpeedRuleset";
-import { useGameSession, revealed } from "@engine/sdk/ui";
+import { useGameSession, revealed } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: SpeedState;

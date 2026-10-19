@@ -9,7 +9,7 @@ import {
   type GameMessages,
   type MountedBoard,
 } from "@engine/sdk/ui";
-import type { VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import type { VueBoardIntegration } from "@engine/sdk/vue";
 import extension from "@engine/sdk/templates/game-extension/index";
 import type { NimState } from "@engine/sdk/templates/game-extension/rules";
 import { gameHost } from "@/gameHost";

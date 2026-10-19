@@ -51,7 +51,7 @@ import {
   useSelectAndMove,
   type GameBoardEmits,
   type GameBoardProps,
-} from "@engine/sdk/ui";
+} from "@engine/sdk/vue";
 import {
   BreakthroughRuleset,
   CELLS,

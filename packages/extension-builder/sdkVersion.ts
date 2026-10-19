@@ -16,9 +16,10 @@ import {
 
 /**
  * ブラウザ向けのビルドに含める SDK の下限。盤面は iframe の中で（ホストの Vue を借りずに）動くので、
- * Vue の盤面が自分のアプリと vue-i18n を作れる SDK（0.1.17〜）でなければならない
+ * Vue の盤面が自分のアプリと vue-i18n を作れる SDK（0.1.17〜）でなければならない。
+ * 0.x はマイナーが違うと互換でない（isSdkCompatible）ので、下限は同梱した SDK と同じ系列（0.2.x）の最初の版にする
  */
-export const MIN_BUNDLED_SDK = "0.1.17";
+export const MIN_BUNDLED_SDK = "0.2.0";
 
 export class SdkVersionError extends Error {
   constructor(message: string) {

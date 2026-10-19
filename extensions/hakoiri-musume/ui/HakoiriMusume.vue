@@ -86,7 +86,7 @@ import type {
   HakoiriMusumeAction,
   Block,
 } from "@engine/ext-hakoiri-musume/rules/HakoiriMusumeRuleset";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: HakoiriMusumeState;

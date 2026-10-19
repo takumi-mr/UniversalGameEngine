@@ -1,4 +1,4 @@
-// packages/sdk/ui/vueBoard.ts
+// packages/sdk/vue/vueBoard.ts
 //
 // Vue の盤面コンポーネントを、フレームワーク非依存の盤面の契約（GameBoard）に包む。
 // コンポーネント側は今までどおり GameBoardProps を props で受け取り、`action` イベント（useGameSession の send）で
@@ -25,7 +25,15 @@ import {
 } from "vue";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import type { BoardContext, BoardI18n, GameBoard, GameBoardProps } from "@engine/sdk/ui/board";
-import { GAME_HOST_KEY } from "@engine/sdk/ui/gameHost";
+import { GAME_HOST_KEY } from "@engine/sdk/vue/gameHost";
+
+/**
+ * Vue の盤面コンポーネントが発行するイベント。`defineEmits<GameBoardEmits<MyAction>>()`。
+ * defineVueBoard が `ctx.send` につなぐ
+ */
+export interface GameBoardEmits<A extends BaseGameAction> {
+  (e: "action", action: A): void;
+}
 
 /** Vue のホストが盤面に渡す統合（`ctx.integrations.vue`） */
 export interface VueBoardIntegration {
@@ -198,7 +206,7 @@ function mountStandalone<S extends BaseGameState, A extends BaseGameAction>(
 /**
  * Vue の盤面コンポーネントを読み込んで GameBoard にする。
  * このモジュールは Vue を import するので、拡張機能のエントリ（index.ts）では直接使わず、
- * `@engine/sdk/ui/GameUI` の `vueBoard`（このモジュールごと遅延ロードする）を使う
+ * `@engine/sdk/ui/GameUI` の `vueBoard`（`@engine/sdk/vue` ごと遅延ロードする）を使う
  */
 export async function loadVueBoard<S extends BaseGameState, A extends BaseGameAction>(
   loader: () => Promise<{ default: Component }>,

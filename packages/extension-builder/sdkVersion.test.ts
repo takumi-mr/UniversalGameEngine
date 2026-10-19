@@ -50,9 +50,9 @@ describe("resolveSdkVersion", () => {
     );
   });
 
-  it("盤面を iframe で動かせない古い SDK（0.1.17 より前）は断る", async () => {
-    await expect(resolveSdkVersion(await projectWithSdk("older", "0.1.14"))).rejects.toThrow(
-      "cannot run the board in the host's iframe",
+  it("系列の違う古い SDK（0.1.x。0.x はマイナーが違うと互換でない）は断る", async () => {
+    await expect(resolveSdkVersion(await projectWithSdk("older", "0.1.17"))).rejects.toThrow(
+      "cannot check an extension written for SDK 0.1.17",
     );
   });
 

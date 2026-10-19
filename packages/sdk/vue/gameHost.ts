@@ -1,4 +1,4 @@
-// packages/sdk/ui/gameHost.ts
+// packages/sdk/vue/gameHost.ts
 //
 // Vue の盤面コンポーネントからホストのサービス（GameHost。契約は @engine/sdk/ui/board）を取り出す。
 // defineVueBoard が盤面のアプリに provideGameHost するので、コンポーネントは useGameHost() で受け取れる。

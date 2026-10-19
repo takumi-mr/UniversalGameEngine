@@ -1,4 +1,4 @@
-// packages/sdk/ui/useSelectAndMove.ts
+// packages/sdk/vue/useSelectAndMove.ts
 //
 // Vue の盤面向け。中身は @engine/sdk/ui/session の createSelectAndMove（React 版は @engine/sdk/react の useSelectAndMove）
 import { ref, type ComputedRef, type Ref } from "vue";

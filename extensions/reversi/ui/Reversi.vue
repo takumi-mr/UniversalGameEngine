@@ -49,7 +49,7 @@ import type { ReversiState, ReversiAction } from "@engine/ext-reversi/rules/Reve
 import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import ReversiBoard3D from "@engine/ext-reversi/ui/ReversiBoard3D.vue";
 import type { ReversiSide } from "@engine/ext-reversi/ui/three/ReversiUI";
-import { useGameSession } from "@engine/sdk/ui";
+import { useGameSession } from "@engine/sdk/vue";
 
 const props = defineProps<{
   state: ReversiState;
