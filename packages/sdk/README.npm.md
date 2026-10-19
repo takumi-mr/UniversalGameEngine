@@ -354,6 +354,11 @@ const { t } = useI18n();
 
 `vue-i18n` はバンドルに入ります（盤面はホストの iframe の中で、自分の Vue アプリと vue-i18n で動きます。文言はホストの文言の木 `ctx.i18n.messages` から作るので、キーはホストと同じです）。devDependencies に入れてください（この SDK の peerDependencies と同じ範囲）。
 
+**文言の書式は vue-i18n のメッセージ構文です**（Vue の盤面の `t`、React の `useBoardI18n().t`、Vue を使わない盤面の `ctx.i18n.t` のどれも同じ）。
+`{n}` は params で埋め、`@:key` は別の文言への参照、`|` は複数形の区切りになります。`@` `{` `}` `|` を文字として出すときは `{'@'}` / `{'{'}` / `{'}'}` / `{'|'}` と書きます
+（`"mail@example.com"` と書くと読めず、`"mail{'@'}example.com"` なら読めます）。`npm run check`（`uge-ext check` の `messageSyntax`）が読めない文言を見つけます。
+ゲームの名前・説明（`name` / `description`）と解析の指標（`analysis`）も同じ構文で読まれます。ルールの説明（`rules`）・ヘルプ（`tabs` / `glossary` / `tutorials` / `roomRules` / `rejections`）・部屋作成画面の入力欄（`options`）は生の文字列として出るので、エスケープは要りません。
+
 盤面は**ホストのページとは別オリジン扱いの iframe** の中で動きます（SDK 0.1.17 / ビルダー 0.1.25 から）。ホストのトークン・DOM には触れられず、ホストの Vuetify のコンポーネントも使えません。色はホストのテーマの CSS 変数（`rgb(var(--v-theme-surface))` など）がそのまま使えます。Vuetify などのプラグインを使うなら、`vueBoard(() => import("./Board.vue"), { setupApp: async (app) => { const { createVuetify } = await import("vuetify"); app.use(createVuetify()); } })` のように自分で入れます。
 
 ### Vue を使わない盤面（`defineGameBoard`）

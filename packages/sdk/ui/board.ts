@@ -46,12 +46,20 @@ export interface GameHost {
 
 /**
  * ホストの文言（拡張機能の messages を含む）。フレームワークを使わない盤面が、Vue の盤面の `useI18n().t` と
- * 同じ文言を読むためのもの。キーも同じ（`games.<type>.board.xxx`）
+ * 同じ文言を読むためのもの。キーも同じ（`games.<type>.board.xxx`）。
+ *
+ * 文言の書式は **vue-i18n のメッセージ構文**（ホストが vue-i18n で読む。Vue の盤面の `t` と同じ結果になる）:
+ * `{name}` は params で埋める、`@:key` は別の文言への参照、`|` は複数形の区切り。`@` `{` `}` `|` を文字として出すには
+ * `{'@'}` / `{'{'}` / `{'}'}` / `{'|'}` と書く（`mail@example.com` のように書くと読めない）。
+ * 適合性テスト（`uge-ext check` の messageSyntax）が、書けない文言を見つける
  */
 export interface BoardI18n {
   /** 今の言語（"ja" / "en" など） */
   readonly locale: string;
-  /** 文言を引く。`{name}` を params で埋める。無いキーはキーをそのまま返す */
+  /**
+   * 文言を引く。`{name}` を params で埋める。無いキー・書式の誤りで読めない文言はキーをそのまま返す（例外を投げない。
+   * ホストの実装は guardBoardTranslate で包む）
+   */
   t(key: string, params?: Record<string, string | number>): string;
   /** 言語が変わったら呼ぶ。返した関数で解除する（unmount で必ず解除する） */
   onChange(listener: () => void): () => void;
@@ -60,6 +68,32 @@ export interface BoardI18n {
    * 用意するためのもの（defineVueBoard が使う）。ホストのページの中では無い（ホストの i18n をそのまま使う）。SDK 0.1.17 から
    */
   readonly messages?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * ホスト向け: 文言を引く関数（vue-i18n の t など）を、BoardI18n.t の約束どおり例外を投げないものにする。
+ * 書式の誤り（`@` をそのまま書いたなど）で読めない文言はキーを返し、キーごとに 1 回だけ警告する
+ * （文言 1 つのせいで盤面が描けなくならないように）
+ */
+export function guardBoardTranslate(
+  translate: (key: string, params: Record<string, string | number>) => string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): (key: string, params?: Record<string, string | number>) => string {
+  const warned = new Set<string>();
+  return (key, params = {}) => {
+    try {
+      return translate(key, params);
+    } catch (err) {
+      if (!warned.has(key)) {
+        warned.add(key);
+        warn(
+          `[i18n] "${key}" could not be translated (${err instanceof Error ? err.message : String(err)}). ` +
+            "Board texts use the vue-i18n message syntax: write {'@'} / {'{'} / {'}'} / {'|'} for a literal character.",
+        );
+      }
+      return key;
+    }
+  };
 }
 
 /** mount に渡す文脈 */

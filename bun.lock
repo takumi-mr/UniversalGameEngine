@@ -662,7 +662,7 @@
     },
     "packages/extension-builder": {
       "name": "@engine/extension-builder",
-      "version": "0.1.24",
+      "version": "0.2.0",
       "bin": {
         "uge-ext": "cli.ts",
       },
@@ -747,7 +747,7 @@
     },
     "packages/sdk": {
       "name": "@engine/sdk",
-      "version": "0.1.17",
+      "version": "0.2.0",
       "devDependencies": {
         "@types/bun": "latest",
         "@types/react": "~19.3.0",
@@ -784,6 +784,7 @@
         "@engine/sdk": "workspace:*",
         "@grpc/grpc-js": "^1.12.6",
         "@grpc/proto-loader": "^0.7.13",
+        "@intlify/message-compiler": "11.3.0",
         "fast-json-patch": "^3.1.1",
         "riichi": "^1.2.0",
         "zod": "^4.6.5",

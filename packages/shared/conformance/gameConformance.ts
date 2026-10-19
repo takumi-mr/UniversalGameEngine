@@ -15,6 +15,7 @@
 // - GameDefinition.minPlayers の人数がそろえば開始できる（サーバーはその人数で START する）
 // - 終局した状態でも checkWinCondition が決着を返す（勝者の記録・レーティングは終局した後に評価し直す）
 // - 決定化（GameDefinition.determinizer）があれば、探索 AI との契約を満たす（checkDeterminizer）
+// - 文言（ui.messages）のうち vue-i18n が読むもの（盤面の文言・名前など）が、vue-i18n の構文として正しい（messageSyntax.ts）
 // あわせて、状態のどの項目が誰に見えるか（visibility.ts）と、作者への知らせ（notes。決定化が無い等）を
 // 報告に載せる（どちらも失敗にはしない）
 import { applyCreateOptionsSchema, type AnyGameDefinition, type BaseGameAction } from "@engine/sdk";
@@ -22,6 +23,7 @@ import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { deepFreeze } from "@engine/shared/utils/freeze";
 import { createSearchRng } from "@engine/shared/ai/searchUtils";
 import { VisibilityCollector, type VisibilityReport } from "@engine/shared/conformance/visibility";
+import { checkMessageSyntax } from "@engine/shared/conformance/messageSyntax";
 
 export interface ConformanceCheck {
   name: string;
@@ -387,6 +389,18 @@ export function runGameConformance(
       determinizerError = errorText(err);
     }
     add("determinizer", determinizerError);
+  }
+  // 文言は拡張機能（画面の定義を持つもの）だけ確かめる（ルールだけの定義には項目を出さない）
+  const messages = (def as { ui?: { messages?: Record<string, unknown> } }).ui?.messages;
+  if (messages) {
+    const problems = checkMessageSyntax(messages);
+    add(
+      "messageSyntax",
+      problems.length > 0
+        ? `${problems.slice(0, 5).join("; ")} — these texts are read by vue-i18n (board texts, name, description): ` +
+            "write {'@'} / {'{'} / {'}'} / {'|'} for a literal character"
+        : undefined,
+    );
   }
 
   const report = visibility.report();

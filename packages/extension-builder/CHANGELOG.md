@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-10-19
+
+SDK `~0.2.1` を同梱する。
+
+### 追加
+
+- 適合性テスト（`uge-ext check`・ホストのインストール時）に `messageSyntax`: 文言（`ui.messages`）のうちホストが vue-i18n で読むもの（盤面の文言・`name`・`description`・`analysis`）が、vue-i18n のメッセージ構文として読めるか（`mail@example.com` や `{a, b}` のように `@` `{` `}` をそのまま書くと、表示するときに例外になる）。`rules`・ヘルプ・`options` は生の文字列として読むので見ない。解析は vue-i18n と同じ `@intlify/message-compiler`。
+
 ## [0.2.0] - 2026-10-19
 
 SDK `~0.2.0` を同梱する（Vue で盤面を書く道具が `@takumi-mr/uge-sdk/vue` に移った版）。**破壊的変更**: 作者のプロジェクトの SDK も 0.2.x が要る。

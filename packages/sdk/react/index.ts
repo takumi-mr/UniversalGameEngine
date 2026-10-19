@@ -96,7 +96,10 @@ export function useGameHost(): GameHost {
 export interface BoardTranslator {
   /** 今の言語（"ja" / "en" など） */
   locale: string;
-  /** 文言を引く。`{name}` を params で埋める。無いキーはキーをそのまま返す */
+  /**
+   * 文言を引く。`{name}` を params で埋める。無いキー・読めない文言はキーをそのまま返す。
+   * 書式は vue-i18n のメッセージ構文（`@` `{` `}` `|` を文字として出すには `{'@'}` などと書く。BoardI18n のコメント）
+   */
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
