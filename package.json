@@ -28,7 +28,7 @@
     "pre-commit": "bun x lint-staged"
   },
   "lint-staged": {
-    "**/*.{ts,vue}": [
+    "**/*.{ts,tsx,vue}": [
       "prettier --write",
       "eslint --fix"
     ],
