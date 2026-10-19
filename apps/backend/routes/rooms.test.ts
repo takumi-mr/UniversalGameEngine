@@ -65,8 +65,22 @@ describe("Rooms Routes", () => {
     expect(response.body.rooms).toHaveLength(3);
     expect(response.body.rooms).toEqual(
       expect.arrayContaining([
-        { id: "room1", type: "tictactoe", playerCount: 2, bots: [], private: false },
-        { id: "room2", type: "reversi", playerCount: 1, bots: [], private: false },
+        {
+          id: "room1",
+          type: "tictactoe",
+          playerCount: 2,
+          bots: [],
+          private: false,
+          status: "WAITING",
+        },
+        {
+          id: "room2",
+          type: "reversi",
+          playerCount: 1,
+          bots: [],
+          private: false,
+          status: "WAITING",
+        },
       ]),
     );
   });
@@ -118,15 +132,49 @@ describe("Rooms Routes", () => {
     expect(response.body.rooms).toHaveLength(2);
     expect(response.body.rooms).toEqual(
       expect.arrayContaining([
-        { id: "room2", type: "reversi", playerCount: 1, bots: [], private: false },
+        {
+          id: "room2",
+          type: "reversi",
+          playerCount: 1,
+          bots: [],
+          private: false,
+          status: "WAITING",
+        },
         {
           id: "room3",
           type: "reversi",
           playerCount: 0,
           bots: [{ playerId: "bot_1_abc", aiType: "grpc_bot", name: "grpc_bot 1" }],
           private: false,
+          status: "WAITING",
         },
       ]),
     );
+  });
+
+  test("終局した部屋は空室の掃除まで一覧に残り、status が FINISHED（リプレイを見られる）", async () => {
+    const engine = new UniversalEngine(TicTacToeRuleset, {});
+    engine.dispatch({ type: "JOIN", playerId: "user1" });
+    engine.dispatch({ type: "JOIN", playerId: "user2" });
+    engine.dispatch({ type: "START", playerId: "user1" });
+    const { server } = createSession("done1", engine, "tictactoe");
+    await server.commit();
+    for (const [player, index] of [
+      ["user1", 0],
+      ["user2", 3],
+      ["user1", 1],
+      ["user2", 4],
+      ["user1", 2],
+    ] as const) {
+      expect(await server.dispatchAction(player, { type: "PLACE", index })).toBe(true);
+    }
+    expect(engine.getState().status).toBe("FINISHED");
+
+    const response = await request(app).get("/tictactoe").set("Authorization", authed());
+    expect(response.body.rooms).toContainEqual(
+      expect.objectContaining({ id: "done1", status: "FINISHED" }),
+    );
+    // 記録はリプレイとして読める（部屋が片付けられるまで）
+    expect((await repo.loadGameRecord("done1"))?.finalServerSeed).toBeTruthy();
   });
 });

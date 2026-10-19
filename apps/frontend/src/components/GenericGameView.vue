@@ -18,6 +18,31 @@
 
       <div v-if="errorMsg" class="error-banner">⚠️ {{ errorMsg }}</div>
 
+      <!-- 終局後: リプレイを見る・ファイルに保存する（部屋が自動で片付けられるまで。記録はサーバーにある） -->
+      <div v-if="gameState?.status === 'FINISHED'" class="finished-bar" data-testid="finished-bar">
+        <span class="finished-label">🏁 {{ $t("replay.file.finished_hint") }}</span>
+        <v-btn
+          size="small"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-movie-open-play"
+          data-testid="replay-open"
+          @click="openReplay"
+        >
+          {{ $t("replay.file.open") }}
+        </v-btn>
+        <v-btn
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-content-save"
+          :loading="savingReplay"
+          data-testid="replay-save"
+          @click="saveReplay"
+        >
+          {{ $t("replay.file.save") }}
+        </v-btn>
+      </div>
+
       <!-- Specialized Game Component -->
       <div v-if="gameState" class="game-container">
         <!-- Waiting Overlay -->
@@ -218,6 +243,7 @@ import { useAuthStore } from "@/store/auth";
 import { useUIStore } from "@/store/ui";
 import { API_BASE_URL } from "@/config";
 import { forgetRoomPin, isPinShaped, recallRoomPin, rememberRoomPin } from "@/rooms/roomPins";
+import { downloadReplay, fetchReplayRecord, ReplayLoadError } from "@/replays/replayFile";
 import {
   effectiveDeadline,
   isAsyncGame,
@@ -492,6 +518,28 @@ function submitPin() {
   connectToRoom(pinInput.value.trim());
 }
 
+// --- 終局後のリプレイ ---
+const savingReplay = ref(false);
+
+function openReplay() {
+  router.push(`/replay/${props.gameType}/${props.roomId}`);
+}
+
+/** 終局した対局の記録をサーバーから取り、ファイルとして保存する */
+async function saveReplay() {
+  savingReplay.value = true;
+  try {
+    const record = await fetchReplayRecord(props.roomId, props.authToken ?? "");
+    const name = downloadReplay(record, props.gameType);
+    notify(t("replay.file.saved", { name }), "success");
+  } catch (err) {
+    const code = err instanceof ReplayLoadError ? err.code : "FAILED";
+    notify(t(`replay.errors.${code}`, err instanceof ReplayLoadError ? err.params : {}), "error");
+  } finally {
+    savingReplay.value = false;
+  }
+}
+
 function leavePinDialog() {
   pinDialog.value = false;
   router.push(`/rooms/${props.gameType}`);
@@ -576,6 +624,20 @@ function onSendChat({
   font-size: 1.4rem;
   font-weight: 700;
   color: rgb(var(--v-theme-primary));
+}
+.finished-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-primary), 0.08);
+}
+.finished-label {
+  font-size: 0.85rem;
+  margin-right: auto;
 }
 .room-pin {
   font-size: 0.85rem;

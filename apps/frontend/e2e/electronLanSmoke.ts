@@ -14,7 +14,7 @@
 // 前提: アプリをビルドしておく（サイドカーも作られる）: bun run build:electron --dir。Chrome が入っていること
 // （UGE_E2E_CHROME で実行ファイルを指定もできる）
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -201,7 +201,11 @@ async function main() {
     await h.locator(".tictactoe-board .cell").first().waitFor({ timeout: 15_000 });
 
     // どちらが先手かは決まっていないので、駒が増えるまで両方で空いているマスを押す（手番でない方は断られる）
-    for (const target of [1, 2]) {
+    const finished = async (p: Page) =>
+      (await p.locator('[data-testid="finished-bar"]').count()) > 0;
+    // 終局するまで（三目並べは最大 9 手。空いている左上から埋めると 7 手目で先手が揃う）
+    for (let target = 1; target <= 9; target++) {
+      if ((await finished(h)) && (await finished(g))) break;
       await waitFor(
         `piece #${target}`,
         async () => {
@@ -211,12 +215,54 @@ async function main() {
             await sleep(700);
           }
           const [hc, gc] = [await pieceCount(h), await pieceCount(g)];
-          return hc >= target && gc >= target ? true : undefined;
+          return (hc >= target && gc >= target) || (await finished(g)) ? true : undefined;
         },
         20_000,
       );
+      if (target === 2) console.log("ok: host and guest each played a move over LAN");
     }
-    console.log("ok: host and guest each played a move over LAN");
+    await g.locator('[data-testid="finished-bar"]').waitFor({ timeout: 15_000 });
+    await h.locator('[data-testid="finished-bar"]').waitFor({ timeout: 15_000 });
+    console.log(`ok: the game finished (${await pieceCount(g)} pieces)`);
+
+    // --- リプレイ: 終局後にファイルに保存し、部屋から見て、保存したファイルを読み込んで見る ---
+    const [download] = await Promise.all([
+      g.waitForEvent("download", { timeout: 15_000 }),
+      g.locator('[data-testid="replay-save"]').click(),
+    ]);
+    const replayFile = path.join(work, download.suggestedFilename());
+    await download.saveAs(replayFile);
+    const saved = JSON.parse(readFileSync(replayFile, "utf8")) as {
+      gameType?: string;
+      actions?: { type: string }[];
+      finalServerSeed?: string;
+    };
+    if (
+      !replayFile.endsWith(".uge-replay.json") ||
+      saved.gameType !== "tictactoe" ||
+      !saved.finalServerSeed ||
+      (saved.actions ?? []).filter((a) => a.type === "PLACE").length !== (await pieceCount(g))
+    ) {
+      throw new Error(`unexpected replay file ${download.suggestedFilename()}`);
+    }
+    console.log(`ok: the replay was saved to a file (${download.suggestedFilename()})`);
+
+    await g.locator('[data-testid="replay-open"]').click();
+    await g.waitForURL(/\/replay\/tictactoe\//, { timeout: 15_000 });
+    await g.locator(".tictactoe-board").waitFor({ timeout: 15_000 });
+    console.log("ok: the replay opens from the finished room");
+
+    // 部屋の一覧: 終局した部屋にリプレイのボタンが出る（部屋が片付けられるまで）
+    await g.goto(`${origin}/rooms/tictactoe`);
+    await g.locator('[data-testid="room-replay"]').first().waitFor({ timeout: 15_000 });
+    console.log("ok: the finished room offers its replay in the room list");
+
+    // 保存したファイルを読み込んで見る
+    await g.goto(`${origin}/replay/tictactoe`);
+    await g.locator('[data-testid="replay-upload-prompt"]').waitFor({ timeout: 15_000 });
+    await g.locator('[data-testid="replay-file-input"]').setInputFiles(replayFile);
+    await g.locator(".tictactoe-board").waitFor({ timeout: 15_000 });
+    console.log("ok: the saved replay file loads in the replay viewer");
 
     if (pageErrors.length > 0) throw new Error(`page errors:\n${pageErrors.join("\n")}`);
     console.log("electron LAN smoke test passed");

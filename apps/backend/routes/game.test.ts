@@ -49,8 +49,9 @@ describe("Game Routes", () => {
     expect(state.message).toContain("user1 left the game");
     expect(state.players![1]).toBe("user1");
     expect(engine.history.at(-1)?.type).toBe("LEAVE");
-    // 終局したのでセッション記録は消え、リプレイ記録に LEAVE まで残る
-    expect(await repo.loadSession("game1")).toBeNull();
+    // 終局しても部屋（セッション記録）は空室の掃除まで残り（一覧からリプレイを見られる）、
+    // リプレイ記録に LEAVE まで残る
+    expect((await repo.loadSession("game1"))?.state.status).toBe("FINISHED");
     const record = await repo.loadGameRecord("game1");
     expect(record?.actions.at(-1)?.type).toBe("LEAVE");
     // 空いた席がないので第三者は座れない

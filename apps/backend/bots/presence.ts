@@ -104,6 +104,8 @@ export async function forfeitOfflineBot(botId: string): Promise<string[]> {
   const left: string[] = [];
   for (const [gameId, playerIds] of await findBotSeats(botId)) {
     const changed = await withSession(gameId, async (session) => {
+      // 終局した部屋（片付けられるまで残る。リプレイを見るため）は何も変えない
+      if (session.server.engine.getState().status === "FINISHED") return false;
       let any = false;
       for (const playerId of playerIds) {
         if (session.server.engine.dispatch({ type: "LEAVE", playerId, timestamp: Date.now() })) {

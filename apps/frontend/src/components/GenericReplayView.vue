@@ -7,6 +7,26 @@
           📁 Record ID: <span>{{ recordId }}</span>
         </div>
         <v-spacer />
+        <!-- 見ている記録をファイルに保存する（部屋が片付けられた後も、読み込めば見られる） -->
+        <v-btn
+          v-if="gameRecord"
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-content-save"
+          data-testid="replay-save"
+          @click="saveRecord"
+        >
+          {{ $t("replay.file.save") }}
+        </v-btn>
+        <v-btn
+          size="small"
+          variant="text"
+          prepend-icon="mdi-folder-open"
+          data-testid="replay-load"
+          @click="triggerFileUpload"
+        >
+          {{ $t("replay.file.load") }}
+        </v-btn>
         <SoundMenu />
       </div>
 
@@ -17,13 +37,12 @@
 
       <div v-else-if="errorMsg" class="error-banner">⚠️ {{ errorMsg }}</div>
 
-      <!-- File Upload Prompt -->
-      <div v-else-if="!gameRecord" class="upload-prompt">
+      <!-- ファイルの読み込み（保存したリプレイ） -->
+      <div v-else-if="!gameRecord" class="upload-prompt" data-testid="replay-upload-prompt">
         <div class="upload-icon">📁</div>
-        <div class="upload-text">Select a GameRecord JSON file to replay.</div>
-        <input ref="fileInput" type="file" accept=".json" class="d-none" @change="onFileSelected" />
+        <div class="upload-text">{{ $t("replay.file.load_prompt") }}</div>
         <v-btn color="primary" prepend-icon="mdi-upload" @click="triggerFileUpload">
-          Upload JSON Replay
+          {{ $t("replay.file.load") }}
         </v-btn>
       </div>
 
@@ -54,6 +73,16 @@
           </template>
         </BranchReplayViewer>
       </div>
+
+      <!-- ファイルの選択（読み込みのボタンから開く） -->
+      <input
+        ref="fileInput"
+        type="file"
+        accept=".json,application/json"
+        class="d-none"
+        data-testid="replay-file-input"
+        @change="onFileSelected"
+      />
     </div>
   </div>
 </template>
@@ -67,8 +96,17 @@ import GameBoardHost from "@/components/game/GameBoardHost.vue";
 import { hasReplayBoard } from "@/games/registry";
 import { ensureRemoteGameVersion } from "@/extensionBundles/remoteExtensions";
 import { useGameSound } from "@/sound/useGameSound";
-import { API_BASE_URL } from "@/config";
 import { useAuthStore } from "@/store/auth";
+import { useI18n } from "vue-i18n";
+import {
+  downloadReplay,
+  fetchReplayRecord,
+  handOffRecord,
+  parseReplayFile,
+  ReplayLoadError,
+  takeHandedOffRecord,
+} from "@/replays/replayFile";
+import { useRouter } from "vue-router";
 import { gameRegistry } from "@engine/extension-host";
 import {
   LEGACY_RULES_VERSION,
@@ -125,9 +163,15 @@ onMounted(async () => {
     ruleset.value = definition.ruleset;
     loading.value = false;
 
-    // recordId がある場合は API から取得を試みる
+    // recordId がある場合は API から取得を試みる。無ければ、別のゲームの画面で読み込んだファイルを受け取る
     if (props.recordId) {
       fetchGameRecord(props.recordId);
+    } else {
+      const handed = takeHandedOffRecord(props.gameType);
+      if (handed) {
+        await prepareRecord(handed);
+        gameRecord.value = handed;
+      }
     }
   } catch (e) {
     errorMsg.value = errorText(e) || "Failed to load replay";
@@ -160,37 +204,32 @@ const prepareRecord = async (record: AnyGameRecord): Promise<void> => {
   recordRulesVersion.value = version;
 };
 
+const { t } = useI18n();
+const router = useRouter();
+
+/** 読み込めなかった理由の文言 */
+const loadErrorText = (err: unknown): string =>
+  err instanceof ReplayLoadError
+    ? t(`replay.errors.${err.code}`, err.params)
+    : errorText(err) || t("replay.errors.FAILED", { status: "?" });
+
 const fetchGameRecord = async (id: string) => {
   loading.value = true;
   errorMsg.value = "";
   try {
-    const response = await fetch(`${API_BASE_URL}/replays/${id}`, {
-      headers: { Authorization: `Bearer ${useAuthStore().token ?? ""}` },
-    });
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error("Game record not found on server.");
-      }
-      if (response.status === 409) {
-        const body: { recordedVersion?: string; installedVersion?: string } = await response
-          .json()
-          .catch(() => ({}));
-        throw new Error(
-          `The record was made with rules v${body.recordedVersion ?? "?"}, ` +
-            `which is incompatible with the installed v${body.installedVersion ?? "?"}.`,
-        );
-      }
-      throw new Error(`Failed to fetch: ${response.statusText}`);
-    }
-    const data: AnyGameRecord = await response.json();
+    const data = await fetchReplayRecord(id, useAuthStore().token ?? "");
     await prepareRecord(data);
     gameRecord.value = data;
   } catch (err) {
     console.error("Fetch error:", err);
-    errorMsg.value = "Failed to load replay from server: " + errorText(err);
+    errorMsg.value = loadErrorText(err);
   } finally {
     loading.value = false;
   }
+};
+
+const saveRecord = () => {
+  if (gameRecord.value) downloadReplay(gameRecord.value, props.gameType);
 };
 
 const triggerFileUpload = () => {
@@ -205,24 +244,25 @@ const onFileSelected = (event: Event) => {
   const reader = new FileReader();
   reader.onload = async (e) => {
     try {
-      const content = e.target?.result as string;
-      const parsed = JSON.parse(content) as AnyGameRecord;
-
-      // Basic validation
-      if (!parsed.initialState || !Array.isArray(parsed.actions)) {
-        throw new Error("Invalid GameRecord format");
+      const parsed = parseReplayFile(e.target?.result as string);
+      // 別のゲームの記録なら、そのゲームのリプレイの画面で開き直す（ルール・盤面がゲームごとに違う）
+      if (parsed.gameType && parsed.gameType !== props.gameType) {
+        if (!gameRegistry.getDefinition(parsed.gameType)) {
+          throw new Error(t("replay.errors.UNKNOWN_GAME", { type: parsed.gameType }));
+        }
+        handOffRecord(parsed.gameType, parsed);
+        await router.push(`/replay/${parsed.gameType}`);
+        return;
       }
       await prepareRecord(parsed);
-
       gameRecord.value = parsed;
       errorMsg.value = "";
     } catch (err) {
-      errorMsg.value = "Failed to parse JSON file: " + errorText(err);
-      gameRecord.value = null;
+      errorMsg.value = loadErrorText(err);
     }
   };
   reader.onerror = () => {
-    errorMsg.value = "Failed to read file.";
+    errorMsg.value = t("replay.errors.INVALID_FILE");
   };
   reader.readAsText(file);
 
