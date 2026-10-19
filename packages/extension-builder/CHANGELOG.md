@@ -8,6 +8,17 @@
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-10-19
+
+SDK `~0.1.16` が必要です。
+
+### 追加
+
+- React で書いた盤面（`.tsx` / `.jsx`。`@takumi-mr/uge-sdk/react` の `defineReactBoard`）をビルドできるようにした。`react`・`react/jsx-runtime`・`react-dom`・`react-dom/client` はホストが渡すのでバンドルに含めない。JSX はいつも本番用のランタイム（`react/jsx-runtime`）に変換する（`NODE_ENV` によって開発用のランタイムがバンドルに入らないように）。
+- サーバー向けのビルドで、`.vue` に加えて `.tsx` / `.jsx` も空にする（サーバーは React を持たない。JSX は盤面のファイルだけに書く）。
+- `uge-ext init --template react`: 盤面を React で書く雛形（ブレイクスルー。`useGameSession`・`useSelectAndMove`・`useBoardI18n`・チュートリアル）。作るプロジェクトは `react` / `react-dom` / `@types/react` を入れ、`tsconfig.json` を `jsx: "react-jsx"`、型チェックを `tsc` にする（Vue は入れない）。
+- 開発サーバー（`uge-ext dev`）が React の盤面にも React を渡す。
+
 ## [0.1.23] - 2026-10-19
 
 SDK `~0.1.15` が必要です。

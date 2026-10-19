@@ -41,6 +41,18 @@ const serverBoundary = (dir, forbidden, message) => {
   ];
 };
 
+/** Vue を使う SDK のエントリ（Vue に依存しない層から import させない） */
+const VUE_SDK_MODULES = [
+  "@engine/sdk/ui",
+  "@engine/sdk/ui/vueBoard",
+  "@engine/sdk/ui/gameHost",
+  "@engine/sdk/ui/useGameSession",
+  "@engine/sdk/ui/useSelectAndMove",
+].map((name) => ({
+  name,
+  message: `${name} は Vue を使う（Vue に依存しない層から import しない）`,
+}));
+
 export default [
   // 1. Lintの対象外にするディレクトリ
   {
@@ -101,10 +113,10 @@ export default [
     },
   },
   // 5. SDK（@engine/sdk）は拡張機能としてのゲームが依存する契約なので、エンジン実装・サーバー・クライアントに依存しない。
-  //    コア（ui/ と templates/ 以外）はバックエンドでも動くよう Vue にも依存しない
+  //    コア（ui/・react/・templates/ 以外）はバックエンドでも動くよう Vue にも依存しない
   {
     files: ["packages/sdk/**/*.ts"],
-    ignores: ["packages/sdk/ui/**", "packages/sdk/templates/**"],
+    ignores: ["packages/sdk/ui/**", "packages/sdk/react/**", "packages/sdk/templates/**"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -145,10 +157,66 @@ export default [
       ],
     },
   },
+  // 5b'. 盤面のロジック（@engine/sdk/ui/session）は Vue 版と React 版の共通の中身なので、どちらにも依存しない
+  {
+    files: ["packages/sdk/ui/session.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: VUE_SDK_MODULES,
+          patterns: [
+            {
+              group: [
+                "@engine/*",
+                "!@engine/sdk",
+                "!@engine/sdk/*",
+                "@/*",
+                ".*",
+                "vue",
+                "react",
+                "react-dom",
+                "react-dom/*",
+              ],
+              message: "@engine/sdk/ui/session は UI フレームワーク（Vue・React）に依存しない",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // 5b''. React 版の SDK（@engine/sdk/react）は React と、Vue を使わない SDK のファイルだけに依存する
+  {
+    files: ["packages/sdk/react/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: VUE_SDK_MODULES,
+          patterns: [
+            {
+              group: [
+                "@engine/*",
+                "!@engine/sdk",
+                "!@engine/sdk/*",
+                "@/*",
+                ".*",
+                "vue",
+                "vue-i18n",
+                "vuetify",
+              ],
+              message:
+                "@engine/sdk/react は React と Vue を使わない SDK のファイル（@engine/sdk/ui/session など）だけに依存する",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // 5c. 拡張機能の雛形は SDK だけに依存する（独立したパッケージになる想定なので、自分のファイルは相対 import）。
   //     テストはテストの道具（@engine/extension-builder/testing）を使う（uge-ext init が公開名に直す）
   {
-    files: ["packages/sdk/templates/**/*.{ts,vue}"],
+    files: ["packages/sdk/templates/**/*.{ts,tsx,vue}"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-imports": [
@@ -169,7 +237,7 @@ export default [
   //    ローカルでエンジンが要るとき（クライアント側予測）は、ホストが useGameHost().createLocalEngine で渡す。
   //    テスト（*.test.ts / *.vitest.ts）はホストの中で動くので、エンジン（@engine/shared）やホストの部品を使ってよい
   {
-    files: ["extensions/**/*.{ts,vue}"],
+    files: ["extensions/**/*.{ts,tsx,vue}"],
     ignores: ["**/*.test.ts", "**/*.vitest.ts"],
     rules: {
       "no-restricted-imports": [

@@ -12,14 +12,14 @@ extensions/<name>/
 ├── package.json   @engine/ext-<name>。peerDependencies に @engine/sdk とホストの共有依存（vue / vue-i18n / vuetify / three）
 ├── index.ts       defineGameExtension({...}) の配列を default export（ルール + 画面 + 文言 + 作成時オプション + テンソルアダプタ）
 ├── rules/         ルールセット（GameRuleset）とそのテスト（*.test.ts、bun:test）
-├── ui/            盤面（Vue なら vueBoard で包む。GameBoard の mount で直接書いてもよい）・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
+├── ui/            盤面（Vue なら vueBoard で包む。React なら Board.tsx で defineReactBoard。GameBoard の mount で直接書いてもよい）・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
 │   └── assets/    画面が使うファイル（3D モデル・テクスチャ・音源）。ホストの public には置かない（下の「アセット」）
 テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
 ├── help.ts        ヘルプの図解・チュートリアル（任意。ui.help。例: extensions/tictactoe/help.ts）
 └── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, glossary, tutorials, roomRules, rejections, ... } }）
 ```
 
-- **依存してよいもの**: `@engine/sdk`（`@engine/sdk/ui`）と、ホストが提供する共有依存（vue / vue-i18n / vuetify / three）、自分のパッケージ。
+- **依存してよいもの**: `@engine/sdk`（`@engine/sdk/ui`・`@engine/sdk/react`）と、ホストが提供する共有依存（vue / vue-i18n / vuetify / three / react / react-dom）、自分のパッケージ。
   エンジン実装（`@engine/shared`）・サーバー（`@engine/backend`）・ホストの画面（`@/…`）は import しない（eslint で強制。テストは除く）。
   ローカルでエンジンが要るとき（クライアント側予測）は、ホストが `useGameHost().createLocalEngine(ruleset)`（`@engine/sdk/ui`）で渡す
   （`@engine/sdk/prediction` の `PredictiveEngine` に入れる。例: `extensions/cyber-strike/ui/CyberStrike.vue`）。
@@ -27,8 +27,9 @@ extensions/<name>/
   状態・アクションの形や遷移を変えたら MAJOR、互換のある追加は MINOR、挙動を変えない修正は PATCH。画面・文言だけの変更ではルールの version は上げず、package.json の version を上げる。
 - **Bun の isolated install**: import する外部パッケージは package.json に宣言する（宣言しないと解決できない）。
 - **ビルド済みのバンドルとして配る**: `bun run ext:build extensions/<name>` でホストが実行時に読み込めるバンドルになる
-  （[packages/extension-builder/README.md](../packages/extension-builder/README.md)）。バックエンドも読み込むので、**エントリ（index.ts）のトップレベルで Vue・three を import しない**
-  （盤面は `vueBoard(() => import(...))` の中へ）。SDK は公開エントリ（`@engine/sdk`・`@engine/sdk/ui`・`@engine/sdk/ui/GameUI` など）だけから import する。
+  （[packages/extension-builder/README.md](../packages/extension-builder/README.md)）。バックエンドも読み込むので、**エントリ（index.ts）のトップレベルで Vue・three・React を import しない**
+  （盤面は `vueBoard(() => import(...))` か `() => import("./ui/Board")` の中へ）。React の盤面（JSX）は `.tsx` / `.jsx` のファイルだけに書く（ビルダーはサーバー向けのビルドでそれらを空にする。
+  書き方は [packages/sdk/README.npm.md](../packages/sdk/README.npm.md) の「React の盤面」、雛形は `packages/sdk/templates/react/`）。SDK は公開エントリ（`@engine/sdk`・`@engine/sdk/ui`・`@engine/sdk/ui/GameUI` など）だけから import する。
 - **画像（任意）**: `ui.icon`（アイコン。ゲーム選択画面・部屋一覧などで `emoji` の代わりに出る）と `ui.background`（ゲーム選択画面のカードの背景）。
   `() => import("./assets/icon.png")` の遅延ロードで書く（バンドルでは data URI のチャンクになり、画面を出すときに読む。バックエンドは読まない）か、URL の文字列。
   指定しなければ・読み込めなければ `emoji` を出す。アイコンは正方形、背景は横長（16:9 程度）がよい。

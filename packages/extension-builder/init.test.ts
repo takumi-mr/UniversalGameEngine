@@ -202,6 +202,7 @@ describe("雛形（--template）", () => {
         "simultaneous",
         "puzzle",
         "canvas",
+        "react",
       ]),
     );
     expect(templates[0]!.manifest.id).toBe(DEFAULT_TEMPLATE);
@@ -222,8 +223,9 @@ describe("雛形（--template）", () => {
       for (const required of ["index.ts", "rules.ts", "rules.test.ts"]) {
         expect(listed).toContain(required);
       }
-      // 盤面は Vue（Board.vue）か、Vue を使わない board.ts
-      expect(listed.some((f) => f === "Board.vue" || f === "board.ts")).toBe(true);
+      // 盤面は Vue（Board.vue）か、React（Board.tsx）か、フレームワークを使わない board.ts
+      expect(listed.some((f) => ["Board.vue", "Board.tsx", "board.ts"].includes(f))).toBe(true);
+      expect(listed.includes("Board.tsx")).toBe(manifest.framework === "react");
       // 置き換える表示名・type は、雛形の index.ts に実在する（ずれると置き換わらずに残る）
       const index = await readFile(join(dir, "index.ts"), "utf8");
       expect(index).toContain(`type: "${manifest.type}"`);
@@ -332,7 +334,44 @@ describe("バージョン・依存の範囲はワークスペースと一致す�
     expect(root.devDependencies!["vue-tsc"]!).toBe(PROJECT_DEPENDENCY_RANGES["vue-tsc"]);
     expect(frontend.devDependencies!.vitest!).toBe(PROJECT_DEPENDENCY_RANGES.vitest);
     expect(frontend.dependencies!["vue-i18n"]!).toBe(PROJECT_DEPENDENCY_RANGES["vue-i18n"]);
+    expect(frontend.dependencies!.react!).toBe(PROJECT_DEPENDENCY_RANGES.react);
+    expect(frontend.dependencies!["react-dom"]!).toBe(PROJECT_DEPENDENCY_RANGES["react-dom"]);
+    expect(root.devDependencies!["@types/react"]!).toBe(PROJECT_DEPENDENCY_RANGES["@types/react"]);
+    expect(root.devDependencies!["@types/react-dom"]!).toBe(
+      PROJECT_DEPENDENCY_RANGES["@types/react-dom"],
+    );
     // 雛形と SDK の peer も同じ範囲（作者に示す版とホストが渡す版をそろえる）
     expect(sdk.peerDependencies!["vue-i18n"]).toBe(PROJECT_DEPENDENCY_RANGES["vue-i18n"]);
+  });
+});
+
+describe("React の雛形（--template react）", () => {
+  it("React の依存・JSX の tsconfig・tsc の型チェックで作り、Vue は入れない。説明も React の書き方にする", async () => {
+    const dir = join(tmp, "react-project");
+    await initExtension({ dir, templatesDir: TEMPLATES, template: "react", type: "my_board" });
+    const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+    expect(pkg.devDependencies).toMatchObject({
+      react: PROJECT_DEPENDENCY_RANGES.react,
+      "react-dom": PROJECT_DEPENDENCY_RANGES["react-dom"],
+      "@types/react": PROJECT_DEPENDENCY_RANGES["@types/react"],
+    });
+    expect(pkg.devDependencies.vue).toBeUndefined();
+    expect(pkg.devDependencies["vue-tsc"]).toBeUndefined();
+    expect(pkg.scripts.typecheck).toBe("tsc --noEmit");
+    const tsconfig = JSON.parse(await readFile(join(dir, "tsconfig.json"), "utf8"));
+    expect(tsconfig.compilerOptions.jsx).toBe("react-jsx");
+    expect(tsconfig.include).toContain("src/**/*.tsx");
+
+    const board = await readFile(join(dir, "src", "Board.tsx"), "utf8");
+    expect(board).toContain('from "@takumi-mr/uge-sdk/react"');
+    expect(board).toContain('t("games.my_board.board.your_turn")');
+    expect(board).toContain("my-board-board");
+    const readme = await readFile(join(dir, "README.md"), "utf8");
+    expect(readme).toContain("src/Board.tsx");
+    expect(readme).not.toContain("Board.vue");
+    const agents = await readFile(join(dir, "AGENTS.md"), "utf8");
+    expect(agents).toContain("@takumi-mr/uge-sdk/react");
+    expect(agents).toContain('useBoardI18n().t("games.my_board.…")');
+    expect(agents).not.toContain("vueBoard");
   });
 });

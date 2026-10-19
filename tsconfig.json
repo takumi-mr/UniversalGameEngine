@@ -27,10 +27,13 @@
   },
   "include": [
     "apps/**/*.ts",
+    "apps/**/*.tsx",
     "apps/**/*.vue",
     "packages/**/*.ts",
+    "packages/**/*.tsx",
     "packages/**/*.vue",
     "extensions/**/*.ts",
+    "extensions/**/*.tsx",
     "extensions/**/*.vue"
   ]
 }

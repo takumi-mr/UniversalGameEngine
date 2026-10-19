@@ -11,7 +11,7 @@ import { SDK_PACKAGE_NAME, SDK_VERSION, SDK_WORKSPACE_NAME } from "@engine/sdk/e
 
 /** ビルダーの公開名とバージョン（scripts/build.ts が package.json に書く。init.test.ts が package.json と照合する） */
 export const BUILDER_PACKAGE_NAME = "@takumi-mr/uge-extension-builder";
-export const BUILDER_VERSION = "0.1.23";
+export const BUILDER_VERSION = "0.1.24";
 /** ビルダーのワークスペースの中の名前（雛形のテストが import する。作るプロジェクトでは公開名にする） */
 export const BUILDER_WORKSPACE_NAME = "@engine/extension-builder";
 
@@ -24,6 +24,11 @@ export const PROJECT_DEPENDENCY_RANGES = {
   vitest: "^4.1.11",
   // 盤面の文言をホストの i18n で読む（ホストが渡す。型と手元の開発のために入れる）
   "vue-i18n": "^11.3.0",
+  // React で書く雛形（framework: "react"）。ホストが渡すので、型とテストのために入れる
+  react: "19.3.0",
+  "react-dom": "19.3.0",
+  "@types/react": "~19.3.0",
+  "@types/react-dom": "~19.3.0",
 } as const;
 
 /**
@@ -63,6 +68,8 @@ export interface TemplateManifest {
   label: string;
   /** どんなゲームに向くか（英語 1 行。uge-ext init --help の一覧に出す） */
   description: string;
+  /** 盤面を書く UI フレームワーク（既定は vue。react なら作るプロジェクトの依存・tsconfig・説明を React 用にする） */
+  framework?: "vue" | "react";
   /** 雛形のゲームの type（作るゲームの type に置き換える） */
   type: string;
   /** 型名の接頭辞（NimRuleset の Nim。作るゲームの PascalCase に置き換える） */
@@ -244,7 +251,31 @@ export function adaptTemplateSource(
   return out;
 }
 
-const projectReadme = (name: string, type: string) => `# ${name}
+/** 盤面の書き方の違い（README・AGENTS.md に出す） */
+const frameworkNotes = (framework: "vue" | "react") =>
+  framework === "react"
+    ? {
+        typecheck: "tsc",
+        board: "`src/Board.tsx`（React。`defineReactBoard` で包んで default export）",
+        noTopLevel:
+          '`src/index.ts` のトップレベルで React や `.tsx` を import しないでください（サーバーも読みます。盤面は `board: () => import("./Board")`）。',
+        session: `\`${SDK_PACKAGE_NAME}/react\` の \`useGameSession\``,
+        t: '`useBoardI18n().t("games.TYPE.…")`',
+        forbidden:
+          '`src/index.ts` やルールで React・`.tsx` を import する（サーバーも読む。サーバーには React が無い。盤面は `board: () => import("./Board")`）。',
+      }
+    : {
+        typecheck: "vue-tsc",
+        board: "`src/Board.vue`",
+        noTopLevel:
+          "`src/index.ts` のトップレベルで Vue を import しないでください（サーバーも読みます。盤面は `vueBoard(() => import(...))`）。",
+        session: "`useGameSession`",
+        t: '`t("games.TYPE.…")`',
+        forbidden:
+          '`src/index.ts` のトップレベルで Vue や `.vue` を import する（サーバーも読む。盤面は `vueBoard(() => import("./Board.vue"))`）。',
+      };
+
+const projectReadme = (name: string, type: string, framework: "vue" | "react") => `# ${name}
 
 Universal Game Engine のゲーム拡張機能（ゲーム \`${type}\`）。\`uge-ext init\` で作りました。
 
@@ -252,13 +283,13 @@ Universal Game Engine のゲーム拡張機能（ゲーム \`${type}\`）。\`ug
 npm install
 npm run dev         # 開発サーバー: ブラウザで全員の席を切り替えて遊べる。保存するとビルドし直して同じ局面に戻る
 npm test            # ルールのテスト（vitest。src/rules.test.ts。テストの道具 createTestMatch を使う）
-npm run typecheck   # 型チェック（vue-tsc）
+npm run typecheck   # 型チェック（${frameworkNotes(framework).typecheck}）
 npm run check       # ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる
 npm run build       # dist/ と、管理画面からアップロードする .ugex を作る
 \`\`\`
 
-- ルールは \`src/rules.ts\`（\`GameRuleset\` と \`actionSchema\`）、盤面は \`src/Board.vue\`、エントリは \`src/index.ts\`。
-- \`src/index.ts\` のトップレベルで Vue を import しないでください（サーバーも読みます。盤面は \`vueBoard(() => import(...))\`）。
+- ルールは \`src/rules.ts\`（\`GameRuleset\` と \`actionSchema\`）、盤面は ${frameworkNotes(framework).board}、エントリは \`src/index.ts\`。
+- ${frameworkNotes(framework).noTopLevel}
 - import できる SDK のエントリは ${SDK_PACKAGE_NAME} の README を見てください。
 - ルールの状態・アクションの形を変えたら \`src/index.ts\` の \`version\`（ルールのバージョン）のメジャーを、
   拡張機能を更新するたびに \`package.json\` の \`version\` を上げます（同じか古い版はアップロードできません）。
@@ -336,14 +367,14 @@ npm run build       # バンドルと .ugex を作る
 
 ## 画面を書くときの決まり
 
-- ルールの判定（手番か・その手が指せるか）を画面に書かない。\`useGameSession\` の \`isMyTurn\` / \`can\` / \`legalActions\` / \`send\` を使う。
-- 文言は \`src/index.ts\` の \`messages\`（ja と en の両方）に書き、画面では \`t("games.${type}.…")\` で読む。章や用語を足したら両方の言語にそろえる。
+- ルールの判定（手番か・その手が指せるか）を画面に書かない。${frameworkNotes(manifest.framework ?? "vue").session} の \`isMyTurn\` / \`can\` / \`legalActions\` / \`send\` を使う。
+- 文言は \`src/index.ts\` の \`messages\`（ja と en の両方）に書き、画面では ${frameworkNotes(manifest.framework ?? "vue").t.replace("TYPE", type)} で読む。章や用語を足したら両方の言語にそろえる。
 - 次が一目で分かること: 誰の手番か・自分がどの席か・今できる操作・直前に何が起きたか・終局と勝者。観戦者（席の無い人）でも壊れずに表示されること。
 - スマートフォンの幅でも盤面がはみ出さず、操作できること。
 
 ## してはいけないこと
 
-- \`src/index.ts\` のトップレベルで Vue や \`.vue\` を import する（サーバーも読む。盤面は \`vueBoard(() => import("./Board.vue"))\`）。
+- ${frameworkNotes(manifest.framework ?? "vue").forbidden}
 - ルールで Node の組み込み（\`node:fs\` など）・\`fetch\`・タイマーを使う（ルールはサンドボックスで動くので、\`build\` が失敗する）。
 - \`eval\` / \`new Function\`、\`fetch\` / \`localStorage\` などを使う（ホストの CSP で動かないか、\`audit\` で落ちる。どうしても要る所は理由つきの \`// uge-audit-allow <rule>: <理由>\`）。
 - \`${SDK_PACKAGE_NAME}\` の公開エントリ以外（内部のパス）を import する。\`node_modules\` を書き換える。
@@ -368,6 +399,7 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
   const { manifest } = template;
   const adapt = { title: options.title, minimal: options.minimal };
   const included = manifest.files.filter((f) => !(options.minimal && f.optional));
+  const framework = manifest.framework ?? "vue";
   const files: Record<string, string> = {};
   for (const file of included) {
     const source = await readFile(join(template.dir, file.path), "utf8");
@@ -387,7 +419,7 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
         check: "uge-ext check .",
         audit: "uge-ext audit .",
         analyze: "uge-ext analyze .",
-        typecheck: "vue-tsc --noEmit",
+        typecheck: framework === "react" ? "tsc --noEmit" : "vue-tsc --noEmit",
       },
       dependencies: {
         [SDK_PACKAGE_NAME]: `~${SDK_VERSION}`,
@@ -396,10 +428,20 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
       devDependencies: {
         [BUILDER_PACKAGE_NAME]: `~${BUILDER_VERSION}`,
         typescript: PROJECT_DEPENDENCY_RANGES.typescript,
-        vue: PROJECT_DEPENDENCY_RANGES.vue,
-        "vue-tsc": PROJECT_DEPENDENCY_RANGES["vue-tsc"],
         vitest: PROJECT_DEPENDENCY_RANGES.vitest,
-        "vue-i18n": PROJECT_DEPENDENCY_RANGES["vue-i18n"],
+        // 盤面の UI フレームワーク（ホストが渡すのでバンドルには入らない。型・テスト・手元の開発のため）
+        ...(framework === "react"
+          ? {
+              react: PROJECT_DEPENDENCY_RANGES.react,
+              "react-dom": PROJECT_DEPENDENCY_RANGES["react-dom"],
+              "@types/react": PROJECT_DEPENDENCY_RANGES["@types/react"],
+              "@types/react-dom": PROJECT_DEPENDENCY_RANGES["@types/react-dom"],
+            }
+          : {
+              vue: PROJECT_DEPENDENCY_RANGES.vue,
+              "vue-tsc": PROJECT_DEPENDENCY_RANGES["vue-tsc"],
+              "vue-i18n": PROJECT_DEPENDENCY_RANGES["vue-i18n"],
+            }),
       },
     },
     null,
@@ -417,8 +459,10 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
         verbatimModuleSyntax: true,
         skipLibCheck: true,
         types: [],
+        ...(framework === "react" ? { jsx: "react-jsx" } : {}),
       },
-      include: ["src/**/*.ts", "src/**/*.vue"],
+      include:
+        framework === "react" ? ["src/**/*.ts", "src/**/*.tsx"] : ["src/**/*.ts", "src/**/*.vue"],
     },
     null,
     2,
@@ -428,7 +472,7 @@ export async function initExtension(options: InitOptions): Promise<InitResult> {
     "@takumi-mr:registry=https://npm.pkg.github.com\n" +
     "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}\n";
   files[".gitignore"] = "node_modules/\ndist/\n*.ugex\n";
-  files["README.md"] = projectReadme(name, type);
+  files["README.md"] = projectReadme(name, type, framework);
   files["AGENTS.md"] = projectAgentsGuide(manifest, type, included);
   // Claude Code は CLAUDE.md を読むので、AGENTS.md を取り込むだけのものを置く
   files["CLAUDE.md"] = "@AGENTS.md\n";

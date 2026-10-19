@@ -55,8 +55,9 @@ export default defineConfig(({ mode }) => {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
-      // @engine/sdk/ui（packages/sdk）と拡張機能が同じ Vue の実体を使うように（リアクティビティが別インスタンスに分かれない）
-      dedupe: ["vue"],
+      // @engine/sdk/ui・@engine/sdk/react（packages/sdk）と拡張機能が同じ Vue・React の実体を使うように
+      // （リアクティビティ・フックの状態が別インスタンスに分かれない）
+      dedupe: ["vue", "react", "react-dom"],
     },
     plugins: [
       vue(),
