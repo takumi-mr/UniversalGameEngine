@@ -134,35 +134,55 @@
         </button>
       </div>
 
+      <!-- ここから下は折りたためる（開閉は見る人ごとに覚える）。欄全体は縦にスクロールし、どの項目も切れない -->
       <!-- プレイヤーリスト -->
-      <div v-if="gameState?.players" class="sidebar-panel">
-        <div class="sidebar-title">Players</div>
-        <div v-for="[role, id] in playerEntries" :key="role" class="player-row">
-          <span class="player-role">{{ role }}</span>
-          <span class="player-id">{{ getPlayerName(id) }}</span>
+      <SidebarSection
+        v-if="gameState?.players"
+        title="Players"
+        storage-key="players"
+        :badge="playerEntries.length"
+      >
+        <div class="player-list">
+          <div v-for="[role, id] in playerEntries" :key="role" class="player-row">
+            <span class="player-role">{{ role }}</span>
+            <span class="player-id">{{ getPlayerName(id) }}</span>
+          </div>
         </div>
-      </div>
+      </SidebarSection>
 
-      <!-- Provably Fair 検証パネル -->
-      <ProvablyFairPanel
-        v-if="gameState"
-        :state="gameState"
-        :room-id="roomId"
-        :auth-token="props.authToken"
-      />
+      <!-- Provably Fair 検証パネル（普段は見ないので既定で閉じる） -->
+      <SidebarSection
+        v-if="gameState?.prngConfig"
+        :title="$t('common.provably_fair.title')"
+        storage-key="provably-fair"
+        :default-open="false"
+      >
+        <ProvablyFairPanel
+          embedded
+          :state="gameState"
+          :room-id="roomId"
+          :auth-token="props.authToken"
+        />
+      </SidebarSection>
 
       <!-- デバッグ情報（開発者モードのときだけ） -->
-      <div v-if="uiStore.devMode" class="sidebar-panel debug-panel" data-test="debug-panel">
-        <div class="sidebar-title">Debug</div>
+      <SidebarSection
+        v-if="uiStore.devMode"
+        title="Debug"
+        storage-key="debug"
+        class="debug-panel"
+        data-test="debug-panel"
+      >
         <details class="json-details">
           <summary>📋 Raw State</summary>
           <pre class="json-view-mini">{{ prettyState }}</pre>
         </details>
-      </div>
+      </SidebarSection>
 
-      <!-- チャットパネル -->
-      <div class="chat-container">
+      <!-- チャットパネル（開いていれば残りの高さを使う） -->
+      <div class="chat-container" :class="{ open: chatOpen }">
         <ChatPanel
+          v-model:open="chatOpen"
           :messages="chatMessages"
           :is-player="isPlayer"
           :my-player-id="myPlayerId"
@@ -232,6 +252,8 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { SocketIoClient } from "../../network/SocketIoClient";
 import ChatPanel from "@/components/ChatPanel.vue";
+import SidebarSection from "@/components/game/SidebarSection.vue";
+import { useRememberedOpen } from "@/composables/useRememberedOpen";
 import ProvablyFairPanel from "@/components/game/ProvablyFairPanel.vue";
 import GameBoardHost from "@/components/game/GameBoardHost.vue";
 import GameHelpDialog from "@/components/help/GameHelpDialog.vue";
@@ -321,6 +343,7 @@ const authStore = useAuthStore();
 const uiStore = useUIStore();
 const displayNames = ref<Record<string, string>>({});
 
+const chatOpen = useRememberedOpen("sidebar.chat", true);
 const chatMessages = ref<
   {
     userId: string;
@@ -785,11 +808,14 @@ function onSendChat({
   display: flex;
   flex-direction: column;
   gap: 12px;
-  overflow: hidden; /* Important: Sidebar itself shouldn't scroll if we want chat to be flex:1 */
+  /* 項目が多い・長い（人数の多いゲーム・終局後の検証）ときは欄ごとスクロールする（チャットが切れないように） */
+  overflow-x: hidden;
+  overflow-y: auto;
   background: rgba(var(--v-theme-surface), 0.5);
 }
 
 .sidebar-panel {
+  flex-shrink: 0;
   background: rgba(var(--v-theme-surface), 0.6);
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 12px;
@@ -982,9 +1008,22 @@ function onSendChat({
 }
 
 .chat-container {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+/* 開いているチャットは残りの高さを使う。狭ければ最低の高さを保ち、欄のほうをスクロールさせる */
+.chat-container.open {
+  flex: 1 0 200px;
+}
+/* 人数の多いゲームでもチャットの場所を残すよう、一覧は画面の高さの 1/4 までにして中でスクロールする */
+.player-list {
+  max-height: 25vh;
+  overflow-y: auto;
+}
+.chat-container > * {
   flex: 1;
-  min-height: 300px;
-  margin-top: 10px;
+  min-height: 0;
 }
 
 .turn-content {

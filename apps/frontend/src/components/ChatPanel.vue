@@ -1,10 +1,23 @@
 <template>
-  <div class="chat-panel">
+  <div class="chat-panel" :class="{ collapsed: !open }">
     <div class="chat-header">
-      <v-icon icon="mdi-chat" size="small" class="mr-2" />
-      <span class="header-title">Room Chat</span>
+      <button
+        type="button"
+        class="chat-toggle"
+        :aria-expanded="open"
+        data-test="chat-toggle"
+        @click="emit('update:open', !open)"
+      >
+        <v-icon icon="mdi-chat" size="small" class="mr-2" />
+        <span class="header-title">Room Chat</span>
+        <span v-if="!open && unread > 0" class="unread-badge" data-test="chat-unread">{{
+          unread
+        }}</span>
+        <v-icon :icon="open ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="small" class="ml-1" />
+      </button>
       <v-spacer />
       <v-btn-toggle
+        v-if="open"
         v-model="channel"
         density="compact"
         mandatory
@@ -17,7 +30,7 @@
     </div>
 
     <!-- 宛先選択 (Privateの場合のみ表示) -->
-    <div v-if="channel === 'private'" class="recipient-selector">
+    <div v-if="open && channel === 'private'" class="recipient-selector">
       <span class="text-caption mr-2">To:</span>
       <v-select
         v-model="recipientId"
@@ -31,7 +44,7 @@
       />
     </div>
 
-    <div ref="messageContainer" class="chat-messages">
+    <div v-show="open" ref="messageContainer" class="chat-messages">
       <div
         v-for="(msg, index) in messages"
         :key="index"
@@ -52,7 +65,7 @@
       <div v-if="messages.length === 0" class="empty-chat">No messages yet.</div>
     </div>
 
-    <div class="chat-input-area">
+    <div v-show="open" class="chat-input-area">
       <v-text-field
         v-model="inputText"
         placeholder="Type a message..."
@@ -79,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUpdated, nextTick, computed } from "vue";
+import { ref, onUpdated, nextTick, computed, watch } from "vue";
 
 interface ChatMessage {
   userId: string;
@@ -90,12 +103,17 @@ interface ChatMessage {
   timestamp: string;
 }
 
-const props = defineProps<{
-  messages: ChatMessage[];
-  isPlayer: boolean;
-  myPlayerId: string;
-  players: string[]; // 全プレイヤーリスト
-}>();
+const props = withDefaults(
+  defineProps<{
+    messages: ChatMessage[];
+    isPlayer: boolean;
+    myPlayerId: string;
+    players: string[]; // 全プレイヤーリスト
+    /** 開いているか（v-model:open。閉じると見出しだけになり、届いた件数を出す） */
+    open?: boolean;
+  }>(),
+  { open: true },
+);
 
 const emit = defineEmits<{
   (
@@ -106,6 +124,7 @@ const emit = defineEmits<{
       recipientId?: string;
     },
   ): void;
+  (e: "update:open", open: boolean): void;
 }>();
 
 const channel = ref<"public" | "private">("public");
@@ -138,6 +157,16 @@ const send = () => {
   inputText.value = "";
 };
 
+// 閉じている間に届いたメッセージの数（開いている間に見た数との差）
+const seen = ref(props.messages.length);
+watch(
+  () => [props.open, props.messages.length] as const,
+  ([open, length]) => {
+    if (open) seen.value = length;
+  },
+);
+const unread = computed(() => Math.max(0, props.messages.length - seen.value));
+
 const scrollToBottom = () => {
   if (messageContainer.value) {
     messageContainer.value.scrollTop = messageContainer.value.scrollHeight;
@@ -160,6 +189,30 @@ onUpdated(() => {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
+.chat-panel.collapsed {
+  height: auto;
+}
+.chat-toggle {
+  display: flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.unread-badge {
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 50px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
 .chat-header {
   padding: 6px 10px;
   background: rgba(var(--v-theme-on-surface), 0.05);
