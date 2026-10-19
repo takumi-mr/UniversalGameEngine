@@ -9,7 +9,12 @@ import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
 import { extensionsFromEntry } from "@engine/sdk/extension/loader";
 import { getExtensionUI, type AnyGameExtension } from "@engine/sdk/ui/GameUI";
-import type { BoardI18n, GameHost, MountedBoard } from "@engine/sdk/ui/board";
+import {
+  guardBoardTranslate,
+  type BoardI18n,
+  type GameHost,
+  type MountedBoard,
+} from "@engine/sdk/ui/board";
 import {
   FRAME_HELLO,
   type FrameI18n,
@@ -50,7 +55,8 @@ function createBoardI18n(initial: FrameI18n) {
     get messages() {
       return current.messages;
     },
-    t: (key, params = {}) => i18n.global.t(key, params),
+    // 読めない文言（書式の誤り）で盤面が落ちないよう、例外はキーにする（BoardI18n.t の約束）
+    t: guardBoardTranslate((key, params) => i18n.global.t(key, params)),
     onChange(listener) {
       listeners.add(listener);
       return () => {

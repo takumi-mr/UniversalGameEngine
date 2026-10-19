@@ -5,6 +5,7 @@
   "types": "index.ts",
   "dependencies": {
     "@engine/sdk": "workspace:*",
+    "@intlify/message-compiler": "11.3.0",
     "@grpc/grpc-js": "^1.12.6",
     "@grpc/proto-loader": "^0.7.13",
     "fast-json-patch": "^3.1.1",

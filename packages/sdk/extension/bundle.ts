@@ -22,7 +22,7 @@
 // このファイルは実行時の依存を持たない（バックエンド・フロント・ビルダーのどれからも読む）。
 
 /** SDK のバージョン。バンドルは作ったときの SDK のバージョンを manifest.sdk に持ち、ホストは {@link isSdkCompatible} で照合する */
-export const SDK_VERSION = "0.2.0";
+export const SDK_VERSION = "0.2.1";
 
 /**
  * manifest の形式のバージョン。形式を変えたら上げる。

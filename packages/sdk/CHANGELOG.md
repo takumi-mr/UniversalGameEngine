@@ -8,6 +8,19 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-10-19
+
+盤面の文言（`ctx.i18n.t`・React の `useBoardI18n().t`）の書式を契約に書き、読めない文言で盤面が落ちないようにした。
+
+### 追加
+
+- `guardBoardTranslate(translate, warn?)`（`@takumi-mr/uge-sdk/ui/board`）: ホスト向け。文言を引く関数を、例外を投げずにキーを返すものにする（キーごとに 1 回だけ警告）。
+
+### 変更
+
+- `BoardI18n.t` の書式は vue-i18n のメッセージ構文だと明記した（`{name}` の埋め込み・`@:key` の参照・`|` の複数形。`@` `{` `}` `|` を文字として出すには `{'@'}` などと書く）。ホストは今までも vue-i18n で読んでいたので、挙動は変わらない。
+- `BoardI18n.t` は無いキーに加え、書式の誤りで読めない文言でもキーを返す（例外を投げない）。`boardI18nFromVue` はそうする（以前は vue-i18n の例外が盤面の描画まで伝わった）。
+
 ## [0.2.0] - 2026-10-19
 
 Vue で盤面を書く道具を `@takumi-mr/uge-sdk/ui` から新しいエントリ **`@takumi-mr/uge-sdk/vue`** に移した。React 版（`@takumi-mr/uge-sdk/react`）と同じ形になり、

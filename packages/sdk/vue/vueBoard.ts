@@ -24,7 +24,13 @@ import {
   type Ref,
 } from "vue";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
-import type { BoardContext, BoardI18n, GameBoard, GameBoardProps } from "@engine/sdk/ui/board";
+import {
+  guardBoardTranslate,
+  type BoardContext,
+  type BoardI18n,
+  type GameBoard,
+  type GameBoardProps,
+} from "@engine/sdk/ui/board";
 import { GAME_HOST_KEY } from "@engine/sdk/vue/gameHost";
 
 /**
@@ -51,6 +57,8 @@ export function boardI18nFromVue(
   /** 今の言語の文言の木（盤面が自分の vue-i18n を作るとき。BoardI18n.messages） */
   messages?: () => Readonly<Record<string, unknown>>,
 ): BoardI18n {
+  // 読めない文言（書式の誤り）で盤面が落ちないよう、例外はキーにする（BoardI18n.t の約束）
+  const t = guardBoardTranslate(translate);
   const listeners = new Set<() => void>();
   watch(locale, () => {
     for (const listener of [...listeners]) listener();
@@ -62,7 +70,7 @@ export function boardI18nFromVue(
     get messages() {
       return messages?.();
     },
-    t: (key, params = {}) => translate(key, params),
+    t,
     onChange(listener) {
       listeners.add(listener);
       return () => {
