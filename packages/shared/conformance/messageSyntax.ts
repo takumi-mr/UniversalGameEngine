@@ -8,7 +8,8 @@
 // ホストが生の文字列として読む（vue-i18n を通さない）部分は対象外: ルールの説明（rules）・ヘルプ（tabs / glossary /
 // tutorials / roomRules / rejections）・部屋作成画面の入力欄（options）。
 //
-// 構文の解析は vue-i18n と同じ @intlify/message-compiler（vue-i18n と同じ版）で行う。Vue には依存しない。
+// 構文の解析は vue-i18n と同じ @intlify/message-compiler（フロントの vue-i18n と同じ版に固定する。messageSyntax.test.ts が照合する）で行う。
+// Vue には依存しない。
 import { baseCompile } from "@intlify/message-compiler";
 
 /** ホストが vue-i18n を通さず生の文字列として読む、ゲームの文言の最上位のキー */
