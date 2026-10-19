@@ -199,6 +199,7 @@ SDK はリポジトリの外の作者には **`@takumi-mr/uge-sdk`**（GitHub Pa
 
 - **Windows + git autocrlf**: 作業コピーは CRLF になるため、ローカルの `prettier --check .` が `README.md` / `Taskfile.yml` 等で警告を出すことがある。`--end-of-line auto` を付けると実態が分かる。CI（Linux）では発生しない。
 - **`node_modules` の symlink 破損**: リポジトリのフォルダ名を変えると bun の store 内の絶対パス symlink が切れ、`ENOENT reading node_modules/.bun/...` になる。`bun install` は「no changes」と言って直さない。復旧は `rm -rf node_modules apps/*/node_modules packages/*/node_modules && bun install --frozen-lockfile --ignore-scripts && bun x simple-git-hooks`。（`--force` は Windows で simple-git-hooks の postinstall が落ちる）
+- **依存の脆弱性（`bun audit`）**: `bun update` は直接の依存しか上げず、間接依存は lockfile の古い解決のまま残る。間接依存まで範囲内の最新にするには `bun.lock` を消して `bun install` で作り直す（package.json の範囲は上げなくてよい。直したら node_modules も消して入れ直す）。**bson はルートの `overrides` で `~7.2.0` に固定**している（bson 7.3 以降は `node:v8` の `startupSnapshot.isBuildingSnapshot` を呼び、Bun 1.3 では未実装の例外でバックエンドが落ちる。mongodb も bson 7.2 を許す `~7.6.0`）。prettier は `~3.8.1`（3.9 は既存のファイルの整形が変わる）。
 - **`bun test` で gRPC の `expect(...).rejects.toMatchObject(...)`** は `ServiceError` に含まれる `Metadata` のせいでハングする。try/catch で `err.code` を取り出して比較する（`apps/backend/grpc-server.test.ts` の `grpcErrorCode` を参照）。
 - **`apps/ml/.venv` は eslint/prettier の対象外**にしてある（torch が `.mjs` を同梱するため）。新しい仮想環境を別名で作るなら `eslint.config.mjs` の `ignores` に追加する。
 - テストがプロセスを掴んで終わらない場合は `timeout <sec> bun test ...` で保護する（gRPC サーバーやタイマーを起動するテストは `afterAll` で `forceShutdown()` すること）。

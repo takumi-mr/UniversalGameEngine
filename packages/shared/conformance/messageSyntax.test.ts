@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { gameRegistry } from "@engine/extension-host";
 import { runGameConformance } from "@engine/shared/conformance/gameConformance";
 import { checkMessageSyntax, messageSyntaxErrors } from "@engine/shared/conformance/messageSyntax";
@@ -74,5 +76,17 @@ describe("checkMessageSyntax", () => {
       maxSteps: 4,
     });
     expect(rulesOnly.checks.some((c) => c.name === "messageSyntax")).toBe(false);
+  });
+});
+
+describe("@intlify/message-compiler の版", () => {
+  it("フロントの vue-i18n と同じ版（違うと、検査を通った文言がホストで読めないことがある）", () => {
+    const fromShared = createRequire(join(import.meta.dir, "..", "package.json"));
+    const fromFrontend = createRequire(
+      join(import.meta.dir, "..", "..", "..", "apps", "frontend", "package.json"),
+    );
+    const compiler = fromShared("@intlify/message-compiler/package.json") as { version: string };
+    const vueI18n = fromFrontend("vue-i18n/package.json") as { version: string };
+    expect(compiler.version).toBe(vueI18n.version);
   });
 });
