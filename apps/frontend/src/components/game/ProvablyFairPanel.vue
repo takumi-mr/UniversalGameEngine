@@ -1,6 +1,6 @@
 <template>
-  <div v-if="prngConfig" class="pf-panel">
-    <div class="pf-title">🔒 {{ $t("common.provably_fair.title") }}</div>
+  <div v-if="prngConfig" class="pf-panel" :class="{ embedded }">
+    <div v-if="!embedded" class="pf-title">🔒 {{ $t("common.provably_fair.title") }}</div>
 
     <div class="pf-row">
       <span class="pf-label">{{ $t("common.provably_fair.server_hash") }}</span>
@@ -57,6 +57,8 @@ const props = defineProps<{
   state: BaseGameState;
   roomId: string;
   authToken: string;
+  /** 折りたためる欄（SidebarSection）の中に置く。枠と見出しを出さない（欄の見出しが代わる） */
+  embedded?: boolean;
 }>();
 
 const prngConfig = computed(() => props.state.prngConfig);
@@ -111,6 +113,12 @@ watch(
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 12px;
   padding: 16px;
+}
+.pf-panel.embedded {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
 }
 .pf-title {
   font-size: 0.7rem;
