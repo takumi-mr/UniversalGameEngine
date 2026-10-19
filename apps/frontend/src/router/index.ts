@@ -9,6 +9,7 @@ import SettingsView from "@/views/SettingsView.vue";
 import AdminExtensionsView from "@/views/AdminExtensionsView.vue";
 import AdminExtensionStoreView from "@/views/AdminExtensionStoreView.vue";
 import AdminUsersView from "@/views/AdminUsersView.vue";
+import AdminAuditView from "@/views/AdminAuditView.vue";
 import { gameRegistry } from "@engine/extension-host";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
 
@@ -61,6 +62,11 @@ const routes = [
     path: "/admin/users",
     name: "AdminUsers",
     component: AdminUsersView,
+  },
+  {
+    path: "/admin/audit",
+    name: "AdminAudit",
+    component: AdminAuditView,
   },
   {
     path: "/replay/:gameType/:recordId?",

@@ -69,7 +69,7 @@ export interface OfflineServerOptions {
  * サーバーに渡す環境変数。データの置き場所（拡張機能）は userData の下、JWT の鍵は保存したもの
  * （再起動してもゲストのログインが続くように。ゲストのトークンはサーバーに記録を持たない）。
  * 既定はこの PC だけ（127.0.0.1・空いているポート）、lan を渡すと全インターフェイスで待ち受けて画面も配る。
- * 管理画面から入れた拡張機能は EXTENSIONS_STORE_DIR に残す（再起動しても消えない）
+ * 管理画面から入れた拡張機能は EXTENSIONS_STORE_DIR に、監査ログは AUDIT_LOG_DIR に残す（再起動しても消えない）
  */
 export function offlineServerEnv(
   dataDir: string,
@@ -88,6 +88,7 @@ export function offlineServerEnv(
     JWT_SECRET: jwtSecret,
     EXTENSIONS_DIR: path.join(dataDir, "extensions"),
     EXTENSIONS_STORE_DIR: path.join(dataDir, "extension-store"),
+    AUDIT_LOG_DIR: path.join(dataDir, "audit-log"),
     EXTENSIONS_CACHE_DIR: path.join(dataDir, "extensions-cache"),
     ...(adminUser ? { ADMIN_USERS: adminUser } : {}),
     ...(trustedKeys.length ? { EXTENSION_TRUSTED_KEYS: trustedKeys.join(",") } : {}),

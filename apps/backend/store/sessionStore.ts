@@ -38,6 +38,11 @@ import { processSessionRatings } from "@engine/backend/rating/ratingService";
 import { ensureGameType, onExtensionsUnloaded } from "@engine/backend/extensions/installedBundles";
 import { sendTurnNotices, type TurnNotice } from "@engine/backend/asyncPlay/turnNotifier";
 import { ASYNC_ROOM_TIMEOUT_MS } from "@engine/backend/config";
+import {
+  gameActions,
+  gamesFinished,
+  setSessionCounter,
+} from "@engine/backend/observability/metrics";
 
 export const normalizeGameType = (type: string) => type.toLowerCase().replace(/-/g, "_");
 
@@ -57,6 +62,13 @@ export interface DispatchRejection extends ActionRejection {
 }
 
 export type DispatchResult = { ok: true } | { ok: false; rejection: DispatchRejection };
+
+/**
+ * メトリクスの着手の結果のラベル。ルールセットの理由（scope: "game"）はゲームが自由に決めるのでまとめる
+ * （系列が増えすぎないように）
+ */
+const rejectionLabel = (rejection: DispatchRejection): string =>
+  rejection.scope === "engine" ? `rejected:${rejection.code}` : "rejected:game";
 
 const rejected = (scope: DispatchRejection["scope"], code: string): DispatchResult => ({
   ok: false,
@@ -247,6 +259,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
     // 2.5 終局時のレーティング更新（未処理の場合に一度だけ実行）
     if (finished && !this.isRatingProcessed) {
       this.isRatingProcessed = true;
+      gamesFinished.inc({ game_type: this.gameType });
       try {
         const result = this.engine.checkWinCondition();
         if (result.isFinished) {
@@ -372,6 +385,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
           console.warn(
             `[dispatchAction] ${this.roomId}: rejected action from unseated ${playerId}`,
           );
+          gameActions.inc({ game_type: this.gameType, result: "rejected:NOT_SEATED" });
           return rejected("engine", "NOT_SEATED");
         }
         const validated = this.engine.validateClientAction(input);
@@ -379,6 +393,7 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
           console.warn(
             `[dispatchAction] ${this.roomId}: rejected action (${validated.reason}): ${validated.message}`,
           );
+          gameActions.inc({ game_type: this.gameType, result: "rejected:MALFORMED" });
           return rejected("engine", "MALFORMED");
         }
         action = validated.action;
@@ -388,10 +403,15 @@ export class SocketGameServer extends GenericGameServer<BaseGameState, BaseGameA
       action.timestamp = Date.now();
       const success = this.engine.dispatch(action, { builtin: options.internal === true });
       if (success) {
+        gameActions.inc({ game_type: this.gameType, result: "applied" });
         await this.commit(action);
         return { ok: true };
       }
-      return this.rejectionFor(action, playerId);
+      const result = this.rejectionFor(action, playerId);
+      if (!result.ok) {
+        gameActions.inc({ game_type: this.gameType, result: rejectionLabel(result.rejection) });
+      }
+      return result;
     });
   }
 
@@ -625,6 +645,7 @@ export interface GameSession {
 
 /** このインスタンスのセッションキャッシュ（真実はリポジトリ側） */
 export const sessions = new Map<string, GameSession>();
+setSessionCounter(() => sessions.size);
 
 export const EMPTY_ROOM_TIMEOUT = 5 * 60 * 1000; // 5 minutes
 

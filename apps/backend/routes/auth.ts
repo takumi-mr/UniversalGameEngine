@@ -19,6 +19,7 @@ import {
 } from "@engine/backend/auth/service";
 import { authedDisplayName, authedUserId, requireAuth } from "@engine/backend/auth/middleware";
 import { authLimiter } from "@engine/backend/rateLimiter";
+import { recordAudit } from "@engine/backend/audit/auditStore";
 
 const router = Router();
 
@@ -39,15 +40,23 @@ const rateLimited = (req: Request, res: Response): boolean => {
   return true;
 };
 
+/** 入力されたユーザー名（監査ログの actor。登録・ログインの前なので検証済みではない） */
+const claimedName = (username: unknown): string | null =>
+  typeof username === "string" && username.length > 0 ? username.slice(0, 64) : null;
+
 const respond = async (
   res: Response,
   successStatus: number,
   run: () => Promise<AuthSession>,
+  audit?: { onSuccess?: (session: AuthSession) => void; onFailure?: (err: AuthError) => void },
 ): Promise<void> => {
   try {
-    res.status(successStatus).json(await run());
+    const session = await run();
+    audit?.onSuccess?.(session);
+    res.status(successStatus).json(session);
   } catch (err) {
     if (err instanceof AuthError) {
+      audit?.onFailure?.(err);
       res.status(err.status).json({ error: err.message, code: err.code });
       return;
     }
@@ -59,13 +68,27 @@ const respond = async (
 router.post("/register", async (req, res) => {
   if (rateLimited(req, res)) return;
   const { username, password } = credentials(req);
-  await respond(res, 201, () => registerWithPassword(username, password));
+  await respond(res, 201, () => registerWithPassword(username, password), {
+    onSuccess: (session) =>
+      void recordAudit(req, { actor: session.userId, action: "auth.register", outcome: "success" }),
+  });
 });
 
 router.post("/login", async (req, res) => {
   if (rateLimited(req, res)) return;
   const { username, password } = credentials(req);
-  await respond(res, 200, () => loginWithPassword(username, password));
+  await respond(res, 200, () => loginWithPassword(username, password), {
+    onSuccess: (session) =>
+      void recordAudit(req, { actor: session.userId, action: "auth.login", outcome: "success" }),
+    // 失敗はパスワードの総当たりを後から見つけられるように、入力された名前で残す（パスワードは残さない）
+    onFailure: (err) =>
+      void recordAudit(req, {
+        actor: claimedName(username),
+        action: "auth.login_failed",
+        outcome: "failure",
+        detail: { code: err.code },
+      }),
+  });
 });
 
 router.post("/guest", async (req, res) => {
@@ -96,9 +119,20 @@ router.post("/password", requireAuth, async (req, res) => {
       : { currentPassword: undefined, newPassword: undefined };
   try {
     await changePassword(authedUserId(res), currentPassword, newPassword);
+    void recordAudit(req, {
+      actor: authedUserId(res),
+      action: "auth.password_changed",
+      outcome: "success",
+    });
     res.status(204).end();
   } catch (err) {
     if (err instanceof AuthError) {
+      void recordAudit(req, {
+        actor: authedUserId(res),
+        action: "auth.password_change_failed",
+        outcome: "failure",
+        detail: { code: err.code },
+      });
       res.status(err.status).json({ error: err.message, code: err.code });
       return;
     }

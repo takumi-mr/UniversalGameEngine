@@ -17,7 +17,7 @@
 //                                                （アップロードと同じ検査・署名の確認・適合性テスト。extensions/repositories.ts）
 // ゲームの一覧・画面のコードは秘密ではないので配信は認証しない（ログイン画面より前にゲーム一覧を出せるように）。
 // 無効にしたバンドルのファイルも配る（既存の部屋のクライアントが画面を読み込めるように）。
-import { raw, Router, type Response } from "express";
+import { raw, Router, type Request, type Response } from "express";
 import { join } from "node:path";
 import { authedUserId, requireAdmin, requireAuth } from "@engine/backend/auth/middleware";
 import { EXTENSION_MAX_BYTES } from "@engine/backend/config";
@@ -41,8 +41,57 @@ import {
   listRepositorySources,
   removeRepositorySource,
 } from "@engine/backend/extensions/repositories";
+import { recordAudit } from "@engine/backend/audit/auditStore";
+import type { AuditEvent } from "@engine/backend/audit/types";
 
 const router = Router();
+
+/** 管理者の操作を監査ログに残す */
+const audit = (
+  req: Request,
+  res: Response,
+  event: Pick<AuditEvent, "action" | "outcome" | "target" | "detail">,
+) => void recordAudit(req, { actor: authedUserId(res), ...event });
+
+/** リポジトリの URL は問い合わせ部分を落として残す（URL にトークンを入れる運用でも残らないように） */
+const repositoryTarget = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return { type: "repository", id: `${parsed.origin}${parsed.pathname}` };
+  } catch {
+    return { type: "repository", id: "invalid" };
+  }
+};
+
+/** インストールの結果（新しい版 / 既存の版への署名の追加 / 失敗）を残す */
+const auditInstall = (
+  req: Request,
+  res: Response,
+  result: { bundle: InstalledBundle; signatureAdded?: boolean } | { error: unknown },
+  from: Record<string, string>,
+) => {
+  if ("error" in result) {
+    const code = result.error instanceof ExtensionInstallError ? result.error.code : "INTERNAL";
+    audit(req, res, {
+      action: "extension.install_failed",
+      outcome: "failure",
+      detail: { ...from, code },
+    });
+    return;
+  }
+  const { bundle, signatureAdded } = result;
+  audit(req, res, {
+    action: signatureAdded ? "extension.signature_added" : "extension.install",
+    outcome: "success",
+    target: { type: "extension", id: bundle.manifest.id },
+    detail: {
+      ...from,
+      version: bundle.manifest.version,
+      signature: bundle.trust.status,
+      ...(bundle.trust.status === "trusted" ? { keyId: bundle.trust.keyId } : {}),
+    },
+  });
+};
 
 const baseUrl = (bundle: InstalledBundle) =>
   `/extensions/files/${encodeURIComponent(bundle.dirName)}/`;
@@ -134,10 +183,12 @@ router.post("/admin", raw({ type: () => true, limit: EXTENSION_MAX_BYTES }), asy
       new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
       authedUserId(res),
     );
+    auditInstall(req, res, { bundle, signatureAdded }, { source: "upload" });
     res
       .status(signatureAdded ? 200 : 201)
       .json({ extension: adminView(bundle), reports, signatureAdded: signatureAdded ?? false });
   } catch (err) {
+    auditInstall(req, res, { error: err }, { source: "upload" });
     sendInstallError(res, err);
   }
 });
@@ -175,6 +226,15 @@ router.patch("/admin", async (req, res) => {
       res.status(404).json({ error: "Not installed from the admin page", code: "NOT_FOUND" });
       return;
     }
+    audit(req, res, {
+      action: revoked ? "extension.revoke" : "extension.unrevoke",
+      outcome: "success",
+      target: { type: "extension", id },
+      detail: {
+        version,
+        ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim() } : {}),
+      },
+    });
     res.json({
       status: result.status,
       extension: result.bundle
@@ -205,6 +265,21 @@ router.patch("/admin", async (req, res) => {
     res.status(404).json({ error: "Not installed from the admin page", code: "NOT_FOUND" });
     return;
   }
+  if (typeof activeVersion === "string") {
+    audit(req, res, {
+      action: "extension.activate",
+      outcome: "success",
+      target: { type: "extension", id },
+      detail: { version: activeVersion },
+    });
+  }
+  if (typeof enabled === "boolean") {
+    audit(req, res, {
+      action: enabled ? "extension.enable" : "extension.disable",
+      outcome: "success",
+      target: { type: "extension", id },
+    });
+  }
   res.json(adminView(bundle));
 });
 
@@ -216,7 +291,15 @@ router.get("/admin/repositories", async (_req, res) => {
 router.post("/admin/repositories", async (req, res) => {
   const { url, name, token } = (req.body ?? {}) as Record<string, unknown>;
   try {
-    res.status(201).json(await addRepositorySource({ url, name, token }, authedUserId(res)));
+    const source = await addRepositorySource({ url, name, token }, authedUserId(res));
+    // トークンは残さない（付けたかどうかだけ）
+    audit(req, res, {
+      action: "repository.add",
+      outcome: "success",
+      target: repositoryTarget(source.url),
+      detail: { withToken: typeof token === "string" && token.trim().length > 0 },
+    });
+    res.status(201).json(source);
   } catch (err) {
     sendInstallError(res, err);
   }
@@ -225,6 +308,11 @@ router.post("/admin/repositories", async (req, res) => {
 router.delete("/admin/repositories", async (req, res) => {
   try {
     await removeRepositorySource(req.query.url);
+    audit(req, res, {
+      action: "repository.remove",
+      outcome: "success",
+      target: repositoryTarget(String(req.query.url)),
+    });
     res.status(204).end();
   } catch (err) {
     sendInstallError(res, err);
@@ -245,10 +333,21 @@ router.post("/admin/catalog/install", async (req, res) => {
       { repository, id, version },
       authedUserId(res),
     );
+    auditInstall(req, res, { bundle, signatureAdded }, { source: "repository" });
     res
       .status(signatureAdded ? 200 : 201)
       .json({ extension: adminView(bundle), reports, signatureAdded: signatureAdded ?? false });
   } catch (err) {
+    auditInstall(
+      req,
+      res,
+      { error: err },
+      {
+        source: "repository",
+        ...(typeof id === "string" ? { id: id.slice(0, 200) } : {}),
+        ...(typeof repository === "string" ? { repository: repositoryTarget(repository).id } : {}),
+      },
+    );
     sendInstallError(res, err);
   }
 });

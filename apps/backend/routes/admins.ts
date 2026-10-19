@@ -7,6 +7,7 @@
 import { Router, type Response } from "express";
 import { authedUserId, requireAdmin, requireAuth } from "@engine/backend/auth/middleware";
 import { AdminError, grantAdmin, listAdmins, revokeAdmin } from "@engine/backend/auth/admin";
+import { recordAudit } from "@engine/backend/audit/auditStore";
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -31,7 +32,14 @@ router.get("/", async (_req, res) => {
 router.post("/", async (req, res) => {
   const { username } = (req.body ?? {}) as { username?: unknown };
   try {
-    res.status(201).json({ admin: await grantAdmin(username, authedUserId(res)) });
+    const admin = await grantAdmin(username, authedUserId(res));
+    void recordAudit(req, {
+      actor: authedUserId(res),
+      action: "admin.grant",
+      outcome: "success",
+      target: { type: "user", id: admin.username },
+    });
+    res.status(201).json({ admin });
   } catch (err) {
     sendError(res, err);
   }
@@ -40,6 +48,12 @@ router.post("/", async (req, res) => {
 router.delete("/:username", async (req, res) => {
   try {
     await revokeAdmin(req.params.username, authedUserId(res));
+    void recordAudit(req, {
+      actor: authedUserId(res),
+      action: "admin.revoke",
+      outcome: "success",
+      target: { type: "user", id: req.params.username },
+    });
     res.status(204).end();
   } catch (err) {
     sendError(res, err);

@@ -81,6 +81,18 @@
             {{ $t("adminUsers.nav") }}
           </v-btn>
           <v-btn
+            v-if="authStore.isAdmin"
+            block
+            color="secondary"
+            variant="tonal"
+            prepend-icon="mdi-clipboard-text-clock"
+            class="mb-2"
+            data-testid="admin-audit"
+            @click="router.push('/admin/audit')"
+          >
+            {{ $t("auditLog.nav") }}
+          </v-btn>
+          <v-btn
             block
             variant="tonal"
             prepend-icon="mdi-cog"

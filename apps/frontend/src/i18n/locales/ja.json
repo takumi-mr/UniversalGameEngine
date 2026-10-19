@@ -335,6 +335,63 @@
       "NOT_ADMIN": "そのユーザーは管理者ではありません。"
     }
   },
+  "auditLog": {
+    "nav": "監査ログ",
+    "title": "監査ログ",
+    "description": "ログイン・アカウント・管理者・拡張機能・ボットの操作の記録です（誰が・いつ・何を・結果）。新しい順に並びます。",
+    "not_admin": "この画面は管理者だけが使えます。",
+    "filter_action": "操作",
+    "filter_actor": "ユーザー名",
+    "filter_outcome": "結果",
+    "apply": "絞り込む",
+    "outcome_success": "成功",
+    "outcome_failure": "失敗",
+    "empty": "記録はありません。",
+    "more": "さらに読む",
+    "col_time": "日時",
+    "col_actor": "ユーザー",
+    "col_action": "操作",
+    "col_target": "対象",
+    "col_detail": "詳細",
+    "col_ip": "接続元",
+    "note": "記録は書き換え・削除できません。パスワードやトークンは残しません。保存期間はサーバーの設定（AUDIT_RETENTION_DAYS、既定 365 日）です。",
+    "targets": {
+      "user": "ユーザー",
+      "extension": "拡張機能",
+      "repository": "リポジトリ",
+      "bot": "ボット"
+    },
+    "actions": {
+      "auth_register": "アカウント登録",
+      "auth_login": "ログイン",
+      "auth_login_failed": "ログイン失敗",
+      "auth_password_changed": "パスワード変更",
+      "auth_password_change_failed": "パスワード変更の失敗",
+      "admin_grant": "管理者に任命",
+      "admin_revoke": "管理者を解除",
+      "extension_install": "拡張機能のインストール",
+      "extension_install_failed": "拡張機能のインストール失敗",
+      "extension_signature_added": "拡張機能に署名を追加",
+      "extension_enable": "拡張機能を有効化",
+      "extension_disable": "拡張機能を無効化",
+      "extension_activate": "拡張機能の版を切り替え",
+      "extension_revoke": "拡張機能の版を停止",
+      "extension_unrevoke": "拡張機能の版の停止を解除",
+      "repository_add": "リポジトリを追加",
+      "repository_remove": "リポジトリを削除",
+      "bot_create": "ボットを登録",
+      "bot_update": "ボットを更新",
+      "bot_token_rotated": "ボットのトークンを再発行",
+      "bot_delete": "ボットを削除"
+    },
+    "errors": {
+      "NETWORK": "サーバーに接続できませんでした。",
+      "FORBIDDEN": "管理者だけが見られます。",
+      "INVALID_ACTION": "操作の指定が正しくありません。",
+      "INVALID_ACTOR": "ユーザー名が長すぎます。",
+      "INTERNAL": "監査ログを読めませんでした。"
+    }
+  },
   "settings": {
     "title": "設定",
     "appearance": "表示",

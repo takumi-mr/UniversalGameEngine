@@ -17,16 +17,20 @@ import {
   ROOM_PIN_RATE_LIMIT,
   ROOM_PIN_RATE_WINDOW_MS,
 } from "@engine/backend/config";
+import { rateLimited } from "@engine/backend/observability/metrics";
 
 export class SlidingWindowRateLimiter {
   private readonly limit: number;
   private readonly windowMs: number;
   /** キー → ウィンドウ内の要求時刻（昇順） */
   private readonly hits = new Map<string, number[]>();
+  /** メトリクス（uge_rate_limited_total）のラベル。無ければ数えない */
+  private readonly name?: string;
 
-  constructor(limit: number, windowMs: number) {
+  constructor(limit: number, windowMs: number, name?: string) {
     this.limit = limit;
     this.windowMs = windowMs;
+    this.name = name;
   }
 
   /**
@@ -45,6 +49,7 @@ export class SlidingWindowRateLimiter {
     const recent = (this.hits.get(key) ?? []).filter((t) => t > since);
     if (recent.length + cost > this.limit) {
       this.hits.set(key, recent);
+      if (this.name) rateLimited.inc({ limiter: this.name });
       return false;
     }
     for (let i = 0; i < cost; i++) recent.push(now);
@@ -71,28 +76,46 @@ export class SlidingWindowRateLimiter {
 export const createGameLimiter = new SlidingWindowRateLimiter(
   CREATE_GAME_RATE_LIMIT,
   CREATE_GAME_RATE_WINDOW_MS,
+  "create_game",
 );
 
 /** ヒントのレート制限（ユーザー ID ごと）。1 回ごとに AI の探索を回すので絞る */
-export const hintLimiter = new SlidingWindowRateLimiter(HINT_RATE_LIMIT, HINT_RATE_WINDOW_MS);
+export const hintLimiter = new SlidingWindowRateLimiter(
+  HINT_RATE_LIMIT,
+  HINT_RATE_WINDOW_MS,
+  "hint",
+);
 
 /**
  * リプレイ解析のレート制限（ユーザー ID ごと、局面の数で数える）。評価器の種類ごとに別の枠:
  * 内蔵 AI はサーバーで探索するので絞り、登録済みボットは中継だけなので緩い
  */
 export const analyzeLimiters = {
-  builtin: new SlidingWindowRateLimiter(ANALYZE_BUILTIN_POSITIONS_PER_MIN, ANALYZE_RATE_WINDOW_MS),
-  bot: new SlidingWindowRateLimiter(ANALYZE_BOT_POSITIONS_PER_MIN, ANALYZE_RATE_WINDOW_MS),
+  builtin: new SlidingWindowRateLimiter(
+    ANALYZE_BUILTIN_POSITIONS_PER_MIN,
+    ANALYZE_RATE_WINDOW_MS,
+    "analyze_builtin",
+  ),
+  bot: new SlidingWindowRateLimiter(
+    ANALYZE_BOT_POSITIONS_PER_MIN,
+    ANALYZE_RATE_WINDOW_MS,
+    "analyze_bot",
+  ),
 };
 
 /** プライベートの部屋の PIN を試す回数の制限（`user:<id>` と `ip:<addr>` の両方で数える。store/roomAccess.ts） */
 export const roomPinLimiter = new SlidingWindowRateLimiter(
   ROOM_PIN_RATE_LIMIT,
   ROOM_PIN_RATE_WINDOW_MS,
+  "room_pin",
 );
 
 /** ログイン / アカウント登録のレート制限（接続元 IP ごと） */
-export const authLimiter = new SlidingWindowRateLimiter(AUTH_RATE_LIMIT, AUTH_RATE_WINDOW_MS);
+export const authLimiter = new SlidingWindowRateLimiter(
+  AUTH_RATE_LIMIT,
+  AUTH_RATE_WINDOW_MS,
+  "auth",
+);
 
 /**
  * 部屋作成の options のサイズを確かめる。

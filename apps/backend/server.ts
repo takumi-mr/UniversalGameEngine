@@ -1,4 +1,6 @@
 // apps/backend/server.ts
+// 最初に読み込む: LOG_FORMAT=json なら、ここから先のログ（ほかのモジュールの読み込み中のものも）を 1 行 1 件の JSON にする
+import "@engine/backend/observability/installLogging";
 import express from "express";
 import cors from "cors";
 import { createServer } from "http";
@@ -9,6 +11,7 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import {
   GRPC_ENABLED,
   isClusterMode,
+  METRICS_PORT,
   REDIS_URL,
   STATIC_DIR,
   TRUST_PROXY,
@@ -21,6 +24,7 @@ import botsRoutes from "@engine/backend/routes/bots";
 import ratingsRoutes from "@engine/backend/routes/ratings";
 import extensionsRoutes from "@engine/backend/routes/extensions";
 import adminsRoutes from "@engine/backend/routes/admins";
+import auditRoutes from "@engine/backend/routes/audit";
 import { siteRouter } from "@engine/backend/routes/site";
 import { loadInstalledBundles } from "@engine/backend/extensions/installedBundles";
 import { setupSocketIO } from "@engine/backend/socket";
@@ -28,11 +32,15 @@ import { startCleanupSweeper } from "@engine/backend/socket/roomManager";
 import { startDeadlineSweeper } from "@engine/backend/store/deadlineSweeper";
 import { startBotForfeitSweeper } from "@engine/backend/bots/presence";
 import { INSTANCE_ID } from "@engine/backend/network/io";
+import { errorsTotal, startMetricsServer } from "@engine/backend/observability/metrics";
+import { httpObservability } from "@engine/backend/observability/httpObservability";
 
 process.on("uncaughtException", (err) => {
+  errorsTotal.inc({ kind: "uncaught_exception" });
   console.error("[UNCAUGHT EXCEPTION]", err);
 });
 process.on("unhandledRejection", (reason, _promise) => {
+  errorsTotal.inc({ kind: "unhandled_rejection" });
   console.error("[UNHANDLED REJECTION]", reason);
 });
 
@@ -45,6 +53,8 @@ if (TRUST_PROXY !== undefined) {
   const numeric = Number(TRUST_PROXY);
   app.set("trust proxy", Number.isInteger(numeric) ? numeric : TRUST_PROXY);
 }
+// 要求 ID・メトリクス・アクセスログ（すべての要求に。画面の配信も含む）
+app.use(httpObservability());
 app.use(cors());
 app.use(express.json());
 // 画面も配る（LAN に公開したオフラインモード）。画面のルートと API のパスが重なるので API より先に置き、
@@ -63,6 +73,7 @@ app.use("/bots", botsRoutes);
 app.use("/ratings", ratingsRoutes);
 app.use("/extensions", extensionsRoutes);
 app.use("/admins", adminsRoutes);
+app.use("/audit", auditRoutes);
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
@@ -110,6 +121,12 @@ httpServer.listen(PORT, HOST, () => {
   console.log(`🚀 Realtime Engine Platform running on port ${port}`);
 });
 
+// メトリクス（Prometheus）は API とは別のポートで出す（METRICS_PORT を設定したときだけ）
+const metricsServer =
+  METRICS_PORT !== undefined && Number.isInteger(METRICS_PORT)
+    ? startMetricsServer(METRICS_PORT, process.env.METRICS_HOST || undefined)
+    : null;
+
 const GRPC_PORT = process.env.GRPC_PORT || 50051;
 // 遅延 import: grpc-server は読み込んだ時点で proto をファイルから読むので、使わないとき（オフラインモードの
 // 1 ファイルの実行ファイル。proto を同梱していない）は読み込まない
@@ -135,6 +152,7 @@ const shutdown = async (signal: string) => {
   stopBotForfeitSweeper();
   try {
     (await grpcServer)?.server.forceShutdown();
+    metricsServer?.close();
     await io.close();
     for (const client of adapterClients) await client.quit().catch(() => {});
   } catch (err) {

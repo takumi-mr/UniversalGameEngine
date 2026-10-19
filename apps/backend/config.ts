@@ -241,3 +241,27 @@ export const ASYNC_ROOM_TIMEOUT_MS = Math.max(
   60_000,
   Number(process.env.ASYNC_ROOM_TIMEOUT_MS) || 7 * 24 * 60 * 60 * 1000,
 );
+
+/**
+ * 監査ログ（管理・認証まわりの操作の記録。audit/）をファイルに残すディレクトリ。設定すると MongoDB / インメモリの
+ * 代わりにこれを使う（デスクトップ版のオフラインモード）。1 プロセスだけが使う前提
+ */
+export const AUDIT_LOG_DIR: string | undefined = process.env.AUDIT_LOG_DIR || undefined;
+
+/** 監査ログを残す日数（MongoDB は TTL インデックス、ファイルは月ごとのファイルを消す） */
+export const AUDIT_RETENTION_DAYS = Math.max(1, Number(process.env.AUDIT_RETENTION_DAYS) || 365);
+
+/**
+ * Prometheus 形式のメトリクス（`GET /metrics`）を出すポート。未設定なら出さない。
+ * 公開する API のポートとは分け、クラスタの中（Prometheus）からだけ届くようにする
+ */
+export const METRICS_PORT: number | undefined =
+  process.env.METRICS_PORT !== undefined && process.env.METRICS_PORT !== ""
+    ? Number(process.env.METRICS_PORT)
+    : undefined;
+
+/** ログの書式: "text"（既定。人が読む）か "json"（1 行 1 件。ログ基盤に集める） */
+export const LOG_FORMAT: "text" | "json" = process.env.LOG_FORMAT === "json" ? "json" : "text";
+
+/** HTTP のアクセスログを出すか（LOG_ACCESS=false で止める。/health と /metrics は出さない） */
+export const LOG_ACCESS: boolean = process.env.LOG_ACCESS !== "false";
