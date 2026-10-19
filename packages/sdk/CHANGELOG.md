@@ -8,8 +8,23 @@
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-10-19
+
+React で盤面を書けるようにした。Vue 版はこれまでどおり使え、書き換えは要らない。
+
 ### 追加
 
+- **`@engine/sdk/react`**（公開名 `@takumi-mr/uge-sdk/react`）: React で盤面を書くための道具。
+  - `defineReactBoard(Board)`: React のコンポーネントを盤面（`GameBoard`）にする。盤面のファイル（`Board.tsx`）で `export default defineReactBoard(Board)` し、`index.ts` では `ui.board: () => import("./Board")` と遅延ロードする。コンポーネントは `ReactBoardProps`（`GameBoardProps` と `onAction`）を受け取る。
+  - `useGameSession(props, ruleset?)`・`useSelectAndMove(legalActions, send)`: Vue 版と同じ項目のフック（値は描いた時点のもの）。合法手は読んだときだけ計算する。
+  - `useBoardI18n()`（`{ locale, t }`。言語が変わると描き直す）・`useGameHost()`・`revealed`。
+  - `react` / `react-dom` は optional の peer。ホストが共有モジュールとして渡すので、バンドルには入らない（React の盤面を開いたときだけ読み込まれる）。
+- **`@engine/sdk/ui/session`**: 盤面のロジックを UI フレームワークに依存しない形で取り出したもの。`sessionOf`（着席・手番・ロール・ヒント）・`legalActionsOf`・`canAct`・`isHintOf`・`outgoingAction`・`createSelectAndMove`（購読できる状態機械。状態の置き場所を差し替えられる）。Vue 版と React 版はこれを包んだもので、Canvas・Three.js の盤面（`defineGameBoard`）も直接使える。
+- 共有モジュールに `@engine/sdk/react`・`@engine/sdk/ui/session`・`react`・`react/jsx-runtime`・`react-dom`・`react-dom/client` を足した（ホストのフロントが渡す。バックエンドは渡さない）。
+
+### 変更
+
+- Vue 版の `useGameSession` / `useSelectAndMove` の中身を `@engine/sdk/ui/session` に置き換えた。名前・引数・戻り値（`ComputedRef` / `Ref`）と挙動は変わらない（合法手を読まない盤面では `getLegalActions` を呼ばないことも同じ）。`OutgoingAction` と `MoveLike` は `@engine/sdk/ui` からも引き続き import できる。
 - 拡張機能のリポジトリ（ストア）のカタログの形式 `@engine/sdk/extension/repository`（`RepositoryIndex` / `parseRepositoryIndex` / `resolveRepositoryUrl`）。ホストとビルダー（`uge-ext repo-index`）が使う内部の契約で、公開エントリではない（拡張機能のコードからは import しない）。
 
 ## [0.1.15] - 2026-10-18

@@ -21,7 +21,7 @@
   ],
   "notes": [
     "盤面は `mount(el, ctx)` で `el` の中に要素を作り、`update(props)` で描き直し、`unmount()` で作った要素・イベント・監視（ResizeObserver・`ctx.i18n.onChange`）を全部片付ける。",
-    "Vue を使わないので `useGameSession` は無い。手番・置ける所は `getLegalActions` から決め、ルールの判定を画面に書かない。送るときは `playerId: props.myPlayerId` を付ける。",
+    "Vue を使わないので `useGameSession` は無い。手番・置ける所は `getLegalActions` から決め、ルールの判定を画面に書かない。送るときは `playerId: props.myPlayerId` を付ける（`@takumi-mr/uge-sdk/ui/session` の `sessionOf` / `legalActionsOf` / `outgoingAction` を使うと `useGameSession` と同じ判定になる）。",
     "文言は `ctx.i18n.t(\"games.<type>.board.xxx\")`（Vue の盤面の `t` と同じキー）。言語が変わったら `ctx.i18n.onChange` で描き直す。",
     "Three.js などを使うときも同じ形（`mount` で canvas とレンダラーを作り、`unmount` で `dispose`）。three はホストが渡すので `dependencies` に入れず、`peerDependencies` に書く。",
     "観戦者（`myPlayerId` が無いか `SPECTATOR`）とリプレイでも壊れずに描けること。リプレイでは `ctx.send` は何もしない。"

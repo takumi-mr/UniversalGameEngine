@@ -18,7 +18,7 @@
 // このファイルは実行時の依存を持たない（バックエンド・フロント・ビルダーのどれからも読む）。
 
 /** SDK のバージョン。バンドルは作ったときの SDK のバージョンを manifest.sdk に持ち、ホストは {@link isSdkCompatible} で照合する */
-export const SDK_VERSION = "0.1.15";
+export const SDK_VERSION = "0.1.16";
 
 /** manifest の形式のバージョン。形式を変えたら上げる */
 export const BUNDLE_FORMAT = 1;
@@ -34,7 +34,7 @@ export interface SharedModuleRegistry {
 /**
  * ホストが提供する（バンドルに含めない）モジュール。これ以外の import はバンドルに含める。
  * SDK は公開しているエントリだけ（それ以外の @engine/sdk/... を import するとビルドが失敗する）。
- * どのホストがどれを提供するかは実行環境しだい（バックエンドは Vue・three を提供しないので、
+ * どのホストがどれを提供するかは実行環境しだい（バックエンドは Vue・three・React を提供しないので、
  * それらはエントリから直接 import せず、盤面の遅延チャンクの中だけで使う）
  */
 export const SHARED_MODULE_IDS = [
@@ -47,10 +47,16 @@ export const SHARED_MODULE_IDS = [
   "@engine/sdk/ui/board",
   "@engine/sdk/ui/vueBoard",
   "@engine/sdk/ui/three/BaseThreeUI",
+  "@engine/sdk/ui/session",
+  "@engine/sdk/react",
   "vue",
   "vue-i18n",
   "vuetify",
   "three",
+  "react",
+  "react/jsx-runtime",
+  "react-dom",
+  "react-dom/client",
   "zod",
 ] as const;
 

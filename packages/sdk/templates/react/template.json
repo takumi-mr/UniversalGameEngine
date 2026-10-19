@@ -1,0 +1,35 @@
+{
+  "id": "react",
+  "label": "ブレイクスルー（React）",
+  "description": "Board written in React (defineReactBoard, useGameSession / useSelectAndMove hooks, tutorial)",
+  "framework": "react",
+  "type": "breakthrough_react_template",
+  "prefix": "Breakthrough",
+  "cssPrefix": "breakthrough",
+  "titles": ["Breakthrough", "ブレイクスルー（React の雛形）", "Breakthrough (React template)"],
+  "files": [
+    {
+      "path": "rules.ts",
+      "about": "ルール（`defineFlowRuleset`）と `actionSchema`（zod）。盤は 1 次元の配列、手は `MOVE { from, to }`"
+    },
+    { "path": "rules.test.ts", "about": "ルールのテスト（vitest + `createTestMatch`）" },
+    {
+      "path": "Board.tsx",
+      "about": "盤面（React）。`defineReactBoard` で包んで default export する。`useSelectAndMove` が合法手から「駒を選ぶ → 行き先を光らせる → 動かす」を扱う"
+    },
+    { "path": "Board.css", "about": "盤面の見た目（クラスは接頭辞付き）" },
+    {
+      "path": "index.ts",
+      "about": "ゲームの定義（`defineGameExtension`）。`ui.board: () => import(\"./Board\")`・文言（ja / en）・ヘルプ（図解・チュートリアル）"
+    },
+    { "path": "icon.svg" }
+  ],
+  "notes": [
+    "盤面の道具は `@takumi-mr/uge-sdk/react`（`defineReactBoard`・`useGameSession`・`useSelectAndMove`・`useBoardI18n`・`useGameHost`）。Vue 版（`@takumi-mr/uge-sdk/ui`）と同じ項目で、中身も同じ。",
+    "`react` / `react-dom` はホストが渡すので、バンドルには入らない（`dependencies` に入れず、型とテストのために `devDependencies` に置く）。",
+    "JSX は盤面のファイル（`.tsx`）だけに書く。サーバーは React を持たないので、ビルダーはサーバー向けのビルドで `.tsx` / `.jsx` を空にする。ルール（`rules.ts`）や `index.ts` のトップレベルで React を import しない。",
+    "文言は `useBoardI18n().t(\"games.<type>.board.xxx\")`（Vue の盤面の `t` と同じキー）。言語が変わると描き直す。",
+    "React の盤面には Vue の scoped CSS が無いので、クラスに接頭辞を付けて（`Board.css`）ホストや他のゲームとぶつからないようにする。ホストの Vuetify の部品は使えない。",
+    "観戦者（`myPlayerId` が無いか `SPECTATOR`）とリプレイでも壊れずに描けること。リプレイでは `onAction` は何もしない。"
+  ]
+}

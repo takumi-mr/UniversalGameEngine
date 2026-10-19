@@ -7,6 +7,8 @@
 //   2. 組み込みのゲーム（三目並べ）で AI 対戦の部屋を作り、手を指すと AI（Worker）が指し返す
 //   3. 管理画面から署名した .ugex（SDK の雛形の石取り）をインストールでき、そのゲームで AI と指せる
 //      （サイドカーの中のサンドボックス・適合性テスト。信頼する鍵は UGE_EXTENSION_TRUSTED_KEYS で渡す）
+//   3b. React で書いた盤面（SDK の React の雛形。@engine/sdk/react）も同じようにインストールして AI と指せる
+//      （React はホストが共有モジュールとして渡す。CSP の下で動くこと）
 //   4. アプリを起動し直しても、インストールした拡張機能が残っている（EXTENSIONS_STORE_DIR）
 //   どこかで CSP（src/security/csp.ts。手元のサーバーのポートは起動ごとに決まる）の違反が報告されたら失敗にする
 //
@@ -27,6 +29,8 @@ const CDP_PORT = Number(process.env.UGE_E2E_CDP_PORT ?? "9334");
 const OUT_DIR = process.env.UGE_E2E_OUT ?? path.join(FRONTEND_DIR, "e2e-results");
 const EXTENSION_ID = "@example/ext-nim";
 const GAME_TYPE = "nim_template";
+const REACT_EXTENSION_ID = "@example/ext-breakthrough-react";
+const REACT_GAME_TYPE = "breakthrough_react_template";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,6 +82,13 @@ function run(command: string, args: string[]): Promise<void> {
 }
 
 const pieceCount = (page: Page) => page.locator(".tictactoe-board .piece").count();
+/** React の雛形の盤面: マスごとの駒（席の class か "-"） */
+const breakthroughBoard = (page: Page) =>
+  page
+    .locator(".breakthrough-cell")
+    .evaluateAll((cells) =>
+      cells.map((c) => c.querySelector(".breakthrough-piece")?.className ?? "-"),
+    );
 const stoneCount = (page: Page) => page.locator(".nim-board .nim-stone").count();
 
 interface RunningApp {
@@ -175,6 +186,19 @@ async function main() {
       signingKey,
     ]);
 
+    const reactUgex = path.join(work, "breakthrough-react.ugex");
+    await run("bun", [
+      "packages/extension-builder/cli.ts",
+      "build",
+      "packages/sdk/templates/react",
+      "--out",
+      path.join(work, "breakthrough-react"),
+      "--pack",
+      reactUgex,
+      "--sign-key",
+      signingKey,
+    ]);
+
     // ELECTRON_RUN_AS_NODE が残っていると Node として起動してしまう（VS Code のターミナルなど）
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -244,6 +268,50 @@ async function main() {
       (await stoneCount(p)) < before ? true : undefined,
     );
     console.log(`ok: played the extension game offline (${before} -> ${await stoneCount(p)})`);
+
+    // 3b. React の盤面の拡張機能をインストール → AI と指す。駒を順に押して行き先が光ったら、そこへ動かす。
+    //     AI が先手のこともあるので、自分の手番（行き先が光る駒がある）になるまで試し、自分の 1 手（2 マス）と
+    //     AI の返し（2 マス以上）で盤が 4 マス以上変わるのを待つ
+    await p.goto("app://bundle/admin/extensions");
+    await p.locator('[data-testid="file"] input[type=file]').setInputFiles(reactUgex);
+    await p.locator('[data-testid="install"]').click();
+    await waitFor(
+      "React extension installed",
+      async () => {
+        const list = (await (await fetch(new URL("/extensions", apiBaseUrl))).json()) as {
+          manifest?: { id?: string };
+        }[];
+        return list.some((b) => b.manifest?.id === REACT_EXTENSION_ID) ? true : undefined;
+      },
+      90_000,
+    );
+    await createAiRoom(p, REACT_GAME_TYPE);
+    await p.locator(".breakthrough-board .breakthrough-piece").first().waitFor({ timeout: 15_000 });
+    const changed = await waitFor(
+      "a move on the React board and the AI reply",
+      async () => {
+        const before = await breakthroughBoard(p);
+        const cells = p.locator(".breakthrough-cell");
+        const count = await cells.count();
+        // 自分の駒は下の 2 列（席 "2" でも盤を回して下に描く）なので、後ろから押す
+        for (let i = count - 1; i >= 0; i--) {
+          await cells.nth(i).click();
+          if ((await p.locator(".breakthrough-target").count()) > 0) break;
+        }
+        if ((await p.locator(".breakthrough-target").count()) === 0) return undefined;
+        await p.locator(".breakthrough-target").first().click();
+        const deadline = Date.now() + 10_000;
+        while (Date.now() < deadline) {
+          const after = await breakthroughBoard(p);
+          const diff = after.filter((v, i) => v !== before[i]).length;
+          if (diff >= 4) return diff;
+          await sleep(300);
+        }
+        return undefined;
+      },
+      40_000,
+    );
+    console.log(`ok: played the React board game offline (${changed} squares changed)`);
 
     // 4. 起動し直しても拡張機能が残っている
     await closeApp(app);

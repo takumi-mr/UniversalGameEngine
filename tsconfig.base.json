@@ -16,6 +16,10 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
+    // React で書いた盤面（.tsx。@engine/sdk/react）。Vue の SFC は vue-tsc が別に扱うので影響しない。
+    // jsxImportSource も明示する（apps/frontend が先に extends する @vue/tsconfig は "vue" にしているため）
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
 
     // 厳しさ
     "strict": true,

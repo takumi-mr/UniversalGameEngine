@@ -40,6 +40,8 @@ vue / vue-i18n / vuetify / three / zod もホストが提供します（バン�
 | `@takumi-mr/uge-sdk/ui`                       | 画面の契約と Vue 向けの道具: `defineGameExtension` / `vueBoard` / `defineGameBoard` / `useGameSession` / `defineSoundProfile` など                                                                    |
 | `@takumi-mr/uge-sdk/ui/GameUI`                | 拡張機能のエントリ（`index.ts`）用。Vue を実行しないので、サーバーが読み込んでも動く                                                                                                                  |
 | `@takumi-mr/uge-sdk/ui/board` / `ui/vueBoard` | 盤面の契約（フレームワーク非依存の `mount(el, ctx)`）と Vue の盤面の包み方                                                                                                                            |
+| `@takumi-mr/uge-sdk/react`                    | React で盤面を書く道具: `defineReactBoard` / `useGameSession` / `useSelectAndMove` / `useBoardI18n` / `useGameHost`（下の「React の盤面」）                                                           |
+| `@takumi-mr/uge-sdk/ui/session`               | 盤面のロジック（UI フレームワークに依存しない）: `sessionOf` / `legalActionsOf` / `createSelectAndMove` など。Vue 版・React 版の中身で、Canvas などの盤面からも使える                                 |
 | `@takumi-mr/uge-sdk/ui/three/BaseThreeUI`     | Three.js の盤面の共通基盤                                                                                                                                                                             |
 | `@takumi-mr/uge-sdk/prediction`               | クライアント側予測 `PredictiveEngine`                                                                                                                                                                 |
 | `@takumi-mr/uge-sdk/helpers/ScenarioEngine`   | 分岐シナリオの評価器                                                                                                                                                                                  |
@@ -356,8 +358,49 @@ const { t } = useI18n();
 Canvas・Three.js・PixiJS などで直接描くなら、`defineGameBoard({ mount(el, ctx) { ... return { update, unmount } } })` を default export するファイルを `ui.board: () => import("./board")` で遅延ロードします（`uge-ext init --template canvas` の雛形）。
 
 - `mount` では `el` の中にだけ要素を作り、`update(props)` で描き直し、`unmount()` で作った要素・イベント・監視をすべて片付けます。
-- 手番・指せる手は `useGameSession` の代わりにルールの `getLegalActions(props.state, props.myPlayerId)` から決めます。`ctx.send` には `playerId: props.myPlayerId` を付けて送ります。
+- 手番・指せる手は `@takumi-mr/uge-sdk/ui/session` の `sessionOf(props)`（着席・手番）と `legalActionsOf(props, session, Ruleset)`（合法手）で決めます（`useGameSession` の中身と同じ）。`ctx.send` には `outgoingAction(session, props.myPlayerId, action)` で `playerId` を付けて送ります（観戦者なら `undefined` が返るので送らない）。駒を選んで動かすゲームは `createSelectAndMove(() => legal, send)` の `subscribe` で描き直します。
 - 文言は `ctx.i18n.t("games.<type>.board.xxx", params)`（Vue の盤面の `t` と同じキー）。言語が変わったら `ctx.i18n.onChange(render)` で描き直し、返った関数を `unmount` で呼びます。`ctx.i18n` は 0.1.15 で足したので、古いホストでは無いことがあります（`ctx.i18n?.t(...) ?? key`）。
+
+### React の盤面（`@takumi-mr/uge-sdk/react`）
+
+盤面を React で書くこともできます（`uge-ext init --template react` の雛形）。Vue の盤面と同じホストで動き、道具も同じ項目です。
+
+```tsx
+// src/Board.tsx（盤面だけを書くファイル。サーバー向けのビルドでは空になる）
+import {
+  defineReactBoard,
+  useBoardI18n,
+  useGameSession,
+  type ReactBoardProps,
+} from "@takumi-mr/uge-sdk/react";
+import { MyRuleset, type MyAction, type MyState } from "./rules";
+
+function Board(props: ReactBoardProps<MyState, MyAction>) {
+  const { t } = useBoardI18n();
+  const { isMyTurn, can, send } = useGameSession(props, MyRuleset);
+  return (
+    <button
+      disabled={!can((a) => a.type === "TAKE")}
+      onClick={() => send({ type: "TAKE", count: 1 })}
+    >
+      {isMyTurn ? t("games.my_game.board.take", { n: 1 }) : t("games.my_game.board.wait")}
+    </button>
+  );
+}
+
+export default defineReactBoard(Board);
+```
+
+```ts
+// src/index.ts（トップレベルで React や .tsx を import しない。サーバーも読む）
+ui: { category: "Board Games", board: () => import("./Board"), messages: { ja: {...}, en: {...} } },
+```
+
+- `useGameSession(props, Ruleset)` は `isPlayer` / `isPlaying` / `isMyTurn` / `myRole` / `legalActions` / `can` / `send` / `hint` / `isHint`（Vue 版と同じ。値は描いた時点のもの）。`send` が `playerId` を付け、観戦者なら送りません。
+- 駒を選んで動かすゲームは `useSelectAndMove(legalActions, send)`（`selected` / `pending` / `isSelectable` / `isTarget` / `click` / `choose` / `cancel`）。
+- 文言は `useBoardI18n()` の `t("games.<type>.board.xxx")`（Vue の盤面の `t` と同じキー）。言語が変わると描き直します。ホストのサービスは `useGameHost()`。
+- `react` / `react-dom` はホストが渡すのでバンドルには入りません。型とテストのために devDependencies に入れ、`tsconfig.json` は `"jsx": "react-jsx"` にします。
+- ホストの Vue（i18n・Vuetify の部品）は React の盤面には渡りません。見た目は自前の CSS で書き、クラスにゲームの接頭辞を付けてホストや他のゲームとぶつからないようにします。
 
 ## ゲームの画像
 

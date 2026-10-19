@@ -1,21 +1,25 @@
 // packages/sdk/ui/useGameSession.ts
+//
+// Vue の盤面向け。中身は @engine/sdk/ui/session の sessionOf（React 版は @engine/sdk/react の useGameSession）
 import { computed, type ComputedRef } from "vue";
 import type { BaseGameAction, BaseGameState, GameRuleset } from "@engine/sdk/GameRules";
 import type { GameBoardProps } from "@engine/sdk/ui/GameUI";
+import {
+  canAct,
+  isHintOf,
+  legalActionsOf,
+  outgoingAction,
+  sessionOf,
+  type OutgoingAction,
+} from "@engine/sdk/ui/session";
+
+export type { OutgoingAction };
 
 /** useGameSession が読む props（GameBoardProps のうち state と myPlayerId） */
 export type GameSessionProps<S extends BaseGameState> = Pick<
   GameBoardProps<S>,
   "state" | "myPlayerId"
 > & { hint?: BaseGameAction };
-
-/**
- * playerId は send が付与するので、呼び出し側は省略できる。
- * union 型のアクションでも各メンバーごとに Omit するため、判別子（type）は保たれる。
- */
-export type OutgoingAction<A> = A extends unknown
-  ? Omit<A, "playerId"> & { playerId?: string }
-  : never;
 
 export interface GameSession<A extends BaseGameAction> {
   /**
@@ -63,34 +67,26 @@ export function useGameSession<S extends BaseGameState, A extends BaseGameAction
   emit: (e: "action", action: A) => void,
   ruleset?: Pick<GameRuleset<S, A>, "getLegalActions">,
 ): GameSession<A> {
-  const myId = () => props.myPlayerId ?? "";
-
-  const myRole = computed(() => {
-    const players = props.state.players;
-    if (!players || !props.myPlayerId) return undefined;
-    return Object.entries(players).find(([, id]) => id === props.myPlayerId)?.[0];
-  });
-  // players を持たないゲームは着席の概念がない（エンジンの JOIN も対象外）ので誰でも操作できる
-  const isPlayer = computed(() => !props.state.players || myRole.value !== undefined);
-  const isPlaying = computed(() => props.state.status === "PLAYING");
-  const isMyTurn = computed(
-    () => isPlaying.value && isPlayer.value && !!props.state.activePlayers?.includes(myId()),
-  );
-  const legalActions = computed<A[]>(() =>
-    isMyTurn.value && ruleset ? ruleset.getLegalActions(props.state, myId()) : [],
-  );
-
-  const can = (pred: (action: A) => boolean) => legalActions.value.some(pred);
+  // 計算は sessionOf（フレームワークに依存しない）。ここは props の変化に追従させるだけ
+  const session = computed(() => sessionOf<S, A>(props));
+  // 合法手は読まれたときだけ計算する（盤面が読まなければ getLegalActions を呼ばない）
+  const legalActions = computed(() => legalActionsOf(props, session.value, ruleset));
+  const hint = computed(() => session.value.hint);
 
   const send = (action: OutgoingAction<A>) => {
-    if (!isPlayer.value) return;
-    // OutgoingAction<A> + playerId は A と同じ形だが、条件型なので TS には直接推論できない
-    emit("action", { ...action, playerId: myId() } as unknown as A);
+    const outgoing = outgoingAction(session.value, props.myPlayerId, action);
+    if (outgoing) emit("action", outgoing);
   };
 
-  // props.hint は型を消して届く（盤面の Action 型かどうかはホストが保証する: ヒントはこのゲームのルールセットの合法手）
-  const hint = computed(() => props.hint as A | undefined);
-  const isHint = (pred: (action: A) => boolean) => !!hint.value && pred(hint.value);
-
-  return { isPlayer, isPlaying, isMyTurn, myRole, legalActions, can, send, hint, isHint };
+  return {
+    isPlayer: computed(() => session.value.isPlayer),
+    isPlaying: computed(() => session.value.isPlaying),
+    isMyTurn: computed(() => session.value.isMyTurn),
+    myRole: computed(() => session.value.myRole),
+    legalActions,
+    can: (pred) => canAct(legalActions.value, pred),
+    send,
+    hint,
+    isHint: (pred) => isHintOf(hint.value, pred),
+  };
 }

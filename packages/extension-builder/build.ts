@@ -62,15 +62,25 @@ function sharedImportsPlugin(): Plugin {
 }
 
 /**
- * サーバー向けのビルドでは盤面（.vue）を空のモジュールにする。サーバーは画面を出さないので、
- * Vue の SSR 用コード（vue/server-renderer）や three などを引き込まないようにする
+ * React の盤面（.tsx / .jsx）の JSX の変換。いつも本番用のランタイム（react/jsx-runtime。ホストが渡す共有モジュール）にする。
+ * Vite の既定は NODE_ENV で開発用（react/jsx-dev-runtime）に変わり、それは共有モジュールに無いのでバンドルに入ってしまう
  */
-function stubVuePlugin(): Plugin {
+const REACT_JSX = { runtime: "automatic", importSource: "react", development: false } as const;
+
+/** 盤面のファイル（サーバー向けのビルドで空にするもの）: Vue の SFC と、React の盤面（.tsx / .jsx） */
+const BOARD_FILE = /\.(vue|tsx|jsx)$/;
+
+/**
+ * サーバー向けのビルドでは盤面（.vue / .tsx / .jsx）を空のモジュールにする。サーバーは画面を出さないので、
+ * Vue の SSR 用コード（vue/server-renderer）・React・three などを引き込まないようにする
+ * （サーバーは React を渡さないので、JSX はルールに書かず盤面のファイルだけに書く）
+ */
+function stubBoardPlugin(): Plugin {
   return {
-    name: "uge-stub-vue-sfc",
+    name: "uge-stub-board-files",
     enforce: "pre",
     load(id) {
-      return id.split("?")[0]!.endsWith(".vue") ? "export default {};" : null;
+      return BOARD_FILE.test(id.split("?")[0]!) ? "export default {};" : null;
     },
   };
 }
@@ -114,7 +124,17 @@ export async function buildExtension(
     source === SDK_PACKAGE_NAME ||
     source.startsWith(`${SDK_PACKAGE_NAME}/`);
   const isSharedLibrary = (source: string) =>
-    ["vue", "vue-i18n", "vuetify", "three", "zod"].includes(source);
+    [
+      "vue",
+      "vue-i18n",
+      "vuetify",
+      "three",
+      "react",
+      "react/jsx-runtime",
+      "react-dom",
+      "react-dom/client",
+      "zod",
+    ].includes(source);
 
   const external = (source: string) => isExternal(source) || isSharedLibrary(source);
   const output = {
@@ -136,6 +156,7 @@ export async function buildExtension(
     // /extensions/files/<dir>/ などから配られ、置き場所はビルドの時点では決まらないため
     base: "./",
     plugins: [vue(), sharedImportsPlugin()],
+    oxc: { jsx: REACT_JSX },
     build: {
       outDir,
       emptyOutDir: true,
@@ -154,7 +175,7 @@ export async function buildExtension(
     root,
     configFile: false,
     logLevel: "warn",
-    plugins: [stubVuePlugin(), sharedImportsPlugin()],
+    plugins: [stubBoardPlugin(), sharedImportsPlugin()],
     ssr: { noExternal: true, target: "node" },
     build: {
       outDir: join(outDir, SERVER_DIR),

@@ -1,0 +1,70 @@
+/* 盤面の見た目。クラスは雛形の接頭辞（breakthrough-）付きにして、ホストや他のゲームの画面とぶつからないようにする
+   （React の盤面には Vue の scoped CSS が無いので、接頭辞で分ける）。Board.tsx が import する */
+.breakthrough-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+.breakthrough-grid {
+  display: grid;
+  width: min(100%, 24rem);
+  aspect-ratio: 1;
+  border: 2px solid #78716c;
+}
+.breakthrough-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: #e7e5e4;
+  cursor: pointer;
+}
+.breakthrough-cell.breakthrough-dark {
+  background: #a8a29e;
+}
+.breakthrough-cell.breakthrough-last {
+  box-shadow: inset 0 0 0 3px rgba(59, 130, 246, 0.6);
+}
+.breakthrough-cell.breakthrough-selected {
+  box-shadow: inset 0 0 0 4px #2563eb;
+}
+.breakthrough-cell.breakthrough-target::after {
+  content: "";
+  position: absolute;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.6);
+}
+.breakthrough-cell.breakthrough-hint {
+  box-shadow: inset 0 0 0 4px #f59e0b;
+}
+.breakthrough-piece {
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+}
+.breakthrough-seat-1 {
+  background: #fafaf9;
+  border: 2px solid #44403c;
+}
+.breakthrough-seat-2 {
+  background: #1c1917;
+  border: 2px solid #44403c;
+}
+.breakthrough-resign {
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.breakthrough-resign:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

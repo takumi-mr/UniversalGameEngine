@@ -1,7 +1,7 @@
 // packages/extension-builder/playground/runtime.ts
 //
 // プレイグラウンドがビルドされたバンドル（/bundle/...）を読み込む。ホストのフロントと同じ方法:
-// 共有モジュール（SDK・Vue・i18n・Vuetify・three・zod）をこのページの実体で渡し、loadExtensionBundle で検査して読む。
+// 共有モジュール（SDK・Vue・i18n・Vuetify・three・React・zod）をこのページの実体で渡し、loadExtensionBundle で検査して読む。
 import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import {
   installSharedModules,
@@ -21,10 +21,16 @@ const playgroundSharedModules: SharedModuleLoaders = {
   "@engine/sdk/ui/board": () => import("@engine/sdk/ui/board"),
   "@engine/sdk/ui/vueBoard": () => import("@engine/sdk/ui/vueBoard"),
   "@engine/sdk/ui/three/BaseThreeUI": () => import("@engine/sdk/ui/three/BaseThreeUI"),
+  "@engine/sdk/ui/session": () => import("@engine/sdk/ui/session"),
+  "@engine/sdk/react": () => import("@engine/sdk/react"),
   vue: () => import("vue"),
   "vue-i18n": () => import("vue-i18n"),
   vuetify: () => import("vuetify"),
   three: () => import("three"),
+  react: () => import("react"),
+  "react/jsx-runtime": () => import("react/jsx-runtime"),
+  "react-dom": () => import("react-dom"),
+  "react-dom/client": () => import("react-dom/client"),
   zod: () => import("zod"),
 };
 

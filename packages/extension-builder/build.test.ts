@@ -15,6 +15,7 @@ import { buildExtension } from "@engine/extension-builder/build";
 
 const TEMPLATE_DIR = fileURLToPath(new URL("../sdk/templates/game-extension", import.meta.url));
 const FIXTURE_DIR = fileURLToPath(new URL("./__fixtures__/node-builtin", import.meta.url));
+const REACT_TEMPLATE_DIR = fileURLToPath(new URL("../sdk/templates/react", import.meta.url));
 const ASSETS_FIXTURE_DIR = fileURLToPath(new URL("./__fixtures__/assets", import.meta.url));
 
 let work: string;
@@ -132,6 +133,46 @@ describe("buildExtension（SDK の雛形）", () => {
     expect((await icon()).default).toStartWith("data:image/svg+xml");
     // エントリには埋め込まない（ゲーム一覧を読むだけで全ゲームの画像を読まないように）
     expect(await readFile(join(outDir, "index.js"), "utf8")).not.toContain("data:image/svg+xml");
+  });
+});
+
+describe("buildExtension（React の雛形）", () => {
+  let outDir: string;
+  let manifest: ExtensionManifest;
+
+  beforeAll(async () => {
+    ({ outDir, manifest } = await buildExtension({
+      root: REACT_TEMPLATE_DIR,
+      outDir: join(work, "react"),
+    }));
+  }, 60_000);
+
+  it("React はバンドルに含めず、盤面のチャンクはホストの窓口から React と JSX のランタイムを受け取る", async () => {
+    expect(manifest.styles).toEqual(["index.css"]);
+    for (const file of Object.keys(manifest.files).filter((f) => f.endsWith(".js"))) {
+      const code = await readFile(join(outDir, file), "utf8");
+      expect(code).not.toMatch(/from\s*["'](react|react-dom|react\/jsx-runtime)["']/);
+      // React の実装が紛れ込んでいない
+      expect(code).not.toContain("__SECRET_INTERNALS");
+      expect(code).not.toContain("react.transitional.element");
+    }
+    const board = Object.keys(manifest.files).find((f) => /^chunks\/Board-.*\.js$/.test(f))!;
+    const code = await readFile(join(outDir, board), "utf8");
+    expect(code).toContain('globalThis.__UGE_SHARED__.import("react/jsx-runtime")');
+    expect(code).toContain('globalThis.__UGE_SHARED__.import("@engine/sdk/react")');
+  });
+
+  it("サーバー向けのビルドでは盤面（.tsx）を空にし、React を持たないホストで読み込める", async () => {
+    for (const file of Object.keys(manifest.files).filter((f) => f.startsWith("server/"))) {
+      const code = await readFile(join(outDir, file), "utf8");
+      expect(code).not.toContain("breakthrough-board");
+      expect(code).not.toMatch(
+        /__UGE_SHARED__\.import\("(react|react-dom|react\/jsx-runtime|@engine\/sdk\/react)"\)/,
+      );
+    }
+    const { extensions } = await loadBuilt(outDir, "server");
+    expect(extensions.map((e) => e.type)).toEqual(["breakthrough_react_template"]);
+    expect(playout(extensions[0] as AnyGameExtension).length).toBeGreaterThan(3);
   });
 });
 
