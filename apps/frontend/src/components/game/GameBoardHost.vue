@@ -9,6 +9,7 @@
 // 拡張機能の盤面（@engine/sdk/ui の GameBoard）を載せる枠。
 // 盤面はフレームワーク非依存の mount(el, ctx) で載せ、props が変わるたびに update、外すときに unmount する。
 // Vue の盤面（defineVueBoard）にはこのコンポーネントの appContext を渡すので、ホストの i18n・Vuetify がそのまま使える。
+// サーバーから読み込んだ拡張機能の盤面は iframe に載せる盤面（boardFrame/frameBoard.ts）になっていて、appContext は使わない。
 import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
@@ -18,6 +19,7 @@ import { gameRegistry } from "@engine/extension-host";
 import { loadGameBoard } from "@/games/registry";
 import { ensureRemoteGameVersion } from "@/extensionBundles/remoteExtensions";
 import { gameHost } from "@/gameHost";
+import { boardMessagesFor } from "@/i18n";
 
 const props = defineProps<{
   gameType: string;
@@ -38,9 +40,14 @@ const emit = defineEmits<{ (e: "action", action: BaseGameAction): void }>();
 const container = ref<HTMLElement | null>(null);
 const loadError = ref<string | null>(null);
 const vue: VueBoardIntegration = { appContext: getCurrentInstance()!.appContext };
-// フレームワークを使わない盤面に渡す文言（Vue の盤面は appContext の i18n を useI18n で読む）
+// フレームワークを使わない盤面に渡す文言（Vue の盤面は appContext の i18n を useI18n で読む）。
+// 文言の木（messages）は、サーバーから読み込んだ拡張機能の盤面の iframe に渡す（iframe の中の盤面が自分の vue-i18n を作る）
 const { locale, t } = useI18n();
-const i18n = boardI18nFromVue(locale, (key, params) => t(key, params));
+const i18n = boardI18nFromVue(
+  locale,
+  (key, params) => t(key, params),
+  () => boardMessagesFor(locale.value),
+);
 
 let mounted: MountedBoard<BaseGameState> | null = null;
 // 読み込み中に外された・gameType / rulesVersion が変わったときに、古い読み込み結果を載せないための世代

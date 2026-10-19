@@ -62,4 +62,33 @@ onExtensionRegistered((ext) => {
   }
 });
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** b を a に重ねる（入れ子のオブジェクトは中まで） */
+function deepMerge(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...a };
+  for (const [key, value] of Object.entries(b)) {
+    const prev = out[key];
+    out[key] = isRecord(prev) && isRecord(value) ? deepMerge(prev, value) : value;
+  }
+  return out;
+}
+
+/**
+ * 盤面の iframe に渡す文言の木（今の言語の文言に、無い言葉を既定の言語 en で埋めたもの）。
+ * iframe の中の盤面は自分の vue-i18n をこれで作るので、ホストと同じキーで同じ文言が読める
+ */
+export function boardMessagesFor(locale: string): Record<string, unknown> {
+  const fallback = i18n.global.getLocaleMessage("en") as Record<string, unknown>;
+  if (locale === "en") return fallback;
+  return deepMerge(
+    fallback,
+    i18n.global.getLocaleMessage(locale as Locale) as Record<string, unknown>,
+  );
+}
+
 export default i18n;

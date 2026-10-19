@@ -55,6 +55,11 @@ export interface BoardI18n {
   t(key: string, params?: Record<string, string | number>): string;
   /** 言語が変わったら呼ぶ。返した関数で解除する（unmount で必ず解除する） */
   onChange(listener: () => void): () => void;
+  /**
+   * 今の言語の文言の木（JSON。無い言葉は既定の言語で埋めてある）。盤面の iframe の中で、盤面が自分の vue-i18n などを
+   * 用意するためのもの（defineVueBoard が使う）。ホストのページの中では無い（ホストの i18n をそのまま使う）。SDK 0.1.17 から
+   */
+  readonly messages?: Readonly<Record<string, unknown>>;
 }
 
 /** mount に渡す文脈 */

@@ -3,6 +3,11 @@
 ビルド済みの拡張機能（バンドル）のサーバー向けのコード（`server/index.js`）を、**QuickJS（WASM）の中で動かす**サンドボックス。
 ゲームサーバー（`apps/backend`）・AI ワーカー・学習サーバー（`apps/rl-server`）・インストール時の適合性テストは、バンドルをホストのプロセスで
 `import` せず、`@engine/extension-host/bundleDir` の `readBundleAt` からこれを通して読む。
+**ブラウザのフロントも同じものを使う**: ページはサーバー向けのエントリ（ルール・文言・ヘルプ・効果音）をこのサンドボックスで読み
+（`apps/frontend/src/extensionBundles/browserSandbox.ts`）、盤面は別オリジン扱いの iframe に載せる（`apps/frontend/src/boardFrame/`）。
+
+本体は `sandboxCore.ts`（Node / Bun の API を使わない。QuickJS の WASM とゲスト側のコードは `SandboxEngine` で受け取る）。
+サーバーは `sandbox.ts`（既定の `SandboxEngine`: パッケージの `.wasm` と `bun build` でまとめたゲスト側のコード、環境変数の上限）から使う。
 
 ## なぜ
 
@@ -69,13 +74,24 @@ QuickJS はインタプリタで、値は毎回複製するので、ネイティ
 プロセス・Worker ごとに 1 回、別のプロセスで）、サンドボックスを作るたびに最初に評価する。同じプロセスの `Bun.build` を使わないのは、
 `Bun.build` を使った Worker が終わった後に呼ぶと失敗する Bun 1.3 の不具合のため。
 
+## Promise を返す関数
+
+サンドボックスの関数が Promise を返したら（`ui.sound: () => import("./sound")` のような遅延ロード、async の `prepareCreateOptions`）、
+ホストは呼び出しの後に溜まった処理（`executePendingJobs`）を進め、決着した値をホストの Promise にして返す（`__uge_settle`）。
+サンドボックスにはタイマーも通信も無いので、待つものが無ければその場で決着する。決着しなければ `SandboxError`（`GUEST_ERROR`）にする。
+
+## ブラウザ（フロント）
+
+ページの中では、サーバー向けのエントリが import した画像・音源の URL の前にバンドルの URL を付ける（`globals` で
+`__UGE_ASSET_BASE__` を置く。形式 2 のバンドルはそれでブラウザ向けのビルドのファイルを指す）。ゲスト側のコードはフロントのビルドの時点で
+`bun build` でまとめる（`apps/frontend/vite.config.ts` の `uge-guest-runtime`）。WebAssembly のコンパイルに CSP の `'wasm-unsafe-eval'` が要る。
+ゲスト側の共有モジュールには、効果音の遅延チャンクが import する `@engine/sdk/ui`（Vue を使わない部分: 画面の定義・`revealed`・効果音）もある。
+
 ## 対象外（まだ守れていないもの）
 
-- **ブラウザ**: フロント（`apps/frontend/src/extensionBundles/`）は今もバンドルのブラウザ向けのエントリ（`index.js`・盤面のチャンク）をページの中で
-  `import` する。盤面は DOM と Vue を直接使うのでサンドボックスに入れておらず、悪意のあるバンドルはページと同じ権限（`localStorage` のトークンなど）で動ける。
-  守るには盤面を別オリジンの `<iframe sandbox>` に移し、`postMessage` で状態とアクションをやりとりする形にする必要がある（盤面の契約 `GameBoard` の作り直し）。
-  代わりに、ホストは信頼する鍵で署名したバンドルだけを読み込む（信頼モデル。`@engine/extension-host/trust`、[apps/backend/README.md](../../apps/backend/README.md) の「署名」）。
-  鍵を持つ人（拡張機能のリポジトリの CI）が確かめたものだけが、ブラウザでもサーバーでも動く。
-  補助として、署名する前に `uge-ext audit` でソースを決まりで調べ、ホストの画面の CSP（`apps/frontend/src/security/csp.ts`）が外のサーバーへの通信を止める。
+- **形式 1 のバンドルの盤面**: ブラウザ向けのエントリがページの Vue などを借りる形なので、ページでは読み込まない（盤面は出さず、JSON の表示になる）。
+  ルールはサンドボックスで動く。ビルダー 0.1.25 以降でビルドし直すと盤面が iframe で出る。
+- 署名（信頼モデル。`@engine/extension-host/trust`、[apps/backend/README.md](../../apps/backend/README.md) の「署名」）・`uge-ext audit`・CSP
+  （`apps/frontend/src/security/csp.ts`）は、サンドボックスと iframe に加えた多層防御として残す。
 - **ビルダー**: `uge-ext check` / `uge-ext dev`（作者の手元）はバンドルをネイティブで読む。作者自身のコードなので守る必要は無いが、サンドボックスでだけ
   起きる違い（凍結した引数の書き換えなど）はインストールするまで分からない。Node の組み込みの import はビルドの時点で断る。

@@ -14,6 +14,12 @@ import {
   SDK_WORKSPACE_NAME,
 } from "@engine/sdk/extension/bundle";
 
+/**
+ * ブラウザ向けのビルドに含める SDK の下限。盤面は iframe の中で（ホストの Vue を借りずに）動くので、
+ * Vue の盤面が自分のアプリと vue-i18n を作れる SDK（0.1.17〜）でなければならない
+ */
+export const MIN_BUNDLED_SDK = "0.1.17";
+
 export class SdkVersionError extends Error {
   constructor(message: string) {
     super(message);
@@ -46,6 +52,12 @@ export async function resolveSdkVersion(root: string): Promise<string> {
     throw new SdkVersionError(
       `This builder bundles SDK ${SDK_VERSION}, which cannot check an extension written for SDK ${version}. ` +
         `Use a builder that matches the SDK (or install ${SDK_PACKAGE_NAME}@~${SDK_VERSION}).`,
+    );
+  }
+  if (!isSdkCompatible(MIN_BUNDLED_SDK, version)) {
+    throw new SdkVersionError(
+      `${SDK_PACKAGE_NAME} ${version} cannot run the board in the host's iframe (the browser bundle includes the SDK). ` +
+        `Install ${SDK_PACKAGE_NAME}@~${MIN_BUNDLED_SDK} or newer.`,
     );
   }
   return version;

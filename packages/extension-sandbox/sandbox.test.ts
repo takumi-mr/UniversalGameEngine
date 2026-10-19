@@ -13,6 +13,7 @@ async function load(
     loadTimeoutMs?: number;
     memoryBytes?: number;
     resolveSubGame?: (type: string) => SubGameDefinition | undefined;
+    globals?: Record<string, string>;
   } = {},
 ): Promise<{ sandbox: ExtensionSandbox; exported: unknown }> {
   const sandbox = await ExtensionSandbox.create({
@@ -25,6 +26,7 @@ async function load(
     },
     log: () => {},
     resolveSubGame: options.resolveSubGame,
+    globals: options.globals,
   });
   sandboxes.push(sandbox);
   const mod = await sandbox.importEntry("server/index.js");
@@ -333,6 +335,47 @@ describe("the game contract across the boundary", () => {
   });
 });
 
+describe("promises returned by the bundle", () => {
+  test("lazy imports and async functions settle and arrive as host promises", async () => {
+    const { exported } = await load({
+      "server/index.js": `export default {
+        sound: () => import("./chunks/sound.js"),
+        prepare: async (n) => ({ size: n * 2 }),
+        fail: async () => { throw new TypeError("bad options"); },
+      };`,
+      "server/chunks/sound.js": `export default { se: { move: { src: "move.ogg" } }, onAction: (a) => a.type };`,
+    });
+    const api = exported as {
+      sound: () => Promise<{ default: { se: unknown; onAction: (a: unknown) => unknown } }>;
+      prepare: (n: number) => Promise<unknown>;
+      fail: () => Promise<unknown>;
+    };
+    const sound = await api.sound();
+    expect(sound.default.se).toEqual({ move: { src: "move.ogg" } });
+    // 決着した値の関数もサンドボックスの関数として呼べる
+    expect(sound.default.onAction({ type: "MOVE" })).toBe("MOVE");
+    expect(await api.prepare(3)).toEqual({ size: 6 });
+    await expect(api.fail()).rejects.toThrow("TypeError: bad options");
+  });
+
+  test("globals are set before the bundle runs (the page sets the bundle URL for assets)", async () => {
+    const { exported } = await load(
+      entry(`export default globalThis.__UGE_ASSET_BASE__ + "assets/a.png";`),
+      {
+        globals: { __UGE_ASSET_BASE__: "https://api.example/extensions/files/x/" },
+      },
+    );
+    expect(exported).toBe("https://api.example/extensions/files/x/assets/a.png");
+  });
+
+  test("a promise that waits for something that never happens fails instead of hanging", async () => {
+    const { exported } = await load(entry(`export default { wait: () => new Promise(() => {}) };`));
+    const err = await sandboxError(() => (exported as { wait: () => Promise<unknown> }).wait());
+    expect(err.code).toBe("GUEST_ERROR");
+    expect(err.message).toContain("did not settle");
+  });
+});
+
 describe("large arguments are remembered inside the sandbox", () => {
   const bigState = (n: number) => ({
     n,
@@ -375,6 +418,7 @@ describe("shared modules", () => {
       "@engine/sdk/ui/GameUI",
       "@engine/sdk/ui/board",
       "zod",
+      "@engine/sdk/ui",
       "vue",
       "three",
     ];
@@ -390,7 +434,7 @@ describe("shared modules", () => {
       `),
     );
     const result = exported as Record<string, unknown>;
-    for (const id of ids.slice(0, 7)) expect(result[id]).toBe(true);
+    for (const id of ids.slice(0, 8)) expect(result[id]).toBe(true);
     expect(result.vue).toContain('does not provide "vue"');
     expect(result.three).toContain('does not provide "three"');
   });

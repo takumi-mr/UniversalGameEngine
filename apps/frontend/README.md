@@ -5,7 +5,8 @@ Vue 3 + Vite + TypeScript をベースとした、インタラクティブで高
 ## 🏗️ ディレクトリ構造
 
 - `/src/components`: UI 基盤部品（対局・リプレイの枠、ヘルプ、Provably Fair パネルなど）。各ゲームの盤面コンポーネント・Three.js の UI クラス・効果音・文言は拡張機能（`extensions/<name>/ui`・`locales`）にある。
-- `/src/extensionBundles/`: サーバーにインストールされたビルド済みの拡張機能（`GET /extensions`）を起動時（`main.ts`）・ゲーム一覧を開いたとき・知らないゲームの URL を開いたとき（ルーターのガード）に読み込んで登録する。一覧から消えた（無効にされた）ゲームは一覧から隠す。管理者向けの管理画面は `/src/views/AdminExtensionsView.vue`（`/admin/extensions`）。バンドルに渡す共有モジュール（Vue・SDK など）は `sharedModules.ts`。
+- `/src/extensionBundles/`: サーバーにインストールされたビルド済みの拡張機能（`GET /extensions`）を起動時（`main.ts`）・ゲーム一覧を開いたとき・知らないゲームの URL を開いたとき（ルーターのガード）に読み込んで登録する。一覧から消えた（無効にされた）ゲームは一覧から隠す。管理者向けの管理画面は `/src/views/AdminExtensionsView.vue`（`/admin/extensions`）。**バンドルのコードはページで動かさない**: ルール・文言・ヘルプ・効果音はサーバー向けのエントリをサンドボックス（QuickJS の WASM。`browserSandbox.ts`）で読み、盤面は `/src/boardFrame/` の iframe に載せる。
+- `/src/boardFrame/` と `board-frame.html`: 拡張機能の盤面を載せる iframe（`sandbox="allow-scripts"` なので別オリジン扱い）。ホスト側の `frameBoard.ts` は普通の盤面（`GameBoard`）として振る舞い、`frameMain.ts`（iframe の中）がバンドルのブラウザ向けのエントリを読んで盤面を mount する。やりとりは `protocol.ts`（MessageChannel）。iframe から読むスクリプトは CORS（Origin: null）になるので、静的ファイルに `Access-Control-Allow-Origin: *` を付ける（`public/_headers`（Cloudflare Pages）・`nginx.conf`（Dockerfile）・Electron の `app://`・vite の `server.cors`）。
 - `/src/games/registry.ts`: 登録済みの拡張機能（`@engine/extension-host`。組み込み + バンドル）の画面定義から、ゲーム選択画面の一覧・盤面（`ui.board`。`src/components/game/GameBoardHost.vue` が `mount(el, ctx)` で載せる）・部屋作成前のフック（`prepareCreateOptions`）を引く。ゲームの文言は `src/i18n` が拡張機能の `ui.messages` を `games.<type>` の下に取り込む。
 - Three.js の盤面は `@engine/sdk/ui/three/BaseThreeUI`（scene / camera / renderer / OrbitControls / リサイズ / 描画ループ / 破棄の共通化）を継承する。
 - ゲームの 3D モデル・テクスチャ・音源はホストに置かず、拡張機能に同梱する（`extensions/<name>/ui/assets/`。[extensions/README.md](../../extensions/README.md) の「アセット」）。`/public` にあるのはホスト自身のもの（アイコン・共通の効果音）だけ。

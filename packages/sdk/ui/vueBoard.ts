@@ -7,20 +7,24 @@
 // ホストが Vue なら ctx.integrations.vue に自分の appContext を渡す。盤面はその appContext の下に render されるので、
 // ホストの i18n（useI18n / $t）・Vuetify のコンポーネントがそのまま使える（プラグインを入れ直さない。
 // vue-i18n はアプリの unmount で共有のインスタンスを破棄し、Vuetify は install のたびに ID の採番を戻すため）。
-// 統合が無ければ（Vue 以外のホスト・iframe の中など）素の Vue で render する。
+// 統合が無ければ（盤面の iframe の中など。拡張機能が自分の Vue を持つ）盤面だけのアプリを作る。vue-i18n を import できれば
+// ctx.i18n の文言（messages）と言語で入れるので、useI18n / $t は同じキーで読める。ほかのプラグイン（Vuetify など）は
+// options.setupApp で入れる（ホストの Vuetify のコンポーネントは使えない。色は iframe が --v-theme-* の CSS 変数で渡す）。
 import {
+  createApp,
   defineComponent,
   h,
   provide,
   render,
   shallowReactive,
   watch,
+  type App,
   type AppContext,
   type Component,
   type Ref,
 } from "vue";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk/GameRules";
-import type { BoardI18n, GameBoard, GameBoardProps } from "@engine/sdk/ui/board";
+import type { BoardContext, BoardI18n, GameBoard, GameBoardProps } from "@engine/sdk/ui/board";
 import { GAME_HOST_KEY } from "@engine/sdk/ui/gameHost";
 
 /** Vue のホストが盤面に渡す統合（`ctx.integrations.vue`） */
@@ -36,6 +40,8 @@ export interface VueBoardIntegration {
 export function boardI18nFromVue(
   locale: Ref<string>,
   translate: (key: string, params: Record<string, string | number>) => string,
+  /** 今の言語の文言の木（盤面が自分の vue-i18n を作るとき。BoardI18n.messages） */
+  messages?: () => Readonly<Record<string, unknown>>,
 ): BoardI18n {
   const listeners = new Set<() => void>();
   watch(locale, () => {
@@ -44,6 +50,9 @@ export function boardI18nFromVue(
   return {
     get locale() {
       return locale.value;
+    },
+    get messages() {
+      return messages?.();
     },
     t: (key, params = {}) => translate(key, params),
     onChange(listener) {
@@ -64,9 +73,45 @@ function isVueBoardIntegration(value: unknown): value is VueBoardIntegration {
   );
 }
 
+export interface VueBoardOptions {
+  /**
+   * 盤面だけのアプリ（盤面の iframe の中）を作ったとき、mount の前に呼ぶ（プラグインを入れる）。
+   * ホストのアプリの中（ctx.integrations.vue がある）では呼ばない
+   */
+  setupApp?: (app: App, ctx: BoardContext<BaseGameState, BaseGameAction>) => void | Promise<void>;
+}
+
+/** vue-i18n（盤面だけのアプリで使う。拡張機能のバンドルに入っていなければ無し） */
+type VueI18nModule = typeof import("vue-i18n");
+
+let vueI18n: Promise<VueI18nModule | null> | null = null;
+const loadVueI18n = (): Promise<VueI18nModule | null> =>
+  (vueI18n ??= import("vue-i18n").catch(() => null));
+
+/** 盤面だけのアプリに、ctx.i18n の文言と言語で vue-i18n を入れる。言語が変わったら追従する。返した関数で止める */
+async function installBoardI18n(app: App, i18n: BoardI18n | undefined): Promise<() => void> {
+  if (!i18n) return () => {};
+  const mod = await loadVueI18n();
+  if (!mod) return () => {};
+  const instance = mod.createI18n({
+    legacy: false,
+    globalInjection: true,
+    locale: i18n.locale,
+    messages: { [i18n.locale]: (i18n.messages ?? {}) as Record<string, never> },
+    missingWarn: false,
+    fallbackWarn: false,
+  });
+  app.use(instance);
+  return i18n.onChange(() => {
+    instance.global.setLocaleMessage(i18n.locale, (i18n.messages ?? {}) as Record<string, never>);
+    (instance.global.locale as unknown as Ref<string>).value = i18n.locale;
+  });
+}
+
 /** Vue の盤面コンポーネントを GameBoard にする */
 export function defineVueBoard<S extends BaseGameState, A extends BaseGameAction>(
   component: Component,
+  options: VueBoardOptions = {},
 ): GameBoard<S, A> {
   return {
     mount(el, ctx) {
@@ -92,21 +137,60 @@ export function defineVueBoard<S extends BaseGameState, A extends BaseGameAction
             });
         },
       });
+      const update = (next: GameBoardProps<S>) => {
+        props.state = next.state;
+        props.myPlayerId = next.myPlayerId;
+        props.gameId = next.gameId;
+        props.clockSkew = next.clockSkew;
+        props.hint = next.hint;
+      };
+      if (!vue) return mountStandalone(Root, el, ctx, options, update);
       const vnode = h(Root);
-      if (vue) vnode.appContext = vue.appContext;
+      vnode.appContext = vue.appContext;
       render(vnode, el);
       return {
-        update(next) {
-          props.state = next.state;
-          props.myPlayerId = next.myPlayerId;
-          props.gameId = next.gameId;
-          props.clockSkew = next.clockSkew;
-          props.hint = next.hint;
-        },
+        update,
         unmount() {
           render(null, el);
         },
       };
+    },
+  };
+}
+
+/**
+ * 盤面だけのアプリで載せる（ホストの appContext が無いとき）。プラグインの用意を待ってから mount する
+ * （その間の update は props に入るので、mount したときには最新の状態で描かれる）
+ */
+function mountStandalone<S extends BaseGameState, A extends BaseGameAction>(
+  Root: Component,
+  el: HTMLElement,
+  ctx: BoardContext<S, A>,
+  options: VueBoardOptions,
+  update: (next: GameBoardProps<S>) => void,
+) {
+  const app = createApp(Root);
+  let mounted = false;
+  let unmounted = false;
+  let stopI18n = () => {};
+  const ready = (async () => {
+    stopI18n = await installBoardI18n(app, ctx.i18n);
+    await options.setupApp?.(app, ctx as unknown as BoardContext<BaseGameState, BaseGameAction>);
+    if (unmounted) return;
+    app.mount(el);
+    mounted = true;
+  })();
+  ready.catch((err: unknown) => {
+    if (unmounted) return;
+    el.textContent = `⚠️ ${err instanceof Error ? err.message : String(err)}`;
+    console.error("[defineVueBoard] The board could not be mounted:", err);
+  });
+  return {
+    update,
+    unmount() {
+      unmounted = true;
+      stopI18n();
+      if (mounted) app.unmount();
     },
   };
 }
@@ -118,7 +202,8 @@ export function defineVueBoard<S extends BaseGameState, A extends BaseGameAction
  */
 export async function loadVueBoard<S extends BaseGameState, A extends BaseGameAction>(
   loader: () => Promise<{ default: Component }>,
+  options?: VueBoardOptions,
 ): Promise<{ default: GameBoard<S, A> }> {
   const { default: component } = await loader();
-  return { default: defineVueBoard<S, A>(component) };
+  return { default: defineVueBoard<S, A>(component, options) };
 }

@@ -203,6 +203,7 @@ export function decodeJson(
   json: string,
   makeStub: MakeStub,
   resolveSlot?: (k: number) => unknown,
+  settlePromise?: (id: number) => unknown,
 ): unknown {
   if (!mayContainTags(json)) return JSON.parse(json);
   return JSON.parse(json, function (_key, v: unknown) {
@@ -225,6 +226,8 @@ export function decodeJson(
       }
       case "slot":
         return resolveSlot ? resolveSlot(v.k as number) : v;
+      case "promise":
+        return settlePromise ? settlePromise(v.id as number) : v;
       case "esc": {
         const inner = v.v as Record<string, unknown>;
         inner[TAG] = v.tag;

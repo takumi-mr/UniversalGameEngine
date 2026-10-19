@@ -48,7 +48,7 @@ npm run build       # uge-ext build --pack: dist/ と example-ext-connect-four-<
 ## 3D モデルと効果音の同梱
 
 - 素材は `src/assets/` に置き、`import url from "./assets/models/board.glb?url&no-inline"` のように import します。`?url&no-inline` を付けると、ビルダーが base64 で JS に埋め込まず、ファイルのまま `dist/assets/` に出力し、その URL が入ります（`src/assets.d.ts` が型）。
-- `three` はホストが渡す共有モジュールなのでバンドルに入りません（`peerDependencies`）。手元の型と、バンドルに入る `three/addons/...`（`GLTFLoader`）のために `devDependencies` にも入れています。
+- `three` はブラウザ向けのバンドルに入ります（盤面はホストの iframe の中で動くので、ホストからは受け取りません。ビルダー 0.1.25 から）。`devDependencies` に入れておきます。
 - 3D の盤は盤面の遅延チャンク（`Board.vue` から import）の中だけで使います。`src/index.ts` のトップレベルで three を import しないでください（サーバーは three を渡しません）。
 - 石の色は 1 つのモデルを席ごとの material で塗り分けます。モデルを増やさずに済み、バンドルも小さくなります（盤 約 230 KB・石 約 60 KB）。
 

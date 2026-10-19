@@ -6,7 +6,12 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SDK_VERSION, type ExtensionManifest } from "@engine/sdk/extension/bundle";
+import {
+  ASSET_BASE_GLOBAL,
+  BUNDLE_FORMAT,
+  SDK_VERSION,
+  type ExtensionManifest,
+} from "@engine/sdk/extension/bundle";
 import type { AnyGameExtension } from "@engine/sdk/ui/GameUI";
 import { loadExtensionBundle } from "@engine/sdk/extension/loader";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
@@ -34,6 +39,27 @@ async function loadBuilt(outDir: string, target: "server" | "browser") {
     target,
     importEntry: (path) => import(pathToFileURL(join(outDir, path)).href),
   });
+}
+
+/** ESM の静的・動的 import のうち、バンドルの外を指すもの（相対パスでないもの） */
+function bareImports(code: string): string[] {
+  const found = [
+    ...code.matchAll(/^(?:import|export)\b[^\n;]*?\bfrom\s*["']([^"']+)["']/gm),
+    ...code.matchAll(/(?<![.\w$])import\(\s*["']([^"']+)["']\s*\)/g),
+    ...code.matchAll(/^import\s*["']([^"']+)["']/gm),
+  ].map((m) => m[1]!);
+  return found.filter((spec) => !spec.startsWith("./") && !spec.startsWith("../"));
+}
+
+/** サーバー向けのエントリが import した画像・音源の URL の前に付ける値を置いて、fn を動かす（ホストのページと同じ） */
+async function withAssetBase<T>(base: string, fn: () => Promise<T>): Promise<T> {
+  const g = globalThis as Record<string, unknown>;
+  g[ASSET_BASE_GLOBAL] = base;
+  try {
+    return await fn();
+  } finally {
+    delete g[ASSET_BASE_GLOBAL];
+  }
 }
 
 /** 着席 → 開始 → 合法手を順に選んで最後まで進め、各手のハッシュを返す */
@@ -67,6 +93,7 @@ describe("buildExtension（SDK の雛形）", () => {
 
   it("manifest に拡張機能・ゲーム・エントリ・スタイルを書く", () => {
     expect(manifest).toMatchObject({
+      format: BUNDLE_FORMAT,
       id: "@example/ext-nim",
       version: "1.0.0",
       sdk: SDK_VERSION,
@@ -96,17 +123,27 @@ describe("buildExtension（SDK の雛形）", () => {
     }
   });
 
-  it("共有モジュール（SDK・Vue・zod）はバンドルに含めず、ホストの窓口から受け取る", async () => {
-    for (const file of Object.keys(manifest.files).filter((f) => f.endsWith(".js"))) {
+  it("ブラウザ向けは SDK・Vue・zod を含めて何も import しない。サーバー向けだけが SDK・zod をホストの窓口から受け取る", async () => {
+    const js = Object.keys(manifest.files).filter((f) => f.endsWith(".js"));
+    const browser = js.filter((f) => !f.startsWith("server/"));
+    const server = js.filter((f) => f.startsWith("server/"));
+    let browserCode = "";
+    for (const file of browser) {
       const code = await readFile(join(outDir, file), "utf8");
-      expect(code).not.toMatch(/from\s*["'](vue|zod|@engine\/[^"']+)["']/);
-      // Vue のランタイムの実装が紛れ込んでいない
-      expect(code).not.toContain("createRenderer");
+      expect(bareImports(code)).toEqual([]);
+      expect(code).not.toContain("__UGE_SHARED__");
+      browserCode += code;
     }
-    const board = Object.keys(manifest.files).find((f) => /^chunks\/Board-.*\.js$/.test(f))!;
-    expect(await readFile(join(outDir, board), "utf8")).toContain(
-      'globalThis.__UGE_SHARED__.import("vue")',
-    );
+    // Vue のランタイムが入っている
+    expect(browserCode).toContain("createRenderer");
+    let serverCode = "";
+    for (const file of server) {
+      const code = await readFile(join(outDir, file), "utf8");
+      expect(bareImports(code)).toEqual([]);
+      expect(code).not.toContain("createRenderer");
+      serverCode += code;
+    }
+    expect(serverCode).toContain('globalThis.__UGE_SHARED__.import("zod")');
   });
 
   it("サーバー向けのエントリは Vue を提供しないホストで読み込め、元のルールと同じ結果になる", async () => {
@@ -126,13 +163,18 @@ describe("buildExtension（SDK の雛形）", () => {
     }
   });
 
-  it("画像の遅延ロード（ui.icon）はバンドルの中で data URI になる（ホストの静的ファイルに頼らない）", async () => {
+  it("画像の遅延ロード（ui.icon）はバンドルの中で data URI になる（ブラウザ向けもサーバー向けも）", async () => {
     const { extensions } = await loadBuilt(outDir, "browser");
     const icon = (extensions[0] as AnyGameExtension).ui?.icon;
     if (typeof icon !== "function") throw new Error("ui.icon should be a lazy loader");
     expect((await icon()).default).toStartWith("data:image/svg+xml");
     // エントリには埋め込まない（ゲーム一覧を読むだけで全ゲームの画像を読まないように）
     expect(await readFile(join(outDir, "index.js"), "utf8")).not.toContain("data:image/svg+xml");
+    // ホストのページはサーバー向けのエントリ（サンドボックス）からアイコンを取る
+    const { extensions: server } = await loadBuilt(outDir, "server");
+    const serverIcon = (server[0] as AnyGameExtension).ui?.icon;
+    if (typeof serverIcon !== "function") throw new Error("ui.icon should be a lazy loader");
+    expect((await serverIcon()).default).toStartWith("data:image/svg+xml");
   });
 });
 
@@ -147,19 +189,18 @@ describe("buildExtension（React の雛形）", () => {
     }));
   }, 60_000);
 
-  it("React はバンドルに含めず、盤面のチャンクはホストの窓口から React と JSX のランタイムを受け取る", async () => {
+  it("React と JSX のランタイムを盤面のチャンクに含め、何も import しない", async () => {
     expect(manifest.styles).toEqual(["index.css"]);
+    let code = "";
     for (const file of Object.keys(manifest.files).filter((f) => f.endsWith(".js"))) {
-      const code = await readFile(join(outDir, file), "utf8");
-      expect(code).not.toMatch(/from\s*["'](react|react-dom|react\/jsx-runtime)["']/);
-      // React の実装が紛れ込んでいない
-      expect(code).not.toContain("__SECRET_INTERNALS");
-      expect(code).not.toContain("react.transitional.element");
+      if (file.startsWith("server/")) continue;
+      const text = await readFile(join(outDir, file), "utf8");
+      expect(bareImports(text)).toEqual([]);
+      code += text;
     }
-    const board = Object.keys(manifest.files).find((f) => /^chunks\/Board-.*\.js$/.test(f))!;
-    const code = await readFile(join(outDir, board), "utf8");
-    expect(code).toContain('globalThis.__UGE_SHARED__.import("react/jsx-runtime")');
-    expect(code).toContain('globalThis.__UGE_SHARED__.import("@engine/sdk/react")');
+    // React の実装が入っている（本番用のランタイム）
+    expect(code).toContain("react.transitional.element");
+    expect(code).not.toContain("jsxDEV");
   });
 
   it("サーバー向けのビルドでは盤面（.tsx）を空にし、React を持たないホストで読み込める", async () => {
@@ -207,5 +248,16 @@ describe("buildExtension（同梱のファイルを使う拡張機能）", () =>
     const url = (await ui.model()).default;
     expect(url).toBe(pathToFileURL(join(outDir, assets[0]!)).href);
     expect(await readFile(fileURLToPath(url), "utf8")).toBe("glTF-fixture-binary");
+
+    // サーバー向けのエントリでは、同じファイルをバンドルの URL（ホストのページが置く）から指す
+    const base = "https://api.example/extensions/files/assets/";
+    const fromServer = await withAssetBase(base, async () => {
+      const { extensions: server } = await loadBuilt(outDir, "server");
+      const serverUi = (
+        server[0] as unknown as { ui: { model: () => Promise<{ default: string }> } }
+      ).ui;
+      return (await serverUi.model()).default;
+    });
+    expect(fromServer).toBe(`${base}${assets[0]}`);
   }, 60_000);
 });

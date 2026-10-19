@@ -99,15 +99,18 @@
       "name": "frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@engine/extension-sandbox": "workspace:*",
         "@engine/shared": "workspace:*",
         "@grpc/grpc-js": "^1.14.3",
         "@grpc/proto-loader": "^0.8.0",
+        "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
         "@mdi/font": "^7.4.47",
         "@types/jsonwebtoken": "^9.0.10",
         "bonjour-service": "1.4.4",
         "fast-json-patch": "^3.1.1",
         "jsonwebtoken": "^9.0.3",
         "pinia": "^3.0.4",
+        "quickjs-emscripten-core": "0.32.0",
         "react": "19.3.0",
         "react-dom": "19.3.0",
         "sass": "^1.98.0",
@@ -744,7 +747,7 @@
     },
     "packages/sdk": {
       "name": "@engine/sdk",
-      "version": "0.1.16",
+      "version": "0.1.17",
       "devDependencies": {
         "@types/bun": "latest",
         "@types/react": "~19.3.0",

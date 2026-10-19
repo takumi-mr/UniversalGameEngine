@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
+  hasIsolatedBrowserEntry,
   BUNDLE_FORMAT,
   SDK_VERSION,
   isSafeBundlePath,
@@ -81,13 +82,21 @@ describe("parseExtensionManifest", () => {
     expect(parseExtensionManifest(valid)).toEqual(valid);
   });
 
+  it("古い形式 1（ブラウザ向けのエントリがページの Vue を借りる）も読める。iframe で読めるのは形式 2 から", () => {
+    const legacy = parseExtensionManifest({ ...valid, format: 1 });
+    expect(legacy.format).toBe(1);
+    expect(hasIsolatedBrowserEntry(legacy)).toBe(false);
+    expect(hasIsolatedBrowserEntry(parseExtensionManifest(valid))).toBe(true);
+  });
+
   it("styles / files は省略できる", () => {
     const { styles: _s, files: _f, ...rest } = valid;
     expect(parseExtensionManifest(rest)).toMatchObject({ styles: [], files: {} });
   });
 
   it.each([
-    ["形式のバージョン違い", { format: 2 }],
+    ["知らない形式のバージョン", { format: 3 }],
+    ["形式のバージョンが数でない", { format: "2" }],
     ["id なし", { id: "" }],
     ["version が semver でない", { version: "latest" }],
     ["エントリがバンドルの外", { entry: "../evil.js" }],

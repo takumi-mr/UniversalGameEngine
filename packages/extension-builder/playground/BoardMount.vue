@@ -7,12 +7,13 @@
 
 <script setup lang="ts">
 // 拡張機能の盤面を載せる枠（ホストの GameBoardHost.vue と同じ契約: mount(el, ctx) → update / unmount）。
-// Vue の盤面にはこのページの appContext を渡すので、i18n・Vuetify がホストと同じように使える
-import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
+// バンドル（形式 2）は自分の Vue・SDK を持つので、ホストの盤面の iframe と同じく appContext は渡さない
+// （Vue の盤面は自分のアプリを作り、文言の木 i18n.messages で自分の vue-i18n を用意する）
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BaseGameAction, BaseGameState } from "@engine/sdk";
 import type { AnyGameBoard, AnyGameExtension, GameBoardProps, MountedBoard } from "@engine/sdk/ui";
-import { boardI18nFromVue, type VueBoardIntegration } from "@engine/sdk/ui/vueBoard";
+import { boardI18nFromVue } from "@engine/sdk/ui/vueBoard";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 
 const props = defineProps<{
@@ -26,10 +27,13 @@ const emit = defineEmits<{ action: [action: BaseGameAction] }>();
 
 const container = ref<HTMLElement | null>(null);
 const error = ref<string | null>(null);
-const vue: VueBoardIntegration = { appContext: getCurrentInstance()!.appContext };
-// フレームワークを使わない盤面に渡す文言（ホストと同じ）
-const { locale, t } = useI18n();
-const i18n = boardI18nFromVue(locale, (key, params) => t(key, params));
+// 盤面に渡す文言（ホストの盤面の iframe と同じ。Vue の盤面は messages から自分の vue-i18n を作る）
+const { locale, t, getLocaleMessage } = useI18n({ useScope: "global" });
+const i18n = boardI18nFromVue(
+  locale,
+  (key, params) => t(key, params),
+  () => getLocaleMessage(locale.value) as Record<string, unknown>,
+);
 let mounted: MountedBoard<BaseGameState> | null = null;
 
 const boardProps = (): GameBoardProps<BaseGameState> => ({
@@ -67,7 +71,7 @@ async function mount() {
       // 盤面がローカルでエンジンを動かすとき（クライアント側予測）に使う。ホストと同じ実装
       host: { createLocalEngine: (ruleset, options = {}) => new UniversalEngine(ruleset, options) },
       i18n,
-      integrations: { vue },
+      integrations: {},
     });
   } catch (err) {
     error.value = message(err);

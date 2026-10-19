@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>board</title>
+    <!-- 拡張機能の盤面の iframe（src/boardFrame/frameMain.ts）。ホストは sandbox="allow-scripts" で開くので別オリジン扱いになる。
+         zod に new Function を試させない（CSP で eval を許していない。public/zod-config.js）。モジュールより先に読む -->
+    <script src="/zod-config.js"></script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+      }
+      /* 枠の大きさが決まっているときは盤面を枠いっぱいに（ホストの .game-board-mount と同じ） */
+      html[data-sizing="fill"],
+      html[data-sizing="fill"] body,
+      html[data-sizing="fill"] #board {
+        height: 100%;
+      }
+      #board {
+        position: relative;
+        width: 100%;
+      }
+      .board-error {
+        padding: 12px;
+        color: #ff6b6b;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="board"></div>
+    <script type="module" src="/src/boardFrame/frameMain.ts"></script>
+  </body>
+</html>
