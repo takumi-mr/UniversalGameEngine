@@ -7,6 +7,7 @@ import ReplayView from "@/views/ReplayView.vue";
 import BotsView from "@/views/BotsView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 import AdminExtensionsView from "@/views/AdminExtensionsView.vue";
+import AdminExtensionStoreView from "@/views/AdminExtensionStoreView.vue";
 import AdminUsersView from "@/views/AdminUsersView.vue";
 import { gameRegistry } from "@engine/extension-host";
 import { refreshRemoteExtensions } from "@/extensionBundles/remoteExtensions";
@@ -52,6 +53,11 @@ const routes = [
     component: AdminExtensionsView,
   },
   {
+    path: "/admin/extensions/store",
+    name: "AdminExtensionStore",
+    component: AdminExtensionStoreView,
+  },
+  {
     path: "/admin/users",
     name: "AdminUsers",
     component: AdminUsersView,
@@ -77,7 +83,10 @@ router.beforeEach((to, _from, next) => {
   } else if (to.name === "Login" && isAuthenticated) {
     next({ name: "Selection" });
   } else if (
-    (to.name === "Bots" || to.name === "AdminExtensions" || to.name === "AdminUsers") &&
+    (to.name === "Bots" ||
+      to.name === "AdminExtensions" ||
+      to.name === "AdminExtensionStore" ||
+      to.name === "AdminUsers") &&
     isGuest
   ) {
     next({ name: "Selection" });

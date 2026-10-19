@@ -42,6 +42,25 @@ export interface RevokedVersion {
   at: string;
 }
 
+/**
+ * 管理画面で足した拡張機能のリポジトリ（ストア）。カタログ（uge-repository.json）の URL ごとに 1 件。
+ * 環境変数 EXTENSION_REPOSITORIES のものはここに入れない（画面から外せない）
+ */
+export interface ExtensionSource {
+  /** カタログの URL（http / https） */
+  url: string;
+  /** 画面に出す名前（無ければカタログの name） */
+  name?: string;
+  /**
+   * カタログ・.ugex を取りに行くときの Authorization: Bearer（非公開のリポジトリ用。任意）。
+   * カタログと同じオリジンにだけ付ける。API では返さない
+   */
+  token?: string;
+  addedBy: string;
+  /** ISO 8601 */
+  addedAt: string;
+}
+
 /** インストールした拡張機能の保存先。全インスタンスが共有し、各インスタンスはここから展開して読み込む */
 export interface IExtensionRepository {
   /** 全拡張機能の全版 */
@@ -60,4 +79,10 @@ export interface IExtensionRepository {
   getState(id: string): Promise<ExtensionState | null>;
   /** 状態を丸ごと書く（無ければ作る） */
   putState(state: ExtensionState): Promise<void>;
+  /** 管理画面で足したリポジトリ（足した順） */
+  listSources(): Promise<ExtensionSource[]>;
+  /** リポジトリを足す・書き換える（url で一意） */
+  putSource(source: ExtensionSource): Promise<void>;
+  /** リポジトリを外す。無ければ false */
+  deleteSource(url: string): Promise<boolean>;
 }

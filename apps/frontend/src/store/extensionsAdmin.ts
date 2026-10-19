@@ -60,10 +60,79 @@ export class ExtensionAdminError extends Error {
   }
 }
 
+/** ストアに出すゲーム（@engine/sdk/extension/repository の RepositoryGame） */
+export interface CatalogGameView {
+  type: string;
+  version: string;
+  name: string;
+  description?: string;
+  emoji?: string;
+  minPlayers?: number;
+  maxPlayers?: number;
+  category?: string;
+  messages?: Record<string, { name?: string; description?: string }>;
+}
+
+/** ストアの 1 つの版（apps/backend/extensions/repositories.ts の CatalogVersionView と揃える） */
+export interface CatalogVersionView {
+  version: string;
+  sdk: string;
+  /** このサーバーで動かせるか */
+  compatible: boolean;
+  size: number;
+  publishedAt: string | null;
+  signedBy: string | null;
+  games: CatalogGameView[];
+}
+
+/** ストアの 1 つの拡張機能（CatalogEntryView と揃える） */
+export interface CatalogEntryView {
+  repository: string;
+  repositoryName: string;
+  id: string;
+  name: string;
+  description: string | null;
+  author: string | null;
+  homepage: string | null;
+  tags: string[];
+  latest: CatalogVersionView;
+  versions: CatalogVersionView[];
+  installed: {
+    versions: string[];
+    activeVersion: string | null;
+    enabled: boolean;
+    source: "store" | "dir";
+  } | null;
+  status: "available" | "installed" | "update" | "incompatible";
+}
+
+/** 登録したリポジトリ（RepositorySourceView / CatalogRepositoryView と揃える） */
+export interface RepositorySourceView {
+  url: string;
+  name: string | null;
+  origin: "env" | "admin";
+  hasToken: boolean;
+  addedBy: string | null;
+  addedAt: string | null;
+}
+
+export interface CatalogRepositoryView extends RepositorySourceView {
+  ok: boolean;
+  error: string | null;
+  title: string | null;
+  description: string | null;
+  fetchedAt: string | null;
+  count: number;
+}
+
 export const useExtensionsAdminStore = defineStore("extensionsAdmin", {
   state: () => ({
     extensions: [] as AdminExtensionView[],
     loading: false,
+    /** ストア（リポジトリのカタログをまとめたもの） */
+    catalog: [] as CatalogEntryView[],
+    repositories: [] as CatalogRepositoryView[],
+    catalogLoading: false,
   }),
   actions: {
     async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -155,6 +224,54 @@ export const useExtensionsAdminStore = defineStore("extensionsAdmin", {
         body: JSON.stringify({ id, enabled }),
       });
       await Promise.all([this.fetchAll(), refreshRemoteExtensions()]);
+    },
+
+    /** ストアの一覧（refresh ならサーバーが覚えたカタログを読み直させる） */
+    async fetchCatalog(refresh = false) {
+      this.catalogLoading = true;
+      try {
+        const result = await this.request<{
+          repositories: CatalogRepositoryView[];
+          extensions: CatalogEntryView[];
+        }>(`/catalog${refresh ? "?refresh=1" : ""}`);
+        this.catalog = result.extensions;
+        this.repositories = result.repositories;
+      } finally {
+        this.catalogLoading = false;
+      }
+    },
+
+    /** ストアからインストールする（version が無ければ動かせる版のうち一番新しいもの）。ゲーム一覧にも反映する */
+    async installFromCatalog(
+      repository: string,
+      id: string,
+      version?: string,
+    ): Promise<{ version: string; reports: ConformanceReportView[] }> {
+      const result = await this.request<{
+        extension: AdminExtensionView;
+        reports: ConformanceReportView[];
+      }>("/catalog/install", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repository, id, ...(version ? { version } : {}) }),
+      });
+      await Promise.all([this.fetchCatalog(), this.fetchAll(), refreshRemoteExtensions()]);
+      return { version: result.extension.version, reports: result.reports };
+    },
+
+    /** リポジトリを足す（サーバーがカタログを読めることを確かめる） */
+    async addRepository(input: { url: string; name?: string; token?: string }) {
+      await this.request<RepositorySourceView>("/repositories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      await this.fetchCatalog();
+    },
+
+    async removeRepository(url: string) {
+      await this.request(`/repositories?url=${encodeURIComponent(url)}`, { method: "DELETE" });
+      await this.fetchCatalog();
     },
   },
 });

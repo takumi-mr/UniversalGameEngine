@@ -2,6 +2,7 @@
 import { Binary, MongoClient, MongoServerError, type Db } from "mongodb";
 import type { ExtensionManifest } from "@engine/sdk/extension/bundle";
 import type {
+  ExtensionSource,
   ExtensionState,
   IExtensionRepository,
   RevokedVersion,
@@ -36,6 +37,15 @@ type StateDocument = {
   activeVersion: string;
   updatedAt: Date;
   revoked?: RevokedVersion[];
+};
+
+/** `extension_sources` コレクション: 管理画面で足したリポジトリ（`_id` = カタログの URL） */
+type SourceDocument = {
+  _id: string;
+  name?: string;
+  token?: string;
+  addedBy: string;
+  addedAt: Date;
 };
 
 const idOf = (doc: Pick<VersionDocument, "_id" | "id">) => doc.id ?? doc._id;
@@ -76,6 +86,10 @@ export class MongoExtensionRepository implements IExtensionRepository {
 
   private get states() {
     return this.db.collection<StateDocument>("extension_states");
+  }
+
+  private get sources() {
+    return this.db.collection<SourceDocument>("extension_sources");
   }
 
   async listVersions(): Promise<StoredExtension[]> {
@@ -158,5 +172,33 @@ export class MongoExtensionRepository implements IExtensionRepository {
       },
       { upsert: true },
     );
+  }
+
+  async listSources(): Promise<ExtensionSource[]> {
+    const docs = await this.sources.find({}).sort({ addedAt: 1 }).toArray();
+    return docs.map((d) => ({
+      url: d._id,
+      ...(d.name ? { name: d.name } : {}),
+      ...(d.token ? { token: d.token } : {}),
+      addedBy: d.addedBy,
+      addedAt: d.addedAt.toISOString(),
+    }));
+  }
+
+  async putSource(source: ExtensionSource): Promise<void> {
+    await this.sources.replaceOne(
+      { _id: source.url },
+      {
+        ...(source.name ? { name: source.name } : {}),
+        ...(source.token ? { token: source.token } : {}),
+        addedBy: source.addedBy,
+        addedAt: new Date(source.addedAt),
+      },
+      { upsert: true },
+    );
+  }
+
+  async deleteSource(url: string): Promise<boolean> {
+    return (await this.sources.deleteOne({ _id: url })).deletedCount > 0;
   }
 }

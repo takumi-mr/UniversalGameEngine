@@ -119,6 +119,7 @@ Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SA
   - **無効化**（`PATCH /extensions/admin`）は一覧から隠して新しい部屋を作らせないだけ（読み込んだコードは取り除けないので、進行中の部屋はそのまま続き、再起動後も読み込む）。
   - **更新**: 同じ `id` の新しい版をアップロードすると、同じ検査・適合性テストを通ったうえで現行になる。古い版は読み込んだままにし、作成済みの部屋・リプレイは作ったときの版のルールで動かす（ゲームのレジストリが版ごとに定義を持つ。`sessionDefinition(session)`）。`PATCH /extensions/admin { id, activeVersion }` で現行を戻せる。同じ版・古い版のアップロードは 409（`ALREADY_INSTALLED` / `VERSION_NOT_NEWER`）。ルールのバージョンを変えない更新（画面だけ）は同じルールの版の定義を置き換える。
   - ストアは版ごとの `extensions`（`_id` = `<id>@<version>`、アーカイブを含む）と拡張機能ごとの `extension_states`（有効・現行の版）。#129 の形式（`_id` = id）のドキュメントも読める。
+- **ストアからインストール（store）**: 管理者が管理画面の「ストア」（`/admin/extensions/store`）で、登録したリポジトリの拡張機能を選ぶ（下の「ストア（リポジトリ）」）。取ってきた `.ugex` はアップロードと同じ 1〜4 を通る。
 - **手で置く（dir）**: `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`、Docker では `/app/installed-extensions` にボリュームをマウント）の直下に出力ディレクトリを置いて再起動する。API からは変更できない。
 - AI ワーカーはストアに触らない。手で置いたものは起動時に読み、管理画面からのものは要求に付いてくる `bundleRoot`（展開先）から読む。
 
@@ -143,6 +144,25 @@ Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SA
 | `GET /extensions/admin`           | 管理者 | 全バンドル（手で置いたもの・無効なもの・読み込まなかったもの（`state: "rejected"` と `rejection`）を含む。読み込んだものは `signature`）                                                                                                                                                                                                                                                                       |
 | `POST /extensions/admin`          | 管理者 | `.ugex`（`application/octet-stream`）をインストール。201 で適合性テストの結果も返す。失敗は `code`（`INVALID_ARCHIVE` / `INTEGRITY` / `ALREADY_INSTALLED` / `TYPE_CONFLICT` / `INCOMPATIBLE_SDK` / `CONFORMANCE_FAILED`（`details` に結果）/ `CONFORMANCE_TIMEOUT` / `LOAD_FAILED` / `TOO_LARGE` / `UNSIGNED` / `UNTRUSTED_KEY` / `INVALID_SIGNATURE`）。同じ版に署名を付けたときは 200 `signatureAdded: true` |
 | `PATCH /extensions/admin`         | 管理者 | `{ id, enabled }` で有効・無効、`{ id, activeVersion }` で現行の版、`{ id, version, revoked, reason? }` でその版を止める・やめる                                                                                                                                                                                                                                                                               |
+
+### ストア（リポジトリ。`extensions/repositories.ts`）
+
+**リポジトリ**は、`.ugex` とカタログ（`uge-repository.json`。形式は `@engine/sdk/extension/repository`、`uge-ext repo-index` が作る）を置いた静的なサイト。
+管理画面の「ストア」が全リポジトリのカタログをまとめて並べ（検索・分類・「更新あり」の絞り込み）、選んだ版の `.ugex` をサーバーが取ってきてインストールする。
+
+- **リポジトリの登録**: 環境変数 `EXTENSION_REPOSITORIES`（カタログの URL をカンマ区切り。画面から外せない）と、管理画面で足したもの（ストアの `extension_sources`。足すときにカタログが読めることを確かめる）。非公開のリポジトリにはトークンを付けられ（API では返さない）、カタログと**同じオリジンへの通信にだけ** `Authorization: Bearer` で付ける（リダイレクトは自分でたどり、別のオリジンには付けない）。
+- **取りに行くもの**: 登録したリポジトリのカタログと、そのカタログが指す `.ugex` だけ（クライアントが送るのはリポジトリの URL・id・版で、任意の URL は読ませない）。http(s) だけ、制限時間 `EXTENSION_REPOSITORY_TIMEOUT_MS`（既定 15 秒）、大きさはカタログ 2 MiB・`.ugex` `EXTENSION_MAX_BYTES`。
+- **信頼**: カタログは置き場所を教えるだけ。取ってきた `.ugex` はカタログの SHA-256（`CHECKSUM_MISMATCH`）と id・版（`INDEX_MISMATCH`）を照合し、そのあとはアップロードと同じく署名と適合性テストで決める。
+- **カタログの覚え方**: インスタンスごとに `EXTENSION_REPOSITORY_CACHE_MS`（既定 10 分）。読めなかったリポジトリも理由つきで覚え、一覧に出す（他のリポジトリは出す）。`?refresh=1` で読み直す。インストールのときは必ず読み直す。
+- **状態**: `available`（入れられる）/ `installed`（入れた版が最新）/ `update`（新しい版がある）/ `incompatible`（このホストの SDK で動かせる版が無い）。入れるのは、版を指定しなければ動かせる版のうち一番新しいもの。
+
+| API                                          | 認証   | 内容                                                                                                                           |
+| -------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /extensions/admin/repositories`         | 管理者 | 登録したリポジトリ（`origin: "env" \| "admin"`・`hasToken`）                                                                   |
+| `POST /extensions/admin/repositories`        | 管理者 | `{ url, name?, token? }` で足す。失敗は `INVALID_URL` / `REPOSITORY_EXISTS` / `REPOSITORY_FETCH_FAILED` / `INVALID_REPOSITORY` |
+| `DELETE /extensions/admin/repositories?url=` | 管理者 | 管理画面で足したものを外す（入れた拡張機能はそのまま。環境変数のものは 409 `REPOSITORY_FIXED`）                                |
+| `GET /extensions/admin/catalog[?refresh=1]`  | 管理者 | `{ repositories, extensions }`。拡張機能ごとに全版・動かせるか・インストール済みの版・状態                                     |
+| `POST /extensions/admin/catalog/install`     | 管理者 | `{ repository, id, version? }` でインストール。応答・失敗は `POST /extensions/admin` と同じ（加えて上の照合の失敗）            |
 
 置いた・アップロードしたコードはサーバーでそのまま実行される（署名・サンドボックスは今後）。管理者は信頼できる人だけにする。
 

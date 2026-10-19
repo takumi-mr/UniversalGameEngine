@@ -20,6 +20,7 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 | `uge-ext audit <dir> [--json [<file>]]`                                                        | ソースを決まりで調べる（`audit.ts`。エントリから相対パス・自分のパッケージ名の import でたどれる `.ts` / `.vue`。`@babel/parser` と `vue/compiler-sfc` で読む）。外への通信・ストレージ・HTML の差し込み・eval 系・難読化。`// uge-audit-allow <rule>: <理由>` で通す。組み込みのゲームが全部通ることを `audit.test.ts` が確かめる |
 | `uge-ext keygen [--out <key-file>]`                                                            | 署名の鍵（Ed25519。秘密鍵は PKCS#8 の base64）を作り、ホストの `EXTENSION_TRUSTED_KEYS` に入れる公開鍵を出す                                                                                                                                                                                                                       |
 | `uge-ext sign <bundle-dir \| file.ugex> [--sign-key <file> \| --sign]`                         | バンドルのディレクトリ（`signature.json` を書く。`EXTENSIONS_DIR` に置くとき）・`.ugex`（中に入れ直す）に署名する（`pack.ts`、形式は `@engine/sdk/extension/signature`）                                                                                                                                                           |
+| `uge-ext repo-index <file.ugex \| dir>... [--out <file>] [--base-url <url>] [--merge]`         | `.ugex` からストアのカタログ `uge-repository.json` を作る（`repoIndex.ts`、形式は `@engine/sdk/extension/repository`。下の「ストア（リポジトリ）」）                                                                                                                                                                               |
 | `uge-ext dev <dir> [--port <port>] [--host <host>]`                                            | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`                                                                                                                                                                                                                                       |
 | `uge-ext analyze <dir> [--sweep <key>] [--skill <n>] [--json [<file>]] ...`                    | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）。ワークスペースでは `bun run ext:analyze extensions/<name>`                                                                                                                                                                                       |
 
@@ -140,6 +141,22 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
   エンジン実装（`@engine/shared`）を import しているとビルドが失敗します。
 - 最後にサーバー向けのエントリを**バックエンドと同じ条件（Vue を提供しない）で読み込み**、中身から `games` を作ります。エントリのトップレベルで Vue を
   import しているなど、サーバーで読めないバンドルはここで失敗します。
+
+## ストア（リポジトリ）
+
+`.ugex` を並べたサイトを**リポジトリ**として、ホストの管理画面の「ストア」（`/admin/extensions/store`）から探してインストール・更新できる。
+リポジトリは静的なファイルだけ（カタログ `uge-repository.json` と `.ugex`）で、サーバーは要らない。
+
+```bash
+# dist/ の .ugex からカタログを作る（url はカタログからの相対パス）
+bun run ext:repo-index dist/ --out dist/uge-repository.json --name "My games"
+# .ugex を別の場所（リリースの添付など）に置くなら URL の頭を渡す。--merge で前のカタログの版を残す
+bun run ext:repo-index dist/ --out dist/uge-repository.json --base-url https://github.com/o/r/releases/download/v1.2.0/ --merge
+```
+
+カタログは「どこに何があるか」を教えるだけで、信頼の根拠ではない。ホストは取ってきた `.ugex` をカタログの SHA-256 と照合したうえで、
+アップロードと同じく署名（`EXTENSION_TRUSTED_KEYS`）と適合性テストを確かめる。ゲームの説明・人数などはビルダーがサーバー向けのエントリを読んで載せる
+（この版のビルダーで読めないバンドルは manifest の名前だけ）。ホスト側は [apps/backend/README.md](../../apps/backend/README.md) の「ストア（リポジトリ）」。
 
 ## インストール
 

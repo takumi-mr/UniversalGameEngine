@@ -27,6 +27,30 @@
             {{ $t("extensionsAdmin.description") }}
           </p>
 
+          <!-- ストア（登録したリポジトリから探して入れる） -->
+          <v-card
+            class="rounded-xl pa-4 mb-4 d-flex flex-wrap align-center ga-3"
+            border="none"
+            color="primary"
+            variant="tonal"
+          >
+            <v-icon icon="mdi-storefront" size="32" />
+            <div class="flex-grow-1" style="min-width: 200px">
+              <div class="text-subtitle-1 font-weight-bold">{{ $t("extensionStore.title") }}</div>
+              <div class="text-body-2">{{ $t("extensionStore.nav_hint") }}</div>
+            </div>
+            <v-btn
+              color="primary"
+              variant="flat"
+              class="rounded-lg"
+              append-icon="mdi-arrow-right"
+              data-testid="open-store"
+              @click="router.push('/admin/extensions/store')"
+            >
+              {{ $t("extensionStore.open") }}
+            </v-btn>
+          </v-card>
+
           <!-- アップロード -->
           <v-card class="rounded-xl pa-4 mb-6" border="none">
             <div class="d-flex flex-wrap align-center ga-3">
