@@ -15,12 +15,15 @@ import * as scenario from "@engine/sdk/helpers/ScenarioEngine";
 import * as prediction from "@engine/sdk/prediction";
 import * as gameUI from "@engine/sdk/ui/GameUI";
 import * as board from "@engine/sdk/ui/board";
+import * as revealed from "@engine/sdk/ui/revealed";
+import * as sound from "@engine/sdk/ui/sound";
 import * as zod from "zod";
 import {
   decodeJson,
   encodeJson,
   errorPayload,
   mayContainTags,
+  TAG,
   type ThrownError,
 } from "@engine/extension-sandbox/codec";
 import { hostApi } from "@engine/extension-sandbox/guest/polyfills";
@@ -34,6 +37,9 @@ const modules: Record<string, unknown> = {
   "@engine/sdk/prediction": prediction,
   "@engine/sdk/ui/GameUI": gameUI,
   "@engine/sdk/ui/board": board,
+  // 画面向けの SDK のうち Vue を使わないもの（効果音の定義・ヘルプ・revealed）。ホストのページは効果音（ui.sound の遅延チャンク）を
+  // サンドボックスで読むので、そこから import される。Vue の道具（defineVueBoard・useGameSession など）は無い
+  "@engine/sdk/ui": { ...gameUI, ...revealed, ...sound },
   zod,
 };
 
@@ -93,6 +99,8 @@ function deepFreeze(value: unknown): void {
  */
 function writeResult(result: unknown): string {
   if (result === undefined) return "u";
+  if (result instanceof Promise)
+    return `=${JSON.stringify({ [TAG]: "promise", id: track(result) })}`;
   const json = JSON.stringify(result);
   if (json === undefined) return "u";
   return mayContainTags(json) ? `=${encodeJson(result, { register })}` : `=${json}`;
@@ -109,6 +117,50 @@ g.__uge_call = (id: number, argsJson: string, frozenMask: number): string => {
     const args = decodeJson(argsJson, hostStub, resolveSlot) as unknown[];
     if (frozenMask) args.forEach((arg, i) => (frozenMask & (1 << i) ? deepFreeze(arg) : 0));
     return writeResult(entry.fn.apply(entry.self, args));
+  } catch (err) {
+    return errorPayload(err);
+  }
+};
+
+// --- 関数が返した Promise ---
+// ホストは呼び出しの後に溜まった処理（executePendingJobs）を進めてから __uge_settle で結果を受け取る。
+// 遅延ロード（`() => import("./sound")`）・async 関数（prepareCreateOptions）は、待つもの（タイマー・通信）が無いのでその場で決着する
+
+interface Tracked {
+  state: "pending" | "fulfilled" | "rejected";
+  value?: unknown;
+}
+
+const promises = new Map<number, Tracked>();
+let nextPromiseId = 1;
+
+function track(promise: Promise<unknown>): number {
+  const id = nextPromiseId++;
+  const entry: Tracked = { state: "pending" };
+  promises.set(id, entry);
+  promise.then(
+    (value) => {
+      entry.state = "fulfilled";
+      entry.value = value;
+    },
+    (err: unknown) => {
+      entry.state = "rejected";
+      entry.value = err;
+    },
+  );
+  return id;
+}
+
+/** Promise の結果（"p" はまだ決着していない）。受け取ったら忘れる */
+g.__uge_settle = (id: number): string => {
+  const entry = promises.get(id);
+  if (!entry) return errorPayload(new Error(`[sandbox] Unknown promise #${id}`));
+  if (entry.state === "pending") return "p";
+  promises.delete(id);
+  if (entry.state === "rejected") return errorPayload(entry.value);
+  try {
+    // 決着した値は遅延ロードしたモジュール（関数を持つ）であることが多いので、いつも codec で包む
+    return entry.value === undefined ? "u" : `=${encodeJson(entry.value, { register })}`;
   } catch (err) {
     return errorPayload(err);
   }

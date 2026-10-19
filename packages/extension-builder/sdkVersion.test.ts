@@ -50,6 +50,12 @@ describe("resolveSdkVersion", () => {
     );
   });
 
+  it("盤面を iframe で動かせない古い SDK（0.1.17 より前）は断る", async () => {
+    await expect(resolveSdkVersion(await projectWithSdk("older", "0.1.14"))).rejects.toThrow(
+      "cannot run the board in the host's iframe",
+    );
+  });
+
   it("SDK が入っていなければ断る", async () => {
     await expect(resolveSdkVersion(await projectWithSdk("none", null))).rejects.toThrow(
       "is not installed",

@@ -351,7 +351,9 @@ const { t } = useI18n();
 <template>{{ t("games.my_game.board.take", { n: 3 }) }}</template>
 ```
 
-`vue-i18n` はホストが渡す共有モジュールなのでバンドルには入りません。型と手元の開発のために devDependencies に入れます（この SDK の peerDependencies と同じ範囲）。
+`vue-i18n` はバンドルに入ります（盤面はホストの iframe の中で、自分の Vue アプリと vue-i18n で動きます。文言はホストの文言の木 `ctx.i18n.messages` から作るので、キーはホストと同じです）。devDependencies に入れてください（この SDK の peerDependencies と同じ範囲）。
+
+盤面は**ホストのページとは別オリジン扱いの iframe** の中で動きます（SDK 0.1.17 / ビルダー 0.1.25 から）。ホストのトークン・DOM には触れられず、ホストの Vuetify のコンポーネントも使えません。色はホストのテーマの CSS 変数（`rgb(var(--v-theme-surface))` など）がそのまま使えます。Vuetify などのプラグインを使うなら、`vueBoard(() => import("./Board.vue"), { setupApp: async (app) => { const { createVuetify } = await import("vuetify"); app.use(createVuetify()); } })` のように自分で入れます。
 
 ### Vue を使わない盤面（`defineGameBoard`）
 
@@ -399,7 +401,7 @@ ui: { category: "Board Games", board: () => import("./Board"), messages: { ja: {
 - `useGameSession(props, Ruleset)` は `isPlayer` / `isPlaying` / `isMyTurn` / `myRole` / `legalActions` / `can` / `send` / `hint` / `isHint`（Vue 版と同じ。値は描いた時点のもの）。`send` が `playerId` を付け、観戦者なら送りません。
 - 駒を選んで動かすゲームは `useSelectAndMove(legalActions, send)`（`selected` / `pending` / `isSelectable` / `isTarget` / `click` / `choose` / `cancel`）。
 - 文言は `useBoardI18n()` の `t("games.<type>.board.xxx")`（Vue の盤面の `t` と同じキー）。言語が変わると描き直します。ホストのサービスは `useGameHost()`。
-- `react` / `react-dom` はホストが渡すのでバンドルには入りません。型とテストのために devDependencies に入れ、`tsconfig.json` は `"jsx": "react-jsx"` にします。
+- `react` / `react-dom` はブラウザ向けのバンドルに入ります（盤面はホストの iframe の中で動きます）。devDependencies に入れ、`tsconfig.json` は `"jsx": "react-jsx"` にします。
 - ホストの Vue（i18n・Vuetify の部品）は React の盤面には渡りません。見た目は自前の CSS で書き、クラスにゲームの接頭辞を付けてホストや他のゲームとぶつからないようにします。
 
 ## ゲームの画像

@@ -8,7 +8,7 @@
 //   3. 管理画面から署名した .ugex（SDK の雛形の石取り）をインストールでき、そのゲームで AI と指せる
 //      （サイドカーの中のサンドボックス・適合性テスト。信頼する鍵は UGE_EXTENSION_TRUSTED_KEYS で渡す）
 //   3b. React で書いた盤面（SDK の React の雛形。@engine/sdk/react）も同じようにインストールして AI と指せる
-//      （React はホストが共有モジュールとして渡す。CSP の下で動くこと）
+//      （拡張機能の盤面は別オリジン扱いの iframe の中で動き、React もバンドルに含まれる。CSP の下で動くこと）
 //   4. アプリを起動し直しても、インストールした拡張機能が残っている（EXTENSIONS_STORE_DIR）
 //   どこかで CSP（src/security/csp.ts。手元のサーバーのポートは起動ごとに決まる）の違反が報告されたら失敗にする
 //
@@ -84,12 +84,39 @@ function run(command: string, args: string[]): Promise<void> {
 const pieceCount = (page: Page) => page.locator(".tictactoe-board .piece").count();
 /** React の雛形の盤面: マスごとの駒（席の class か "-"） */
 const breakthroughBoard = (page: Page) =>
-  page
+  boardFrame(page)
     .locator(".breakthrough-cell")
     .evaluateAll((cells) =>
       cells.map((c) => c.querySelector(".breakthrough-piece")?.className ?? "-"),
     );
-const stoneCount = (page: Page) => page.locator(".nim-board .nim-stone").count();
+const stoneCount = (page: Page) => boardFrame(page).locator(".nim-board .nim-stone").count();
+
+/** 拡張機能の盤面（別オリジン扱いの iframe。src/boardFrame/）の中 */
+const boardFrame = (page: Page) => page.frameLocator("iframe.uge-board-frame");
+
+/** 盤面の iframe がページと別のオリジン（opaque）で、ページの localStorage・DOM に触れないこと */
+async function assertBoardIsolated(page: Page): Promise<void> {
+  const frame = await (await page.waitForSelector("iframe.uge-board-frame")).contentFrame();
+  if (!frame) throw new Error("the board iframe has no frame");
+  const probe = await frame.evaluate(() => {
+    const blocked = (fn: () => unknown) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    return {
+      origin: self.origin,
+      storage: blocked(() => localStorage.length),
+      parent: blocked(() => parent.document.title),
+    };
+  });
+  if (probe.origin !== "null" || !probe.storage || !probe.parent) {
+    throw new Error(`the board iframe is not isolated: ${JSON.stringify(probe)}`);
+  }
+}
 
 interface RunningApp {
   child: ChildProcess;
@@ -259,8 +286,9 @@ async function main() {
     console.log("ok: a signed extension was installed offline from the admin screen");
 
     await createAiRoom(p, GAME_TYPE);
-    await p.locator(".nim-board .nim-stone").first().waitFor({ timeout: 15_000 });
-    const take = p.locator(".nim-actions button:not(.nim-resign):enabled").first();
+    await boardFrame(p).locator(".nim-board .nim-stone").first().waitFor({ timeout: 15_000 });
+    await assertBoardIsolated(p);
+    const take = boardFrame(p).locator(".nim-actions button:not(.nim-resign):enabled").first();
     await take.waitFor({ timeout: 15_000 });
     const before = await stoneCount(p);
     await take.click();
@@ -286,20 +314,23 @@ async function main() {
       90_000,
     );
     await createAiRoom(p, REACT_GAME_TYPE);
-    await p.locator(".breakthrough-board .breakthrough-piece").first().waitFor({ timeout: 15_000 });
+    await boardFrame(p)
+      .locator(".breakthrough-board .breakthrough-piece")
+      .first()
+      .waitFor({ timeout: 15_000 });
     const changed = await waitFor(
       "a move on the React board and the AI reply",
       async () => {
         const before = await breakthroughBoard(p);
-        const cells = p.locator(".breakthrough-cell");
+        const cells = boardFrame(p).locator(".breakthrough-cell");
         const count = await cells.count();
         // 自分の駒は下の 2 列（席 "2" でも盤を回して下に描く）なので、後ろから押す
         for (let i = count - 1; i >= 0; i--) {
           await cells.nth(i).click();
-          if ((await p.locator(".breakthrough-target").count()) > 0) break;
+          if ((await boardFrame(p).locator(".breakthrough-target").count()) > 0) break;
         }
-        if ((await p.locator(".breakthrough-target").count()) === 0) return undefined;
-        await p.locator(".breakthrough-target").first().click();
+        if ((await boardFrame(p).locator(".breakthrough-target").count()) === 0) return undefined;
+        await boardFrame(p).locator(".breakthrough-target").first().click();
         const deadline = Date.now() + 10_000;
         while (Date.now() < deadline) {
           const after = await breakthroughBoard(p);

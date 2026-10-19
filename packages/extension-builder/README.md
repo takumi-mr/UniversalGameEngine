@@ -29,7 +29,7 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 ホスト（バックエンド・フロント）を立てずに、ブラウザで遊びながら拡張機能を作るための道具です。
 
 - 拡張機能を `uge-ext build` と同じ方法で一時ディレクトリにビルドし、ファイルが変わるたびにビルドし直します。ビルドの後に適合性テスト（`uge-ext check` と同じ）も走らせ、結果を画面に出します。
-- プレイグラウンド（`playground/`。Vue・vue-i18n・Vuetify・three を同梱した静的ページ）が、ホストのフロントと同じ方法（共有モジュールの窓口・`loadExtensionBundle`・`manifest.styles`）でバンドルを読み込み、盤面を `mount(el, ctx)` で載せます。
+- プレイグラウンド（`playground/`。静的ページ）が、ホストのフロントの盤面の iframe と同じ方法（`loadExtensionBundle`・`manifest.styles`、`ctx.integrations` は空・文言の木は `ctx.i18n.messages`）でバンドルを読み込み、盤面を `mount(el, ctx)` で載せます。バンドルは自分の Vue・SDK を持つので、ページの Vue は渡しません。作者自身のコードなので、iframe には入れずページの中で読みます。
 - エンジンはブラウザの中で動き、手はテストの道具（下）でサーバーと同じ経路を通します。拒否された手は理由（`explainInvalidAction` の文言）をログに出します。
 - できること: 全員の席を 1 画面で切り替える（手番の人に自動で切り替える）、席を AI（ランダム / MCTS。隠し情報はサーバーと同じく AI 視点でマスク）にする、一手戻す、時間切れにする（1 手の持ち時間を付けた対局）、ルールの設定（`createOptions`）・シードを変える、状態（完全な状態 / その視点で見える状態）を見る。
 - 保存すると、**ページは読み込み直さずに**新しいバンドルを同じ経路（本番と同じ読み込み）で読み込み直し、文言・スタイルを差し替えて盤面を載せ直し、記録した手を新しいルールで指し直して同じ局面に戻します。開いているタブ・視点・ヘルプの章・スクロール位置は残り、盤面の中の一時的な状態（選択中の駒など）は消えます（ソースのまま差し替える HMR はしない。本番と同じ構成で動かすことを優先）。ルールが変わって指し直せない手があれば、そこまでで止めてログに出します。古いモジュールはメモリに残るので、50 回差し替えたらページを読み込み直します。新しいバンドルを読めなければ、前のビルドのまま動かし続けます。
@@ -133,10 +133,14 @@ match.verifyReplay(); // リプレイで同じハッシュになるか
   サーバーは別にビルドした `server/` を読みます。ホストは `server/` を**サンドボックス**（[@engine/extension-sandbox](../extension-sandbox/README.md)。QuickJS）で
   動かし、そこでは Node の組み込みを import できないので、サーバー向けのビルドに Node の組み込みが残っているとビルドを失敗させます
   （黙って空のモジュールにも、インストールできないバンドルにもしない）。
-- **共有モジュールはバンドルに含めない**: SDK（公開エントリのみ）・`vue`・`vue-i18n`・`vuetify`・`three`・`zod` は、ホストと同じ実体でなければ壊れる
-  （SDK の provide キーやサブゲームの解決、Vue のリアクティビティ）ので、`import { ref } from "vue"` を
-  `const { ref } = await globalThis.__UGE_SHARED__.import("vue")` に書き換えます（`rewriteSharedImports.ts`）。
-  読み込む側（ホスト・ビルダー）は読み込む前に `installSharedModules`（`@engine/sdk/extension/sharedModules`）で窓口を置きます。ブラウザでも Bun でも同じ仕組みで、import map は要りません。
+- **ブラウザ向けは何も共有しない（形式 2）**: SDK・`vue`・`vue-i18n`・`vuetify`・`three`・`react`・`zod` もすべてバンドルに含めます。
+  ホストはブラウザ向けのエントリを、ページではなく別オリジン扱いの iframe（`sandbox="allow-scripts"`）の中でだけ読み込むので、渡すものがありません
+  （ホストのライブラリの版にも縛られません）。作者のプロジェクトに無い画面のライブラリ（React だけのプロジェクトの Vue など）は含めずに残します（使うと iframe の中で失敗します）。
+  プロジェクトの SDK は 0.1.17 以上が要ります（Vue の盤面が自分のアプリと vue-i18n を作れる版。`sdkVersion.ts`）。
+- **サーバー向けは SDK・zod を共有モジュールで受け取る**: サブゲームの解決などホストと同じ実体でなければ壊れるので、`import { z } from "zod"` を
+  `const { z } = await globalThis.__UGE_SHARED__.import("zod")` に書き換えます（`rewriteSharedImports.ts`）。読み込む側（サンドボックス・ビルダー）は
+  読み込む前に窓口を置きます。サーバー向けが import した画像・音源（`?url&no-inline`）は、ブラウザ向けのビルドの同じファイルを
+  `globalThis.__UGE_ASSET_BASE__ + "assets/..."` で指します（ホストのページはバンドルの URL を置いてからサンドボックスで読み、アイコン・効果音をそこから取ります）。
 - それ以外の依存（riichi・three の addons・他の拡張機能のコードなど）はバンドルに含めます。SDK の非公開のファイル（`@engine/sdk/GameRules` など）や
   エンジン実装（`@engine/shared`）を import しているとビルドが失敗します。
 - 最後にサーバー向けのエントリを**バックエンドと同じ条件（Vue を提供しない）で読み込み**、中身から `games` を作ります。エントリのトップレベルで Vue を

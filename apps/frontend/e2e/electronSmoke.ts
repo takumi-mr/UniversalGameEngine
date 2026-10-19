@@ -6,7 +6,7 @@
 //   1. 画面が出る（ログイン画面）。main が起動時に落ちない・画面が同梱されている
 //   2. 管理画面から .ugex（SDK の雛形の石取り。その場で作った鍵で署名し、バックエンドにその鍵を信頼させる）を
 //      インストールでき、ゲーム一覧に出る
-//   3. そのゲームで AI 対戦の部屋を作り、盤面が出て、手を指せる
+//   3. そのゲームで AI 対戦の部屋を作り、盤面が出て、手を指せる（盤面は別オリジン扱いの iframe の中。ページに触れないこと）
 //   4. 深いルートで再読み込みしても画面が出る / ルート絶対パスの静的ファイルが app:// で引ける
 //   どこかで CSP（src/security/csp.ts）の違反が報告されたら失敗にする
 //
@@ -108,7 +108,34 @@ async function postJson(url: string, body: unknown, token?: string) {
 }
 
 async function stoneCount(page: Page) {
-  return page.locator(".nim-board .nim-stone").count();
+  return boardFrame(page).locator(".nim-board .nim-stone").count();
+}
+
+/** 拡張機能の盤面（別オリジン扱いの iframe。src/boardFrame/）の中 */
+const boardFrame = (page: Page) => page.frameLocator("iframe.uge-board-frame");
+
+/** 盤面の iframe がページと別のオリジン（opaque）で、ページの localStorage・DOM に触れないこと */
+async function assertBoardIsolated(page: Page): Promise<void> {
+  const frame = await (await page.waitForSelector("iframe.uge-board-frame")).contentFrame();
+  if (!frame) throw new Error("the board iframe has no frame");
+  const probe = await frame.evaluate(() => {
+    const blocked = (fn: () => unknown) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    return {
+      origin: self.origin,
+      storage: blocked(() => localStorage.length),
+      parent: blocked(() => parent.document.title),
+    };
+  });
+  if (probe.origin !== "null" || !probe.storage || !probe.parent) {
+    throw new Error(`the board iframe is not isolated: ${JSON.stringify(probe)}`);
+  }
 }
 
 async function main() {
@@ -248,8 +275,9 @@ async function main() {
       () => undefined,
     );
     await p.waitForURL(new RegExp(`/game/${GAME_TYPE}/`), { timeout: 15_000 });
-    await p.locator(".nim-board .nim-stone").first().waitFor({ timeout: 15_000 });
-    const take = p.locator(".nim-actions button:not(.nim-resign):enabled").first();
+    await boardFrame(p).locator(".nim-board .nim-stone").first().waitFor({ timeout: 15_000 });
+    await assertBoardIsolated(p);
+    const take = boardFrame(p).locator(".nim-actions button:not(.nim-resign):enabled").first();
     await take.waitFor({ timeout: 15_000 });
     const before = await stoneCount(p);
     await take.click();
@@ -260,7 +288,7 @@ async function main() {
 
     // 4. 深いルートの再読み込み・ルート絶対パスの静的ファイル
     await p.reload();
-    await p.locator(".nim-board").waitFor({ timeout: 15_000 });
+    await boardFrame(p).locator(".nim-board").waitFor({ timeout: 15_000 });
     const statuses = await p.evaluate(async () => ({
       favicon: (await fetch("/favicon.svg")).status,
       missingSound: (await fetch("/sounds/common/__e2e_missing__.mp3")).status,

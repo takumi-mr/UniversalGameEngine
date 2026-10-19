@@ -10,7 +10,8 @@ COPY package.json bun.lock tsconfig.base.json ./
 COPY patches patches
 COPY packages/sdk packages/sdk
 COPY packages/extension-host packages/extension-host
-COPY packages/extension-sandbox/package.json packages/extension-sandbox/package.json
+# 拡張機能のサンドボックス（ページの中でルールを動かす。ビルドの時点でゲスト側のコードを bun build でまとめる）
+COPY packages/extension-sandbox packages/extension-sandbox
 COPY packages/extension-builder/package.json packages/extension-builder/package.json
 # ゲーム（拡張機能）。インストール済みの一覧は packages/extension-host/installed.ts
 COPY extensions extensions
@@ -37,6 +38,8 @@ FROM nginx:alpine
 
 # Copy built files from build stage
 COPY --from=build /app/apps/frontend/dist /usr/share/nginx/html
+# /assets/ の CORS（拡張機能の盤面の iframe が読むスクリプト）
+COPY apps/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
 # EXPOSE port 80 (standard Nginx port)
 EXPOSE 80

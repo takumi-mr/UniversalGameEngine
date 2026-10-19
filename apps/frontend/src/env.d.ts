@@ -7,3 +7,9 @@ declare module "*.vue" {
   const component: DefineComponent<{}, {}, any>;
   export default component;
 }
+
+/** サンドボックス（QuickJS）の中で最初に評価するゲスト側のコード（vite.config.ts の uge-guest-runtime がまとめる） */
+declare module "virtual:uge-guest-runtime" {
+  const code: string;
+  export default code;
+}

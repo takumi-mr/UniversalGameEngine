@@ -5,23 +5,46 @@
 // バンドルの中身:
 //   manifest.json   ExtensionManifest
 //   index.js        ブラウザ向けのエントリ（ESM）。拡張機能の index.ts と同じく AnyGameExtension[] を default export する。
-//                   盤面・効果音は遅延チャンク（chunks/*.js）
-//   *.css           画面のスタイル（manifest.styles。ホストが画面を出す前に読み込む）
+//                   盤面・効果音は遅延チャンク（chunks/*.js）。形式 2 からは SDK・Vue・React などをすべて含む（共有しない）。
+//                   ホストは盤面の iframe（別オリジン扱いの sandbox）の中でだけ読み込み、ページでは読み込まない
+//   *.css           画面のスタイル（manifest.styles。盤面の iframe が画面を出す前に読み込む）
 //   server/index.js サーバー向けのエントリ（盤面は空）。ルールはサーバーが正本として動かすので、ブラウザ向けに置き換えられた
 //                   依存では動かさない。ホストはこれをサンドボックス（@engine/extension-sandbox。QuickJS）で動かすので、
 //                   Node の組み込みは import できない（ビルダーが断る）。import できるのは共有モジュールと server/ の下のファイルだけ
 //
-// 共有モジュール: SDK・Vue などホストと同じ実体でなければ壊れるもの（SDK の GAME_HOST_KEY やサブゲームの解決、
-// Vue のリアクティビティ）はバンドルに含めず、ホストが提供する。ビルダーは `import ... from "vue"` を
-// `await globalThis.__UGE_SHARED__.import("vue")` に書き換えるので、ホスト（ブラウザ・Bun）は読み込む前に
-// {@link SharedModuleRegistry} を置いておく。
+// 共有モジュール: サーバー向けのエントリでは、SDK・zod（サブゲームの解決などホストと同じ実体でなければ壊れるもの）を
+// バンドルに含めず、ホスト（サンドボックス）が提供する。ビルダーは `import ... from "@engine/sdk"` を
+// `await globalThis.__UGE_SHARED__.import("@engine/sdk")` に書き換えるので、ホストは読み込む前に {@link SharedModuleRegistry} を置いておく。
+// ブラウザ向けのエントリは、形式 1 では Vue なども共有モジュールとしてホストのページから受け取っていたが、形式 2 では何も共有しない
+// （盤面の iframe の中には渡すものが無い。ホストのライブラリの版にも縛られない）。
+// ホストのページはルール・文言・ヘルプ・効果音をサーバー向けのエントリからサンドボックス（QuickJS）で読む。サーバー向けのエントリが
+// import した画像・音源は {@link ASSET_BASE_GLOBAL} + ブラウザ向けのビルドの中のパス（形式 2）になるので、ホストはバンドルの URL を置いてから読み込む。
 // このファイルは実行時の依存を持たない（バックエンド・フロント・ビルダーのどれからも読む）。
 
 /** SDK のバージョン。バンドルは作ったときの SDK のバージョンを manifest.sdk に持ち、ホストは {@link isSdkCompatible} で照合する */
-export const SDK_VERSION = "0.1.16";
+export const SDK_VERSION = "0.1.17";
 
-/** manifest の形式のバージョン。形式を変えたら上げる */
-export const BUNDLE_FORMAT = 1;
+/**
+ * manifest の形式のバージョン。形式を変えたら上げる。
+ *   1: ブラウザ向けのエントリが Vue などをホストのページから受け取る（共有モジュール）
+ *   2: ブラウザ向けのエントリはすべてを含み、盤面の iframe の中でだけ読み込む。サーバー向けのエントリの画像・音源は {@link ASSET_BASE_GLOBAL} から
+ * ホストはどちらも読める（形式 1 のブラウザ向けのエントリはページでも iframe でも読み込まないので、盤面は出ない。ルールは動く）
+ */
+export const BUNDLE_FORMAT = 2;
+
+/** 読める形式 */
+export const SUPPORTED_BUNDLE_FORMATS: readonly number[] = [1, 2];
+
+/** ブラウザ向けのエントリを盤面の iframe で読めるか（すべてを含んでいるか） */
+export const hasIsolatedBrowserEntry = (manifest: Pick<ExtensionManifest, "format">): boolean =>
+  manifest.format >= 2;
+
+/**
+ * サーバー向けのエントリが import した画像・音源の URL の前に付ける値を置く globalThis のキー（形式 2）。
+ * ホストのページはバンドルの置き場所（`.../extensions/files/<dir>/`）を置いてからサンドボックスで読み込む。
+ * サーバーは画面を出さないので置かない（URL は使わない）
+ */
+export const ASSET_BASE_GLOBAL = "__UGE_ASSET_BASE__";
 
 /** バンドルがホストから受け取るモジュールを引く窓口を置く globalThis のキー */
 export const SHARED_MODULES_GLOBAL = "__UGE_SHARED__";
@@ -101,7 +124,8 @@ export interface ManifestGame {
 }
 
 export interface ExtensionManifest {
-  format: typeof BUNDLE_FORMAT;
+  /** 形式のバージョン（{@link SUPPORTED_BUNDLE_FORMATS} のどれか） */
+  format: number;
   /** 拡張機能の ID（package.json の name） */
   id: string;
   /** 拡張機能のバージョン（package.json の version） */
@@ -158,7 +182,10 @@ export function parseExtensionManifest(value: unknown): ExtensionManifest {
     throw new Error(`[manifest] ${msg}`);
   };
   if (!isRecord(value)) return fail("must be an object");
-  if (value.format !== BUNDLE_FORMAT) return fail(`unsupported format ${String(value.format)}`);
+  const format = value.format;
+  if (typeof format !== "number" || !SUPPORTED_BUNDLE_FORMATS.includes(format)) {
+    return fail(`unsupported format ${String(format)}`);
+  }
   const str = (key: string): string => {
     const v = value[key];
     if (typeof v !== "string" || v.length === 0) return fail(`"${key}" must be a string`);
@@ -198,7 +225,7 @@ export function parseExtensionManifest(value: unknown): ExtensionManifest {
   }
 
   return {
-    format: BUNDLE_FORMAT,
+    format,
     id,
     version,
     sdk,

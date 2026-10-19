@@ -8,6 +8,23 @@
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-10-19
+
+拡張機能の盤面がホストのページではなく、別オリジン扱いの iframe の中で動くようになった（ホスト側の変更。ビルダー 0.1.25 でビルドしたバンドル）。
+盤面はホストのトークン・DOM に触れられない。ホストの Vue・Vuetify は借りられなくなるので、Vue の盤面は自分のアプリを作る。
+
+### 追加
+
+- バンドルの形式 2（`BUNDLE_FORMAT`）: ブラウザ向けのエントリが SDK・Vue・React・three・zod をすべて含み、何も共有しない。ホストは盤面の iframe の中でだけ読み込む。`SUPPORTED_BUNDLE_FORMATS`（1 と 2 を読める）・`hasIsolatedBrowserEntry(manifest)`。
+- `ASSET_BASE_GLOBAL`（`globalThis.__UGE_ASSET_BASE__`）: サーバー向けのエントリが import した画像・音源の URL の前に付ける値。ホストのページはバンドルの URL を置いてからサンドボックスで読む。
+- `BoardI18n.messages`: 今の言語の文言の木（無い言葉は既定の言語で埋めたもの）。iframe の中の盤面が自分の vue-i18n を作るためのもの。`boardI18nFromVue` の 3 つ目の引数で渡せる。
+- `defineVueBoard(component, { setupApp })` / `vueBoard(loader, { setupApp })`: 盤面だけのアプリ（iframe の中）を作ったとき、mount の前にプラグイン（Vuetify など）を入れる。
+
+### 変更
+
+- `defineVueBoard`: `ctx.integrations.vue` が無ければ（iframe の中）、盤面だけのアプリを作り、`ctx.i18n` の文言の木と言語で vue-i18n を入れる（`useI18n` / `$t` は同じキーで読める）。vue-i18n がバンドルに無ければ入れない。ホストの appContext がある（組み込みのゲーム）ときは今までどおり。
+- `ExtensionManifest.format` は `number`（読める形式は `SUPPORTED_BUNDLE_FORMATS`）。
+
 ## [0.1.16] - 2026-10-19
 
 React で盤面を書けるようにした。Vue 版はこれまでどおり使え、書き換えは要らない。

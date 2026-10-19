@@ -1,0 +1,5 @@
+# Cloudflare Pages のヘッダー（apps/frontend/public/_headers）。
+# 拡張機能の盤面の iframe（board-frame.html）は sandbox で別オリジン扱いなので、そこから読むスクリプト（/assets/*.js）は
+# CORS の要求（Origin: null）になる。静的ファイルは公開されているものなので、どこからでも読めるようにする。
+/assets/*
+  Access-Control-Allow-Origin: *

@@ -56,10 +56,13 @@ export type GameBoardLoader = () => Promise<{ default: AnyGameBoard }>;
  * `ui: { board: vueBoard(() => import("./ui/MyBoard.vue")) }`。
  * Vue と SDK の Vue 部分は呼ばれたとき（画面を出すとき）に初めて読むので、バックエンドがエントリを読んでも Vue は実行されない
  */
-export function vueBoard(loader: () => Promise<{ default: Component }>): GameBoardLoader {
+export function vueBoard(
+  loader: () => Promise<{ default: Component }>,
+  options?: import("@engine/sdk/ui/vueBoard").VueBoardOptions,
+): GameBoardLoader {
   return async () => {
     const { loadVueBoard } = await import("@engine/sdk/ui/vueBoard");
-    return loadVueBoard(loader);
+    return loadVueBoard(loader, options);
   };
 }
 

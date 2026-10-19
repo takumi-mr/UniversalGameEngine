@@ -64,10 +64,15 @@ const isFile = (file: string) => {
 };
 
 function serveDist(distDir: string, target: Session = session.defaultSession) {
-  target.protocol.handle(APP_SCHEME, (request) => {
+  target.protocol.handle(APP_SCHEME, async (request) => {
     const target = resolveAppRequest(distDir, request.url, isFile);
     if ("notFound" in target) return new Response("Not Found", { status: 404 });
-    return net.fetch(pathToFileURL(target.file).toString());
+    const file = await net.fetch(pathToFileURL(target.file).toString());
+    // 拡張機能の盤面の iframe（board-frame.html）は sandbox で別オリジン扱いなので、そこから読むスクリプトは
+    // CORS の要求（Origin: null）になる。画面のファイルは公開されているものなので、どこからでも読めるようにする
+    const headers = new Headers(file.headers);
+    headers.set("Access-Control-Allow-Origin", "*");
+    return new Response(file.body, { status: file.status, headers });
   });
 }
 

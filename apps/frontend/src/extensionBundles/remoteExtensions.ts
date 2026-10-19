@@ -1,7 +1,11 @@
 // apps/frontend/src/extensionBundles/remoteExtensions.ts
 //
 // サーバーにインストールされたビルド済みの拡張機能（バンドル）を読み込んで登録する。
-// GET /extensions の一覧から、各バンドルのブラウザ向けのエントリを import し、スタイルを <link> で読み込む。
+// 拡張機能のコードはページの中では動かさない（ページにはログインのトークンがあり、誰が書いたか分からないコードかもしれないため）:
+// - ルール・文言・ヘルプ・効果音・部屋の作成前の準備: サーバー向けのエントリを、サーバーと同じサンドボックス（QuickJS の WASM、
+//   browserSandbox.ts）で読む。関数の呼び出しはサンドボックスの中で動き、値は複製で返る
+// - 盤面: ブラウザ向けのエントリ（SDK・Vue などをすべて含む。形式 2）を、別オリジン扱いの iframe（boardFrame/）の中で読む。
+//   スタイルも iframe の中で読む（ページには足さない）。形式 1 のバンドル（ページの Vue などを借りる）の盤面は出さない（JSON の表示になる）
 // 読み込めなかったバンドルはログを出して飛ばす（組み込みのゲームだけでもアプリは動く）。
 //
 // 一覧には拡張機能の全ての版が載り、active なもの（有効な拡張機能の現行の版）がゲーム一覧に出る。
@@ -10,10 +14,15 @@
 // - ensureRemoteGameVersion: 作成済みの部屋・リプレイの版（現行でない版）を、現行を変えずに読み込む
 import { gameRegistry, registerExtensions, setCurrentExtensions } from "@engine/extension-host";
 import { loadExtensionBundle } from "@engine/sdk/extension/loader";
-import { installSharedModules } from "@engine/extension-host/sharedModules";
+import {
+  ASSET_BASE_GLOBAL,
+  hasIsolatedBrowserEntry,
+  parseExtensionManifest,
+  type ExtensionManifest,
+} from "@engine/sdk/extension/bundle";
 import type { AnyGameExtension } from "@engine/sdk/ui";
 import { isRulesVersionCompatible } from "@engine/sdk";
-import { frontendSharedModules } from "@/extensionBundles/sharedModules";
+import { frameBoard } from "@/boardFrame/frameBoard";
 import { API_BASE_URL } from "@/config";
 import { setHiddenGameTypes } from "@/games/registry";
 
@@ -29,18 +38,6 @@ interface RemoteBundle {
 /** 一覧の取得を待つ上限。サーバーが落ちていてもアプリの起動を止めない */
 const LIST_TIMEOUT_MS = 3000;
 
-const addedStyles = new Set<string>();
-
-function addStylesheet(href: string): void {
-  if (addedStyles.has(href)) return;
-  addedStyles.add(href);
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = href;
-  link.dataset.ugeExtension = href;
-  document.head.appendChild(link);
-}
-
 async function fetchBundleList(apiBase: string): Promise<RemoteBundle[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LIST_TIMEOUT_MS);
@@ -55,11 +52,91 @@ async function fetchBundleList(apiBase: string): Promise<RemoteBundle[]> {
 }
 
 export interface LoadRemoteExtensionsOptions {
-  /** URL のモジュールを import する（テストで差し替える） */
-  importModule?: (url: string) => Promise<unknown>;
+  /**
+   * サーバー向けのエントリを読み込む（既定はサンドボックス。テストで差し替える）。
+   * 返すのはモジュールに見立てた { default }（loadExtensionBundle の importEntry と同じ）
+   */
+  loadServerEntry?: (manifest: ExtensionManifest, base: URL) => Promise<unknown>;
 }
 
-const importFromUrl = (url: string): Promise<unknown> => import(/* @vite-ignore */ url);
+/** SHA-256（hex）。安全でないオリジン（LAN の http）では crypto.subtle が無いので null（確かめない） */
+async function sha256Hex(bytes: ArrayBuffer): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  const digest = new Uint8Array(await subtle.digest("SHA-256", bytes));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** バンドルのファイルを読み、manifest のハッシュと合うか確かめる（サーバーはインストールのときに確かめている） */
+async function fetchBundleFile(base: URL, path: string, hash: string | undefined): Promise<string> {
+  const res = await fetch(new URL(path, base));
+  if (!res.ok) throw new Error(`GET ${path}: ${res.status}`);
+  const bytes = await res.arrayBuffer();
+  const actual = await sha256Hex(bytes);
+  if (actual !== null && actual !== hash) throw new Error(`${path} does not match the manifest`);
+  return new TextDecoder().decode(bytes);
+}
+
+/** サーバー向けのエントリ（とその下のファイル）をサンドボックスで読み込む */
+async function sandboxServerEntry(manifest: ExtensionManifest, base: URL): Promise<unknown> {
+  const slash = manifest.serverEntry.lastIndexOf("/");
+  const dir = slash < 0 ? "" : manifest.serverEntry.slice(0, slash + 1);
+  const paths = Object.keys(manifest.files).filter((p) => p.startsWith(dir) && p.endsWith(".js"));
+  const files = new Map(
+    await Promise.all(
+      paths.map(async (p) => [p, await fetchBundleFile(base, p, manifest.files[p])] as const),
+    ),
+  );
+  const { ExtensionSandbox, browserSandboxEngine } =
+    await import("@/extensionBundles/browserSandbox");
+  const sandbox = await ExtensionSandbox.create({
+    name: `${manifest.id}@${manifest.version}`,
+    files,
+    engine: browserSandboxEngine(),
+    // サーバー向けのエントリが import した画像・音源は、この URL の下のブラウザ向けのファイルを指す（形式 2）
+    globals: { [ASSET_BASE_GLOBAL]: base.href },
+  });
+  return sandbox.importEntry(manifest.serverEntry);
+}
+
+const warnedLegacy = new Set<string>();
+
+/**
+ * サンドボックスから読んだ拡張機能を、ページで使う形にする。盤面は iframe に載せるものに差し替える（形式 2）。
+ * 形式 1 のバンドルは盤面を出さず、サーバー向けのビルドでは URL が正しくない画像・効果音も使わない
+ */
+function adaptForPage(ext: AnyGameExtension, manifest: ExtensionManifest, base: URL): void {
+  const ui = ext.ui;
+  if (!ui) return;
+  if (hasIsolatedBrowserEntry(manifest)) {
+    if (ui.board) {
+      const board = frameBoard({
+        bundle: {
+          baseUrl: base.href,
+          id: manifest.id,
+          version: manifest.version,
+          entry: manifest.entry,
+          styles: manifest.styles,
+        },
+        game: { type: ext.type, version: ext.version },
+      });
+      ui.board = () => Promise.resolve({ default: board });
+    }
+    return;
+  }
+  const key = `${manifest.id}@${manifest.version}`;
+  if (!warnedLegacy.has(key)) {
+    warnedLegacy.add(key);
+    console.warn(
+      `[extensions] ${key} was built in the old bundle format (${manifest.format}). ` +
+        "Its board is not shown; rebuild it with a newer uge-ext.",
+    );
+  }
+  delete ui.board;
+  delete ui.sound;
+  if (typeof ui.icon === "function") delete ui.icon;
+  if (typeof ui.background === "function") delete ui.background;
+}
 
 /** 読み込んだバンドル（id@version → その中身） */
 const loadedBundles = new Map<string, AnyGameExtension[]>();
@@ -76,19 +153,20 @@ const isActive = (item: RemoteBundle) => item.active !== false;
 async function loadBundle(
   item: RemoteBundle,
   apiBase: string,
-  importModule: (url: string) => Promise<unknown>,
+  loadServerEntry: (manifest: ExtensionManifest, base: URL) => Promise<unknown>,
   makeCurrent: boolean,
 ): Promise<AnyGameExtension[]> {
   const key = bundleKey(item.manifest);
   const loaded = key ? loadedBundles.get(key) : undefined;
   if (loaded) return loaded;
   const base = new URL(item.baseUrl, apiBase);
+  const parsed = parseExtensionManifest(item.manifest);
   const { manifest, extensions } = await loadExtensionBundle<AnyGameExtension>({
-    manifest: item.manifest,
-    target: "browser",
-    importEntry: (path) => importModule(new URL(path, base).href),
+    manifest: parsed,
+    target: "server",
+    importEntry: () => loadServerEntry(parsed, base),
   });
-  for (const style of manifest.styles) addStylesheet(new URL(style, base).href);
+  for (const ext of extensions) adaptForPage(ext, manifest, base);
   // 同じゲームの別の版が登録済みでよいのは、それもサーバーから読み込んだバンドルのとき（サーバーが同じ拡張機能の版であることを
   // 確かめている）。組み込みのゲームと重なるものは登録しない
   const remoteTypes = new Set([...loadedBundles.values()].flat().map((e) => e.type));
@@ -107,9 +185,8 @@ async function loadBundle(
  */
 export async function loadRemoteExtensions(
   apiBase: string,
-  { importModule = importFromUrl }: LoadRemoteExtensionsOptions = {},
+  { loadServerEntry = sandboxServerEntry }: LoadRemoteExtensionsOptions = {},
 ): Promise<string[]> {
-  installSharedModules(frontendSharedModules);
   let list: RemoteBundle[];
   try {
     list = await fetchBundleList(apiBase);
@@ -124,7 +201,7 @@ export async function loadRemoteExtensions(
     const key = bundleKey(item.manifest);
     const already = key !== null && loadedBundles.has(key);
     try {
-      const extensions = await loadBundle(item, apiBase, importModule, true);
+      const extensions = await loadBundle(item, apiBase, loadServerEntry, true);
       if (already) setCurrentExtensions(extensions);
       else registered.push(...extensions.map((e) => e.type));
       for (const e of extensions) activeTypes.add(e.type);
@@ -162,14 +239,13 @@ export async function ensureRemoteGameVersion(
   type: string,
   rulesVersion: string,
   {
-    importModule = importFromUrl,
+    loadServerEntry = sandboxServerEntry,
     apiBase = API_BASE_URL,
   }: LoadRemoteExtensionsOptions & {
     apiBase?: string;
   } = {},
 ): Promise<boolean> {
   if (gameRegistry.getDefinitionVersion(type, rulesVersion)) return true;
-  installSharedModules(frontendSharedModules);
   let list: RemoteBundle[] = [];
   try {
     list = await fetchBundleList(apiBase);
@@ -188,7 +264,7 @@ export async function ensureRemoteGameVersion(
   const item = exact ?? compatible;
   if (item) {
     try {
-      await loadBundle(item, apiBase, importModule, false);
+      await loadBundle(item, apiBase, loadServerEntry, false);
     } catch (err) {
       console.error(`[extensions] failed to load ${item.baseUrl}:`, err);
     }
