@@ -1,6 +1,6 @@
 {
   "name": "@example/ext-connect-four",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "サンプル: 公開版の SDK（@takumi-mr/uge-sdk）とビルダー（uge-ext）だけで作った四目並べの拡張機能（Blender で作った 3D の盤と Kenney の効果音を同梱）",
   "type": "module",
@@ -12,11 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@takumi-mr/uge-sdk": "~0.1.14",
+    "@takumi-mr/uge-sdk": "~0.2.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@takumi-mr/uge-extension-builder": "~0.1.21",
+    "@takumi-mr/uge-extension-builder": "~0.2.0",
     "@types/three": "^0.183.1",
     "three": "^0.183.2",
     "typescript": "~5.9.3",

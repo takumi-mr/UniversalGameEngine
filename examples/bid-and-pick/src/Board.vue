@@ -102,7 +102,7 @@ import {
   useGameSession,
   type GameBoardEmits,
   type GameBoardProps,
-} from "@takumi-mr/uge-sdk/ui";
+} from "@takumi-mr/uge-sdk/vue";
 import {
   BidAndPickRuleset,
   other,
