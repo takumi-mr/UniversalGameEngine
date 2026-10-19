@@ -27,6 +27,7 @@ npm run build       # uge-ext build --pack: dist/ と example-ext-connect-four-<
 ```
 
 できた `.ugex` を、ホストの管理者が管理画面（`/admin/extensions`）からアップロードすると、サーバーを再起動せずにゲーム一覧に「四目並べ」が出ます。
+ホストは信頼する鍵（`EXTENSION_TRUSTED_KEYS`）で署名した `.ugex` だけを入れるので、ホストの管理者に公開鍵を渡した鍵で署名します（`npx uge-ext keygen` で鍵を作り、`npx uge-ext build . --pack --sign-key <秘密鍵>`。[ビルダーの README](../../packages/extension-builder/README.npm.md) の「署名」）。
 
 ## 構成
 

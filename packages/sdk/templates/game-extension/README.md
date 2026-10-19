@@ -3,6 +3,8 @@
 ルール（`GameRuleset`）と画面（盤面・効果音。盤面は Vue で書いて `vueBoard` で包む）を 1 つにまとめた、エンジンの拡張機能としてのゲームの雛形です。
 このディレクトリをコピーして、名前とルールを書き換えれば新しいゲームになります。題材は石取り（Nim）です。
 
+ほかの雛形も同じ構成で、題材だけが違います: `../card-game/`（隠し情報のあるカードゲーム）・`../board-game/`（盤上で駒を動かす）・`../simultaneous/`（全員が同時に伏せて選ぶ）・`../puzzle/`（1 人用パズル）・`../canvas/`（Vue を使わない盤面）・`../react/`（React の盤面）。リポジトリの外では `uge-ext init --template <id>` で選びます。
+
 ```
 game-extension/
 ├── package.json   @example/ext-nim（name / version がバンドルの id / version になる）
@@ -58,9 +60,11 @@ cd my-game && npm install && npm run check && npm run build   # .ugex を管理�
 **バンドルとして入れる（ホストを再ビルドしない）**: このディレクトリは `package.json` を持っているので、そのままビルドできます。
 
 ```bash
-bun run ext:build packages/sdk/templates/game-extension --out installed-extensions/nim
+bun run ext:build packages/sdk/templates/game-extension --out installed-extensions/nim --sign-key <秘密鍵>
 # バックエンドを再起動すると「石取り（雛形）」がゲーム一覧に出る
 ```
+
+ホストは信頼する鍵（`EXTENSION_TRUSTED_KEYS`）で署名したバンドルだけを読みます（鍵は `uge-ext keygen`）。手元で試すだけなら署名せず、バックエンドを `EXTENSION_ALLOW_UNSIGNED=true` で起動しても読めます。
 
 **組み込みとして入れる（ワークスペースに加える）**:
 

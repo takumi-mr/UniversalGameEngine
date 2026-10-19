@@ -11,18 +11,18 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 # = bun packages/extension-builder/cli.ts build <拡張機能のディレクトリ> [--out <出力先>]（既定 <拡張機能>/dist）
 ```
 
-| コマンド                                                                                       | 内容                                                                                                                                                                                                                                                                                                                               |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `uge-ext init <dir> [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]` | SDK の雛形（石取り）から、`@takumi-mr/uge-sdk` を使うプロジェクトを作る（リポジトリの外の作者向け）。型名・CSS のクラス・表示名は type（と `--title`）から作る。`--minimal` は強化学習用の変換と効果音を入れない                                                                                                                   |
-| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]]`                                     | バンドルを作る。`--pack` で管理画面からアップロードする `.ugex` も                                                                                                                                                                                                                                                                 |
-| `uge-ext check <dir> [--out <dir>]`                                                            | ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）                                                                                                                                                                                                                                   |
-| `uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> \| --sign]`                  | ビルド済みのバンドルを `.ugex` にする（`build --pack` も同じ。`--sign-key` で署名する。`--sign` は環境変数 `UGE_SIGNING_KEY` の鍵）                                                                                                                                                                                                |
-| `uge-ext audit <dir> [--json [<file>]]`                                                        | ソースを決まりで調べる（`audit.ts`。エントリから相対パス・自分のパッケージ名の import でたどれる `.ts` / `.vue`。`@babel/parser` と `vue/compiler-sfc` で読む）。外への通信・ストレージ・HTML の差し込み・eval 系・難読化。`// uge-audit-allow <rule>: <理由>` で通す。組み込みのゲームが全部通ることを `audit.test.ts` が確かめる |
-| `uge-ext keygen [--out <key-file>]`                                                            | 署名の鍵（Ed25519。秘密鍵は PKCS#8 の base64）を作り、ホストの `EXTENSION_TRUSTED_KEYS` に入れる公開鍵を出す                                                                                                                                                                                                                       |
-| `uge-ext sign <bundle-dir \| file.ugex> [--sign-key <file> \| --sign]`                         | バンドルのディレクトリ（`signature.json` を書く。`EXTENSIONS_DIR` に置くとき）・`.ugex`（中に入れ直す）に署名する（`pack.ts`、形式は `@engine/sdk/extension/signature`）                                                                                                                                                           |
-| `uge-ext repo-index <file.ugex \| dir>... [--out <file>] [--base-url <url>] [--merge]`         | `.ugex` からストアのカタログ `uge-repository.json` を作る（`repoIndex.ts`、形式は `@engine/sdk/extension/repository`。下の「ストア（リポジトリ）」）                                                                                                                                                                               |
-| `uge-ext dev <dir> [--port <port>] [--host <host>]`                                            | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`                                                                                                                                                                                                                                       |
-| `uge-ext analyze <dir> [--sweep <key>] [--skill <n>] [--json [<file>]] ...`                    | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）。ワークスペースでは `bun run ext:analyze extensions/<name>`                                                                                                                                                                                       |
+| コマンド                                                                                                         | 内容                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uge-ext init <dir> [--template <id>] [--name <package-name>] [--type <game_type>] [--title <name>] [--minimal]` | SDK の雛形（`--template`。既定は石取りの `basic`、一覧は `--list-templates`）から、`@takumi-mr/uge-sdk` を使うプロジェクトを作る（リポジトリの外の作者向け）。型名・CSS のクラス・表示名は type（と `--title`）から作る。`--minimal` は強化学習用の変換と効果音を入れない                                                          |
+| `uge-ext build <dir> [--out <dir>] [--pack [<file.ugex>]] [--sign-key <file> \| --sign]`                         | バンドルを作る。`--pack` で管理画面からアップロードする `.ugex` も。`--sign-key` / `--sign` で署名する                                                                                                                                                                                                                             |
+| `uge-ext check <dir> [--out <dir>]`                                                                              | ビルドして、ホストがインストール時に行う適合性テストを手元で走らせる（通らなければ終了コード 1）                                                                                                                                                                                                                                   |
+| `uge-ext pack <bundle-dir> [--out <file.ugex>] [--sign-key <file> \| --sign]`                                    | ビルド済みのバンドルを `.ugex` にする（`build --pack` も同じ。`--sign-key` で署名する。`--sign` は環境変数 `UGE_SIGNING_KEY` の鍵）                                                                                                                                                                                                |
+| `uge-ext audit <dir> [--json [<file>]]`                                                                          | ソースを決まりで調べる（`audit.ts`。エントリから相対パス・自分のパッケージ名の import でたどれる `.ts` / `.vue`。`@babel/parser` と `vue/compiler-sfc` で読む）。外への通信・ストレージ・HTML の差し込み・eval 系・難読化。`// uge-audit-allow <rule>: <理由>` で通す。組み込みのゲームが全部通ることを `audit.test.ts` が確かめる |
+| `uge-ext keygen [--out <key-file>]`                                                                              | 署名の鍵（Ed25519。秘密鍵は PKCS#8 の base64）を作り、ホストの `EXTENSION_TRUSTED_KEYS` に入れる公開鍵を出す                                                                                                                                                                                                                       |
+| `uge-ext sign <bundle-dir \| file.ugex> [--sign-key <file> \| --sign]`                                           | バンドルのディレクトリ（`signature.json` を書く。`EXTENSIONS_DIR` に置くとき）・`.ugex`（中に入れ直す）に署名する（`pack.ts`、形式は `@engine/sdk/extension/signature`）                                                                                                                                                           |
+| `uge-ext repo-index <file.ugex \| dir>... [--out <file>] [--base-url <url>] [--merge]`                           | `.ugex` からストアのカタログ `uge-repository.json` を作る（`repoIndex.ts`、形式は `@engine/sdk/extension/repository`。下の「ストア（リポジトリ）」）                                                                                                                                                                               |
+| `uge-ext dev <dir> [--port <port>] [--host <host>]`                                                              | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`                                                                                                                                                                                                                                       |
+| `uge-ext analyze <dir> [--sweep <key>] [--skill <n>] [--json [<file>]] ...`                                      | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）。ワークスペースでは `bun run ext:analyze extensions/<name>`                                                                                                                                                                                       |
 
 ## 開発サーバー（`uge-ext dev`、`dev.ts` + `playground/`）
 
@@ -164,22 +164,22 @@ bun run ext:repo-index dist/ --out dist/uge-repository.json --base-url https://g
 
 ## インストール
 
-**管理画面から（推奨）**: `.ugex` を作り、管理者（バックエンドの `ADMIN_USERS`）がゲーム選択画面の「拡張機能の管理」（`/admin/extensions`）からアップロードします。
+**管理画面から（推奨）**: 署名した `.ugex` を作り、管理者（バックエンドの `ADMIN_USERS` と、管理画面で任命したユーザー）がゲーム選択画面の「拡張機能の管理」（`/admin/extensions`）からアップロードします。ホストは信頼する鍵（`EXTENSION_TRUSTED_KEYS`）で署名したものだけを入れます（鍵は `uge-ext keygen`。手元の開発では `EXTENSION_ALLOW_UNSIGNED=true` で署名なしも読める）。ストアのリポジトリに置いて、管理画面の「ストア」から入れることもできます（上の「ストア（リポジトリ）」）。
 サーバーの再起動は要りません。同じ拡張機能の新しい版（package.json の version を上げたもの）をアップロードすると更新になり、古い版は進行中の部屋とリプレイのために残ります。インストール前に適合性テスト（例外・決定論・`Math.random`・`actionSchema`・マスク）を行い、通らなければ理由を表示して入れません。
 
 ```bash
-bun run ext:build extensions/tictactoe --pack          # dist/ と dist の隣に <id>-<version>.ugex
-bun packages/extension-builder/cli.ts pack <バンドルのディレクトリ> [--out <file.ugex>]   # ビルド済みのものを .ugex にする
+bun run ext:build extensions/tictactoe --pack --sign-key <秘密鍵>   # dist/ と dist の隣に <id>-<version>.ugex
+bun packages/extension-builder/cli.ts pack <バンドルのディレクトリ> [--out <file.ugex>] [--sign-key <秘密鍵>]   # ビルド済みのものを .ugex にする
 ```
 
 **手で置く**: バックエンドの `EXTENSIONS_DIR`（既定はリポジトリ直下の `installed-extensions/`。gitignore 済み）の下に出力ディレクトリを置いて再起動します。
 
 どちらの場合も:
 
-- バックエンドと AI ワーカーは `server/index.js` を読み込んで登録します（`apps/backend/extensions/`）。
-- フロントは起動時とゲーム一覧を開いたとき（と、知らないゲームの URL を開いたとき）に `GET /extensions` の一覧から `index.js` を読み込んで登録し、`styles` を `<link>` で読み込みます
-  （`apps/frontend/src/extensionBundles/remoteExtensions.ts`）。
+- バックエンド・AI ワーカー・学習サーバーは、署名を確かめてから `server/index.js` をサンドボックス（QuickJS）の中で読み込んで登録します（`apps/backend/extensions/`、`readBundleAt`）。
+- フロントは起動時とゲーム一覧を開いたとき（と、知らないゲームの URL を開いたとき）に `GET /extensions` の一覧を読み、ルール・文言・ヘルプ・効果音は `server/index.js` をページの中のサンドボックスで読んで登録します
+  （`apps/frontend/src/extensionBundles/remoteExtensions.ts`）。盤面は `index.js` と `styles` を sandbox の iframe（`board-frame.html`）の中でだけ読み込みます。
 - 組み込みの拡張機能と同じ `type` のバンドル、SDK のバージョンが合わない（ホストより新しい・メジャーが違う）バンドル、
   manifest とエントリの中身が食い違うバンドルは登録しません。
 
-置いたコードはサーバーでそのまま実行されます（署名・サンドボックスは今後の課題です）。
+バンドルのコードはサーバーでもブラウザでもページ・プロセスの権限を持たずに動きますが、ゲームの中身（ルールの公平さ・表示）までは確かめません。署名の鍵は、中身を確かめる人（拡張機能のリポジトリの CI など）だけが持ちます。
