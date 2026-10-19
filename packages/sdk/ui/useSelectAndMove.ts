@@ -1,14 +1,10 @@
 // packages/sdk/ui/useSelectAndMove.ts
-import { computed, ref, type ComputedRef, type Ref } from "vue";
+//
+// Vue の盤面向け。中身は @engine/sdk/ui/session の createSelectAndMove（React 版は @engine/sdk/react の useSelectAndMove）
+import { ref, type ComputedRef, type Ref } from "vue";
+import { createSelectAndMove, type MoveLike } from "@engine/sdk/ui/session";
 
-/**
- * from → to の 2 クリックで表せるアクション（チェス・将棋の MOVE など）。
- * RESIGN のように from/to を持たないアクションが同じ union に入っていてもよい（無視される）。
- */
-export interface MoveLike {
-  from?: number;
-  to?: number;
-}
+export type { MoveLike };
 
 export interface SelectAndMove<A extends MoveLike> {
   /** 選択中の移動元。未選択なら null */
@@ -41,49 +37,21 @@ export function useSelectAndMove<A extends MoveLike>(
 ): SelectAndMove<A> {
   const selected = ref<number | null>(null);
   const pending = ref<A[] | null>(null) as Ref<A[] | null>;
-
-  const movesFromSelected = computed(() =>
-    selected.value === null ? [] : legalActions.value.filter((a) => a.from === selected.value),
-  );
-
-  const isSelectable = (index: number) => legalActions.value.some((a) => a.from === index);
-  const isTarget = (index: number) => movesFromSelected.value.some((a) => a.to === index);
-
-  const cancel = () => {
-    selected.value = null;
-    pending.value = null;
+  // 状態は ref に置く（テンプレートから isTarget などを呼んでも描き直しが効き、selected を外から書き換えてもよい）
+  const machine = createSelectAndMove(() => legalActions.value, send, {
+    get: () => ({ selected: selected.value, pending: pending.value }),
+    set: (next) => {
+      selected.value = next.selected;
+      pending.value = next.pending;
+    },
+  });
+  return {
+    selected,
+    pending,
+    isSelectable: machine.isSelectable,
+    isTarget: machine.isTarget,
+    click: machine.click,
+    choose: machine.choose,
+    cancel: machine.cancel,
   };
-
-  const click = (index: number) => {
-    if (pending.value) return; // バリアント選択中はダイアログ側で確定させる
-
-    if (selected.value === null) {
-      if (isSelectable(index)) selected.value = index;
-      return;
-    }
-    if (selected.value === index) {
-      selected.value = null;
-      return;
-    }
-
-    const moves = movesFromSelected.value.filter((a) => a.to === index);
-    if (moves.length === 1) {
-      send(moves[0]);
-      selected.value = null;
-      return;
-    }
-    if (moves.length > 1) {
-      pending.value = moves;
-      return;
-    }
-    // 移動先でなければ、別の駒への選択切り替え、または解除
-    selected.value = isSelectable(index) ? index : null;
-  };
-
-  const choose = (action: A) => {
-    send(action);
-    cancel();
-  };
-
-  return { selected, pending, isSelectable, isTarget, click, choose, cancel };
 }
