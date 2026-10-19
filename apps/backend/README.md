@@ -4,16 +4,24 @@ Bun を活用した、低レイテンシ・高並列なゲームサーバーで�
 
 ## 🏗️ ディレクトリ構造
 
-- `/routes`: HTTP API エンドポイント（認証、マッチメイキングなど）。
+- `/routes`: HTTP API エンドポイント（`auth` / `admins` / `audit` / `bots` / `extensions` / `game` / `rooms` / `replays` / `ratings`、LAN 公開時に画面を配る `site`）。
 - `/rating`: ゲーム毎のレーティング計算と永続化（Strategy パターンによる Elo 等の実装、Anonymous 除外判定）。
-- `/bots`: 登録済みボット（所有者・公開範囲・ボットトークン・オンライン状態・切断時の猶予つき離席）。`service.ts` / `presence.ts` / `HybridBotRepository`（Mongo + Redis）/ `InMemoryBotRepository`。
-- `/auth`: アカウント（ID / パスワード）とアクセストークン。`service.ts`（登録・ログイン）、`token.ts`（JWT）、`middleware.ts`（Express の `requireAuth`）、`MongoUserRepository` / `InMemoryUserRepository`。
+- `/bots`: 登録済みボット（所有者・公開範囲・ボットトークン・オンライン状態・切断時の猶予つき離席・リプレイ解析の評価器）。`service.ts` / `presence.ts` / `evaluation.ts` / `HybridBotRepository`（Mongo + Redis）/ `InMemoryBotRepository`。
+- `/auth`: アカウント（ID / パスワード）とアクセストークン。`service.ts`（登録・ログイン）、`token.ts`（JWT）、`middleware.ts`（Express の `requireAuth`）、`admin.ts`（管理者の判定）、`MongoUserRepository` / `InMemoryUserRepository`。
+- `/audit`: 監査ログ（`recordAudit`。ファイル / MongoDB / インメモリ）。
+- `/observability`: Prometheus のメトリクス・構造化ログ・アクセスログ。
 - `/socket`: Socket.io による双方向リアルタイム通信（`index.ts`: ハンドラ、`roomManager.ts`: 在室管理と空室クリーンアップ）。
 - **`grpc-server.ts`**: gRPC (Protocol Buffers) による高精度・低オーバーヘッド通信の実装。
-- `/store`: セッション管理（`sessionStore.ts`）。真実の状態はリポジトリにあり、メモリはインスタンスごとのキャッシュ。
-- `/infra`: データベース統合（`HybridGameRepository`: Redis + MongoDB / `InMemoryDummyRepository`: RL 用）。
-- `/ai`: Web Worker で AI の思考を実行する `WorkerAIPlayer`。
+- `/store`: セッション管理（`sessionStore.ts`）。真実の状態はリポジトリにあり、メモリはインスタンスごとのキャッシュ。締切の掃除（`deadlineSweeper.ts`）とプライベートの部屋の入室判定（`roomAccess.ts`）。
+- `/infra`: データベース統合（`HybridGameRepository`: Redis + MongoDB / `InMemoryDummyRepository`: `IN_MEMORY_STORE`・テスト用）。
+- `/ai`: Web Worker で AI の思考を実行する `WorkerAIPlayer`、席の AI を作る `botFactory.ts`。
+- `/extensions`: ビルド済みの拡張機能（バンドル）のインストール・ストア・署名・適合性テスト・リポジトリ（下の「ゲームの拡張機能」）。
+- `/asyncPlay`: 非同期対局の手番の通知。
+- `/help`: 対局画面のヒント（`hints.ts`）。
+- `/replays`: リプレイの AI 解析（`analyze.ts`）。
 - `/network`: gRPC ストリームの管理（`StreamManager`）、Socket.IO インスタンスとクラスタイベント（`io.ts`）。
+- `chat.ts` / `gameOptions.ts` / `rateLimiter.ts` / `config.ts`: チャットの配信、部屋作成の options の検査、レート制限、設定。
+- `/scripts`: デスクトップ版のオフラインモードのサイドカーを作る `buildSidecar.ts`。
 - `server.ts`: サーバーエントリーポイント。
 
 ## 🛠️ 開発ガイド
@@ -137,7 +145,7 @@ Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SA
 メモリ（`EXTENSION_SANDBOX_MEMORY_MB`、既定 256）に上限がある（超えるとその呼び出しが例外になるだけで、サーバーは止まらない）。読む前に、サーバー向けのファイルが
 `manifest.files` の SHA-256 と一致することを確かめる（手で置いたものも）。組み込みのゲーム（`installed.ts`）はサンドボックスに入れない。
 
-- **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS` と、管理画面で任命したユーザー。「管理者」の節）が `.ugex`（`bun run ext:build <dir> --pack`）をアップロードする。
+- **管理画面からインストール（store）**: 管理者（環境変数 `ADMIN_USERS` と、管理画面で任命したユーザー。「管理者」の節）が `.ugex`（`bun run ext:build <dir> --pack --sign-key <秘密鍵>`）をアップロードする。
   1. `archive.ts` が展開して検査する（manifest の形式・ファイルの一覧と SHA-256 の一致・パス・大きさ `EXTENSION_MAX_BYTES`）。
      続いて**署名**を確かめる（下の「署名」。信頼する鍵で署名されていなければ 422 `UNSIGNED` / `UNTRUSTED_KEY` / `INVALID_SIGNATURE`）。
   2. ストアとの重複・登録済みの `type`・SDK の互換を確かめる。
@@ -192,7 +200,7 @@ Node の組み込みに触れず、1 回の呼び出しの時間（`EXTENSION_SA
 | `GET /extensions/admin/catalog[?refresh=1]`  | 管理者 | `{ repositories, extensions }`。拡張機能ごとに全版・動かせるか・インストール済みの版・状態                                     |
 | `POST /extensions/admin/catalog/install`     | 管理者 | `{ repository, id, version? }` でインストール。応答・失敗は `POST /extensions/admin` と同じ（加えて上の照合の失敗）            |
 
-置いた・アップロードしたコードはサーバーでそのまま実行される（署名・サンドボックスは今後）。管理者は信頼できる人だけにする。
+バンドルのサーバー向けのコードはサンドボックスで動き、信頼する鍵で署名されたものだけを読むが、ゲームの中身（ルールの公平さ・画面の表示）までは確かめない。管理者と署名の鍵は信頼できる人だけに渡す。
 
 ## 🔌 リアルタイム通信 (WebSockets)
 
@@ -221,11 +229,11 @@ Socket.io の接続には `auth.token` にログインで得た JWT が必要で
 - **着手はロックの中で**: `SocketGameServer.dispatchAction()` が `withSessionLock`（Redis `SET NX PX`）→ ストアより古ければ再読込 → `dispatch` → 配信 → 保存 を行う。Socket.io / HTTP / gRPC / AI のすべての着手がここを通るので、別インスタンスの更新を上書きしない。エンジンを直接進める処理（JOIN / START / LEAVE）は `withSession()` の中で行い `commit()` する。
 - **途中参加の禁止と離脱の敗北扱い**: 対局中の空席への組み込み `JOIN` はルールセットが JOIN を受け付ける場合だけ通る。離席（`leave-game` / `POST /game/:id/leave`）は組み込み `LEAVE` で、対局中なら離脱した側の敗北（`RESIGN` があればそれ、なければ強制終了）として終局する（席は空けないので第三者が座れない）。
 - **チャットの配信は `chat.ts` の `deliverChat` に集約**（Socket.io `send-chat` / gRPC `SendChat` 共通）。`private` はプレイヤーだけが送れ、宛先指定なら送信者と宛先だけ、未指定ならプレイヤー全員（`:players` ルーム / プレイヤーの gRPC ストリーム）に届く。
-- **クライアント由来のアクションは適用前に検証する**: `dispatchAction()` は `engine.validateClientAction()`（`packages/shared/utils/validateClientAction.ts`）で、プレーンな JSON オブジェクトであること（`__proto__` / `constructor` / `prototype` キー、関数・Buffer・NaN 等を拒否）、16KB / 深さ 8 の上限、`type` が文字列であることを確認し、`playerId` / `timestamp` を捨てたうえで、ルールセットに `actionSchema`（zod）があればそれで型・必須項目・範囲を検証する。通った値（未知のキーを落としたもの）だけが `engine.dispatch` に渡り履歴に残る。**着席していないユーザー（観戦者）の着手もここで落とす**（`state.players` に席があるゲームのみ。Novel / サンドボックスのように席の概念がないゲームは誰でも操作できる。ルールセットは playerId が着席済みである前提で `state.hands[playerId]` 等を引いてよい）。拒否は理由つきで `console.warn` し、呼び出し側には「不正な手」として `false` を返す。`{ internal: true }`（deadlineSweeper の TIMEOUT）は対象外。
+- **クライアント由来のアクションは適用前に検証する**: `dispatchAction()` は `engine.validateClientAction()`（`packages/sdk/validateClientAction.ts`）で、プレーンな JSON オブジェクトであること（`__proto__` / `constructor` / `prototype` キー、関数・Buffer・NaN 等を拒否）、16KB / 深さ 8 の上限、`type` が文字列であることを確認し、`playerId` / `timestamp` を捨てたうえで、ルールセットに `actionSchema`（zod）があればそれで型・必須項目・範囲を検証する。通った値（未知のキーを落としたもの）だけが `engine.dispatch` に渡り履歴に残る。**着席していないユーザー（観戦者）の着手もここで落とす**（`state.players` に席があるゲームのみ。Novel / サンドボックスのように席の概念がないゲームは誰でも操作できる。ルールセットは playerId が着席済みである前提で `state.hands[playerId]` 等を引いてよい）。拒否は理由つきで `console.warn` し、呼び出し側には「不正な手」として `false` を返す。`{ internal: true }`（deadlineSweeper の TIMEOUT）は対象外。
 - **クライアント由来のアクションに組み込みアクションは効かない**: `dispatchAction()` は `engine.dispatch(action, { builtin: false })` で呼ぶので、JOIN の着席・START のフォールバック（ルールセットが START を持たないゲームを PLAYING にする）・TIMEOUT はルールセットの `isValidAction` を通らない限り拒否される。着席は `join-game` が、時間切れは `deadlineSweeper` が（`{ internal: true }` で）サーバー側から行う。
 - **部屋作成の `options` は許可リストを通す**: `gameOptions.ts` の `sanitizeCreateOptions(gameType, options)` が、共通キー（`clientSeed` / `playersConfig` / `addAi` / 非同期対局の `asyncTurnDays`）とゲームごとに登録したキーだけを型・範囲を確かめて通す。`serverSeed` などエンジンの予約キーや `playerIds` / `initialScores` は捨てる（作成者が乱数を固定したり席・点数を決めたりできないように）。
 - **部屋作成のレート制限・サイズ制限**: `rateLimiter.ts` の `createGameLimiter`（ユーザー ID ごと、既定 20 回/分。インスタンスローカルなインメモリ計数なので厳密ではなく乱造の抑止用）と `isCreateOptionsWithinLimit`（`options` の JSON が既定 16 KiB 以下）を Socket.io `request-create-game` / gRPC `CreateGame` の両方で通す。上限は環境変数 `CREATE_GAME_RATE_LIMIT` / `CREATE_GAME_OPTIONS_MAX_BYTES`（学習ループが環境を一斉に作るのは学習サーバーの方なので、ここには例外を置かない）。部屋 ID は `crypto.randomUUID()` で発行する。
-- **gRPC ボット（`WaitForTurn`）へ流す局面はボット視点でマスク済み**: `botFactory.ts` の `encodeBotTurn` が `state_json` を `engine.getMaskedState(botId)` から作る（他のプレイヤーへの配信と同じ条件。観測テンソル・合法手はマスク前の状態から計算）。呼び出し元がボットのオーナーかの確認は未実装（TODO）。
+- **gRPC ボット（`WaitForTurn`）へ流す局面はボット視点でマスク済み**: `botFactory.ts` の `encodeBotTurn` が `state_json` を `engine.getMaskedState(botId)` から作る（他のプレイヤーへの配信と同じ条件。観測テンソル・合法手はマスク前の状態から計算）。登録済みボットの席（`BotSpec.botId` あり）はそのボットのトークンでしか `WaitForTurn` / `SubmitTurn` できない（上の「登録済みボット」）。
 - **配信される状態にサーバーシードは含まれない**: `engine.getMaskedState()` が `prngSecret` を取り除く。終局後の開示はリプレイ記録の `finalServerSeed` で行う。
 - **配信メタのアクションは閲覧者ごとにマスクされる**: `broadcastLocal()` は `engine.getMaskedAction(action, viewerId)` を通してから `state-update` / `state-patch` に同梱する。ルールセットが `maskAction` を持てばそれに従う（本人にはそのまま。`null` なら同梱しない）。
 - **HTTP は `/auth/*` と `/extensions`（ビルド済みの拡張機能の一覧・ファイル。秘密ではなく、ログイン前のゲーム一覧にも使う。`/extensions/admin` は要管理者）以外すべて `requireAuth`**（`/rooms`・`/rooms/:gameType`・`/replays/:gameId` を含む。`serve.py` の部屋一覧のポーリングもボット用アカウントでログインする）。

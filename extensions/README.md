@@ -14,7 +14,7 @@ extensions/<name>/
 ├── rules/         ルールセット（GameRuleset）とそのテスト（*.test.ts、bun:test）
 ├── ui/            盤面（Vue なら vueBoard で包む。React なら Board.tsx で defineReactBoard。GameBoard の mount で直接書いてもよい）・Three.js・効果音と、そのテスト（*.vitest.ts、jsdom）
 │   └── assets/    画面が使うファイル（3D モデル・テクスチャ・音源）。ホストの public には置かない（下の「アセット」）
-テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
+├── ai/            テンソルアダプタ・決定化（任意。相手の手札・山札など見えない情報があるゲームは、決定化を書かないと探索 AI がランダムに指す）
 ├── help.ts        ヘルプの図解・チュートリアル（任意。ui.help。例: extensions/tictactoe/help.ts）
 └── locales/       ja.json / en.json（{ "<type>": { name, description, rules, tabs, glossary, tutorials, roomRules, rejections, ... } }）
 ```
@@ -49,11 +49,11 @@ extensions/<name>/
   例: `extensions/chess/ui/assets.ts`（名前でモデルを読む）・`extensions/go/ui/three/GoUI.ts`（1 つずつ import）・
   `extensions/mahjong/ui/assets.ts`（音源。リポジトリに含めない音源は glob で置いてあるものだけを定義に入れる）。
   画面から import するだけなので、バックエンド（サーバー向けのビルド）には入らない。
-- **新しく作るとき**は [packages/sdk/templates/game-extension/](../packages/sdk/templates/game-extension/README.md) の雛形をコピーする。
+- **新しく作るとき**は [packages/sdk/templates/](../packages/sdk/templates/game-extension/README.md) の雛形（石取り `game-extension/`・隠し情報のカードゲーム `card-game/`・盤上の駒 `board-game/`・同時に伏せる `simultaneous/`・1 人用パズル `puzzle/`・Vue を使わない盤面 `canvas/`・React の盤面 `react/`）をコピーする。
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
 - **ルールの設定**（部屋を作るときに選べる盤のサイズ・ハウスルールなど）: 下の「ルールの設定の書き方」。
 - **ヘルプ**: 下の「ヘルプの書き方」。
-- **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・契約（version / 文言 / 作成時オプション）・ヘルプ（`help.test.ts`）を検証する。
+- **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・乱数（`Math.random` を使わない）・決定化（`determinizer.test.ts`）・契約（version / 文言 / 作成時オプション）・ヘルプ（`help.test.ts`）・見える範囲（`visibility.test.ts`）を検証する。
 
 ## ルールの設定の書き方
 
@@ -295,8 +295,8 @@ reduce: (state, action, rng) => {
     // const dice = Math.floor(Math.random() * 6) + 1;
 
     // ⭕ 良い例（注入された決定論的RNGを使う）
-    // エンジンが内部でSeedに基づくProvablyFairRNGを渡します
-    const dice = rng ? rng.nextInt(1, 6) : 1;
+    // エンジンは常に Seed に基づく ProvablyFairRNG を渡すので、requireRng で受け取る（無いときに別の値で続けない）
+    const dice = requireRng(rng).nextInt(1, 6);
 
     return { ...state, diceResult: dice };
   }

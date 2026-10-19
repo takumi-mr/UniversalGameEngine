@@ -30,7 +30,7 @@ npm install three        # @takumi-mr/uge-sdk/ui/three/BaseThreeUI を使うと�
 npm install -D vue-i18n # 盤面の文言をホストの i18n で読むとき（下の「盤面の文言」）
 ```
 
-vue / vue-i18n / vuetify / three / zod もホストが提供します（バンドルには入りません）。バージョンはホストに合わせてください（この SDK の peerDependencies の範囲。vue-i18n・vuetify・three は optional）。
+ルール（サーバー向けのビルド）が使う SDK・zod はホストが提供します（サーバー向けのバンドルには入りません）。盤面（ブラウザ向けのビルド）は vue / vue-i18n / vuetify / three / react / zod と SDK もバンドルに含め、ホストの iframe の中で自分のものを使います（下の「盤面の文言」）。バージョンはこの SDK の peerDependencies の範囲にしてください（vue-i18n・vuetify・three・react は optional）。
 
 ## 使えるエントリ
 

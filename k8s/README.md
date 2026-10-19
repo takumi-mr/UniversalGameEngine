@@ -177,6 +177,16 @@ task k8s:status
 全 Pod が `Running` になり、`cloudflared` が接続されれば、バックエンドの Kubernetes デプロイは完了です！
 ブラウザまたは curl で `https://api.example.com/health` にアクセスし、`{"status":"ok"}` が返ることを確認してください。
 
+### 運用の設定（`k8s/env/configmap.yaml`）
+
+環境変数の一覧と意味は [AGENTS.md](../AGENTS.md) の「セットアップとよく使うコマンド」と [apps/backend/README.md](../apps/backend/README.md) にあります。この構成で決めているもの:
+
+- **管理者**: ConfigMap に `ADMIN_USERS`（カンマ区切りのユーザー名）を足すと、そのユーザーが管理画面（拡張機能のインストール・ストア・監査ログ・管理者の任命）を使えます。未登録の名前でもよく、その名前で登録すると管理者になります。
+- **拡張機能の署名**: `EXTENSION_TRUSTED_KEYS` の鍵で署名した `.ugex` だけをインストール・読み込みします（空なら何も入れられない）。鍵を入れ替える間は 2 つ並べます。ストアのリポジトリを最初から登録しておくなら `EXTENSION_REPOSITORIES`（カタログの URL）を足します。
+- **メトリクス**: `METRICS_PORT: "9464"` で各 Pod が `GET :9464/metrics`（Prometheus の書式）を出します。Service には出さず、Pod の annotation（`prometheus.io/scrape` / `port` / `path`）で Prometheus に集めさせます。値は Pod ごとなので `sum` して見ます。
+- **ログ**: `LOG_FORMAT: "json"` で 1 行 1 件の JSON（アクセスログ `[http]` と監査ログ `[audit]` も）。
+- **監査ログ**: MongoDB の `audit_log` に `AUDIT_RETENTION_DAYS`（365 日）残り、管理画面の `/admin/audit` で見られます。
+
 ---
 
 ## 4. フロントエンド（Cloudflare Pages + Wrangler）の設定
@@ -216,18 +226,19 @@ Universal Game Engine のフロントエンド（Vue 3 / Vite）は、**GitHub A
 
 プロジェクトルートの `Taskfile.yml` に定義された便利なコマンドを利用できます:
 
-| コマンド                | 説明                                                                  |
-| :---------------------- | :-------------------------------------------------------------------- |
-| `task frontend:build`   | フロントエンドの本番用ビルド (Proto 生成 + Vite build)                |
-| `task frontend:deploy`  | フロントエンドをビルドし、Wrangler で Cloudflare Pages にデプロイ     |
-| `task k8s:build`        | バックエンドの Docker イメージをビルド (環境変数 REGISTRY でタグ付与) |
-| `task k8s:push`         | バックエンドの Docker イメージをレジストリにプッシュ (REGISTRY 必須)  |
-| `task k8s:publish`      | バックエンドの Docker イメージをビルド＆レジストリに一括プッシュ      |
-| `task k8s:apply`        | Kubernetes マニフェスト群を適用 (REGISTRY 設定時はイメージも自動更新) |
-| `task k8s:delete`       | Kubernetes マニフェスト群を削除 (`kubectl delete -k k8s`)             |
-| `task k8s:status`       | Kubernetes リソース状態を一覧表示 (環境変数 K8S_NAMESPACE 参照)       |
-| `task k8s:logs:backend` | バックエンド Pod のログをリアルタイム表示 (`-f`)                      |
-| `task k8s:logs:tunnel`  | Cloudflare Tunnel Pod のログをリアルタイム表示 (`-f`)                 |
+| コマンド                | 説明                                                                       |
+| :---------------------- | :------------------------------------------------------------------------- |
+| `task frontend:build`   | フロントエンドの本番用ビルド (Proto 生成 + Vite build)                     |
+| `task frontend:deploy`  | フロントエンドをビルドし、Wrangler で Cloudflare Pages にデプロイ          |
+| `task k8s:build`        | バックエンドの Docker イメージをビルド (環境変数 REGISTRY でタグ付与)      |
+| `task k8s:push`         | バックエンドの Docker イメージをレジストリにプッシュ (REGISTRY 必須)       |
+| `task k8s:publish`      | バックエンドの Docker イメージをビルド＆レジストリに一括プッシュ           |
+| `task k8s:apply`        | Kubernetes マニフェスト群を適用 (REGISTRY 設定時はイメージも自動更新)      |
+| `task k8s:deploy`       | `k8s:publish` → `k8s:apply` を続けて実行（ビルド・プッシュ・適用を一度に） |
+| `task k8s:delete`       | Kubernetes マニフェスト群を削除 (`kubectl delete -k k8s`)                  |
+| `task k8s:status`       | Kubernetes リソース状態を一覧表示 (環境変数 K8S_NAMESPACE 参照)            |
+| `task k8s:logs:backend` | バックエンド Pod のログをリアルタイム表示 (`-f`)                           |
+| `task k8s:logs:tunnel`  | Cloudflare Tunnel Pod のログをリアルタイム表示 (`-f`)                      |
 
 ---
 

@@ -11,7 +11,13 @@ Vue 3 + Vite + TypeScript をベースとした、インタラクティブで高
 - Three.js の盤面は `@engine/sdk/ui/three/BaseThreeUI`（scene / camera / renderer / OrbitControls / リサイズ / 描画ループ / 破棄の共通化）を継承する。
 - ゲームの 3D モデル・テクスチャ・音源はホストに置かず、拡張機能に同梱する（`extensions/<name>/ui/assets/`。[extensions/README.md](../../extensions/README.md) の「アセット」）。`/public` にあるのはホスト自身のもの（アイコン・共通の効果音）だけ。
 - `/src/sound`: 効果音・BGM（Web Audio）。ゲームごとの定義と音源は拡張機能の `ui/sound/<type>.ts` と `ui/assets/sounds/`、共通音の音源は `/public/sounds/common/`（下記「サウンド」）。
-- `/src/network`: **gRPC-web** および Socket.io を統合したネットワーククライアント。
+- `/network`（`src` の外）: ネットワーククライアント。画面が使うのは Socket.io（`SocketIoClient.ts`）と REST（`RestClient.ts`）。`GrpcNetworkClient.ts` は Node.js の `@grpc/grpc-js` を使うクライアントで、ブラウザでは使わない（gRPC はボット・外部のクライアント向け）。
+- `/src/views`: 画面（ゲーム一覧 `SelectionView`・部屋一覧 `RoomListView`・対局 `GameView`・リプレイ `ReplayView`・ボット `BotsView`・設定 `SettingsView`・管理画面 `AdminExtensionsView` / `AdminExtensionStoreView` / `AdminUsersView` / `AdminAuditView`）。
+- `/src/asyncPlay`: 非同期対局の持ち時間の入力と手番の通知（`useTurnNotifications.ts`。画面の上のバーと OS の通知）。
+- `/src/replays`: リプレイの取得・ファイルへの保存・読み込み（下記「リプレイ」）。`/src/components/replay/` は分岐リプレイと AI 解析の画面。
+- `/src/rooms/roomPins.ts`: プライベートの部屋の PIN を覚えておく。
+- `/src/help`: ヘルプの文言の読み出し（`helpMessages.ts`。描画は `/src/components/help/`）。
+- `/src/security/csp.ts`: Content Security Policy（下記）。
 - `/electron`: Electron メインプロセスおよび プリロードスクリプト。
 - `/src/i18n`: 多言語対応（日本語・英語など）。
 - `/src/views/SettingsView.vue`（`/settings`。ゲーム一覧のサイドバーの「設定」から）: アカウント（ユーザー名・登録日、ゲストは表示名の変更、登録ユーザーはパスワードの変更 `POST /auth/password`、ログアウト）・テーマ・言語・サウンド（`SoundSettings.vue` をサウンドのメニューと共有）・非同期対局の OS 通知の許可・開発者モード。設定は `store/ui.ts` が localStorage に保存する。開発者モード（`devMode`、既定 off）のときだけ対局画面に生の状態（Debug パネル）を出す。
@@ -40,7 +46,7 @@ bun run test          # 一回実行（CI と同じ）
 bun run test:watch    # watch モード
 ```
 
-`src/**/*.test.ts` と `electron/**/*.test.ts` が対象（設定は `vitest.config.ts`。jsdom 環境、Vuetify はインライン化済み）。コンポーネントは `@vue/test-utils` の `mount` に Vuetify を plugin として渡す（例: `src/components/__tests__/ThemeSwitcher.test.ts`）。
+`src/**/*.test.ts` と `electron/**/*.test.ts`、拡張機能の画面のテスト `extensions/**/*.vitest.ts` が対象（設定は `vitest.config.ts`。jsdom 環境、Vuetify はインライン化済み）。コンポーネントは `@vue/test-utils` の `mount` に Vuetify を plugin として渡す（例: `src/components/__tests__/ThemeSwitcher.test.ts`）。
 
 ### ビルドとパッケージング
 
@@ -96,9 +102,10 @@ bun run test:electron:lan       # LAN に公開: 参加者（システムの Chr
 ### Content Security Policy
 
 ビルドした `index.html`（ブラウザ版・Electron のパッケージ版）には CSP の `<meta>` が入る（`src/security/csp.ts`、`vite.config.ts` の `uge-csp`。開発サーバーには入れない）。
-ゲームの拡張機能の画面はページと同じ権限で動くので、通信してよい先をこのページ・API のサーバー（`VITE_API_BASE_URL`。HTTP と WebSocket、拡張機能のバンドル・画像・音源）・Google Fonts だけにし、
-`eval` / `new Function`・インラインのスクリプト・`<iframe>`・`<object>` を許さない。これで、拡張機能のコードに悪意があっても、トークンを `fetch`・WebSocket・画像・`sendBeacon`・スクリプトの差し込みで外へ送れない
-（画面の移動 `location = ...` は CSP では止まらない）。
+サーバーから読み込む拡張機能のコードはページでは動かさない（ルールはサンドボックス、盤面は sandbox の iframe）が、組み込みのゲームとページのコード（ライブラリ）に何かあったときのために、
+通信してよい先をこのページ・API のサーバー（`VITE_API_BASE_URL`。HTTP と WebSocket、拡張機能のバンドル・画像・音源）・Google Fonts だけにし、
+`eval` / `new Function`・インラインのスクリプト・`<object>` を許さない（WebAssembly のコンパイルだけは `'wasm-unsafe-eval'` で許す。iframe は盤面の `board-frame.html` だけ）。これで、トークンを `fetch`・WebSocket・画像・`sendBeacon`・スクリプトの差し込みで外へ送れない
+（画面の移動 `location = ...` は CSP では止まらない）。盤面の iframe（`board-frame.html`）には別の、より狭い CSP が入る（WebSocket・他の iframe・フォームの送信を許さない）。
 
 - zod は `new Function` が使えるかを試すので、`public/zod-config.js`（`index.html` から zod より先に読む）で `jitless` にしている。
 - 麻雀の `riichi` は点数の足し算に `eval` を使っていたので、パッチ（`patches/riichi@1.2.0.patch`、ルートの `patchedDependencies`）で外している。
@@ -110,9 +117,9 @@ bun run test:electron:lan       # LAN に公開: 参加者（システムの Chr
 
 同一の Web コードベースから、ブラウザ版とネイティブデスクトップアプリの両方を生成可能です。`vite-plugin-electron` を使用し、Vite の高速な HMR を Electron 開発でも活かしています。
 
-### 2. ハイブリッド・ネットワーキング
+### 2. ネットワーキング
 
-通常のイベント通知は WebSocket (Socket.io) を用い、大量のデータ送信や厳密なアクション要求には **gRPC-web** を使用するハイブリッド構成を採用しています。
+画面とサーバーのやりとりは WebSocket (Socket.io) と REST です。サーバーの **gRPC** は外部のボット・学習済みモデル（`apps/ml` の `serve.py`）などブラウザ以外のクライアント向けで、画面は使いません。
 
 ### 3. State Delta パッチ適用
 
