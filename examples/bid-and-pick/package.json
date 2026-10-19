@@ -1,6 +1,6 @@
 {
   "name": "@example/ext-bid-and-pick",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "サンプル: SDK のターン・フェーズのヘルパー（defineFlowRuleset）で書いた 2 人用のカードゲーム（同時の伏せ入札 → 勝った人の選択）",
   "type": "module",
@@ -12,11 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@takumi-mr/uge-sdk": "~0.1.13",
+    "@takumi-mr/uge-sdk": "~0.2.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@takumi-mr/uge-extension-builder": "~0.1.20",
+    "@takumi-mr/uge-extension-builder": "~0.2.0",
     "typescript": "~5.9.3",
     "vitest": "^4.1.0",
     "vue": "^3.5.30",
