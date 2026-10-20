@@ -10,9 +10,7 @@ data:
   PORT: "3000"
   GRPC_PORT: "50051"
   NODE_ENV: "production"
-  # Service 名 (redis, mongodb) で名前解決
-  REDIS_URL: "redis://redis:6379"
-  MONGO_URL: "mongodb://mongodb:27017/game_platform"
+  # REDIS_URL / MONGO_URL はパスワードを含むので、backend/deployment.yaml で db-secret から組み立てる
   # Cloudflare Tunnel / リバースプロキシ経由のため、1 または true で X-Forwarded-For を信頼
   TRUST_PROXY: "1"
   AUTH_RATE_LIMIT: "60"

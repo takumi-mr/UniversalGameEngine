@@ -20,15 +20,42 @@ spec:
         app.kubernetes.io/name: mongodb
         app.kubernetes.io/part-of: universal-game-engine
     spec:
+      automountServiceAccountToken: false
+      # mongo の公式イメージの mongodb ユーザー（uid / gid 999）で動かす。fsGroup で PVC をこのグループで書けるようにする
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: mongodb
           image: mongo:7
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: mongodb
               containerPort: 27017
           env:
             - name: MONGO_INITDB_DATABASE
               value: game_platform
+            # 認証を必須にする（ユーザー名・パスワードがあると公式イメージは --auth で起動する）。
+            # 空の PVC で最初に起動したときだけ、このユーザー（root ロール）を admin データベースに作る。
+            # 既にデータがある PVC ではユーザーは作られないので、k8s/README.md の「既存の環境に認証を足す」を先に行う
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: MONGO_USERNAME
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: MONGO_PASSWORD
           livenessProbe:
             exec:
               command:

@@ -20,13 +20,40 @@ spec:
         app.kubernetes.io/name: redis
         app.kubernetes.io/part-of: universal-game-engine
     spec:
+      automountServiceAccountToken: false
+      # redis の公式イメージの redis ユーザー（uid / gid 999）で動かす。fsGroup で PVC をこのグループで書けるようにする
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: redis:7-alpine
+          # パスワード（db-secret の REDIS_PASSWORD）を必須にする。redis-cli は REDISCLI_AUTH を使う（プローブ）
           command:
-            - redis-server
-            - "--appendonly"
-            - "yes"
+            - sh
+            - -c
+            - exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: REDIS_PASSWORD
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: REDIS_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: redis
               containerPort: 6379

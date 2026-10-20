@@ -97,6 +97,18 @@ stringData:
 apiVersion: v1
 kind: Secret
 metadata:
+  name: db-secret
+  namespace: uge
+type: Opaque
+stringData:
+  # Redis・MongoDB のパスワード。backend が URL に埋め込むので記号を含めない（openssl rand -hex 32 など）
+  REDIS_PASSWORD: "..."
+  MONGO_USERNAME: "uge"
+  MONGO_PASSWORD: "..."
+---
+apiVersion: v1
+kind: Secret
+metadata:
   name: cloudflared-secret
   namespace: uge
 type: Opaque
@@ -177,6 +189,27 @@ task k8s:status
 全 Pod が `Running` になり、`cloudflared` が接続されれば、バックエンドの Kubernetes デプロイは完了です！
 ブラウザまたは curl で `https://api.example.com/health` にアクセスし、`{"status":"ok"}` が返ることを確認してください。
 
+### セキュリティの設定
+
+- **Redis・MongoDB の認証**: どちらもパスワードが必須です（`db-secret`）。backend は `REDIS_URL` / `MONGO_URL` を `db-secret` から組み立てます（`backend/deployment.yaml`。ConfigMap には書きません）。
+- **NetworkPolicy**（`network-policies.yaml`）: 名前空間 `uge` への受信を既定で断り、Redis・MongoDB へは backend から、backend の 3000 / 50051 へは cloudflared から、メトリクス（9464）はクラスタ内から、だけを通します。効かせるには NetworkPolicy に対応した CNI（Calico・Cilium・k3s の既定など）が要ります（対応していない CNI では何も起きません）。
+- **securityContext**: 全 Pod を root 以外（backend 1000・Redis / MongoDB 999・cloudflared 65532）で動かし、権限の昇格・capabilities を落とし、ServiceAccount のトークンをマウントしません。backend・Redis・cloudflared はルートのファイルシステムを読み取り専用にします（backend が書くのは emptyDir の `/tmp` だけ）。
+
+#### 既存の環境に認証を足す（データの入った PVC がある場合）
+
+MongoDB の公式イメージは、空の PVC で最初に起動したときにしかユーザーを作りません。データのある環境では、新しいマニフェストを適用する**前に**ユーザーを作っておきます:
+
+```bash
+# 1. db-secret を作る（上の secret.yaml に足して kubectl apply -f k8s/env/secret.yaml）
+# 2. いまの（認証なしの）MongoDB に、db-secret と同じユーザーを作る
+kubectl exec -n uge mongodb-0 -- mongosh admin --quiet --eval \
+  'db.createUser({ user: "uge", pwd: "<MONGO_PASSWORD>", roles: ["root"] })'
+# 3. 適用する（Redis・MongoDB が認証つきで再起動し、backend は新しい URL で繋ぐ）
+task k8s:apply
+```
+
+Redis はパスワードが要るようになるだけで、データはそのまま使えます。
+
 ### 運用の設定（`k8s/env/configmap.yaml`）
 
 環境変数の一覧と意味は [AGENTS.md](../AGENTS.md) の「セットアップとよく使うコマンド」と [apps/backend/README.md](../apps/backend/README.md) にあります。この構成で決めているもの:
@@ -254,6 +287,7 @@ Universal Game Engine のフロントエンド（Vue 3 / Vite）は、**GitHub A
 - `kubectl logs -l app=backend -n uge` でログを確認します。
 - `JWT_SECRET` が未設定または空の場合、サーバーは安全のため起動を停止します。`secret.yaml` を再確認してください。
 - Redis や MongoDB の Pod が起動完了しているか (`task k8s:status`) を確認してください。
+- `db-secret` が無いと backend・Redis・MongoDB が起動しません（`CreateContainerConfigError`）。MongoDB の認証エラー（`Authentication failed`）なら、上の「既存の環境に認証を足す」でユーザーを作ったか確認してください。
 
 ### Q3. Socket.io の接続がタイムアウトする / 再接続を繰り返す
 

@@ -1,0 +1,82 @@
+# 名前空間 uge の中の通信を必要なものだけに絞る（NetworkPolicy。CNI が対応していること: Calico・Cilium・k3s の既定など）。
+# - 既定ですべての Pod への受信を断る
+# - Redis・MongoDB へは backend からだけ
+# - backend の API（3000）・gRPC（50051）へは cloudflared からだけ。メトリクス（9464）はクラスタ内の Prometheus から
+# 送信（egress）は絞らない（backend は拡張機能のリポジトリ、cloudflared は Cloudflare に出る）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: uge
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-backend
+  namespace: uge
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongodb-from-backend
+  namespace: uge
+spec:
+  podSelector:
+    matchLabels:
+      app: mongodb
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+      ports:
+        - protocol: TCP
+          port: 27017
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-ingress
+  namespace: uge
+spec:
+  podSelector:
+    matchLabels:
+      app: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cloudflared
+      ports:
+        - protocol: TCP
+          port: 3000
+        - protocol: TCP
+          port: 50051
+    # Prometheus（別の名前空間でもよい）。Prometheus の名前空間が決まっているなら namespaceSelector で絞る
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 9464

@@ -28,10 +28,24 @@ spec:
       # GitHub Container Registry (GHCR) 用 Secret（公開パッケージの場合は未設定でも pull 可能）
       imagePullSecrets:
         - name: ghcr-secret
+      automountServiceAccountToken: false
+      # oven/bun のイメージの bun ユーザー（uid / gid 1000）で動かす
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: backend
           image: universal-game-engine-backend:latest
           imagePullPolicy: Always
+          # ルートのファイルシステムは読み取り専用。書くのは /tmp（拡張機能の展開先 EXTENSIONS_CACHE_DIR の既定）だけ
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 3000
@@ -48,6 +62,26 @@ spec:
                 secretKeyRef:
                   name: backend-secret
                   key: JWT_SECRET
+            # Redis・MongoDB の接続先（認証つき）。パスワードは db-secret から取り、URL に埋め込む
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: REDIS_PASSWORD
+            - name: MONGO_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: MONGO_USERNAME
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: MONGO_PASSWORD
+            - name: REDIS_URL
+              value: "redis://:$(REDIS_PASSWORD)@redis:6379"
+            - name: MONGO_URL
+              value: "mongodb://$(MONGO_USERNAME):$(MONGO_PASSWORD)@mongodb:27017/game_platform?authSource=admin"
           livenessProbe:
             httpGet:
               path: /health
@@ -71,3 +105,10 @@ spec:
             limits:
               cpu: 1000m
               memory: 1Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi

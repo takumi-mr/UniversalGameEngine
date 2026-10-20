@@ -20,9 +20,22 @@ spec:
         app.kubernetes.io/name: cloudflared
         app.kubernetes.io/part-of: universal-game-engine
     spec:
+      automountServiceAccountToken: false
+      # cloudflared のイメージは nonroot（uid 65532）で動く
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: cloudflared
           image: cloudflare/cloudflared:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           args:
             - tunnel
             - --no-autoupdate
