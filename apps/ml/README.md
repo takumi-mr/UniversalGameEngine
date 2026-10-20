@@ -183,17 +183,18 @@ cd apps/ml && python -m uge_rl.serve --checkpoint ../../models/shogi_az.pt \
 `GET /rooms/<game_type>`（要ログイン）で `grpc_bot` の席を見つけ、gRPC `WaitForTurn` で手番を待ち、モデルで選んだ手を `SubmitTurn` で指します。
 同じゲーム種別の部屋なら何部屋でも同時に担当します（思考は 1 局ずつ直列）。
 
-| オプション                  | 既定値                                   | 説明                                                                                            |
-| --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `--checkpoint`              | –                                        | `.pt`（`game_type` はチェックポイントから読む）                                                 |
-| `--address`                 | `localhost:50051`                        | ゲームサーバーの gRPC                                                                           |
-| `--sim-address`             | 環境変数 `UGE_SIM_ADDRESS`               | 木探索に使う学習サーバーの gRPC（例 `localhost:50052`）。無ければ探索せず policy head の argmax |
-| `--http`                    | `http://localhost:3000`                  | ゲームサーバーの HTTP（部屋一覧の取得・ログイン）                                               |
-| `--simulations`             | チェックポイントの設定                   | AlphaZero の探索回数（`--sim-address` があるとき）。`0` で policy head の argmax（探索なし）    |
-| `--game-id`                 | –                                        | 指定した部屋だけを担当する                                                                      |
-| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD` | ボット用アカウント。gRPC External 席を担当するときに必須（`bot_` で始まる名前は登録できない）   |
-| `--bot-token`               | 環境変数 `UGE_BOT_TOKEN`                 | **登録済みボット**のトークン（`ugeb_...`）。指定すると ServeBot モード（下記）で動く            |
-| `--evaluate`                | –                                        | 登録済みボットとして局面の評価の依頼も受け付ける（リプレイの解析の評価器。下記）                |
+| オプション                  | 既定値                                      | 説明                                                                                                                                                         |
+| --------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--checkpoint`              | –                                           | `.pt`（`game_type` はチェックポイントから読む）                                                                                                              |
+| `--address`                 | `localhost:50051`                           | ゲームサーバーの gRPC                                                                                                                                        |
+| `--tls` / `--tls-ca <PEM>`  | 環境変数 `UGE_GRPC_TLS` / `UGE_GRPC_TLS_CA` | ゲームサーバーの gRPC に TLS で繋ぐ（サーバーの `GRPC_TLS_CERT` / `GRPC_TLS_KEY`）。`--tls-ca` は自己署名の証明書の CA。このマシンの外へ平文で繋ぐと警告する |
+| `--sim-address`             | 環境変数 `UGE_SIM_ADDRESS`                  | 木探索に使う学習サーバーの gRPC（例 `localhost:50052`）。無ければ探索せず policy head の argmax                                                              |
+| `--http`                    | `http://localhost:3000`                     | ゲームサーバーの HTTP（部屋一覧の取得・ログイン）                                                                                                            |
+| `--simulations`             | チェックポイントの設定                      | AlphaZero の探索回数（`--sim-address` があるとき）。`0` で policy head の argmax（探索なし）                                                                 |
+| `--game-id`                 | –                                           | 指定した部屋だけを担当する                                                                                                                                   |
+| `--username` / `--password` | 環境変数 `UGE_USERNAME` / `UGE_PASSWORD`    | ボット用アカウント。gRPC External 席を担当するときに必須（`bot_` で始まる名前は登録できない）                                                                |
+| `--bot-token`               | 環境変数 `UGE_BOT_TOKEN`                    | **登録済みボット**のトークン（`ugeb_...`）。指定すると ServeBot モード（下記）で動く                                                                         |
+| `--evaluate`                | –                                           | 登録済みボットとして局面の評価の依頼も受け付ける（リプレイの解析の評価器。下記）                                                                             |
 
 ゲームサーバーは gRPC にも認証を要求します（トークンなしで通る経路はありません）。
 `serve` はボット用アカウント（フロントの「アカウント登録」か `POST /auth/register` で作る）で `POST /auth/login` してトークンを得て、全 RPC に

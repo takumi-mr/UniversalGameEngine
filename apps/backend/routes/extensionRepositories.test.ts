@@ -51,13 +51,20 @@ function serveIndex(index: RepositoryIndex, path = "/repo/uge-repository.json") 
   files.set(path, JSON.stringify(index));
 }
 
-const ENV_KEYS = ["ADMIN_USERS", "EXTENSION_TRUSTED_KEYS", "EXTENSION_REPOSITORIES"] as const;
+const ENV_KEYS = [
+  "ADMIN_USERS",
+  "EXTENSION_TRUSTED_KEYS",
+  "EXTENSION_REPOSITORIES",
+  "EXTENSION_REPOSITORY_ALLOW_PRIVATE",
+] as const;
 const prevEnv: Partial<Record<(typeof ENV_KEYS)[number], string>> = {};
 beforeAll(() => {
   for (const key of ENV_KEYS) prevEnv[key] = process.env[key];
   process.env.ADMIN_USERS = "admin";
   process.env.EXTENSION_TRUSTED_KEYS = TEST_TRUSTED_KEYS;
   delete process.env.EXTENSION_REPOSITORIES;
+  // テストのリポジトリは 127.0.0.1 に置くので、内側のアドレスを許す（既定の挙動は下の「内側のアドレス」で確かめる）
+  process.env.EXTENSION_REPOSITORY_ALLOW_PRIVATE = "true";
   server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -325,6 +332,56 @@ describe("Extension repositories (store)", () => {
         .query({ url: indexUrl() })
         .set(as("admin"));
       expect(missing.status).toBe(404);
+    } finally {
+      delete process.env.EXTENSION_REPOSITORIES;
+    }
+  });
+});
+
+describe("Extension repositories: 内側のアドレス（SSRF）", () => {
+  beforeEach(() => {
+    delete process.env.EXTENSION_REPOSITORY_ALLOW_PRIVATE;
+  });
+  afterAll(() => {
+    process.env.EXTENSION_REPOSITORY_ALLOW_PRIVATE = "true";
+  });
+
+  test("管理画面からは、ループバック・プライベート・メタデータのアドレスを足せない（取りに行きもしない）", async () => {
+    for (const url of [
+      indexUrl(),
+      `http://localhost:${server.port}/repo/uge-repository.json`,
+      "http://169.254.169.254/latest/meta-data/",
+      "http://10.0.0.1/uge-repository.json",
+      "http://[::1]:6379/",
+    ]) {
+      const res = await addRepo({ url });
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe("REPOSITORY_INTERNAL_ADDRESS");
+    }
+    expect(seenAuth.size).toBe(0);
+    expect(await extensionRepo.listSources()).toEqual([]);
+  });
+
+  test("足した後で内側を指すようになったリポジトリからは入れない（取りに行くたびに確かめる）", async () => {
+    // 足したときは許し、後で許さなくする（DNS の向き先が内側に変わったリポジトリと同じ）
+    process.env.EXTENSION_REPOSITORY_ALLOW_PRIVATE = "true";
+    expect((await addRepo({ url: indexUrl() })).status).toBe(201);
+    delete process.env.EXTENSION_REPOSITORY_ALLOW_PRIVATE;
+    const res = await request(app)
+      .post("/extensions/admin/catalog/install")
+      .set(as("admin"))
+      .send({ repository: indexUrl(), id: ID });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("REPOSITORY_INTERNAL_ADDRESS");
+  });
+
+  test("環境変数 EXTENSION_REPOSITORIES のリポジトリは運用者が決めたものなので、内側でも読む", async () => {
+    process.env.EXTENSION_REPOSITORIES = indexUrl();
+    try {
+      const catalog = await request(app).get("/extensions/admin/catalog").set(as("admin"));
+      expect(catalog.body.repositories).toEqual([
+        expect.objectContaining({ origin: "env", ok: true }),
+      ]);
     } finally {
       delete process.env.EXTENSION_REPOSITORIES;
     }

@@ -2,6 +2,7 @@
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import path from "path";
+import { readFileSync } from "fs";
 import { randomUUID } from "crypto";
 import { extractBearerToken, verifyUserToken } from "@engine/backend/auth/token";
 import { authenticateBotToken } from "@engine/backend/bots/service";
@@ -492,9 +493,50 @@ const gameServiceHandlers: GameServiceHandlers = {
   },
 };
 
+/** gRPC を TLS で待ち受けるときの証明書（PEM） */
+export interface GrpcTls {
+  cert: Buffer;
+  key: Buffer;
+}
+
+/**
+ * 環境変数 GRPC_TLS_CERT / GRPC_TLS_KEY（PEM のファイルのパス）から TLS の設定を読む。どちらも無ければ undefined（平文）。
+ * 片方だけ・読めないなら例外（平文に落として起動しない）
+ */
+export function grpcTlsFromEnv(env: NodeJS.ProcessEnv = process.env): GrpcTls | undefined {
+  const certPath = env.GRPC_TLS_CERT?.trim();
+  const keyPath = env.GRPC_TLS_KEY?.trim();
+  if (!certPath && !keyPath) return undefined;
+  if (!certPath || !keyPath) {
+    throw new Error("GRPC_TLS_CERT and GRPC_TLS_KEY must be set together");
+  }
+  return { cert: readFileSync(certPath), key: readFileSync(keyPath) };
+}
+
+const isLoopbackHost = (host: string) => ["127.0.0.1", "::1", "localhost"].includes(host);
+
+/**
+ * GameService を待ち受ける。tls があれば TLS、無ければ平文（トークンがそのまま流れる）。
+ * 平文で外に向けて待ち受けるときは警告する（TLS を終端するプロキシ・暗号化された経路の後ろでだけ使う）
+ */
 export const startGrpcServer = (
   port: number | string,
+  options: { host?: string; tls?: GrpcTls } = {},
 ): Promise<{ server: grpc.Server; port: number }> => {
+  const host = options.host ?? "0.0.0.0";
+  const credentials = options.tls
+    ? grpc.ServerCredentials.createSsl(
+        null,
+        [{ cert_chain: options.tls.cert, private_key: options.tls.key }],
+        false,
+      )
+    : grpc.ServerCredentials.createInsecure();
+  if (!options.tls && !isLoopbackHost(host)) {
+    console.warn(
+      `[gRPC] listening on ${host} without TLS — tokens are sent in plain text. ` +
+        "Set GRPC_TLS_CERT / GRPC_TLS_KEY, put it behind a TLS-terminating proxy, or set GRPC_HOST=127.0.0.1",
+    );
+  }
   // keepalive: ServeBot のような長時間のストリームで、黙って消えたクライアントを検出して "cancelled" にする
   // （検出できないとオンライン印を延長し続けてしまう）
   const server = new grpc.Server({
@@ -504,14 +546,14 @@ export const startGrpcServer = (
   server.addService(universal_game_engine.GameService.service, gameServiceHandlers);
   return new Promise((resolve, reject) => {
     server.bindAsync(
-      `0.0.0.0:${port}`,
-      grpc.ServerCredentials.createInsecure(),
+      `${host.includes(":") ? `[${host}]` : host}:${port}`,
+      credentials,
       (err, boundPort) => {
         if (err) {
           console.error(`[gRPC] Failed to bind: ${err.message}`);
           return reject(err);
         }
-        console.log(`🚀 gRPC Server running on port ${boundPort}`);
+        console.log(`🚀 gRPC Server running on port ${boundPort}${options.tls ? " (TLS)" : ""}`);
         resolve({ server, port: boundPort });
       },
     );

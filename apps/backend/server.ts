@@ -132,7 +132,13 @@ const GRPC_PORT = process.env.GRPC_PORT || 50051;
 // 1 ファイルの実行ファイル。proto を同梱していない）は読み込まない
 const grpcServer = GRPC_ENABLED
   ? import("@engine/backend/grpc-server")
-      .then(({ startGrpcServer }) => startGrpcServer(GRPC_PORT))
+      // GRPC_HOST: 待ち受けるアドレス（既定 0.0.0.0）。GRPC_TLS_CERT / GRPC_TLS_KEY: TLS の証明書と鍵（PEM のファイル）
+      .then(({ startGrpcServer, grpcTlsFromEnv }) =>
+        startGrpcServer(GRPC_PORT, {
+          host: process.env.GRPC_HOST || undefined,
+          tls: grpcTlsFromEnv(),
+        }),
+      )
       .catch((err) => {
         console.error("[gRPC] startup failed:", err);
         return null;

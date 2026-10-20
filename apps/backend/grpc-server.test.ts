@@ -22,7 +22,9 @@ import type { ChatMessage } from "@engine/shared/network/generated/universal_gam
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
 import jwt from "jsonwebtoken";
 import type { BotTurn__Output } from "@engine/shared/network/generated/universal_game_engine/BotTurn";
-import { startGrpcServer } from "@engine/backend/grpc-server";
+import { grpcTlsFromEnv, startGrpcServer } from "@engine/backend/grpc-server";
+import { mkdtempSync, rmSync } from "fs";
+import { tmpdir } from "os";
 import { sessions, createSession } from "@engine/backend/store/sessionStore";
 import { setIoInstance } from "@engine/backend/socket/roomManager";
 import { createGameLimiter } from "@engine/backend/rateLimiter";
@@ -496,5 +498,94 @@ describe("gRPC GameService", () => {
     expect(await grpcErrorCode(createGame({ gameType: "reversi" }, authFor("alice")))).toBe(
       grpc.status.RESOURCE_EXHAUSTED,
     );
+  });
+});
+
+describe("GameService over TLS（GRPC_TLS_CERT / GRPC_TLS_KEY）", () => {
+  let dir: string;
+  let certPath: string;
+  let keyPath: string;
+
+  beforeAll(() => {
+    // localhost / 127.0.0.1 の自己署名の証明書を作る
+    dir = mkdtempSync(path.join(tmpdir(), "uge-grpc-tls-"));
+    certPath = path.join(dir, "cert.pem");
+    keyPath = path.join(dir, "key.pem");
+    const proc = Bun.spawnSync([
+      "openssl",
+      "req",
+      "-x509",
+      "-newkey",
+      "ec",
+      "-pkeyopt",
+      "ec_paramgen_curve:prime256v1",
+      "-nodes",
+      "-days",
+      "1",
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=DNS:localhost,IP:127.0.0.1",
+      "-keyout",
+      keyPath,
+      "-out",
+      certPath,
+    ]);
+    if (proc.exitCode !== 0) throw new Error(proc.stderr.toString());
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("証明書と鍵は両方そろえる（片方だけなら平文に落とさず例外）", () => {
+    expect(grpcTlsFromEnv({})).toBeUndefined();
+    expect(() => grpcTlsFromEnv({ GRPC_TLS_CERT: certPath })).toThrow(/together/);
+    expect(() => grpcTlsFromEnv({ GRPC_TLS_KEY: keyPath })).toThrow(/together/);
+    expect(grpcTlsFromEnv({ GRPC_TLS_CERT: certPath, GRPC_TLS_KEY: keyPath })).toEqual({
+      cert: expect.any(Buffer),
+      key: expect.any(Buffer),
+    });
+  });
+
+  it("TLS で待ち受け、TLS のクライアントは繋がり、平文のクライアントは繋がらない", async () => {
+    const tls = grpcTlsFromEnv({ GRPC_TLS_CERT: certPath, GRPC_TLS_KEY: keyPath })!;
+    const started = await startGrpcServer(0, { host: "127.0.0.1", tls });
+    const proto = grpc.loadPackageDefinition(
+      protoLoader.loadSync(PROTO_PATH, { keepCase: false, defaults: true, oneofs: true }),
+    ) as unknown as ProtoGrpcType;
+    const secure = new proto.universal_game_engine.GameService(
+      `localhost:${started.port}`,
+      grpc.credentials.createSsl(tls.cert),
+    );
+    const plain = new proto.universal_game_engine.GameService(
+      `localhost:${started.port}`,
+      grpc.credentials.createInsecure(),
+    );
+    try {
+      // TLS で繋がり、認証まで届く（トークンなしなので UNAUTHENTICATED）
+      const secureCreate = promisify<CreateGameRequest, CreateGameResponse__Output>(
+        secure.CreateGame.bind(secure),
+      );
+      expect(await grpcErrorCode(secureCreate({ gameType: "reversi" }))).toBe(
+        grpc.status.UNAUTHENTICATED,
+      );
+      createGameLimiter.clear();
+      expect((await secureCreate({ gameType: "reversi" }, authFor("alice"))).gameId).toBeTruthy();
+
+      expect(
+        await grpcErrorCode(
+          new Promise((resolve, reject) =>
+            plain.CreateGame(
+              { gameType: "reversi" },
+              new grpc.Metadata(),
+              { deadline: Date.now() + 2000 },
+              (err, res) => (err ? reject(err) : resolve(res)),
+            ),
+          ),
+        ),
+      ).toBe(grpc.status.UNAVAILABLE);
+    } finally {
+      secure.close();
+      plain.close();
+      started.server.forceShutdown();
+    }
   });
 });

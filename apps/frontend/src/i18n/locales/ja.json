@@ -262,6 +262,7 @@
       "INVALID_TOKEN": "トークンが長すぎます。",
       "INVALID_REQUEST": "リクエストが正しくありません。",
       "REPOSITORY_FETCH_FAILED": "リポジトリから取得できませんでした。",
+      "REPOSITORY_INTERNAL_ADDRESS": "サーバーの内側のアドレス（localhost・LAN など）のリポジトリは追加できません（LAN のリポジトリを使うときはサーバーに EXTENSION_REPOSITORY_ALLOW_PRIVATE=true を設定します）。",
       "INVALID_REPOSITORY": "リポジトリのカタログ（uge-repository.json）として読めません。",
       "REPOSITORY_EXISTS": "このリポジトリはすでに追加されています。",
       "REPOSITORY_FIXED": "サーバーの設定（EXTENSION_REPOSITORIES）のリポジトリは、ここからは外せません。",

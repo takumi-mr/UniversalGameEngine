@@ -17,6 +17,7 @@ resources:
   - backend/service.yaml
   - backend/deployment.yaml
   - cloudflared/deployment.yaml
+  - network-policies.yaml
   # Note: k8s/env/secret.yaml を作成後、以下を有効化するか、
   # kubectl apply -f k8s/env/secret.yaml で個別に適用してください。
   # - env/secret.yaml
