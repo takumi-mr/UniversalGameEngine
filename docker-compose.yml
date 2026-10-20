@@ -5,7 +5,9 @@ services:
       dockerfile: apps/backend/Dockerfile
     ports:
       - "3000:3000"
-      - "50051:50051"
+      # gRPC は平文（ボットのトークンがそのまま流れる）なので、このマシンの中からだけ繋げる。
+      # 外から繋がせるなら証明書をマウントして GRPC_TLS_CERT / GRPC_TLS_KEY を設定し、ここを "50051:50051" にする
+      - "127.0.0.1:50051:50051"
     environment:
       - REDIS_URL=redis://redis:6379
       - MONGO_URL=mongodb://mongodb:27017

@@ -218,6 +218,14 @@ export const extensionRepositoryUrls = (): string[] =>
     .map((url) => url.trim())
     .filter((url) => /^https?:\/\//i.test(url));
 
+/**
+ * 管理画面で足したリポジトリに、サーバーの内側のアドレス（ループバック・プライベート・リンクローカルなど）を許すか
+ * （環境変数 EXTENSION_REPOSITORY_ALLOW_PRIVATE=true。LAN に置いたリポジトリを使うとき）。
+ * 既定では断る（管理者がサーバーから Redis・MongoDB・クラウドのメタデータを探れないように。extensions/networkGuard.ts）
+ */
+export const extensionRepositoryAllowPrivate = (): boolean =>
+  process.env.EXTENSION_REPOSITORY_ALLOW_PRIVATE === "true";
+
 /** リポジトリのカタログ・.ugex を取りに行くときの制限時間（ms） */
 export const EXTENSION_REPOSITORY_TIMEOUT_MS = Math.max(
   1000,

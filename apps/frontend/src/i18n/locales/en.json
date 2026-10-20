@@ -262,6 +262,7 @@
       "INVALID_TOKEN": "The token is too long.",
       "INVALID_REQUEST": "The request is invalid.",
       "REPOSITORY_FETCH_FAILED": "Could not fetch from the repository.",
+      "REPOSITORY_INTERNAL_ADDRESS": "Repositories on internal addresses (localhost, the local network, etc.) cannot be used (set EXTENSION_REPOSITORY_ALLOW_PRIVATE=true on the server to allow repositories on the local network).",
       "INVALID_REPOSITORY": "This is not a valid repository catalog (uge-repository.json).",
       "REPOSITORY_EXISTS": "This repository has already been added.",
       "REPOSITORY_FIXED": "Repositories from the server setting (EXTENSION_REPOSITORIES) cannot be removed here.",

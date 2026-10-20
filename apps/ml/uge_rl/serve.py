@@ -54,11 +54,33 @@ BOT_AI_TYPE = "grpc_bot"
 RPC_TIMEOUT = 10.0
 
 
+def tls_credentials(ca_file: str | None = None) -> grpc.ChannelCredentials:
+    """TLS で繋ぐときの資格情報。ca_file（PEM）を渡すとその CA で、無ければ OS の信頼する CA でサーバーの証明書を確かめる。"""
+    root = None
+    if ca_file:
+        with open(ca_file, "rb") as f:
+            root = f.read()
+    return grpc.ssl_channel_credentials(root_certificates=root)
+
+
+def is_loopback_address(address: str) -> bool:
+    """host:port のホストがこのマシンか（平文で繋いでもトークンが外に流れない）"""
+    host = address.rsplit(":", 1)[0] if ":" in address else address
+    return host.strip("[]") in ("localhost", "127.0.0.1", "::1")
+
+
 def connect_game_service(
-    address: str, token: str | TokenProvider | None, wait_ready_sec: float = 30.0
+    address: str,
+    token: str | TokenProvider | None,
+    wait_ready_sec: float = 30.0,
+    credentials: grpc.ChannelCredentials | None = None,
 ) -> tuple[grpc.Channel, game_pb2_grpc.GameServiceStub]:
-    """ゲームサーバーの GameService（WaitForTurn / SubmitTurn / ServeBot）に繋ぐ。全 RPC にトークンを付ける。"""
-    channel = grpc.insecure_channel(address)
+    """ゲームサーバーの GameService（WaitForTurn / SubmitTurn / ServeBot）に繋ぐ。全 RPC にトークンを付ける。
+    credentials（tls_credentials()）を渡すと TLS で繋ぐ。無ければ平文（トークンもそのまま流れるので、このマシンの中か
+    暗号化された経路の中だけで使う）。"""
+    channel = (
+        grpc.secure_channel(address, credentials) if credentials is not None else grpc.insecure_channel(address)
+    )
     grpc.channel_ready_future(channel).result(timeout=wait_ready_sec)
     provider: TokenProvider | None = (lambda: token) if isinstance(token, str) else token
     intercepted = with_auth(channel, provider) if provider else channel
@@ -88,8 +110,11 @@ class ModelBotServer:
         credentials: tuple[str, str] | None = None,
         sim_address: str | None = None,
         evaluate: bool = False,
+        grpc_credentials: grpc.ChannelCredentials | None = None,
     ) -> None:
         self.agent = agent
+        # ゲームサーバーに TLS で繋ぐときの資格情報（None なら平文）
+        self.grpc_credentials = grpc_credentials
         # 登録済みボットとして評価の依頼（リプレイの解析）も受け付けるか
         self.evaluate = evaluate
         self.game_type = normalize_game_type(meta["game_type"])
@@ -198,7 +223,7 @@ class ModelBotServer:
 
     # ------------------------------------------------------------------ 1 席分のループ
     def serve_seat(self, game_id: str, player_id: str) -> None:
-        channel, stub = connect_game_service(self.grpc_address, self.token)
+        channel, stub = connect_game_service(self.grpc_address, self.token, credentials=self.grpc_credentials)
         sim_env = self.open_sim_env()
         call = stub.WaitForTurn(game_pb2.WaitForTurnRequest(game_id=game_id, player_id=player_id))
         with self._lock:
@@ -305,7 +330,7 @@ class ModelBotServer:
             channel: grpc.Channel | None = None
             sim_env: GrpcGameEnv | None = None
             try:
-                channel, stub = connect_game_service(self.grpc_address, bot_token)
+                channel, stub = connect_game_service(self.grpc_address, bot_token, credentials=self.grpc_credentials)
                 sim_env = self.open_sim_env()
                 call = stub.ServeBot(game_pb2.ServeBotRequest(accept_evaluations=self.evaluate))
                 log("ServeBot connected — online; waiting for turns...")
@@ -369,6 +394,17 @@ def main() -> None:
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--address", default="localhost:50051", help="ゲームサーバーの gRPC アドレス")
     p.add_argument(
+        "--tls",
+        action="store_true",
+        default=os.environ.get("UGE_GRPC_TLS") == "true",
+        help="ゲームサーバーの gRPC に TLS で繋ぐ（サーバーの GRPC_TLS_CERT / GRPC_TLS_KEY。既定: 環境変数 UGE_GRPC_TLS=true）",
+    )
+    p.add_argument(
+        "--tls-ca",
+        default=os.environ.get("UGE_GRPC_TLS_CA"),
+        help="サーバーの証明書を確かめる CA（PEM）。自己署名の証明書のとき。省略時は OS の信頼する CA（--tls を含意。既定: 環境変数 UGE_GRPC_TLS_CA）",
+    )
+    p.add_argument(
         "--sim-address",
         default=os.environ.get("UGE_SIM_ADDRESS"),
         help="AlphaZero の木探索（Simulate）に使う学習サーバー（task rl）の gRPC アドレス。例: localhost:50052（既定: 環境変数 UGE_SIM_ADDRESS。無ければ探索しない）",
@@ -395,6 +431,13 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
+    grpc_credentials = tls_credentials(args.tls_ca) if args.tls or args.tls_ca else None
+    if grpc_credentials is None and not is_loopback_address(args.address):
+        log(
+            f"warning: connecting to {args.address} without TLS — the token is sent in plain text. "
+            "Use --tls if the server has GRPC_TLS_CERT / GRPC_TLS_KEY set"
+        )
+
     agent, meta = load_checkpoint(args.checkpoint, device=args.device)
     log(f"loaded {args.checkpoint}: format={meta['format']} game={meta['game_type']}")
     server = ModelBotServer(
@@ -408,6 +451,7 @@ def main() -> None:
         credentials=(args.username, args.password) if args.username else None,
         sim_address=args.sim_address,
         evaluate=args.evaluate,
+        grpc_credentials=grpc_credentials,
     )
     try:
         if args.bot_token:

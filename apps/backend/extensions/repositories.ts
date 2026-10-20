@@ -7,6 +7,9 @@
 // リポジトリは環境変数 EXTENSION_REPOSITORIES（画面から外せない）と、管理画面で足したもの（extensionRepo の sources）。
 // 取りに行くのは登録したリポジトリのカタログと、そのカタログが指す .ugex だけ（任意の URL をサーバーに読ませない）。
 // 取ってきた .ugex はカタログの sha256 と照合する。トークン（非公開のリポジトリ用）はカタログと同じオリジンにだけ付ける。
+// 管理画面で足したリポジトリは、サーバーの内側のアドレス（ループバック・プライベートなど）を取りに行かない（networkGuard.ts。
+// リダイレクト先も。LAN のリポジトリを使うときは EXTENSION_REPOSITORY_ALLOW_PRIVATE=true）。環境変数のリポジトリは運用者が
+// 決めたものなので制限しない。
 // 読んだカタログはインスタンスごとに EXTENSION_REPOSITORY_CACHE_MS 覚える（ストアの「再読み込み」で読み直す）。
 import { isSdkCompatible } from "@engine/sdk/extension/bundle";
 import {
@@ -23,6 +26,7 @@ import {
   EXTENSION_MAX_BYTES,
   EXTENSION_REPOSITORY_CACHE_MS,
   EXTENSION_REPOSITORY_TIMEOUT_MS,
+  extensionRepositoryAllowPrivate,
   extensionRepositoryUrls,
 } from "@engine/backend/config";
 import {
@@ -37,6 +41,7 @@ import {
   type InstallResult,
 } from "@engine/backend/extensions/installedBundles";
 import type { ExtensionSource } from "@engine/backend/extensions/types";
+import { assertPublicHost, InternalAddressError } from "@engine/backend/extensions/networkGuard";
 
 /** カタログの大きさの上限（バイト） */
 const MAX_INDEX_BYTES = 2 * 1024 * 1024;
@@ -154,18 +159,38 @@ export async function listRepositorySources(): Promise<RepositorySourceView[]> {
 const fetchFailed = (url: string, reason: string) =>
   new ExtensionInstallError("REPOSITORY_FETCH_FAILED", 502, `Could not fetch ${url}: ${reason}`);
 
+/** 取りに行き方（リポジトリごと） */
+interface FetchPolicy {
+  /** カタログと同じオリジンにだけ付けるトークン */
+  auth?: { origin: string; token: string };
+  /** サーバーの内側のアドレスを断る（管理画面で足したリポジトリ） */
+  publicOnly: boolean;
+}
+
 /**
- * URL の中身を上限つきで読む。リダイレクトは自分でたどり、トークンは authOrigin と同じオリジンにだけ付ける
- * （fetch に任せると、別のオリジンへのリダイレクトにも Authorization が付くことがある）
+ * URL の中身を上限つきで読む。リダイレクトは自分でたどり、トークンは auth.origin と同じオリジンにだけ付ける
+ * （fetch に任せると、別のオリジンへのリダイレクトにも Authorization が付くことがある）。
+ * publicOnly なら、たどる URL ごとにホストが内側のアドレスでないことを確かめる
  */
-async function fetchBytes(
-  url: string,
-  maxBytes: number,
-  auth?: { origin: string; token: string },
-): Promise<Uint8Array> {
+async function fetchBytes(url: string, maxBytes: number, policy: FetchPolicy): Promise<Uint8Array> {
+  const { auth } = policy;
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!isHttpUrl(current)) throw fetchFailed(url, `not an http(s) URL: ${current}`);
+    if (policy.publicOnly) {
+      try {
+        await assertPublicHost(current);
+      } catch (err) {
+        if (err instanceof InternalAddressError) {
+          throw new ExtensionInstallError(
+            "REPOSITORY_INTERNAL_ADDRESS",
+            422,
+            `Could not fetch ${url}: ${err.message} (set EXTENSION_REPOSITORY_ALLOW_PRIVATE=true to allow repositories on the local network)`,
+          );
+        }
+        throw fetchFailed(url, err instanceof Error ? err.message : String(err));
+      }
+    }
     const headers: Record<string, string> = {
       Accept: "application/json, application/octet-stream",
     };
@@ -227,12 +252,22 @@ async function fetchBytes(
   throw fetchFailed(url, "too many redirects");
 }
 
-const authFor = (source: ExtensionSource) =>
-  source.token ? { origin: new URL(source.url).origin, token: source.token } : undefined;
+/** 環境変数 EXTENSION_REPOSITORIES のリポジトリか */
+const isEnvSource = (url: string) => {
+  const normalized = URL.canParse(url) ? new URL(url).toString() : url;
+  return extensionRepositoryUrls().some(
+    (u) => URL.canParse(u) && new URL(u).toString() === normalized,
+  );
+};
+
+const policyFor = (source: ExtensionSource): FetchPolicy => ({
+  ...(source.token ? { auth: { origin: new URL(source.url).origin, token: source.token } } : {}),
+  publicOnly: !extensionRepositoryAllowPrivate() && !isEnvSource(source.url),
+});
 
 /** カタログを取ってきて検査する（覚えない） */
 async function fetchIndex(source: ExtensionSource): Promise<RepositoryIndex> {
-  const bytes = await fetchBytes(source.url, MAX_INDEX_BYTES, authFor(source));
+  const bytes = await fetchBytes(source.url, MAX_INDEX_BYTES, policyFor(source));
   try {
     return parseRepositoryIndex(JSON.parse(new TextDecoder().decode(bytes)));
   } catch (err) {
@@ -458,7 +493,7 @@ export async function installFromRepository(
       err instanceof Error ? err.message : String(err),
     );
   }
-  const archive = await fetchBytes(archiveUrl, EXTENSION_MAX_BYTES, authFor(source));
+  const archive = await fetchBytes(archiveUrl, EXTENSION_MAX_BYTES, policyFor(source));
   if (sha256Hex(archive) !== target.sha256) {
     throw new ExtensionInstallError(
       "CHECKSUM_MISMATCH",
