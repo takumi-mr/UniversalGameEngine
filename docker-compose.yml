@@ -40,14 +40,18 @@ services:
 
   redis:
     image: redis:alpine
+    # 認証なしなので、このマシンの中（手元の task dev の backend）からだけ繋げる。
+    # 0.0.0.0 で公開すると Docker はファイアウォール（ufw など）を素通りさせ、外からセッションを読み書きされる。
+    # コンテナの backend は compose のネットワーク（redis:6379）で繋ぐのでこの公開は要らない
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     restart: always
 
   mongodb:
     image: mongo:latest
+    # redis と同じく認証なしなので、このマシンの中からだけ繋げる
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     environment:
       - MONGO_INITDB_DATABASE=game_platform
     restart: always
