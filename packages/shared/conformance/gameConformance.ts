@@ -24,6 +24,7 @@ import { deepFreeze } from "@engine/shared/utils/freeze";
 import { createSearchRng } from "@engine/shared/ai/searchUtils";
 import { VisibilityCollector, type VisibilityReport } from "@engine/shared/conformance/visibility";
 import { checkMessageSyntax } from "@engine/shared/conformance/messageSyntax";
+import { seatCountOf, withSeatCount } from "@engine/shared/seats";
 
 export interface ConformanceCheck {
   name: string;
@@ -106,6 +107,7 @@ function playout(
   });
   const engine = new UniversalEngine(ruleset, {
     ...seed,
+    ...withSeatCount({}, playerCount),
     players: playerIds,
     playerIds,
   });
@@ -306,6 +308,46 @@ function notesFor(def: AnyGameDefinition, visibility: VisibilityReport): Conform
   ];
 }
 
+/**
+ * 席の確認。minPlayers〜maxPlayers のどの人数でも、全員が着席できる席をルールセットが作るか。
+ * ホストのカスタムマッチと同じ書き方（playersConfig の長さ）だけで人数を伝え、`players` / `playerIds` のような
+ * 先回りの手掛かりは渡さない（解析・学習・テストの道具も同じ書き方で人数を伝える）。
+ * playersConfig を読まないゲームは、席の数を決める整数の作成時オプション（例 seats）があれば、それで足りればよい。
+ */
+function checkSeats(
+  def: AnyGameDefinition,
+  seed: { clientSeed: string; serverSeed: string },
+): string | undefined {
+  const seatsFor = (count: number, extra: Record<string, unknown> = {}) => {
+    const state = new UniversalEngine(def.ruleset, {
+      ...seed,
+      ...withSeatCount({}, count),
+      ...extra,
+    }).getState();
+    return seatCountOf(state);
+  };
+  const first = Math.max(1, def.minPlayers);
+  const last = Math.min(Math.max(first, def.maxPlayers), 64);
+  for (let count = first; count <= last; count++) {
+    const seats = seatsFor(count);
+    // 席の概念が無いゲーム（パズルなど）は対象外
+    if (seats === undefined || seats >= count) continue;
+    const viaOption = Object.entries(def.createOptions ?? {}).some(([key, validate]) => {
+      const field = validate.field;
+      if (field?.kind !== "integer" || field.min > count || field.max < count) return false;
+      return (seatsFor(count, { [key]: count }) ?? 0) >= count;
+    });
+    if (!viaOption) {
+      return (
+        `${count} players: the ruleset created ${seats} seat(s). ` +
+        "Size the seats from options.playersConfig.length (the host's custom match passes one entry per seat), " +
+        "or give the game an integer createOption that sets the seat count"
+      );
+    }
+  }
+  return undefined;
+}
+
 /** ゲーム 1 つの適合性テスト。同期的に走る（呼び出し側が Worker と制限時間で守る） */
 export function runGameConformance(
   def: AnyGameDefinition,
@@ -364,6 +406,13 @@ export function runGameConformance(
   }
 
   add("start", startError);
+  let seatsError: string | undefined;
+  try {
+    seatsError = checkSeats(def, seeds[0] ?? DEFAULT_SEEDS[0]!);
+  } catch (err) {
+    seatsError = errorText(err);
+  }
+  add("seats", seatsError);
   add("playout", playoutError);
   add("determinism", determinismError);
   add(

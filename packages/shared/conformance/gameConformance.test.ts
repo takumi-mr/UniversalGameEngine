@@ -77,6 +77,7 @@ describe("runGameConformance", () => {
     expect(report.checks.map((c) => c.name)).toEqual([
       "actionSchema",
       "start",
+      "seats",
       "playout",
       "determinism",
       "noMathRandom",
@@ -85,6 +86,68 @@ describe("runGameConformance", () => {
       "finishedResult",
       "createOptionDefaults",
     ]);
+  });
+
+  describe("席（seats）", () => {
+    /** 席の数を playersConfig の長さから決めるゲーム（1〜4 人）。席の数を options で変えられる */
+    const variableSeats = (seats: (options?: Record<string, unknown>) => number, extra = {}) => {
+      const base = counterGame();
+      return {
+        ...base,
+        minPlayers: 2,
+        maxPlayers: 4,
+        ruleset: {
+          ...base.ruleset,
+          getInitialState: (options?: Record<string, unknown>) => ({
+            ...(base.ruleset.getInitialState(options) as CountState),
+            players: Object.fromEntries(
+              Array.from({ length: seats(options) }, (_, i) => [String(i + 1), null]),
+            ),
+          }),
+        },
+        ...extra,
+      } as unknown as AnyGameDefinition;
+    };
+
+    it("playersConfig の長さから席を作るゲームは通る", () => {
+      const def = variableSeats((o) =>
+        Array.isArray(o?.playersConfig) ? o.playersConfig.length : 2,
+      );
+      const seats = runGameConformance(def).checks.find((c) => c.name === "seats");
+      expect(seats?.ok).toBe(true);
+    });
+
+    it("席が固定で足りない（既定 2 席のまま）ゲームは、人数ごとの説明つきで落ちる", () => {
+      const def = variableSeats(() => 2);
+      const seats = runGameConformance(def).checks.find((c) => c.name === "seats");
+      expect(seats?.ok).toBe(false);
+      expect(seats?.detail).toContain("3 players: the ruleset created 2 seat(s)");
+      expect(seats?.detail).toContain("options.playersConfig.length");
+    });
+
+    it("席の数を決める整数の作成時オプション（seats）があれば、playersConfig を読まなくても通る", () => {
+      const def = variableSeats((o) => (typeof o?.seats === "number" ? o.seats : 2), {
+        createOptions: { seats: integerOption(2, 4, { default: 2 }) },
+      });
+      const seats = runGameConformance(def).checks.find((c) => c.name === "seats");
+      expect(seats?.ok).toBe(true);
+    });
+
+    it("席の無いゲーム（players が無い）は対象外", () => {
+      const base = counterGame();
+      const def = {
+        ...base,
+        ruleset: {
+          ...base.ruleset,
+          getInitialState: () => {
+            const { players: _p, ...rest } = base.ruleset.getInitialState() as CountState;
+            return rest;
+          },
+        },
+      } as unknown as AnyGameDefinition;
+      const seats = runGameConformance(def).checks.find((c) => c.name === "seats");
+      expect(seats?.ok).toBe(true);
+    });
   });
 
   it("actionSchema が無い", () => {

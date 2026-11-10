@@ -16,6 +16,7 @@ import type {
   TensorSpec,
 } from "@engine/sdk";
 import { UniversalEngine, type UniversalEngineOptions } from "@engine/shared/UniversalEngine";
+import { withSeatCount } from "@engine/shared/seats";
 
 export type AnyTensorAdapter = IAITensorAdapter<BaseGameState, BaseGameAction>;
 type Engine = UniversalEngine<BaseGameState, BaseGameAction>;
@@ -153,8 +154,10 @@ export class RlEnvironment {
     return this.current;
   }
 
-  private createEngine(): Engine {
-    return new UniversalEngine<BaseGameState, BaseGameAction>(this.game.ruleset, this.options);
+  /** 人数が分かっていれば、ホストのカスタムマッチと同じ書き方（playersConfig の長さ）で席の数を伝える */
+  private createEngine(players = 0): Engine {
+    const options = players > 0 ? withSeatCount(this.options, players) : this.options;
+    return new UniversalEngine<BaseGameState, BaseGameAction>(this.game.ruleset, options);
   }
 
   /**
@@ -163,7 +166,7 @@ export class RlEnvironment {
    * 着席・開始はエンジンの組み込み JOIN / START
    */
   reset(playerIds: readonly string[] = []): RlTransition {
-    const engine = (this.current = this.createEngine());
+    const engine = (this.current = this.createEngine(playerIds.length));
     const state = engine.getState();
     if (state.players) {
       const slotKeys = Object.keys(state.players);

@@ -30,6 +30,7 @@ import {
   type GameResult,
 } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
+import { seatShortageHint, withSeatCount } from "@engine/shared/seats";
 import { createSearchPlayer, type SearchPlayerChoice } from "@engine/shared/ai/createSearchPlayer";
 import type { MoveEvaluation } from "@engine/shared/ai/IAIPlayer";
 import {
@@ -379,7 +380,7 @@ async function playGame(
   const random = seededRandom(`${engineSeed}/policy`);
   quiet.mute();
   const engine = new UniversalEngine<BaseGameState, BaseGameAction>(def.ruleset, {
-    ...config.options,
+    ...withSeatCount(config.options, playerIds.length),
     serverSeed: engineSeed,
     clientSeed: engineSeed,
   });
@@ -389,7 +390,9 @@ async function playGame(
   if (initial.players && Object.keys(initial.players).length > 0) {
     for (const playerId of playerIds) {
       if (!engine.dispatch({ type: "JOIN", playerId, timestamp: now })) {
-        throw new Error(`${playerId} could not take a seat`);
+        throw new Error(
+          `${playerId} could not take a seat: ${seatShortageHint(engine.getState(), playerIds.length)}`,
+        );
       }
     }
   }

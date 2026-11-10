@@ -82,6 +82,18 @@ refineCreateOptions: (options) => options,
 - 適合性テスト（`gameConformance.ts` の `createOptionDefaults`。`uge-ext check` も同じ）が、既定値が自分の検証を通ること・
   既定値を渡した初期状態と省いた初期状態が同じことを確かめる。`extensions.test.ts` は ja / en の `label` がそろっていることを確かめる。
 
+## 席の数の決め方
+
+席（`state.players` の枠）の数は `getInitialState(options)` が決めます。**人数を変えられるゲーム**（`minPlayers` < `maxPlayers`）は、次のどちらかで席を作ってください。
+
+- `options.playersConfig` の長さ = 席の数（ホストのカスタムマッチと同じ書き方。1 席につき 1 要素）。指定が無いときの既定の席数は、そのゲームの普通の人数にする（クイック作成は `playersConfig` を渡さない）。
+- ゲーム自身の整数の作成時オプション（例 `seats: integerOption(5, 15, { default: 8 })`）。人数を部屋作成画面で選ばせたいときはこちら。
+
+解析（`uge-ext analyze`）・学習（`apps/rl-server` の `Reset`）・`createTestMatch`・適合性テストは、ホストのカスタムマッチと同じく **`playersConfig` を人数ぶん渡して**ルールセットを作ります（`@engine/shared/seats` の `withSeatCount`）。`playerIds` のような先回りの手掛かりは、本番のホストが捨てるので、席の数の決め方には使わないでください。
+
+- 適合性テストの `seats` が、`minPlayers`〜`maxPlayers` のどの人数でも全員が座れる席ができるかを確かめます（`playersConfig` を読まないゲームは、席の数を決める整数の作成時オプションがあれば通ります）。
+- 席が足りないときの解析・テストのエラーには、ルールセットが作った席の数と直し方（`options.playersConfig.length` から席を作る、または `--option seats=N` のようにゲーム自身のオプションを渡す）が出ます。
+
 ## ヘルプの書き方
 
 対局画面・部屋一覧の「？」で開くヘルプは、文言（`locales/*.json`）とコード（`ui.help`、契約は `@engine/sdk/ui/help`）から作られる。
