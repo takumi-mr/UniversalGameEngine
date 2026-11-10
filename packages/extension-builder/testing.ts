@@ -28,6 +28,7 @@ import {
   type TurnClock,
 } from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
+import { seatShortageHint, withSeatCount } from "@engine/shared/seats";
 import { ReplayEngine } from "@engine/shared/ReplayEngine";
 import { ProvablyFairRNG } from "@engine/shared/utils/ProvablyFairRNG";
 
@@ -116,12 +117,15 @@ export class TestMatch<TState extends BaseGameState, TAction extends BaseGameAct
   now: number;
   readonly #engine: UniversalEngine<TState, TAction>;
   readonly #ruleset: GameRuleset<TState, TAction>;
+  /** 着席させる人数（席が足りないときの説明に使う） */
+  readonly #playerCount: number;
 
   constructor(ruleset: GameRuleset<TState, TAction>, options: TestMatchOptions) {
     const seed = options.seed ?? "test";
     this.#ruleset = ruleset;
+    this.#playerCount = options.players.length;
     this.#engine = new UniversalEngine<TState, TAction>(ruleset, {
-      ...options.options,
+      ...withSeatCount(options.options, options.players.length),
       serverSeed: seed,
       clientSeed: seed,
       ...(options.turnClock ? { turnClock: options.turnClock } : {}),
@@ -191,7 +195,10 @@ export class TestMatch<TState extends BaseGameState, TAction extends BaseGameAct
     // 席の概念が無いゲーム（パズルなど）は着席しない
     if (!state.players || Object.keys(state.players).length === 0) return this;
     if (!this.#engine.dispatch({ type: "JOIN", playerId, slot, timestamp: this.now })) {
-      throw new Error(`[TestMatch] ${playerId} could not take a seat${slot ? ` ${slot}` : ""}`);
+      throw new Error(
+        `[TestMatch] ${playerId} could not take a seat${slot ? ` ${slot}` : ""}: ` +
+          seatShortageHint(state, this.#playerCount),
+      );
     }
     return this;
   }

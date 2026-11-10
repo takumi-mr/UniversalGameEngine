@@ -14,6 +14,7 @@ import {
   type GameAnalysisReport,
 } from "@engine/shared/analysis/gameAnalysis";
 import { chiSquarePValue, summarize, wilsonInterval } from "@engine/shared/analysis/stats";
+import { variableSeatsGame } from "@engine/shared/testing/variableSeatsGame";
 
 const ttt = tictactoe[0]! as AnyGameDefinition;
 const hl = highLow.find((e) => e.type === "high_low_match")! as AnyGameDefinition;
@@ -41,6 +42,15 @@ describe("stats", () => {
 });
 
 describe("analyzeGame", () => {
+  it("人数が既定の席数より多くても着席できる（席の数は playersConfig の長さで伝える）", async () => {
+    // 既定は 2 席のゲーム。3・4 人でも全局が終局する
+    for (const players of [2, 3, 4]) {
+      const r = await analyzeGame(variableSeatsGame, { games: 6, players, seed: "seats" });
+      expect(r.random.outcomes.seats).toHaveLength(players);
+      expect(r.random.outcomes.unfinished).toBe(0);
+    }
+  });
+
   it("三目並べのランダム同士の結果が知られた値に近い", async () => {
     const r = await analyzeGame(ttt, { games: 600, seed: "ttt" });
     const [first, second] = r.random.outcomes.seats;

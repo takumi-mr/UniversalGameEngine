@@ -8,6 +8,19 @@
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-10
+
+席の数の伝え方をそろえた。人数を変えられるゲームが、道具によって席が足りなくなる（解析だけ 3〜4 人が全局エラーになるなど）のを防ぐ。
+
+### 追加
+
+- 適合性テスト（`uge-ext check`・ホストのインストール時）に `seats`: `minPlayers`〜`maxPlayers` のどの人数でも、全員が座れる席をルールセットが作るか。ホストのカスタムマッチと同じ書き方（`options.playersConfig` の長さ）だけで人数を伝え、`playerIds` のような先回りの手掛かりは渡さない。`playersConfig` を読まないゲームは、席の数を決める整数の作成時オプション（例 `seats`）があれば通る。
+
+### 変更
+
+- `uge-ext analyze`・`createTestMatch`（`@takumi-mr/uge-extension-builder/testing`）・適合性テストの対局は、人数ぶんの `playersConfig` を `getInitialState` に渡す（今までは何も渡さず、既定の席数が足りないゲームの 3 人目以降が座れなかった）。`options` で `playersConfig` を指定していればそちらを使う。
+- 席が足りないときのエラーに、ルールセットが作った席の数と直し方を添える（`p3 could not take a seat: the ruleset created 2 seat(s) for 3 player(s). ...`）。
+
 ## [0.2.2] - 2026-11-10
 
 SDK `~0.2.2` を同梱する（`IAITensorAdapter.spec`: テンソルの形の宣言。ビルダーの動作は変わらない）。

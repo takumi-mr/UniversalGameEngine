@@ -10,6 +10,7 @@ import {
   type Secret,
 } from "@engine/sdk";
 import { TicTacToeRuleset } from "@engine/ext-tictactoe/rules/TicTacToeRuleset";
+import { variableSeatsRuleset } from "@engine/shared/testing/variableSeatsGame";
 import {
   createTestMatch,
   createTestRng,
@@ -47,6 +48,30 @@ const Duel = defineFlowRuleset<DuelState, DuelAction>({
   explainInvalidAction: (s, a) =>
     a.playerId && s.picks[a.playerId] ? { code: "ALREADY_PICKED" } : undefined,
   checkWinCondition: (s) => ({ isFinished: Object.keys(s.picks).length === 2 }),
+});
+
+describe("createTestMatch の席の数", () => {
+  it("人数が既定の席数より多くても着席できる（席の数は playersConfig の長さで伝える）", () => {
+    for (const players of [
+      ["a", "b"],
+      ["a", "b", "c"],
+      ["a", "b", "c", "d"],
+    ]) {
+      const match = createTestMatch(variableSeatsRuleset as never, { players });
+      expect(Object.keys(match.state.players ?? {})).toHaveLength(players.length);
+      expect(match.state.status).toBe("PLAYING");
+    }
+  });
+
+  it("席が足りないときは、ルールセットが作った席の数と直し方を示す", () => {
+    // playersConfig を自分で指定して 2 席にすると、3 人目は座れない
+    expect(() =>
+      createTestMatch(variableSeatsRuleset as never, {
+        players: ["a", "b", "c"],
+        options: { playersConfig: ["human", "human"] },
+      }),
+    ).toThrow(/created 2 seat\(s\) for 3 player\(s\).*options\.playersConfig\.length/);
+  });
 });
 
 describe("createTestMatch", () => {

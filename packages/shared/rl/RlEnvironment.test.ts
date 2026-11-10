@@ -1,7 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { ReversiRuleset } from "@engine/ext-reversi/rules/ReversiRuleset";
 import { ReversiTensorAdapter } from "@engine/ext-reversi/ai/ReversiTensorAdapter";
-import { observe, tensorSpecOf, type AnyTensorAdapter } from "@engine/shared/rl/RlEnvironment";
+import {
+  observe,
+  RlEnvironment,
+  tensorSpecOf,
+  type AnyTensorAdapter,
+} from "@engine/shared/rl/RlEnvironment";
+import {
+  variableSeatsAdapter,
+  variableSeatsRuleset,
+} from "@engine/shared/testing/variableSeatsGame";
 
 const adapterWith = (spec: AnyTensorAdapter["spec"]): AnyTensorAdapter => ({
   ...(ReversiTensorAdapter as unknown as AnyTensorAdapter),
@@ -61,5 +70,24 @@ describe("observe と宣言の照合", () => {
     expect(() => observe(game({ actionCount: 40, observationShape: [64] }), playing())).toThrow(
       /outside spec.actionCount 40/,
     );
+  });
+});
+
+describe("Reset の席の数", () => {
+  const game = { ruleset: variableSeatsRuleset as never, adapter: variableSeatsAdapter };
+
+  it("playerIds の人数で席を作る（既定は 2 席のゲームでも 3・4 人で始まる）", () => {
+    for (const n of [2, 3, 4]) {
+      const env = new RlEnvironment(game);
+      const t = env.reset(Array.from({ length: n }, (_, i) => `p${i + 1}`));
+      expect(Object.keys(env.engine.getState().players ?? {})).toHaveLength(n);
+      expect(t.activePlayers).toEqual(["p1"]);
+    }
+  });
+
+  it("playerIds を省くと、ゲームの既定の席数（2）で始まる", () => {
+    const env = new RlEnvironment(game);
+    env.reset();
+    expect(Object.keys(env.engine.getState().players ?? {})).toHaveLength(2);
   });
 });
