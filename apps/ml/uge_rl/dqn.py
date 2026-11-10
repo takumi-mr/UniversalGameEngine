@@ -207,6 +207,8 @@ class DQNAgent:
             "game_type": self.spec.game_type,
             "obs_dim": self.obs_dim,
             "obs_shape": list(self.spec.obs_shape) if self.spec.obs_shape else None,
+            # アダプタの宣言から作った spec なら、その宣言（読み込み時に同じ spec を作り直す）
+            "declared": self.spec.declared.to_dict() if self.spec.declared else None,
             "n_actions": self.spec.n_actions,
             "arch": type(self.q).__name__,
             "config": asdict(self.cfg),

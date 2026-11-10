@@ -104,12 +104,6 @@ tasks:
     cmds:
       - python -m uge_rl.train_az --game go --max-moves 600 --dirichlet-alpha 0.03 --out ../../models/go_az.pt {{.CLI_ARGS}}
 
-  ml:train-az-otrio:
-    desc: Train the Otrio AlphaZero-style agent against a running RL server (task rl) that has the Otrio extension in EXTENSIONS_DIR (see apps/ml/README.md)
-    dir: apps/ml
-    cmds:
-      - python -m uge_rl.train_az --game otrio --max-moves 30 --channels 32 --blocks 2 --dirichlet-alpha 0.5 --out ../../models/otrio_az.pt {{.CLI_ARGS}}
-
   ml:eval:
     desc: Evaluate a trained model vs random player (pass --checkpoint to choose the model)
     dir: apps/ml

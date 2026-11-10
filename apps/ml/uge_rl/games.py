@@ -1,7 +1,10 @@
 """ゲームごとの観測エンコーディング定義。
 
 サーバーの IAITensorAdapter が返す 1 次元テンソルを、ニューラルネット向けの形に整える。
-新しいゲームを学習させるときは拡張機能（extensions/<name>/ai/。別リポジトリの拡張機能でもよい）にアダプタを追加して GameDefinition.tensorAdapter に付けた上で、ここに GameSpec を足す。
+
+新しいゲームを学習させるときは、拡張機能のアダプタ（GameDefinition.tensorAdapter）に spec（行動の数と観測の形）を書く。
+学習サーバーが CreateGame の応答でそれを伝えるので、ここにゲームごとの定義を足す必要はない（`from_declared`）。
+下の個別の定義（リバーシ・将棋・チェス・囲碁）は、spec を書いていない組み込みのゲームのためのもの。
 """
 
 from __future__ import annotations
@@ -14,6 +17,21 @@ import numpy as np
 
 
 @dataclass(frozen=True)
+class DeclaredSpec:
+    """アダプタが宣言した形（IAITensorAdapter.spec。学習サーバーが CreateGame の応答で伝える）。"""
+
+    action_count: int
+    observation_shape: tuple[int, ...]
+
+    def to_dict(self) -> dict:
+        return {"action_count": self.action_count, "observation_shape": list(self.observation_shape)}
+
+    @staticmethod
+    def from_dict(d: dict) -> "DeclaredSpec":
+        return DeclaredSpec(int(d["action_count"]), tuple(int(n) for n in d["observation_shape"]))
+
+
+@dataclass(frozen=True)
 class GameSpec:
     game_type: str
     # (C, H, W) など。None なら 1 次元ベクトルとして MLP に流す
@@ -21,6 +39,37 @@ class GameSpec:
     n_actions: int
     encode: Callable[[np.ndarray], np.ndarray]
     description: str = ""
+    # アダプタの宣言から作った spec なら、その宣言（チェックポイントに残して、読み込み時に同じ spec を作り直す）
+    declared: DeclaredSpec | None = None
+
+
+def from_declared(game_type: str, declared: DeclaredSpec, obs_dim: int) -> GameSpec:
+    """アダプタの宣言（行動の数・観測の形）から GameSpec を作る。ゲームごとの知識は要らない。
+
+    観測は宣言した形に並べ替えるだけ（3 次元 [チャンネル, 縦, 横] なら画像として CNN に、それ以外は 1 次元のベクトルとして MLP に）。
+    """
+    shape = declared.observation_shape
+    size = math.prod(shape)
+    if declared.action_count <= 0 or not shape or any(n <= 0 for n in shape):
+        raise ValueError(f"{game_type}: invalid tensor spec {declared}")
+    if size != obs_dim:
+        raise ValueError(
+            f"{game_type}: observation_shape {list(shape)} needs {size} values, but the adapter returned {obs_dim}"
+        )
+    image = len(shape) == 3
+
+    def encode(obs: np.ndarray) -> np.ndarray:
+        x = obs.astype(np.float32)
+        return x.reshape(*x.shape[:-1], *shape) if image else x
+
+    return GameSpec(
+        game_type=game_type,
+        obs_shape=tuple(shape) if image else None,
+        n_actions=declared.action_count,
+        encode=encode,
+        description=f"{game_type}: obs={list(shape)}, action={declared.action_count} 通り (アダプタの宣言)",
+        declared=declared,
+    )
 
 
 # ---------------------------------------------------------------------- リバーシ
@@ -234,62 +283,6 @@ def _go_from_obs_dim(obs_dim: int) -> GameSpec:
     return make_go_spec(go_board_size(obs_dim))
 
 
-# ---------------------------------------------------------------------- オトリオ
-# OtrioTensorAdapter（uge-trademarked-games の extensions/otrio/ai/OtrioTensorAdapter.ts。拡張機能なので EXTENSIONS_DIR に
-# ビルド済みのバンドルを置いて学習サーバーに読ませる）の契約:
-#   obs[0:108]    色チャンネル k（0..3）ごとの盤。obs[k*27 + cell*3 + size] = 1 ならそのマス・大きさにその色のリングがある
-#                 （cell = row*3 + col、size = 0 小 / 1 中 / 2 大）。チャンネル 0 は自分の最初の色、以降は手番の順
-#                 （2 人なら 自分 → 相手 → 自分 → 相手 の色。3 人のときチャンネル 3 は全部 0）
-#   obs[108:112]  チャンネル k の色が自分の色なら 1
-#   obs[112:116]  今の手番の色のチャンネルが 1
-#   action = cell * 3 + size（27 通り）
-OTRIO_BOARD = 3
-OTRIO_SIZES = 3
-OTRIO_COLORS = 4
-OTRIO_SLOTS = OTRIO_BOARD * OTRIO_BOARD * OTRIO_SIZES  # 27
-OTRIO_OBS_DIM = OTRIO_COLORS * OTRIO_SLOTS + OTRIO_COLORS * 2  # 116
-OTRIO_N_ACTIONS = OTRIO_SLOTS
-# 入力チャンネル: 色ごとの大きさ別の盤 4×3 + 自分の色か 4 + 手番の色 4 + 大きさ別の「どれかの色が置いてある」 3
-OTRIO_CHANNELS = OTRIO_COLORS * OTRIO_SIZES + OTRIO_COLORS * 2 + OTRIO_SIZES  # 23
-
-
-def _otrio_planes(obs: np.ndarray) -> np.ndarray:
-    """116 要素の観測 → (23, 3, 3)。色 × 大きさの盤 12 + 自分の色か 4 + 手番の色 4 + 大きさ別の埋まり具合 3。"""
-    if obs.shape[-1] != OTRIO_OBS_DIM:
-        raise ValueError(f"otrio: expected obs_dim={OTRIO_OBS_DIM}, got {obs.shape[-1]}")
-    lead = obs.shape[:-1]
-    n_board = OTRIO_COLORS * OTRIO_SLOTS
-    # (…, color, cell, size) → (…, color, size, row, col)
-    rings = obs[..., :n_board].reshape(*lead, OTRIO_COLORS, OTRIO_BOARD * OTRIO_BOARD, OTRIO_SIZES)
-    rings = np.swapaxes(rings, -1, -2).reshape(*lead, OTRIO_COLORS, OTRIO_SIZES, OTRIO_BOARD, OTRIO_BOARD)
-    occupied = rings.max(axis=-4)  # (…, size, row, col)
-    board_planes = rings.reshape(*lead, OTRIO_COLORS * OTRIO_SIZES, OTRIO_BOARD, OTRIO_BOARD)
-    flags = obs[..., n_board:]
-    flag_planes = np.broadcast_to(
-        flags[..., None, None], (*lead, OTRIO_COLORS * 2, OTRIO_BOARD, OTRIO_BOARD)
-    )
-    return np.concatenate([board_planes, flag_planes, occupied], axis=-3).astype(np.float32)
-
-
-def make_otrio_spec() -> GameSpec:
-    return GameSpec(
-        game_type="otrio",
-        obs_shape=(OTRIO_CHANNELS, OTRIO_BOARD, OTRIO_BOARD),
-        n_actions=OTRIO_N_ACTIONS,
-        encode=_otrio_planes,
-        description=(
-            "Otrio 3x3: obs=色(自分の最初の色から手番の順)×大きさの盤 + 自分の色か + 手番の色, "
-            f"action=cell*3+size ({OTRIO_N_ACTIONS} 通り)"
-        ),
-    )
-
-
-def _otrio_from_obs_dim(obs_dim: int) -> GameSpec:
-    if obs_dim != OTRIO_OBS_DIM:
-        raise ValueError(f"otrio: expected obs_dim={OTRIO_OBS_DIM}, got {obs_dim}")
-    return make_otrio_spec()
-
-
 # ---------------------------------------------------------------------- レジストリ
 # game_type → (obs_dim → GameSpec)。サーバーが返す観測次元でアダプタとの整合を確認する
 _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
@@ -297,13 +290,14 @@ _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
     "shogi": _shogi_from_obs_dim("shogi"),
     "chess": _chess_from_obs_dim("chess"),
     "go": _go_from_obs_dim,
-    "otrio": _otrio_from_obs_dim,
 }
 
 
-def get_game_spec(game_type: str, obs_dim: int) -> GameSpec:
-    """game_type と実際の観測次元から GameSpec を作る。未登録ゲームは MLP 用の汎用 spec。"""
+def get_game_spec(game_type: str, obs_dim: int, declared: DeclaredSpec | None = None) -> GameSpec:
+    """GameSpec を作る。アダプタの宣言があればそれ、無ければ個別の定義（組み込みのゲーム）、それも無ければ MLP 用の汎用 spec。"""
     key = game_type.lower().replace("-", "_")
+    if declared is not None:
+        return from_declared(key, declared, obs_dim)
     if key in _REGISTRY:
         return _REGISTRY[key](obs_dim)
     return GameSpec(

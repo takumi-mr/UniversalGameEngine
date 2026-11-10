@@ -173,7 +173,7 @@ def main() -> None:
             agent.cfg.state_handles = not args.no_state_handles
         else:
             obs, _, _ = env.reset()
-            spec = get_game_spec(env.game_type, obs.shape[0])
+            spec = get_game_spec(env.game_type, obs.shape[0], env.declared)
             print(f"game spec: {spec.description}")
             agent = AZAgent(spec, obs.shape[0], cfg, device=args.device)
         print(

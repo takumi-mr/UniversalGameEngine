@@ -11,7 +11,7 @@ import torch.nn.functional as F
 
 from .az_net import Evaluator, build_policy_value_net
 from .env import GrpcGameEnv
-from .games import GameSpec, get_game_spec
+from .games import DeclaredSpec, GameSpec, get_game_spec
 from .mcts import MCTS, MCTSConfig, select_action
 from .self_play import GameRecord, self_play
 from .self_play_pool import PlaySettings, SelfPlayPool, serialize_weights
@@ -50,15 +50,24 @@ class AZConfig:
 class NetEvaluatorFactory:
     """自己対戦の子プロセスの中で、同じ形のネットと Evaluator を作る（pickle できる。重みは play のたびに親から届く）。"""
 
-    def __init__(self, game_type: str, obs_dim: int, channels: int, blocks: int, device: str) -> None:
+    def __init__(
+        self,
+        game_type: str,
+        obs_dim: int,
+        channels: int,
+        blocks: int,
+        device: str,
+        declared: DeclaredSpec | None = None,
+    ) -> None:
         self.game_type = game_type
         self.obs_dim = obs_dim
+        self.declared = declared
         self.channels = channels
         self.blocks = blocks
         self.device = device
 
     def __call__(self) -> Evaluator:
-        spec = get_game_spec(self.game_type, self.obs_dim)
+        spec = get_game_spec(self.game_type, self.obs_dim, self.declared)
         device = torch.device(self.device)
         net = build_policy_value_net(spec, self.obs_dim, self.channels, self.blocks).to(device)
         return Evaluator(net, spec, device)
@@ -152,7 +161,12 @@ class AZAgent:
         if pool is None or pool.workers != self.cfg.self_play_workers or pool.settings != settings:
             self.close()
             factory = NetEvaluatorFactory(
-                self.spec.game_type, self.obs_dim, self.cfg.channels, self.cfg.blocks, str(self.device)
+                self.spec.game_type,
+                self.obs_dim,
+                self.cfg.channels,
+                self.cfg.blocks,
+                str(self.device),
+                self.spec.declared,
             )
             pool = SelfPlayPool(
                 self.cfg.self_play_workers,
@@ -210,6 +224,8 @@ class AZAgent:
             "game_type": self.spec.game_type,
             "obs_dim": self.obs_dim,
             "obs_shape": list(self.spec.obs_shape) if self.spec.obs_shape else None,
+            # アダプタの宣言から作った spec なら、その宣言（読み込み時に同じ spec を作り直す）
+            "declared": self.spec.declared.to_dict() if self.spec.declared else None,
             "n_actions": self.spec.n_actions,
             "arch": type(self.net).__name__,
             "config": asdict(self.cfg),

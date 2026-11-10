@@ -13,6 +13,7 @@ import type {
   BaseGameState,
   GameResult,
   IAITensorAdapter,
+  TensorSpec,
 } from "@engine/sdk";
 import { UniversalEngine, type UniversalEngineOptions } from "@engine/shared/UniversalEngine";
 
@@ -23,6 +24,44 @@ type Engine = UniversalEngine<BaseGameState, BaseGameAction>;
 export interface RlGame {
   ruleset: AnyRuleset;
   adapter: AnyTensorAdapter;
+}
+
+/**
+ * アダプタが宣言したテンソルの形（IAITensorAdapter.spec）。宣言が無ければ null。
+ * 宣言が壊れている（行動の数・形が正の整数でない）ときは、学習が始まる前に分かるよう例外にする
+ */
+export function tensorSpecOf(adapter: AnyTensorAdapter): TensorSpec | null {
+  const spec = adapter.spec;
+  if (!spec) return null;
+  const positive = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
+  if (
+    !positive(spec.actionCount) ||
+    spec.observationShape.length === 0 ||
+    !spec.observationShape.every(positive)
+  ) {
+    throw new Error(
+      `Invalid tensor spec: actionCount and observationShape must be positive integers (got ${JSON.stringify(spec)})`,
+    );
+  }
+  return spec;
+}
+
+/** 観測と合法手が宣言（spec）と合っているか確かめる。宣言が無ければ何もしない */
+function checkAgainstSpec(adapter: AnyTensorAdapter, tensor: number[], legal: number[]): void {
+  const spec = tensorSpecOf(adapter);
+  if (!spec) return;
+  const length = spec.observationShape.reduce((a, b) => a * b, 1);
+  if (tensor.length !== length) {
+    throw new Error(
+      `encodeState returned ${tensor.length} values, but spec.observationShape [${spec.observationShape}] needs ${length}`,
+    );
+  }
+  const bad = legal.find((id) => !Number.isInteger(id) || id < 0 || id >= spec.actionCount);
+  if (bad !== undefined) {
+    throw new Error(
+      `encodeLegalActions returned ${bad}, outside spec.actionCount ${spec.actionCount}`,
+    );
+  }
 }
 
 /** Reset / Step / Simulate の結果 */
@@ -59,10 +98,13 @@ export function observe(
   const result = game.ruleset.checkWinCondition(state);
   const activePlayers = state.activePlayers || [];
   const observerId = (!result.isFinished && activePlayers[0]) || mover || "";
+  const stateTensor = game.adapter.encodeState(state, observerId);
+  const legalActionIds =
+    result.isFinished || !observerId ? [] : game.adapter.encodeLegalActions(state, observerId);
+  checkAgainstSpec(game.adapter, stateTensor, legalActionIds);
   return {
-    stateTensor: game.adapter.encodeState(state, observerId),
-    legalActionIds:
-      result.isFinished || !observerId ? [] : game.adapter.encodeLegalActions(state, observerId),
+    stateTensor,
+    legalActionIds,
     reward: mover === undefined ? 0 : rewardFor(result, mover),
     isFinished: result.isFinished,
     activePlayers,

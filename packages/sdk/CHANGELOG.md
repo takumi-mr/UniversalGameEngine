@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-10
+
+強化学習・外部ボット用のテンソルアダプタが、テンソルの形を宣言できるようにした。学習側（`apps/ml`）がゲームごとの知識を持たなくてよくなる。
+
+### 追加
+
+- `TensorSpec`（`actionCount` / `observationShape`）と `IAITensorAdapter.spec`（任意）: 行動 ID の数と `encodeState` の形（`[チャンネル, 縦, 横]` なら畳み込みネットワークの入力、それ以外は 1 次元のベクトル）。学習サーバーが `CreateGame` の応答で伝え、`encodeState` の長さ・`encodeLegalActions` の ID が宣言と合わなければ `Reset` / `Step` でエラーにする。書かないゲームは今までどおり。
+
 ## [0.2.1] - 2026-10-19
 
 盤面の文言（`ctx.i18n.t`・React の `useBoardI18n().t`）の書式を契約に書き、読めない文言で盤面が落ちないようにした。

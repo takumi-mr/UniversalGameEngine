@@ -23,6 +23,8 @@ import numpy as np
 
 from proto import game_pb2, game_pb2_grpc
 
+from .games import DeclaredSpec
+
 
 DEFAULT_ADDRESS = "localhost:50052"
 STATE_NOT_FOUND = "STATE_NOT_FOUND"
@@ -118,6 +120,8 @@ class GrpcGameEnv:
         self._stub: game_pb2_grpc.TrainingServiceStub | None = None
         self.game_id: str | None = None
         self.n_actions: int | None = None
+        # アダプタが宣言した形（create_game の応答。宣言が無ければ None）
+        self.declared: DeclaredSpec | None = None
         self.obs_dim: int | None = None
         # 直近の reset / step が返した局面（Simulate のルートに使う）
         self.state_json: str = ""
@@ -203,6 +207,11 @@ class GrpcGameEnv:
             timeout=self.rpc_timeout,
         )
         self.game_id = res.game_id
+        if res.action_count > 0 and res.observation_shape:
+            self.declared = DeclaredSpec(res.action_count, tuple(res.observation_shape))
+            self.n_actions = res.action_count
+        else:
+            self.declared = None
         return self.game_id
 
     def close_game(self) -> None:
