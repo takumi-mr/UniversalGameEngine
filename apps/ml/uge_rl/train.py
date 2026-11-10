@@ -134,7 +134,7 @@ def build_agent(env: GrpcGameEnv, cfg: DQNConfig, device: str | None, resume: st
         print(f"resumed from {resume} (steps={meta['total_steps']})")
         return agent
     obs, _, _ = env.reset()
-    spec = get_game_spec(env.game_type, obs.shape[0])
+    spec = get_game_spec(env.game_type, obs.shape[0], env.declared)
     print(f"game spec: {spec.description}")
     return DQNAgent(spec, obs.shape[0], cfg, device=device)
 

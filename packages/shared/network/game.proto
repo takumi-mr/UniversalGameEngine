@@ -16,6 +16,10 @@ message CreateGameRequest {
 
 message CreateGameResponse {
     string game_id = 1;
+    // ゲームのテンソルアダプタ（IAITensorAdapter.spec）の宣言。無ければ 0 / 空
+    // （学習側が持つ個別の対応か、汎用のベクトルとして扱う）
+    int32 action_count = 2;            // 行動 ID の数
+    repeated int32 observation_shape = 3; // 観測の形（[チャンネル, 縦, 横] など。要素数の積 = 観測の長さ）
 }
 
 message JoinGameRequest {

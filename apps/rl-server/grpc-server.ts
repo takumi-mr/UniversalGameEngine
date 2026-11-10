@@ -11,6 +11,7 @@ import { gameRegistry } from "@engine/extension-host";
 import {
   RlEnvironment,
   RlInvalidActionError,
+  tensorSpecOf,
   type RlTransition,
 } from "@engine/shared/rl/RlEnvironment";
 import type { ProtoGrpcType } from "@engine/shared/network/generated/game";
@@ -132,7 +133,13 @@ const createHandlers = (pool: SimulationPool): TrainingServiceHandlers => ({
           message: "Too many envs; close unused ones with CloseGame (or raise RL_MAX_ENVS)",
         });
       }
-      callback(null, { gameId });
+      // アダプタが形を宣言していれば伝える（学習側はゲームごとの知識なしで入力・出力の形を決める）
+      const spec = tensorSpecOf(found.game.adapter);
+      callback(null, {
+        gameId,
+        actionCount: spec?.actionCount ?? 0,
+        observationShape: spec ? [...spec.observationShape] : [],
+      });
     } catch (err) {
       callback({ code: grpc.status.INTERNAL, message: errorMessage(err) });
     }

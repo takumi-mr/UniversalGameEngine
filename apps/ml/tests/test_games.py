@@ -9,6 +9,7 @@ import torch
 from uge_rl.az_net import build_policy_value_net
 from uge_rl.dqn import build_qnet
 from uge_rl.games import (
+    DeclaredSpec,
     CHESS_N_ACTIONS,
     CHESS_OBS_DIM,
     SHOGI_N_ACTIONS,
@@ -239,3 +240,56 @@ def test_reversi_spec_still_square() -> None:
     assert spec.obs_shape == (2, 8, 8) and spec.n_actions == 64
     with pytest.raises(ValueError):
         get_game_spec("reversi", 65)
+
+
+# ---------------------------------------------------------------------- アダプタの宣言（ゲームごとの知識なし）
+def test_declared_spec_builds_image_spec_without_game_knowledge() -> None:
+    declared = DeclaredSpec(action_count=27, observation_shape=(5, 3, 3))
+    spec = get_game_spec("some_extension_game", 5 * 3 * 3, declared)
+    assert spec.obs_shape == (5, 3, 3) and spec.n_actions == 27 and spec.declared == declared
+
+    obs = np.arange(45, dtype=np.float32)
+    x = spec.encode(obs)
+    assert x.shape == (5, 3, 3) and x.dtype == np.float32
+    # 並べ替えず、行優先のまま (チャンネル, 縦, 横) に読む
+    assert x[1, 0, 0] == 9 and x[4, 2, 2] == 44
+
+    batch = spec.encode(np.stack([obs, obs + 1]))
+    assert batch.shape == (2, 5, 3, 3) and batch[1, 0, 0, 0] == 1
+
+
+def test_declared_spec_with_flat_shape_uses_vector_networks() -> None:
+    declared = DeclaredSpec(action_count=6, observation_shape=(10,))
+    spec = get_game_spec("flat_game", 10, declared)
+    assert spec.obs_shape is None and spec.n_actions == 6
+    assert spec.encode(np.zeros((4, 10))).shape == (4, 10)
+    net = build_policy_value_net(spec, 10)
+    logits, value = net(torch.zeros(4, 10))
+    assert logits.shape == (4, 6) and value.shape == (4,)
+
+
+def test_declared_spec_networks_forward_with_n_actions_different_from_obs_dim() -> None:
+    spec = get_game_spec("img_game", 207, DeclaredSpec(27, (23, 3, 3)))
+    x = torch.as_tensor(spec.encode(np.zeros((9, 207), dtype=np.float32)))
+    logits, value = build_policy_value_net(spec, 207, channels=16, blocks=1)(x)
+    assert logits.shape == (9, 27) and value.shape == (9,)
+    assert build_qnet(spec, 207)(x).shape == (9, 27)
+
+
+def test_declared_spec_rejects_mismatched_observation_length() -> None:
+    with pytest.raises(ValueError, match="needs 45 values"):
+        get_game_spec("bad", 44, DeclaredSpec(27, (5, 3, 3)))
+    with pytest.raises(ValueError):
+        get_game_spec("bad", 9, DeclaredSpec(0, (3, 3)))
+
+
+def test_declared_spec_takes_priority_over_builtin_definition() -> None:
+    # 組み込みの個別の定義があるゲームでも、アダプタが宣言していればそれを使う
+    spec = get_game_spec("reversi", 64, DeclaredSpec(64, (1, 8, 8)))
+    assert spec.declared is not None and spec.obs_shape == (1, 8, 8)
+    assert get_game_spec("reversi", 64).declared is None
+
+
+def test_declared_spec_roundtrips_through_checkpoint_meta() -> None:
+    declared = DeclaredSpec(27, (23, 3, 3))
+    assert DeclaredSpec.from_dict(declared.to_dict()) == declared

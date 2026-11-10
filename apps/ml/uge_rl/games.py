@@ -1,7 +1,10 @@
 """ゲームごとの観測エンコーディング定義。
 
 サーバーの IAITensorAdapter が返す 1 次元テンソルを、ニューラルネット向けの形に整える。
-新しいゲームを学習させるときは拡張機能（extensions/<name>/ai/）にアダプタを追加して GameDefinition.tensorAdapter に付けた上で、ここに GameSpec を足す。
+
+新しいゲームを学習させるときは、拡張機能のアダプタ（GameDefinition.tensorAdapter）に spec（行動の数と観測の形）を書く。
+学習サーバーが CreateGame の応答でそれを伝えるので、ここにゲームごとの定義を足す必要はない（`from_declared`）。
+下の個別の定義（リバーシ・将棋・チェス・囲碁）は、spec を書いていない組み込みのゲームのためのもの。
 """
 
 from __future__ import annotations
@@ -14,6 +17,21 @@ import numpy as np
 
 
 @dataclass(frozen=True)
+class DeclaredSpec:
+    """アダプタが宣言した形（IAITensorAdapter.spec。学習サーバーが CreateGame の応答で伝える）。"""
+
+    action_count: int
+    observation_shape: tuple[int, ...]
+
+    def to_dict(self) -> dict:
+        return {"action_count": self.action_count, "observation_shape": list(self.observation_shape)}
+
+    @staticmethod
+    def from_dict(d: dict) -> "DeclaredSpec":
+        return DeclaredSpec(int(d["action_count"]), tuple(int(n) for n in d["observation_shape"]))
+
+
+@dataclass(frozen=True)
 class GameSpec:
     game_type: str
     # (C, H, W) など。None なら 1 次元ベクトルとして MLP に流す
@@ -21,6 +39,37 @@ class GameSpec:
     n_actions: int
     encode: Callable[[np.ndarray], np.ndarray]
     description: str = ""
+    # アダプタの宣言から作った spec なら、その宣言（チェックポイントに残して、読み込み時に同じ spec を作り直す）
+    declared: DeclaredSpec | None = None
+
+
+def from_declared(game_type: str, declared: DeclaredSpec, obs_dim: int) -> GameSpec:
+    """アダプタの宣言（行動の数・観測の形）から GameSpec を作る。ゲームごとの知識は要らない。
+
+    観測は宣言した形に並べ替えるだけ（3 次元 [チャンネル, 縦, 横] なら画像として CNN に、それ以外は 1 次元のベクトルとして MLP に）。
+    """
+    shape = declared.observation_shape
+    size = math.prod(shape)
+    if declared.action_count <= 0 or not shape or any(n <= 0 for n in shape):
+        raise ValueError(f"{game_type}: invalid tensor spec {declared}")
+    if size != obs_dim:
+        raise ValueError(
+            f"{game_type}: observation_shape {list(shape)} needs {size} values, but the adapter returned {obs_dim}"
+        )
+    image = len(shape) == 3
+
+    def encode(obs: np.ndarray) -> np.ndarray:
+        x = obs.astype(np.float32)
+        return x.reshape(*x.shape[:-1], *shape) if image else x
+
+    return GameSpec(
+        game_type=game_type,
+        obs_shape=tuple(shape) if image else None,
+        n_actions=declared.action_count,
+        encode=encode,
+        description=f"{game_type}: obs={list(shape)}, action={declared.action_count} 通り (アダプタの宣言)",
+        declared=declared,
+    )
 
 
 # ---------------------------------------------------------------------- リバーシ
@@ -244,9 +293,11 @@ _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
 }
 
 
-def get_game_spec(game_type: str, obs_dim: int) -> GameSpec:
-    """game_type と実際の観測次元から GameSpec を作る。未登録ゲームは MLP 用の汎用 spec。"""
+def get_game_spec(game_type: str, obs_dim: int, declared: DeclaredSpec | None = None) -> GameSpec:
+    """GameSpec を作る。アダプタの宣言があればそれ、無ければ個別の定義（組み込みのゲーム）、それも無ければ MLP 用の汎用 spec。"""
     key = game_type.lower().replace("-", "_")
+    if declared is not None:
+        return from_declared(key, declared, obs_dim)
     if key in _REGISTRY:
         return _REGISTRY[key](obs_dim)
     return GameSpec(

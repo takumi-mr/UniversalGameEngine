@@ -17,7 +17,7 @@ import torch
 
 from .az_agent import AZAgent, AZConfig
 from .dqn import DQNAgent, DQNConfig
-from .games import get_game_spec
+from .games import DeclaredSpec, get_game_spec
 
 Agent = DQNAgent | AZAgent
 
@@ -50,7 +50,8 @@ def save_checkpoint(agent: Agent, path: str | Path, extra: dict | None = None) -
 def load_checkpoint(path: str | Path, device: str | None = None) -> tuple[Agent, dict]:
     ckpt = torch.load(Path(path), map_location="cpu", weights_only=False)
     meta = ckpt["meta"]
-    spec = get_game_spec(meta["game_type"], meta["obs_dim"])
+    declared = DeclaredSpec.from_dict(meta["declared"]) if meta.get("declared") else None
+    spec = get_game_spec(meta["game_type"], meta["obs_dim"], declared)
     fmt = meta.get("format", DQNAgent.FORMAT)
 
     agent: Agent

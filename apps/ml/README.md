@@ -2,7 +2,7 @@
 
 Universal Game Engine の学習サーバー（[apps/rl-server](../rl-server/README.md)、gRPC `TrainingService` の `Reset` / `Step` / `Simulate`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
 **DQN**（Double DQN + 合法手マスク）と **AlphaZero 風**（Policy/Value ネット + MCTS、探索は gRPC `BatchSimulate`）の 2 方式を実装しており、
-対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、19 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
+対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、19 路盤）です。アダプタに形を宣言した拡張機能のゲームは、ゲームごとの定義なしで学習できます（下の「拡張機能のゲームを学習させる」）。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
 
 ```
 apps/ml/
@@ -40,6 +40,36 @@ apps/ml/
 
 [notebooks/reversi_dqn_colab.ipynb](./notebooks/reversi_dqn_colab.ipynb)（リバーシ DQN）、[notebooks/reversi_alphazero_colab.ipynb](./notebooks/reversi_alphazero_colab.ipynb)（リバーシ AlphaZero）、[notebooks/shogi_dqn_colab.ipynb](./notebooks/shogi_dqn_colab.ipynb)（将棋 DQN）、[notebooks/shogi_alphazero_colab.ipynb](./notebooks/shogi_alphazero_colab.ipynb)（将棋 AlphaZero）、[notebooks/chess_dqn_colab.ipynb](./notebooks/chess_dqn_colab.ipynb)（チェス DQN）、[notebooks/chess_alphazero_colab.ipynb](./notebooks/chess_alphazero_colab.ipynb)（チェス AlphaZero）、[notebooks/go_dqn_colab.ipynb](./notebooks/go_dqn_colab.ipynb)（囲碁 DQN）、[notebooks/go_alphazero_colab.ipynb](./notebooks/go_alphazero_colab.ipynb)（囲碁 AlphaZero）を Colab で開き、上から順に実行してください。
 ノートブックが Colab 内で Bun と学習サーバー（`apps/rl-server`）を起動し、学習済みモデルを **Google Drive** (`MyDrive/UniversalGameEngine/models/`) に保存します。
+
+## 拡張機能のゲームを学習させる
+
+エンジンに組み込まれていないゲーム（別リポジトリの拡張機能）も、`GameDefinition.tensorAdapter` があれば学習できます。**学習側（このパッケージ）にゲームごとの定義は要りません**。アダプタが `spec`（SDK 0.2.2 以降）に形を宣言すれば、学習サーバーが `CreateGame` の応答で伝え、`uge_rl/games.py` の `from_declared` がそれだけでネットワークの入出力を決めます。
+
+```ts
+// 拡張機能のアダプタ（IAITensorAdapter）
+spec: { actionCount: 27, observationShape: [23, 3, 3] },  // 行動 ID は 0..26。観測は 207 要素 = 23 チャンネル × 3 × 3
+```
+
+- `observationShape` が 3 次元 `[チャンネル, 縦, 横]` なら、行優先で並べた画像として CNN（Policy/Value・Q ネット）に渡します。それ以外の形は 1 次元のベクトルとして MLP に渡します。盤全体に敷く特徴量（手番・持ち駒など）は、アダプタが各チャンネルに並べて返します。
+- `encodeState` の長さが形と合わない・`encodeLegalActions` の ID が `actionCount` の外のとき、学習サーバーは `Reset` / `Step` をエラーにします。
+- 宣言から作ったモデルは、チェックポイントに宣言を残す（`meta.declared`）ので、`evaluate` / `serve` も同じ入出力で復元します。
+- 宣言を書かないゲームは、組み込みの個別の定義（リバーシ・将棋・チェス・囲碁）か、汎用のベクトル（`n_actions = obs_dim`）になります。
+
+学習サーバーは起動時に `EXTENSIONS_DIR` のバンドルを読むので、拡張機能をビルドして `dist/` をそこへ置きます。
+
+```bash
+# 1. 拡張機能をビルドして、dist/ を EXTENSIONS_DIR の下に置く
+cd <拡張機能のリポジトリ> && bunx uge-ext build extensions/<name>
+mkdir -p /path/to/ext && cp -r extensions/<name>/dist /path/to/ext/<name>
+
+# 2. 学習サーバー（署名の無いバンドルを読むので手元の開発用。RL_TRUST_EXTENSIONS でネイティブに動かすと速い）
+EXTENSIONS_DIR=/path/to/ext EXTENSION_ALLOW_UNSIGNED=true RL_TRUST_EXTENSIONS=true task rl
+
+# 3. 学習（--game は拡張機能のゲームの type）
+cd apps/ml && python -m uge_rl.train_az --game <type> --out ../../models/<type>_az.pt
+```
+
+盤が小さいゲームは `--channels 32 --blocks 2` のような小さなネットで足ります。
 
 ## ローカルで学習する
 

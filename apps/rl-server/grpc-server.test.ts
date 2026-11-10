@@ -114,6 +114,12 @@ describe("gRPC TrainingService", () => {
     expect(state.players).toEqual({ 1: "black", [-1]: "white" });
   });
 
+  it("CreateGame は、アダプタが形を宣言していなければ行動の数 0・観測の形 空を返すこと", async () => {
+    const res = await createGame({ gameType: "reversi" });
+    expect(res.actionCount).toBe(0);
+    expect(res.observationShape).toEqual([]);
+  });
+
   it("playerIds 省略時は player_1, player_2 が自動生成されること", async () => {
     const { gameId } = await createGame({ gameType: "reversi" });
     const res = await reset({ gameId });
