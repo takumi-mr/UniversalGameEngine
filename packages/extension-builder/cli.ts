@@ -23,6 +23,8 @@
 //   ビルド済みのバンドル（signature.json を書く）・作った .ugex（中に入れ直す）に署名する。
 // uge-ext dev <拡張機能のディレクトリ> [--port <番号>] [--host <ホスト>]
 //   開発サーバー。ホスト無しにブラウザで遊びながら作る（保存するとビルドし直して同じ局面に戻る。dev.ts）。
+// uge-ext tournament <拡張機能のディレクトリ> [--game <type>] [--agent <spec>]... [--games <n>] [--players <n>] [--seed <s>]
+//   AI（random / mcts[:反復] / minimax[:深さ]）を総当たりで対戦させ、AI × AI の利得の表・Elo・メタゲームの均衡を出す（tournament.ts）。
 // uge-ext analyze <拡張機能のディレクトリ> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]
 //                 [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]
 //                 [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]
@@ -61,6 +63,12 @@ import {
   parseOptionValue,
   type AnalyzeRequest,
 } from "@engine/extension-builder/analyze";
+import {
+  formatTournament,
+  parseAgentSpec,
+  tournamentExtension,
+  type TournamentRequest,
+} from "@engine/extension-builder/tournament";
 
 const COMMANDS = [
   "init",
@@ -70,6 +78,7 @@ const COMMANDS = [
   "pack",
   "dev",
   "analyze",
+  "tournament",
   "keygen",
   "sign",
   "repo-index",
@@ -93,6 +102,9 @@ function usage(requested = false): never {
       "       uge-ext analyze <extension-dir> [--game <type>] [--games <n>] [--players <n>] [--seed <s>]\n" +
       "                       [--max-steps <n>] [--skill <n>] [--mirror <n>] [--iterations <n>]\n" +
       "                       [--option <key>=<value>]... [--sweep <key>[=<v1>,<v2>,...]] [--json [<file>]]\n" +
+      "       uge-ext tournament <extension-dir> [--game <type>] [--agent <spec>]... [--games <n>] [--players <n>]\n" +
+      "                          [--seed <s>] [--max-steps <n>] [--iterations <n>] [--option <key>=<value>]... [--json [<file>]]\n" +
+      "                          (spec: random | mcts[:iterations] | minimax[:depth]; default: random mcts:50 mcts:400)\n" +
       "       uge-ext repo-index <file.ugex | dir>... [--out <index.json>] [--name <name>]\n" +
       "                          [--description <text>] [--base-url <url>] [--merge]",
   );
@@ -156,6 +168,7 @@ let signFromEnv = false;
 let port: number | undefined;
 let host: string | undefined;
 const analyze: AnalyzeRequest = { config: {} };
+const tournament: TournamentRequest = { config: {} };
 let json = false;
 let jsonPath: string | undefined;
 /** repo-index の入力（.ugex かディレクトリ。複数） */
@@ -215,7 +228,28 @@ for (let i = 0; i < rest.length; i++) {
   } else if (command === "analyze" && arg === "--sweep") {
     const [key, values] = splitPair(rest[++i] ?? usage());
     analyze.sweep = { key, values: values?.split(",").map(parseOptionValue) };
-  } else if ((command === "analyze" || command === "audit") && arg === "--json") {
+  } else if (command === "tournament" && arg === "--game") tournament.type = rest[++i] ?? usage();
+  else if (command === "tournament" && arg === "--agent") {
+    const spec = parseAgentSpec(rest[++i] ?? usage());
+    tournament.config.agents = [...(tournament.config.agents ?? []), spec];
+  } else if (command === "tournament" && arg === "--games")
+    tournament.config.gamesPerPairing = count(rest[++i]);
+  else if (command === "tournament" && arg === "--players")
+    tournament.config.players = count(rest[++i]);
+  else if (command === "tournament" && arg === "--seed")
+    tournament.config.seed = rest[++i] ?? usage();
+  else if (command === "tournament" && arg === "--max-steps")
+    tournament.config.maxSteps = count(rest[++i]);
+  else if (command === "tournament" && arg === "--iterations")
+    tournament.config.mctsIterations = count(rest[++i]);
+  else if (command === "tournament" && arg === "--option") {
+    const [key, value] = splitPair(rest[++i] ?? usage());
+    if (value === undefined) usage();
+    tournament.config.options = { ...tournament.config.options, [key]: parseOptionValue(value) };
+  } else if (
+    (command === "analyze" || command === "tournament" || command === "audit") &&
+    arg === "--json"
+  ) {
     json = true;
     const next = rest[i + 1];
     if (next !== undefined && !next.startsWith("--") && target !== undefined) jsonPath = rest[++i];
@@ -394,6 +428,29 @@ try {
         console.log(body);
       } else {
         console.log(text);
+        if (jsonPath) {
+          await writeFile(jsonPath, body);
+          console.log(`💾 ${jsonPath}`);
+        }
+      }
+      break;
+    }
+    case "tournament": {
+      let shown = -1;
+      const report = await tournamentExtension({ root: target!, outDir: outPath }, tournament, {
+        onProgress: (p) => {
+          const percent = Math.floor((p.done / p.total) * 100);
+          if (percent === shown || !process.stderr.isTTY) return;
+          shown = percent;
+          process.stderr.write(`\r⏳ ${percent}% (${p.done}/${p.total})   `);
+        },
+      });
+      if (process.stderr.isTTY) process.stderr.write("\r\x1b[K");
+      const body = JSON.stringify(report, null, 2);
+      if (json && !jsonPath) {
+        console.log(body);
+      } else {
+        console.log(formatTournament(report));
         if (jsonPath) {
           await writeFile(jsonPath, body);
           console.log(`💾 ${jsonPath}`);

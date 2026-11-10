@@ -22,6 +22,7 @@ bun run ext:build extensions/tictactoe --out installed-extensions/tictactoe
 | `uge-ext sign <bundle-dir \| file.ugex> [--sign-key <file> \| --sign]`                                           | バンドルのディレクトリ（`signature.json` を書く。`EXTENSIONS_DIR` に置くとき）・`.ugex`（中に入れ直す）に署名する（`pack.ts`、形式は `@engine/sdk/extension/signature`）                                                                                                                                                           |
 | `uge-ext repo-index <file.ugex \| dir>... [--out <file>] [--base-url <url>] [--merge]`                           | `.ugex` からストアのカタログ `uge-repository.json` を作る（`repoIndex.ts`、形式は `@engine/sdk/extension/repository`。下の「ストア（リポジトリ）」）                                                                                                                                                                               |
 | `uge-ext dev <dir> [--port <port>] [--host <host>]`                                                              | 開発サーバー（下の「開発サーバー」）。ワークスペースでは `bun run ext:dev extensions/<name>`                                                                                                                                                                                                                                       |
+| `uge-ext tournament <dir> [--agent <spec>]... [--games <n>] [--players <n>] [--json [<file>]] ...`               | AI（random / mcts / minimax）を総当たりで対戦させ、AI × AI の利得の表・Elo・メタゲームの均衡を出す（下の「AI の総当たり」）                                                                                                                                                                                                        |
 | `uge-ext analyze <dir> [--sweep <key>] [--skill <n>] [--json [<file>]] ...`                                      | ゲームを自動で対局させ、複雑さ・公平さ・戦略性を数で表す（下の「ゲームの解析」）。ワークスペースでは `bun run ext:analyze extensions/<name>`                                                                                                                                                                                       |
 
 ## 開発サーバー（`uge-ext dev`、`dev.ts` + `playground/`）
@@ -67,6 +68,24 @@ bun run ext:analyze extensions/high-low --game high_low_match --sweep targetWins
 - `options` はホストと同じく `createOptions` / `refineCreateOptions` を通し、通らなかったキーは知らせます。手はルールセットの手としてエンジンに渡し（組み込みのアクションは無効）、誰も指せず締切があれば時間切れにします（サーバーと同じ）。見えない情報があるときは MCTS にその人から見える状態だけを渡します（決定化が無ければランダムに指し、その旨を知らせる）。
 - 知らせ（`notes`）: 検証を通らない設定・手数の上限までに終わらない・途中で止まる（誰も指せない。ルールの誤り）・ルールの例外・席の偏り（ランダムで p < 0.01、MCTS 同士で p < 0.05）・一択の手が半分以上・上手さがほとんど効かない・決定化が無く MCTS がランダムに指した・局面が頭打ち。
 - **分かっている限界**: 局面の数は訪れたものの標本で、状態空間の大きさではありません（対称な局面も別に数える）。ランダムでの偏りは上手に指したときの偏りと違うことがあります（三目並べはランダムでは先手 59%・後手 29% ですが、最善なら引き分け）。内蔵の MCTS は弱い（反復が少なく、ロールアウトは 100 手で打ち切る）ので、長く深いゲームでは上手さの効きが小さく出ます。「面白さ」そのものは測れないので、ここにある数は手がかりとして読みます。
+
+## AI の総当たり（`uge-ext tournament`、`tournament.ts`）
+
+解析が「ルールの診断」なのに対し、こちらは **AI 群どうしの比較**です。登録した AI をたくさん対戦させて、AI × AI の利得の表・強さの並び（Bradley–Terry の Elo）・メタゲームの均衡を出します。表は小さい（AI の数 × AI の数）ので、ゲームの木が大きくても、強さの関係は厳密に・すぐ分かります。本体は `@engine/shared/analysis/tournament.ts`（`runTournament`）で、対局は解析と同じ道具（`playAnalysisGame`）で指します（隠し情報・同時手番・締切・シードによる再現は解析と同じ）。
+
+```bash
+uge-ext tournament <dir> [--game <type>] [--agent <spec>]... [--games 20] [--players <n>] [--seed tournament]
+                         [--max-steps 1000] [--iterations 200] [--option <key>=<value>]... [--json [<file>]]
+# spec: random | mcts[:反復回数] | minimax[:深さ]（既定: random mcts:50 mcts:400）
+uge-ext tournament extensions/otrio --agent random --agent mcts:50 --agent mcts:300 --agent minimax:1 --games 20
+```
+
+- **2 人**: 全ての組み合わせを、席を入れ替えながら `--games` 局ずつ指します。出力は、強さの並び（Elo・平均得点・均衡での確率）、表（行の AI が列の AI と戦った平均得点。勝ち 1・引き分け 0.5・負け 0）、組み合わせごとの勝ち・引き分け・負けと得点の 95% 区間、先手の席の平均得点（0.5 より大きいほど先手有利）。
+- **3 人以上**: 組み合わせが爆発するので、席ごとに AI を無作為に選ぶ対局（lineup）を標本として指し、AI ごとの平均得点を出します（表・Elo・均衡は出しません）。先手の基準は人数で割った値（1/N）です。
+- **均衡**は、表を「2 人ゼロ和・対称」のゲームとみて乗法的更新（Hedge）で近似した混合戦略です。`あるAIだけが全員に勝つ` なら確率がほぼ 1 になり、`じゃんけん` のように循環していれば分散します。当てはまり（exploitability）が大きいときは知らせます。
+- **再現できる**: 対局のシード・組み合わせの抽出を `--seed` から決め、探索は反復回数で打ち切るので、同じ設定なら同じ報告になります。`--json` は表・組み合わせごとの結果をそのまま書き出します。
+- **AI は関数でも書ける**（プログラムから `runTournament` を使うとき）: `{ id, agent: { kind: "custom", choose: ({ playerId, state, legal, random }) => legal[0] } }`。`state` はその人から見える状態、`random` はシードから決まる乱数（`Math.random` の代わり）。学習済みモデルや手作りの評価関数を、同じ表に並べられます。
+- **分かっている限界**: 利得は勝ち・引き分け・負け（1 / 0.5 / 0）だけです。Elo と均衡は「この AI たちを互いに戦わせたときの関係」で、ゲームそのものの値（先手必勝かなど）ではありません。内蔵の探索は弱いので、AI の強さの差は、探索の設定の差として読みます。
 
 ## テストの道具（`testing.ts`、公開名 `@takumi-mr/uge-extension-builder/testing`）
 
