@@ -172,7 +172,7 @@ export function runSearch<TState extends BaseGameState, TAction extends BaseGame
     let current = start;
     for (let depth = 0; depth < params.maxRolloutDepth; depth++) {
       const result = ruleset.checkWinCondition(current);
-      if (result.isFinished) return (id) => outcomeFor(result, id);
+      if (result.isFinished) return (id) => outcomeFor(result, id, ruleset.scoreRange);
       if (expired()) break;
       const choice = chooseActor(ruleset, current);
       if (!choice) return DRAW;

@@ -103,7 +103,7 @@ export function formatTournament(r: TournamentReport): string {
   if (r.scoreMatrix) {
     const cell = (v: number) => v.toFixed(2).padStart(5);
     lines.push(
-      ` Score matrix (row's average score against column; win 1 / draw 0.5 / loss 0)`,
+      ` Score matrix (row's average score against column, 0–1: win 1 / draw 0.5 / loss 0, or the scaled payoff)`,
       `   ${"".padEnd(width)}  ${c.agents.map((_, j) => String(j + 1).padStart(5)).join("")}`,
       ...r.scoreMatrix.map(
         (row, i) =>
@@ -115,6 +115,9 @@ export function formatTournament(r: TournamentReport): string {
       ...r.pairings.map(
         (p) =>
           `   ${p.a} vs ${p.b}: ${p.aWins}-${p.draws}-${p.bWins}  score ${p.aScore.toFixed(2)} [${p.aScoreCi[0].toFixed(2)}, ${p.aScoreCi[1].toFixed(2)}]` +
+          (p.aPayoff !== undefined && p.bPayoff !== undefined
+            ? `  payoff ${p.aPayoff.toFixed(2)} / ${p.bPayoff.toFixed(2)}`
+            : "") +
           (p.unfinished > 0 ? `  unfinished ${p.unfinished}` : ""),
       ),
     );
@@ -127,6 +130,11 @@ export function formatTournament(r: TournamentReport): string {
     );
   }
   const notes: string[] = [];
+  if (r.zeroSum === false) {
+    notes.push(
+      "the table is not zero-sum (a pair's scores do not add up to 1), so the equilibrium is not computed; Elo still ranks the agents",
+    );
+  }
   if (r.nashExploitability !== null && r.nashExploitability > 0.05) {
     notes.push(
       `the equilibrium fit is loose (${r.nashExploitability.toFixed(3)}); the table is noisy or not zero-sum — raise --games`,
@@ -136,7 +144,7 @@ export function formatTournament(r: TournamentReport): string {
   if (r.problem) notes.push(`the rules stopped a game: ${r.problem}`);
   if (r.scoreMatrix) {
     notes.push(
-      "scores are win/draw/loss only; Elo and the equilibrium describe these agents against each other, not the game's value",
+      "scores run 0–1 (win 1 / draw 0.5 / loss 0, or the game's payoff scaled by its scoreRange); Elo and the equilibrium describe these agents against each other, not the game's value",
     );
   }
   if (notes.length > 0) lines.push(" Notes", ...notes.map((n) => `   ℹ ${n}`));

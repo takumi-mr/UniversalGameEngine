@@ -18,7 +18,12 @@
 // - 文言（ui.messages）のうち vue-i18n が読むもの（盤面の文言・名前など）が、vue-i18n の構文として正しい（messageSyntax.ts）
 // あわせて、状態のどの項目が誰に見えるか（visibility.ts）と、作者への知らせ（notes。決定化が無い等）を
 // 報告に載せる（どちらも失敗にはしない）
-import { applyCreateOptionsSchema, type AnyGameDefinition, type BaseGameAction } from "@engine/sdk";
+import {
+  applyCreateOptionsSchema,
+  isValidScoreRange,
+  type AnyGameDefinition,
+  type BaseGameAction,
+} from "@engine/sdk";
 import { UniversalEngine } from "@engine/shared/UniversalEngine";
 import { deepFreeze } from "@engine/shared/utils/freeze";
 import { createSearchRng } from "@engine/shared/ai/searchUtils";
@@ -81,6 +86,35 @@ interface PlayoutResult {
   startFailure?: boolean;
   /** 終局した状態で checkWinCondition が決着を返さなかった */
   finishedResultFailure?: boolean;
+  /** 終局した結果が利得（scores）を返した（scores の検査を出す） */
+  returnedScores?: boolean;
+  /** 利得（scores）の不備（範囲が無い・全員分が無い・有限でない・範囲の外） */
+  scoresFailure?: string;
+}
+
+/**
+ * 結果の利得（GameResult.scores）の確認。全員分が有限の数で、ルールセットが範囲（scoreRange）を書いていて、
+ * 利得が範囲に収まっていること（範囲は探索・学習・解析が利得を 0〜1 に直すのに使う）
+ */
+function checkScores(
+  def: AnyGameDefinition,
+  scores: Record<string, number>,
+  playerIds: readonly string[],
+): string | undefined {
+  const range = def.ruleset.scoreRange;
+  if (!isValidScoreRange(range)) {
+    return "checkWinCondition returned scores, but the ruleset has no valid scoreRange ({ min, max } with min < max)";
+  }
+  for (const id of playerIds) {
+    const value = scores[id];
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return `scores has no finite number for ${id} (give every seated player a score)`;
+    }
+    if (value < range.min || value > range.max) {
+      return `the score of ${id} (${value}) is outside scoreRange [${range.min}, ${range.max}]`;
+    }
+  }
+  return undefined;
 }
 
 function playout(
@@ -143,6 +177,12 @@ function playout(
   const last = engine.getState();
   if (last.status === "FINISHED" && !def.ruleset.checkWinCondition(last).isFinished) {
     result.finishedResultFailure = true;
+  }
+
+  const finalResult = last.status === "FINISHED" ? def.ruleset.checkWinCondition(last) : undefined;
+  if (finalResult?.scores) {
+    result.returnedScores = true;
+    result.scoresFailure = checkScores(def, finalResult.scores, playerIds);
   }
 
   for (const pid of [...playerIds, "SPECTATOR"]) {
@@ -369,6 +409,8 @@ export function runGameConformance(
   let maskError: string | undefined;
   let startError: string | undefined;
   let finishedResultError: string | undefined;
+  let scoresError: string | undefined;
+  let returnedScores = false;
   try {
     for (const count of counts) {
       for (const seed of seeds) {
@@ -393,6 +435,8 @@ export function runGameConformance(
             "(decide from the state only; do not return 'not finished' because status is FINISHED — " +
             "results and ratings are read from the finished state)";
         }
+        if (first.returnedScores) returnedScores = true;
+        if (first.scoresFailure) scoresError ??= `${label}: ${first.scoresFailure}`;
         if (first.startFailure) {
           startError ??=
             `${count} players joined and START was refused, so the game never starts ` +
@@ -422,6 +466,18 @@ export function runGameConformance(
   add("legalActionsMatchSchema", def.ruleset.actionSchema ? schemaError : undefined);
   add("masking", maskError);
   add("finishedResult", finishedResultError);
+  // 利得は、返すゲームだけ確かめる（返さないゲームには項目を出さない。範囲だけ書いて返さないのも確かめる）
+  if (returnedScores || def.ruleset.scoreRange) {
+    add(
+      "scores",
+      scoresError ??
+        (returnedScores
+          ? undefined
+          : isValidScoreRange(def.ruleset.scoreRange)
+            ? undefined
+            : "scoreRange must be { min, max } with min < max"),
+    );
+  }
   let defaultsError: string | undefined;
   try {
     defaultsError = checkCreateOptionDefaults(def, seeds[0] ?? DEFAULT_SEEDS[0]!);

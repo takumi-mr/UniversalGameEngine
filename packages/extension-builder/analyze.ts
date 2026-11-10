@@ -139,7 +139,8 @@ function outcomeLines(o: OutcomeStats): string[] {
   return [
     ...o.seats.map(
       (s) =>
-        `   seat ${s.seat + 1}  ${pct(s.winRate).padStart(6)} [${pct(s.winRateCi[0])}–${pct(s.winRateCi[1])}]  score ${s.score.toFixed(2)}`,
+        `   seat ${s.seat + 1}  ${pct(s.winRate).padStart(6)} [${pct(s.winRateCi[0])}–${pct(s.winRateCi[1])}]  score ${s.score.toFixed(2)}` +
+        (s.payoff !== undefined ? `  payoff ${num(s.payoff, 2)}` : ""),
     ),
     `   draws   ${pct(o.drawRate)}${o.sharedWins > 0 ? `  shared wins ${o.sharedWins}` : ""}` +
       (o.seatBalance

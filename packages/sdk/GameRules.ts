@@ -130,7 +130,23 @@ export interface GameResult {
   // ["playerId"]: 単独勝利
   // ["playerId1", "playerId2"]: 同時勝利（ゲームによる）
   winnerIds?: string[];
+  /**
+   * プレイヤーごとの利得（オプショナル）。ポーカーの獲得チップ・麻雀の点数・目数差のように、
+   * 勝敗だけでは足りないゲームが、結果の大きさを伝える。値はそのゲームの単位のままでよい（高いほど良い）。
+   * 書くときは `GameRuleset.scoreRange`（利得の取りうる範囲）も書く。探索 AI・学習の報酬・解析・総当たりは、
+   * 範囲で 0〜1 に直した値（`normalizedUtility`）を使う。書かないゲームは、今までどおり winnerIds から
+   * 勝ち 1・引き分け 0.5・負け 0 として扱う。勝者（winnerIds）と利得は別に決めてよい（勝者はレーティングが使う）
+   */
+  scores?: Record<string, number>;
   message?: string;
+}
+
+/** 利得（GameResult.scores）の取りうる範囲。探索・学習が利得を 0〜1 に直すのに使う */
+export interface ScoreRange {
+  /** 最悪の利得（これ以下は 0 になる） */
+  min: number;
+  /** 最良の利得（これ以上は 1 になる）。min より大きいこと */
+  max: number;
 }
 
 /**
@@ -178,6 +194,14 @@ export interface GameRuleset<
    * `uge-ext check`（適合性テストの `noMathRandom`）が落とす。サブゲームを持つメタ系は種目次第なので付けない。
    */
   usesRng?: boolean;
+
+  /**
+   * 結果の利得（GameResult.scores）の取りうる範囲 (オプショナル。scores を返すなら必須)。
+   * 探索 AI・学習の報酬・解析・総当たりが、範囲で利得を 0〜1 に直して使う（0 = 最悪、1 = 最良）。
+   * 範囲の外の利得は端に丸める。ゼロ和のゲームなら、対称（例: { min: -X, max: X }）にすると、
+   * 引き分け（利得 0）が 0.5 になる
+   */
+  scoreRange?: ScoreRange;
 
   /**
    * 開始（組み込みの START）をルールセットが扱う (オプショナル)。true なら、ルールセットが START を受け付けないとき
