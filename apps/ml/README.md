@@ -2,7 +2,7 @@
 
 Universal Game Engine の学習サーバー（[apps/rl-server](../rl-server/README.md)、gRPC `TrainingService` の `Reset` / `Step` / `Simulate`）を使って、ゲーム AI を自己対戦で学習させる Python パッケージです。
 **DQN**（Double DQN + 合法手マスク）と **AlphaZero 風**（Policy/Value ネット + MCTS、探索は gRPC `BatchSimulate`）の 2 方式を実装しており、
-対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、19 路盤）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
+対応ゲームは **リバーシ**、**将棋**（`shogi`）、**チェス**（`chess`）、**囲碁**（`go`、19 路盤）、**オトリオ**（`otrio`。拡張機能のゲーム。下の「拡張機能のゲームを学習させる」）です。学習したモデルは `uge_rl.serve` で実際の対局相手として動かせます。
 
 ```
 apps/ml/
@@ -40,6 +40,27 @@ apps/ml/
 
 [notebooks/reversi_dqn_colab.ipynb](./notebooks/reversi_dqn_colab.ipynb)（リバーシ DQN）、[notebooks/reversi_alphazero_colab.ipynb](./notebooks/reversi_alphazero_colab.ipynb)（リバーシ AlphaZero）、[notebooks/shogi_dqn_colab.ipynb](./notebooks/shogi_dqn_colab.ipynb)（将棋 DQN）、[notebooks/shogi_alphazero_colab.ipynb](./notebooks/shogi_alphazero_colab.ipynb)（将棋 AlphaZero）、[notebooks/chess_dqn_colab.ipynb](./notebooks/chess_dqn_colab.ipynb)（チェス DQN）、[notebooks/chess_alphazero_colab.ipynb](./notebooks/chess_alphazero_colab.ipynb)（チェス AlphaZero）、[notebooks/go_dqn_colab.ipynb](./notebooks/go_dqn_colab.ipynb)（囲碁 DQN）、[notebooks/go_alphazero_colab.ipynb](./notebooks/go_alphazero_colab.ipynb)（囲碁 AlphaZero）を Colab で開き、上から順に実行してください。
 ノートブックが Colab 内で Bun と学習サーバー（`apps/rl-server`）を起動し、学習済みモデルを **Google Drive** (`MyDrive/UniversalGameEngine/models/`) に保存します。
+
+## 拡張機能のゲームを学習させる（オトリオ）
+
+エンジンに組み込まれていないゲーム（別リポジトリの拡張機能）も、`GameDefinition.tensorAdapter` があれば学習できます。学習サーバーが起動時に `EXTENSIONS_DIR` のバンドルを読むので、ビルドしたバンドルをそこへ置きます。
+オトリオ（[uge-trademarked-games](https://github.com/takumi-mr/uge-trademarked-games) の `extensions/otrio`。アダプタは `ai/OtrioTensorAdapter.ts`）の例:
+
+```bash
+# 1. 拡張機能をビルドして、dist/ を EXTENSIONS_DIR の下に置く（リポジトリ直下の installed-extensions/ なら ../UniversalGameEngine/installed-extensions/otrio）
+cd uge-trademarked-games && bun scripts/each.ts build otrio
+mkdir -p /path/to/ext && cp -r extensions/otrio/dist /path/to/ext/otrio
+
+# 2. 学習サーバー（署名の無いバンドルを読むので手元の開発用。RL_TRUST_EXTENSIONS でネイティブに動かすと速い）
+EXTENSIONS_DIR=/path/to/ext EXTENSION_ALLOW_UNSIGNED=true RL_TRUST_EXTENSIONS=true task rl
+
+# 3. AlphaZero（盤が 3×3 なので小さなネットで足りる。task ml:train-az-otrio と同じ）
+cd apps/ml && python -m uge_rl.train_az --game otrio --max-moves 30 --channels 32 --blocks 2 --dirichlet-alpha 0.5 --out ../../models/otrio_az.pt
+```
+
+- 観測は 116 要素（色ごとの盤 4×27 + 自分の色か 4 + 手番の色 4）。色は「自分の最初の色から手番の順」に並べ、2 人のときも自分の 2 色を別チャンネルにします（同じ色でそろえるルールのため）。`uge_rl/games.py` の `make_otrio_spec` が (23, 3, 3) の入力にします。行動は `cell * 3 + size`（27 通り）。
+- 学習は 2 人（既定の `player_ids`）の想定です。3〜4 人は観測の形は同じですが、価値は 2 人零和の前提です。
+- 参考: 1 分ほど（15 イテレーション・1 局 60 回の探索・CPU）の学習で、ランダム相手に 39/40 勝（97.5%）でした。
 
 ## ローカルで学習する
 

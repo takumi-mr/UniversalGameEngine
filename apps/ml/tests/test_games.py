@@ -11,6 +11,8 @@ from uge_rl.dqn import build_qnet
 from uge_rl.games import (
     CHESS_N_ACTIONS,
     CHESS_OBS_DIM,
+    OTRIO_N_ACTIONS,
+    OTRIO_OBS_DIM,
     SHOGI_N_ACTIONS,
     SHOGI_OBS_DIM,
     get_game_spec,
@@ -239,3 +241,52 @@ def test_reversi_spec_still_square() -> None:
     assert spec.obs_shape == (2, 8, 8) and spec.n_actions == 64
     with pytest.raises(ValueError):
         get_game_spec("reversi", 65)
+
+
+def _otrio_obs(rings: list[tuple[int, int, int]], mine: list[int], turn: int) -> np.ndarray:
+    """OtrioTensorAdapter の観測を再現する。rings は (色チャンネル, cell, size)。"""
+    obs = np.zeros(OTRIO_OBS_DIM, dtype=np.float32)
+    for k, cell, size in rings:
+        obs[k * 27 + cell * 3 + size] = 1
+    for k in mine:
+        obs[108 + k] = 1
+    obs[112 + turn] = 1
+    return obs
+
+
+def test_otrio_spec_shape_and_actions() -> None:
+    spec = get_game_spec("otrio", OTRIO_OBS_DIM)
+    assert spec.obs_shape == (23, 3, 3)
+    assert spec.n_actions == OTRIO_N_ACTIONS == 27
+    with pytest.raises(ValueError):
+        get_game_spec("otrio", 81)
+
+
+def test_otrio_planes_place_rings_by_color_size_and_cell() -> None:
+    spec = get_game_spec("otrio", OTRIO_OBS_DIM)
+    # 自分の最初の色（チャンネル 0）の大（size 2）が右上（cell 2 = row 0, col 2）、相手の色（チャンネル 1）の小が中央
+    obs = _otrio_obs([(0, 2, 2), (1, 4, 0)], mine=[0, 2], turn=1)
+    x = spec.encode(obs)
+    assert x.shape == (23, 3, 3) and x.dtype == np.float32
+    assert x[0 * 3 + 2, 0, 2] == 1 and x[:12].sum() == 2
+    assert x[1 * 3 + 0, 1, 1] == 1
+    # 自分の色か（チャンネル 12..15）・手番の色（16..19）は盤全体に敷く
+    assert np.allclose(x[12], 1) and np.allclose(x[13], 0) and np.allclose(x[14], 1)
+    assert np.allclose(x[17], 1) and x[16].sum() == 0
+    # 大きさ別の「どれかの色が置いてある」（20..22）
+    assert x[20 + 2, 0, 2] == 1 and x[20 + 0, 1, 1] == 1 and x[20:].sum() == 2
+
+
+def test_otrio_encode_handles_batches_and_networks_forward() -> None:
+    spec = get_game_spec("otrio", OTRIO_OBS_DIM)
+    batch = np.stack([_otrio_obs([(0, c, 1)], mine=[0, 2], turn=0) for c in range(9)])
+    x = spec.encode(batch)
+    assert x.shape == (9, 23, 3, 3)
+    for c in range(9):
+        assert x[c, 1, c // 3, c % 3] == 1 and x[c, :12].sum() == 1
+
+    net = build_policy_value_net(spec, OTRIO_OBS_DIM, channels=16, blocks=1)
+    logits, value = net(torch.as_tensor(x))
+    assert logits.shape == (9, OTRIO_N_ACTIONS) and value.shape == (9,)
+    q = build_qnet(spec, OTRIO_OBS_DIM)
+    assert q(torch.as_tensor(x)).shape == (9, OTRIO_N_ACTIONS)

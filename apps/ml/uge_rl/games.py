@@ -1,7 +1,7 @@
 """ゲームごとの観測エンコーディング定義。
 
 サーバーの IAITensorAdapter が返す 1 次元テンソルを、ニューラルネット向けの形に整える。
-新しいゲームを学習させるときは拡張機能（extensions/<name>/ai/）にアダプタを追加して GameDefinition.tensorAdapter に付けた上で、ここに GameSpec を足す。
+新しいゲームを学習させるときは拡張機能（extensions/<name>/ai/。別リポジトリの拡張機能でもよい）にアダプタを追加して GameDefinition.tensorAdapter に付けた上で、ここに GameSpec を足す。
 """
 
 from __future__ import annotations
@@ -234,6 +234,62 @@ def _go_from_obs_dim(obs_dim: int) -> GameSpec:
     return make_go_spec(go_board_size(obs_dim))
 
 
+# ---------------------------------------------------------------------- オトリオ
+# OtrioTensorAdapter（uge-trademarked-games の extensions/otrio/ai/OtrioTensorAdapter.ts。拡張機能なので EXTENSIONS_DIR に
+# ビルド済みのバンドルを置いて学習サーバーに読ませる）の契約:
+#   obs[0:108]    色チャンネル k（0..3）ごとの盤。obs[k*27 + cell*3 + size] = 1 ならそのマス・大きさにその色のリングがある
+#                 （cell = row*3 + col、size = 0 小 / 1 中 / 2 大）。チャンネル 0 は自分の最初の色、以降は手番の順
+#                 （2 人なら 自分 → 相手 → 自分 → 相手 の色。3 人のときチャンネル 3 は全部 0）
+#   obs[108:112]  チャンネル k の色が自分の色なら 1
+#   obs[112:116]  今の手番の色のチャンネルが 1
+#   action = cell * 3 + size（27 通り）
+OTRIO_BOARD = 3
+OTRIO_SIZES = 3
+OTRIO_COLORS = 4
+OTRIO_SLOTS = OTRIO_BOARD * OTRIO_BOARD * OTRIO_SIZES  # 27
+OTRIO_OBS_DIM = OTRIO_COLORS * OTRIO_SLOTS + OTRIO_COLORS * 2  # 116
+OTRIO_N_ACTIONS = OTRIO_SLOTS
+# 入力チャンネル: 色ごとの大きさ別の盤 4×3 + 自分の色か 4 + 手番の色 4 + 大きさ別の「どれかの色が置いてある」 3
+OTRIO_CHANNELS = OTRIO_COLORS * OTRIO_SIZES + OTRIO_COLORS * 2 + OTRIO_SIZES  # 23
+
+
+def _otrio_planes(obs: np.ndarray) -> np.ndarray:
+    """116 要素の観測 → (23, 3, 3)。色 × 大きさの盤 12 + 自分の色か 4 + 手番の色 4 + 大きさ別の埋まり具合 3。"""
+    if obs.shape[-1] != OTRIO_OBS_DIM:
+        raise ValueError(f"otrio: expected obs_dim={OTRIO_OBS_DIM}, got {obs.shape[-1]}")
+    lead = obs.shape[:-1]
+    n_board = OTRIO_COLORS * OTRIO_SLOTS
+    # (…, color, cell, size) → (…, color, size, row, col)
+    rings = obs[..., :n_board].reshape(*lead, OTRIO_COLORS, OTRIO_BOARD * OTRIO_BOARD, OTRIO_SIZES)
+    rings = np.swapaxes(rings, -1, -2).reshape(*lead, OTRIO_COLORS, OTRIO_SIZES, OTRIO_BOARD, OTRIO_BOARD)
+    occupied = rings.max(axis=-4)  # (…, size, row, col)
+    board_planes = rings.reshape(*lead, OTRIO_COLORS * OTRIO_SIZES, OTRIO_BOARD, OTRIO_BOARD)
+    flags = obs[..., n_board:]
+    flag_planes = np.broadcast_to(
+        flags[..., None, None], (*lead, OTRIO_COLORS * 2, OTRIO_BOARD, OTRIO_BOARD)
+    )
+    return np.concatenate([board_planes, flag_planes, occupied], axis=-3).astype(np.float32)
+
+
+def make_otrio_spec() -> GameSpec:
+    return GameSpec(
+        game_type="otrio",
+        obs_shape=(OTRIO_CHANNELS, OTRIO_BOARD, OTRIO_BOARD),
+        n_actions=OTRIO_N_ACTIONS,
+        encode=_otrio_planes,
+        description=(
+            "Otrio 3x3: obs=色(自分の最初の色から手番の順)×大きさの盤 + 自分の色か + 手番の色, "
+            f"action=cell*3+size ({OTRIO_N_ACTIONS} 通り)"
+        ),
+    )
+
+
+def _otrio_from_obs_dim(obs_dim: int) -> GameSpec:
+    if obs_dim != OTRIO_OBS_DIM:
+        raise ValueError(f"otrio: expected obs_dim={OTRIO_OBS_DIM}, got {obs_dim}")
+    return make_otrio_spec()
+
+
 # ---------------------------------------------------------------------- レジストリ
 # game_type → (obs_dim → GameSpec)。サーバーが返す観測次元でアダプタとの整合を確認する
 _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
@@ -241,6 +297,7 @@ _REGISTRY: dict[str, Callable[[int], GameSpec]] = {
     "shogi": _shogi_from_obs_dim("shogi"),
     "chess": _chess_from_obs_dim("chess"),
     "go": _go_from_obs_dim,
+    "otrio": _otrio_from_obs_dim,
 }
 
 
