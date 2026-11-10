@@ -8,6 +8,16 @@
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-11-10
+
+AI 群どうしの比較（総当たり）を足した。解析が「ルールの診断」なのに対し、AI × AI の利得の表・強さの並び・メタゲームの均衡を出す。
+
+### 追加
+
+- `uge-ext tournament <dir> [--agent <spec>]... [--games <n>] [--players <n>] [--seed <s>] [--json [<file>]]`: AI（`random` / `mcts[:反復回数]` / `minimax[:深さ]`）を総当たりで対戦させる。2 人は全ての組み合わせを席を入れ替えながら指し、表・Bradley–Terry の Elo・メタゲームの均衡（乗法的更新で近似）を出す。3 人以上は席ごとに AI を無作為に選ぶ対局の平均得点を出す。同じ設定なら同じ報告になる。
+- プログラムから使う `runTournament`（`@engine/shared/analysis/tournament`）。AI は関数（`{ kind: "custom", choose }`）でも書けるので、学習済みモデルや手作りの評価関数も同じ表に並べられる。
+- `@engine/shared/analysis/metaGame`: `bradleyTerryElo`・`nashMixture`（表だけから計算するので、ゲームが大きくても厳密に・すぐ出る）。
+
 ## [0.2.3] - 2026-11-10
 
 席の数の伝え方をそろえた。人数を変えられるゲームが、道具によって席が足りなくなる（解析だけ 3〜4 人が全局エラーになるなど）のを防ぐ。

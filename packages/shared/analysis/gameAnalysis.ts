@@ -308,7 +308,37 @@ export function positionKey(state: BaseGameState): string {
 
 // --- 対局 ---
 
-type Agent = "random" | "mcts";
+/**
+ * 対局で 1 席が使う AI。解析は "random" と "mcts" だけを使い、総当たり（tournament.ts）はそれ以外も使う。
+ * - random: 合法手から一様に選ぶ
+ * - mcts: 内蔵の MCTS（隠し情報があれば決定化つきの ISMCTS）。反復回数を指定できる（既定は config.mctsIterations）
+ * - minimax: 内蔵の Minimax（隠し情報があれば PIMC）。読む深さを指定できる（既定 3）
+ * - custom: 自分で書いた関数。合法手の中から 1 手返す（null なら合法手の最初）
+ */
+export type AnalysisAgent =
+  | "random"
+  | "mcts"
+  | { kind: "random" }
+  | { kind: "mcts"; iterations?: number }
+  | { kind: "minimax"; depth?: number }
+  | {
+      kind: "custom";
+      choose: (context: AgentContext) => BaseGameAction | null | Promise<BaseGameAction | null>;
+    };
+
+/** custom の AI に渡す、手番の局面 */
+export interface AgentContext {
+  /** 手番のプレイヤー */
+  playerId: string;
+  /** その人から見える状態（隠し情報があればマスク済み） */
+  state: BaseGameState;
+  /** 合法手 */
+  legal: BaseGameAction[];
+  /** 対局のシードから決まる乱数（0 以上 1 未満）。Math.random の代わりに使う（再現できる） */
+  random: () => number;
+}
+
+type Agent = AnalysisAgent;
 
 interface GameOutcome {
   plies: number;
@@ -351,6 +381,11 @@ interface Runner {
   pause(): Promise<void>;
   metricError(name: string, err: unknown): void;
 }
+
+type ResolvedAgent = Exclude<AnalysisAgent, string>;
+
+const normalizeAgent = (agent: AnalysisAgent): ResolvedAgent =>
+  typeof agent === "string" ? { kind: agent } : agent;
 
 /** 最善手（訪問回数が最多。同数なら評価の高い方）と、選択の重さ（最善の評価 − 評価した手の平均） */
 function pickFromEvaluations(
@@ -433,17 +468,25 @@ async function playGame(
     // 同時手番では、誰が先に出すかもランダムに決める（どの順でも全員がそろうまで互いの手は見えない）
     const { playerId: mover, legal } = movers[Math.floor(random() * movers.length)]!;
     const seat = playerIds.indexOf(mover);
-    const agent = seat >= 0 ? agentOf(seat) : "random";
+    const agent = normalizeAgent(seat >= 0 ? agentOf(seat) : "random");
+    const searches = agent.kind === "mcts" || agent.kind === "minimax";
     const hidden =
-      observer.decision || agent === "mcts" ? engine.hasHiddenInformationFor(mover) : false;
+      observer.decision || searches || agent.kind === "custom"
+        ? engine.hasHiddenInformationFor(mover)
+        : false;
     observer.decision?.(mover, legal.length, hidden);
 
     let action: BaseGameAction;
-    if (agent === "random" || legal.length === 1) {
+    if (agent.kind === "random" || legal.length === 1) {
       action = legal[Math.floor(random() * legal.length)]!;
+    } else if (agent.kind === "custom") {
+      const view = hidden ? engine.getMaskedState(mover) : state;
+      action = (await agent.choose({ playerId: mover, state: view, legal, random })) ?? legal[0]!;
+      quiet.mute();
     } else {
-      const choice = createSearchPlayer(def, "mcts", mover, hidden, {
-        iterations: config.mctsIterations,
+      const choice = createSearchPlayer(def, agent.kind, mover, hidden, {
+        iterations: agent.kind === "mcts" ? (agent.iterations ?? config.mctsIterations) : undefined,
+        maxDepth: agent.kind === "minimax" ? agent.depth : undefined,
         seed: hashString(`${engineSeed}/search/${step}`),
       });
       observer.searchKind?.(choice.kind);
@@ -495,6 +538,81 @@ async function playGame(
     }
   }
   return { plies, finished, ...(stalled ? { stalled } : {}), winners, scores, metrics };
+}
+
+/** playAnalysisGame の入力 */
+export interface PlayAnalysisGameInput {
+  /** 人数（minPlayers〜maxPlayers に丸める）。既定は minPlayers */
+  players?: number;
+  /** 部屋作成時の options（createOptions / refineCreateOptions を通す） */
+  options?: Record<string, unknown>;
+  /** 対局のシード（ルールの乱数・ランダムに指す手・探索の乱数のもと） */
+  seed: string;
+  /** 1 局の手数の上限。既定 1000 */
+  maxSteps?: number;
+  /** 席ごとの AI（0 が最初に座る人） */
+  agentOf: (seat: number) => AnalysisAgent;
+  /** MCTS の既定の反復回数。既定 200 */
+  mctsIterations?: number;
+  signal?: AbortSignal;
+}
+
+/** playAnalysisGame の結果 */
+export interface PlayedGame {
+  finished: boolean;
+  /** 勝った席（引き分けは空） */
+  winners: number[];
+  /** 席ごとの得点（勝ち 1・引き分け 0.5・負け 0。終局したときだけ） */
+  scores?: number[];
+  plies: number;
+  /** 誰も指せない・合法手が拒否された、などで止まった理由 */
+  stalled?: string;
+}
+
+/**
+ * 席ごとに AI を選んで 1 局だけ指す（総当たり tournament.ts が使う）。解析と同じ対局の道具なので、
+ * 隠し情報・同時手番・締切・シードによる再現は解析と同じに扱う。ルールセットの例外はそのまま投げる。
+ */
+export async function playAnalysisGame(
+  def: AnyGameDefinition,
+  input: PlayAnalysisGameInput,
+): Promise<PlayedGame> {
+  const { config } = resolveConfig(def, {
+    players: input.players,
+    options: input.options,
+    seed: input.seed,
+    maxSteps: input.maxSteps,
+    mctsIterations: input.mctsIterations,
+  });
+  const quiet = new QuietLog();
+  let lastYield = Date.now();
+  const runner: Runner = {
+    def,
+    config,
+    playerIds: Array.from({ length: config.players }, (_, i) => `p${i + 1}`),
+    quiet,
+    async pause() {
+      if (input.signal?.aborted) throw new AnalysisAbortedError();
+      if (Date.now() - lastYield < 20) return;
+      quiet.restore();
+      await new Promise((done) => setTimeout(done, 0));
+      lastYield = Date.now();
+      if (input.signal?.aborted) throw new AnalysisAbortedError();
+    },
+    metricError() {},
+  };
+  try {
+    const o = await playGame(runner, input.seed, input.agentOf, {});
+    return {
+      finished: o.finished,
+      winners: o.winners,
+      ...(o.scores ? { scores: o.scores } : {}),
+      plies: o.plies,
+      ...(o.stalled ? { stalled: o.stalled } : {}),
+    };
+  } finally {
+    quiet.restore();
+  }
 }
 
 // --- 集計 ---
