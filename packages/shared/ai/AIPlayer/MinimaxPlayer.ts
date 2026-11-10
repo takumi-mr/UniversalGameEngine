@@ -136,10 +136,10 @@ export class MinimaxPlayer<
   private evaluate(state: TState, depthLeft: number): number {
     const result = this.ruleset.checkWinCondition(state);
     if (result.isFinished) {
-      const outcome = outcomeFor(result, this.playerId);
-      if (outcome === 1) return WIN_SCORE + depthLeft;
-      if (outcome === 0) return -WIN_SCORE - depthLeft;
-      return 0;
+      // 0〜1 の結果を -WIN_SCORE〜WIN_SCORE にする（勝ち・負けは、早い勝ち・遅い負けほど良い。利得があれば大きさも反映する）
+      const outcome = outcomeFor(result, this.playerId, this.ruleset.scoreRange);
+      const speed = outcome > 0.5 ? depthLeft : outcome < 0.5 ? -depthLeft : 0;
+      return (2 * outcome - 1) * WIN_SCORE + speed;
     }
     return this.evaluationFunction(state, this.playerId);
   }

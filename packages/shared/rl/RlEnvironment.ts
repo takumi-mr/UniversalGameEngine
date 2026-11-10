@@ -7,13 +7,16 @@
 // 手は行動 ID からテンソルアダプタで復元したもの（クライアントの JSON ではない）なので、actionSchema の検証はしない。
 // 組み込みアクション（JOIN / START / TIMEOUT）は Reset だけが使い、Step / Simulate はルールセットが受け付ける手だけを適用する
 // （本番のサーバーの dispatchAction と同じ）。
-import type {
-  AnyRuleset,
-  BaseGameAction,
-  BaseGameState,
-  GameResult,
-  IAITensorAdapter,
-  TensorSpec,
+import {
+  isValidScoreRange,
+  normalizedUtility,
+  type AnyRuleset,
+  type BaseGameAction,
+  type BaseGameState,
+  type GameResult,
+  type IAITensorAdapter,
+  type ScoreRange,
+  type TensorSpec,
 } from "@engine/sdk";
 import { UniversalEngine, type UniversalEngineOptions } from "@engine/shared/UniversalEngine";
 import { withSeatCount } from "@engine/shared/seats";
@@ -79,9 +82,16 @@ export interface RlTransition {
   stateJson: string;
 }
 
-/** 手を指したプレイヤー視点の報酬（勝 1 / 負 -1 / 引分 0.5、終局していなければ 0） */
-export function rewardFor(result: GameResult, playerId: string): number {
+/**
+ * 手を指したプレイヤー視点の報酬。終局していなければ 0。
+ * ゲームが利得（scores）と範囲（range）を持てば、利得を 0〜1 に直した値を -1〜1 にしたもの（2u − 1。引き分けの水準が 0）。
+ * 無ければ 勝 1 / 負 -1 / 引分 0.5
+ */
+export function rewardFor(result: GameResult, playerId: string, range?: ScoreRange): number {
   if (!result.isFinished) return 0;
+  if (isValidScoreRange(range) && typeof result.scores?.[playerId] === "number") {
+    return 2 * normalizedUtility(result, playerId, range) - 1;
+  }
   if (result.winnerIds?.includes(playerId)) return 1;
   if (result.winnerIds && result.winnerIds.length > 0) return -1;
   return 0.5;
@@ -106,7 +116,7 @@ export function observe(
   return {
     stateTensor,
     legalActionIds,
-    reward: mover === undefined ? 0 : rewardFor(result, mover),
+    reward: mover === undefined ? 0 : rewardFor(result, mover, game.ruleset.scoreRange),
     isFinished: result.isFinished,
     activePlayers,
   };

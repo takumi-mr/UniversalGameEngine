@@ -1,6 +1,7 @@
 // packages/sdk/index.ts
 // Universal Game Engine SDK の公開 API。ゲーム（ルールセット）はここからだけ import する。
 export * from "@engine/sdk/GameRules";
+export * from "@engine/sdk/scores";
 export * from "@engine/sdk/GameDefinition";
 export * from "@engine/sdk/GameEngine";
 export * from "@engine/sdk/IAIStateDeterminizer";

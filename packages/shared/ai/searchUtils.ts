@@ -6,7 +6,15 @@
 // - 勝敗: GameResult.winnerIds で判定する（message の文言には依存しない）
 // - 手番: activePlayers のうち合法手を持つプレイヤー。MCTS / ISMCTS は同時手番を互いの手を見ずに選ぶものとして読む
 //         （searchTree.ts の moversOf）。chooseActor（1 人を選ぶ）はロールアウトと Minimax が使う
-import type { BaseGameAction, BaseGameState, GameResult, GameRuleset, IGameRNG } from "@engine/sdk";
+import {
+  normalizedUtility,
+  type BaseGameAction,
+  type BaseGameState,
+  type GameResult,
+  type GameRuleset,
+  type IGameRNG,
+  type ScoreRange,
+} from "@engine/sdk";
 import { MersenneTwisterRNG } from "@engine/shared/utils/MersenneTwisterRNG";
 
 /** 探索用の乱数。seed を渡せば探索結果を再現できる（テスト用） */
@@ -15,12 +23,11 @@ export function createSearchRng(seed?: number): IGameRNG {
 }
 
 /**
- * 終局時の playerId にとっての結果。勝ち 1 / 引き分け 0.5 / 負け 0。
- * winnerIds が空（引き分け）・未設定なら 0.5。同時勝利（チーム・分け合い）は勝者全員を勝ちとする
+ * 終局時の playerId にとっての結果（0〜1）。ゲームが利得（scores）と範囲（range）を持てばそれを 0〜1 に直した値、
+ * 無ければ勝ち 1 / 引き分け 0.5 / 負け 0（winnerIds が空・未設定なら 0.5。同時勝利は勝者全員を勝ちとする）
  */
-export function outcomeFor(result: GameResult, playerId: string): number {
-  if (!result.winnerIds || result.winnerIds.length === 0) return 0.5;
-  return result.winnerIds.includes(playerId) ? 1 : 0;
+export function outcomeFor(result: GameResult, playerId: string, range?: ScoreRange): number {
+  return normalizedUtility(result, playerId, range);
 }
 
 export interface ActorChoice<TAction> {

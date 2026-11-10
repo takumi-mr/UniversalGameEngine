@@ -18,6 +18,7 @@ import type {
   BaseGameState,
   GameResult,
   GameRuleset,
+  ScoreRange,
 } from "@engine/sdk/GameRules";
 import type { IGameRNG } from "@engine/sdk/IGameRNG";
 
@@ -216,6 +217,8 @@ export interface FlowRulesetConfig<
   // --- 以下は GameRuleset にそのまま渡す ---
   actionSchema?: GameRuleset<TState, TAction, TOptions>["actionSchema"];
   usesRng?: boolean;
+  /** 結果の利得（checkWinCondition が返す scores）の取りうる範囲。scores を返すなら必須（GameRuleset.scoreRange と同じ） */
+  scoreRange?: ScoreRange;
   /**
    * 決着したときに状態を整える（点数の精算など）。省くと、エンジンが status を "FINISHED" に、
    * message を checkWinCondition の message にする
@@ -704,6 +707,7 @@ export function defineFlowRuleset<
     getInitialState,
     actionSchema: config.actionSchema,
     usesRng: config.usesRng,
+    scoreRange: config.scoreRange,
     // 開始時に手番・フェーズを準備するので、席がそろわない START をエンジンに組み込みで開始させない
     ownsStart: true,
     isValidAction,

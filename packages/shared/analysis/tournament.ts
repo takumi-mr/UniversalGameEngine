@@ -58,9 +58,15 @@ export interface PairingResult {
   aWins: number;
   bWins: number;
   draws: number;
-  /** a の平均得点（勝ち 1・引き分け 0.5・負け 0）と 95% 信頼区間（Wilson。引き分けは半分の勝ちとして近似） */
+  /** a の平均得点（0〜1。勝ち 1・引き分け 0.5・負け 0。ゲームが利得を返せば、範囲で 0〜1 に直した値）と 95% 信頼区間
+   * （勝ち・引き分け・負けだけなら Wilson。引き分けは半分の勝ちとして近似。利得が段階的なら正規近似） */
   aScore: number;
   aScoreCi: [number, number];
+  /** b の平均得点（ゼロ和なら 1 − aScore。そうでないゲーム（一般和）では合計が 1 にならない） */
+  bScore: number;
+  /** a・b の平均の利得そのもの（ゲームの単位。ゲームが GameResult.scores を返すときだけ） */
+  aPayoff?: number;
+  bPayoff?: number;
   /** a が先に座った（席 1）対局での a の平均得点と、b が先に座った対局での a の平均得点 */
   aScoreAsFirst: number | null;
   aScoreAsSecond: number | null;
@@ -95,9 +101,11 @@ export interface TournamentReport {
   standings: Standing[];
   /** 2 人: 組み合わせごとの結果 */
   pairings: PairingResult[];
-  /** 2 人: 表。scoreMatrix[i][j] = agents[i] が agents[j] と戦った平均得点（対角は 0.5）。gameMatrix は終局した対局数 */
+  /** 2 人: 表。scoreMatrix[i][j] = agents[i] が agents[j] と戦った平均得点（0〜1。対角は 0.5）。gameMatrix は終局した対局数 */
   scoreMatrix: number[][] | null;
   gameMatrix: number[][] | null;
+  /** 2 人: 表がゼロ和（行と列の得点の和がどこでも 1）か。そうでないゲームは均衡を出さない（nash は null） */
+  zeroSum: boolean | null;
   /** 2 人: メタゲームの均衡の当てはまり（0 に近いほどよい。標本の誤差より小さければ十分） */
   nashExploitability: number | null;
   /** 全対局のうち、先に座った席（席 1）の平均得点（0.5 より大きいほど先手有利） */
@@ -119,6 +127,15 @@ function seededRandom(seed: string): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** 平均の 95% 信頼区間（正規近似。0〜1 に収める）。sum は得点の和、squares は得点の 2 乗の和 */
+function normalInterval(sum: number, squares: number, n: number): [number, number] {
+  if (n < 2) return [0, 1];
+  const mean = sum / n;
+  const variance = Math.max(0, (squares - n * mean * mean) / (n - 1));
+  const half = (1.96 * Math.sqrt(variance)) / Math.sqrt(n);
+  return [Math.max(0, mean - half), Math.min(1, mean + half)];
 }
 
 /** AI の総当たりを行う */
@@ -213,6 +230,12 @@ export async function runTournament(
         let draws = 0;
         let unfinishedHere = 0;
         let aSum = 0;
+        let bSum = 0;
+        let aSquares = 0;
+        let graded = false;
+        let aPayoffSum = 0;
+        let bPayoffSum = 0;
+        let payoffGames = 0;
         let firstSum = 0;
         let firstCount = 0;
         let secondSum = 0;
@@ -228,8 +251,18 @@ export async function runTournament(
             unfinishedHere++;
             continue;
           }
-          const aScore = game.scores![aFirst ? 0 : 1]!;
+          const aSeat = aFirst ? 0 : 1;
+          const aScore = game.scores![aSeat]!;
+          const bScore = game.scores![1 - aSeat]!;
           aSum += aScore;
+          bSum += bScore;
+          aSquares += aScore * aScore;
+          if (![0, 0.5, 1].includes(aScore)) graded = true;
+          if (game.payoffs) {
+            aPayoffSum += game.payoffs[aSeat]!;
+            bPayoffSum += game.payoffs[1 - aSeat]!;
+            payoffGames++;
+          }
           if (aFirst) {
             firstSum += aScore;
             firstCount++;
@@ -237,14 +270,17 @@ export async function runTournament(
             secondSum += aScore;
             secondCount++;
           }
-          if (aScore === 1) aWins++;
-          else if (aScore === 0) bWins++;
+          // 勝ち・引き分け・負けは勝者から数える（利得が段階的でも、誰が勝ったかは変わらない）
+          const aWon = game.winners.includes(aSeat);
+          const bWon = game.winners.includes(1 - aSeat);
+          if (aWon && !bWon) aWins++;
+          else if (bWon && !aWon) bWins++;
           else draws++;
         }
         const finished = gamesPerPairing - unfinishedHere;
-        const aScore = finished === 0 ? 0.5 : aSum / finished;
+        const aMean = finished === 0 ? 0.5 : aSum / finished;
         scoreSum[i]![j] = aSum;
-        scoreSum[j]![i] = finished - aSum;
+        scoreSum[j]![i] = bSum;
         gameCount[i]![j] = gameCount[j]![i] = finished;
         pairings.push({
           a: ids[i]!,
@@ -254,9 +290,14 @@ export async function runTournament(
           aWins,
           bWins,
           draws,
-          aScore,
-          // 引き分けは半分の勝ちとして Wilson の区間に入れる（近似）
-          aScoreCi: wilsonInterval(Math.round(aSum), finished),
+          aScore: aMean,
+          aScoreCi: graded
+            ? normalInterval(aSum, aSquares, finished)
+            : wilsonInterval(Math.round(aSum), finished),
+          bScore: finished === 0 ? 0.5 : bSum / finished,
+          ...(payoffGames > 0
+            ? { aPayoff: aPayoffSum / payoffGames, bPayoff: bPayoffSum / payoffGames }
+            : {}),
           aScoreAsFirst: firstCount === 0 ? null : firstSum / firstCount,
           aScoreAsSecond: secondCount === 0 ? null : secondSum / secondCount,
         });
@@ -268,7 +309,14 @@ export async function runTournament(
       ),
     );
     const elo = bradleyTerryElo(scoreMatrix, gameCount);
-    const nash = nashMixture(scoreMatrix);
+    // 均衡は「2 人ゼロ和・対称」の表にだけ意味がある（行と列の得点の和がどこでも 1）
+    const zeroSum = scoreMatrix.every((row, i) =>
+      row.every(
+        (v, j) =>
+          i === j || gameCount[i]![j]! === 0 || Math.abs(v + scoreMatrix[j]![i]! - 1) < 0.05,
+      ),
+    );
+    const nash = zeroSum ? nashMixture(scoreMatrix) : null;
     const standings: Standing[] = ids
       .map((id, i) => {
         const opponents = ids.map((_, j) => j).filter((j) => j !== i && gameCount[i]![j]! > 0);
@@ -281,7 +329,7 @@ export async function runTournament(
           games: opponents.reduce((s, j) => s + gameCount[i]![j]!, 0),
           meanScore,
           elo: elo[i]!,
-          nash: nash.mixture[i]!,
+          nash: nash ? nash.mixture[i]! : null,
         };
       })
       .sort((a, b) => (b.elo ?? 0) - (a.elo ?? 0));
@@ -291,7 +339,8 @@ export async function runTournament(
       pairings,
       scoreMatrix,
       gameMatrix: gameCount,
-      nashExploitability: nash.exploitability,
+      zeroSum,
+      nashExploitability: nash ? nash.exploitability : null,
       firstSeatScore: firstSeatGames === 0 ? null : firstSeatSum / firstSeatGames,
       unfinished,
       ...(problem ? { problem } : {}),
@@ -328,6 +377,7 @@ export async function runTournament(
     pairings: [],
     scoreMatrix: null,
     gameMatrix: null,
+    zeroSum: null,
     nashExploitability: null,
     firstSeatScore: firstSeatGames === 0 ? null : firstSeatSum / firstSeatGames,
     unfinished,

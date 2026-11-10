@@ -23,6 +23,7 @@
 import {
   applyCreateOptionsSchema,
   effectiveDeadline,
+  normalizedUtility,
   type AnyGameDefinition,
   type BaseGameAction,
   type BaseGameState,
@@ -94,11 +95,13 @@ export interface SeatOutcome {
   seat: number;
   /** 勝った対局の数（勝者が複数の対局も、それぞれの勝ちに数える） */
   wins: number;
+  /** 席の平均の利得（ゲームの単位。ゲームが GameResult.scores を返すときだけ）。勝率だけでは分からない結果の大きさ */
+  payoff?: number;
   /** wins / 終局した対局 */
   winRate: number;
   /** winRate の 95% 信頼区間（Wilson） */
   winRateCi: [number, number];
-  /** 平均の得点（勝ち 1・引き分け 0.5・負け 0。内蔵の AI と同じ数え方） */
+  /** 平均の得点（0〜1。勝ち 1・引き分け 0.5・負け 0。ゲームが利得を返せば、範囲で 0〜1 に直した値。内蔵の AI と同じ数え方） */
   score: number;
 }
 
@@ -346,8 +349,10 @@ interface GameOutcome {
   /** 誰も指せず締切も無い・合法手が拒否された（ルールの誤り） */
   stalled?: string;
   winners: number[];
-  /** 席ごとの得点（終局したときだけ） */
+  /** 席ごとの得点（0〜1。勝ち 1・引き分け 0.5・負け 0。ゲームが利得を返せば範囲で直した値。終局したときだけ） */
   scores?: number[];
+  /** 席ごとの利得そのもの（GameResult.scores。ゲームの単位。ゲームが返したときだけ） */
+  payoffs?: number[];
   metrics: Record<string, number>;
 }
 
@@ -524,8 +529,12 @@ async function playGame(
     ? (result.winnerIds ?? []).map((id) => playerIds.indexOf(id)).filter((i) => i >= 0)
     : [];
   const scores = finished
-    ? playerIds.map((_, seat) => (winners.length === 0 ? 0.5 : winners.includes(seat) ? 1 : 0))
+    ? playerIds.map((id) => normalizedUtility(result, id, def.ruleset.scoreRange))
     : undefined;
+  const payoffs =
+    finished && result.scores && playerIds.every((id) => Number.isFinite(result.scores![id]))
+      ? playerIds.map((id) => result.scores![id]!)
+      : undefined;
   const metrics: Record<string, number> = {};
   if (finished) {
     for (const [name, metric] of Object.entries(def.analysis?.metrics ?? {})) {
@@ -537,7 +546,7 @@ async function playGame(
       }
     }
   }
-  return { plies, finished, ...(stalled ? { stalled } : {}), winners, scores, metrics };
+  return { plies, finished, ...(stalled ? { stalled } : {}), winners, scores, payoffs, metrics };
 }
 
 /** playAnalysisGame の入力 */
@@ -562,8 +571,10 @@ export interface PlayedGame {
   finished: boolean;
   /** 勝った席（引き分けは空） */
   winners: number[];
-  /** 席ごとの得点（勝ち 1・引き分け 0.5・負け 0。終局したときだけ） */
+  /** 席ごとの得点（0〜1。勝ち 1・引き分け 0.5・負け 0。ゲームが利得を返せば範囲で直した値。終局したときだけ） */
   scores?: number[];
+  /** 席ごとの利得そのもの（ゲームの単位。ゲームが GameResult.scores を返したときだけ） */
+  payoffs?: number[];
   plies: number;
   /** 誰も指せない・合法手が拒否された、などで止まった理由 */
   stalled?: string;
@@ -607,6 +618,7 @@ export async function playAnalysisGame(
       finished: o.finished,
       winners: o.winners,
       ...(o.scores ? { scores: o.scores } : {}),
+      ...(o.payoffs ? { payoffs: o.payoffs } : {}),
       plies: o.plies,
       ...(o.stalled ? { stalled: o.stalled } : {}),
     };
@@ -622,6 +634,8 @@ function outcomeStats(outcomes: readonly GameOutcome[], seatCount: number): Outc
   const wins = Array.from({ length: seatCount }, () => 0);
   const soleWins = Array.from({ length: seatCount }, () => 0);
   const scoreSums = Array.from({ length: seatCount }, () => 0);
+  const payoffSums = Array.from({ length: seatCount }, () => 0);
+  let payoffGames = 0;
   let draws = 0;
   let sharedWins = 0;
   for (const o of finished) {
@@ -630,6 +644,10 @@ function outcomeStats(outcomes: readonly GameOutcome[], seatCount: number): Outc
     for (const seat of o.winners) wins[seat]!++;
     if (o.winners.length === 1) soleWins[o.winners[0]!]!++;
     o.scores?.forEach((s, seat) => (scoreSums[seat]! += s));
+    if (o.payoffs) {
+      payoffGames++;
+      o.payoffs.forEach((p, seat) => (payoffSums[seat]! += p));
+    }
   }
   const n = finished.length;
   return {
@@ -641,6 +659,7 @@ function outcomeStats(outcomes: readonly GameOutcome[], seatCount: number): Outc
       winRate: n === 0 ? 0 : w / n,
       winRateCi: wilsonInterval(w, n),
       score: n === 0 ? 0 : scoreSums[seat]! / n,
+      ...(payoffGames > 0 ? { payoff: payoffSums[seat]! / payoffGames } : {}),
     })),
     draws,
     drawRate: n === 0 ? 0 : draws / n,

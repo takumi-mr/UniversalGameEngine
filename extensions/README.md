@@ -53,7 +53,7 @@ extensions/<name>/
   インストールは `packages/extension-host/installed.ts` に足し、ルートと extension-host の package.json に `workspace:*` で依存を足して `bun install`。
 - **ルールの設定**（部屋を作るときに選べる盤のサイズ・ハウスルールなど）: 下の「ルールの設定の書き方」。
 - **ヘルプ**: 下の「ヘルプの書き方」。
-- **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・乱数（`Math.random` を使わない）・決定化（`determinizer.test.ts`）・席（`seats`。席の数の決め方は下の「席の数の決め方」）・契約（version / 文言 / 作成時オプション）・ヘルプ（`help.test.ts`）・見える範囲（`visibility.test.ts`）を検証する。
+- **ホスト側の適合性テスト**（`packages/shared/__tests__/conformance/`）がインストール済みの全ゲームに対して、actionSchema・決定論・不変性・合法手・ハッシュ・乱数（`Math.random` を使わない）・決定化（`determinizer.test.ts`）・席（`seats`。席の数の決め方は下の「席の数の決め方」）・利得（`scores`。下の「結果と利得」）・契約（version / 文言 / 作成時オプション）・ヘルプ（`help.test.ts`）・見える範囲（`visibility.test.ts`）を検証する。
 
 ## エンジンが保証すること・しないこと
 
@@ -97,6 +97,27 @@ refineCreateOptions: (options) => options,
 - 画面で選んだ値は `ui.prepareCreateOptions(options)` にも渡るので、選んだ難易度で問題を作る、のようにできる。
 - 適合性テスト（`gameConformance.ts` の `createOptionDefaults`。`uge-ext check` も同じ）が、既定値が自分の検証を通ること・
   既定値を渡した初期状態と省いた初期状態が同じことを確かめる。`extensions.test.ts` は ja / en の `label` がそろっていることを確かめる。
+
+## 結果と利得（勝敗だけで足りないゲーム）
+
+`checkWinCondition` は、勝者（`winnerIds`）に加えて、**プレイヤーごとの利得（`scores`）** を返せます。ポーカーの獲得チップ、麻雀の点数、囲碁・リバーシの差、オークションの利益のように、「どれだけ勝ったか」が大事なゲーム向けです。
+
+```ts
+getInitialState: ...,
+// 利得の取りうる範囲（scores を返すなら必須）。ゼロ和なら対称（引き分けの利得 0 が 0.5 になる）
+scoreRange: { min: -400, max: 400 },
+checkWinCondition: (state) => ({
+  isFinished: state.hand === "DONE",
+  winnerIds: [state.winner],
+  scores: { [state.p1]: state.profitOfP1, [state.p2]: -state.profitOfP1 },  // ゲームの単位のまま
+}),
+```
+
+- 勝者と利得は別に決めてよい（レーティングは勝者、探索・学習・解析は利得を使う）。利得は**全員分**を返す。
+- 探索 AI・学習の報酬・解析・総当たりは、利得を `scoreRange` で **0〜1 に直した値**（`normalizedUtility`）を使います。同じ「勝ち」でも、大きく勝つ手のほうが評価が高くなります。学習の報酬は 2u − 1（-1〜1。引き分けの水準が 0）。
+- `uge-ext analyze` は席ごとの平均の利得（`payoff`。ゲームの単位）も出し、`uge-ext tournament` は AI の組み合わせごとの平均の利得も出します。
+- 書かないゲームは、今までどおり勝ち 1・引き分け 0.5・負け 0（`winnerIds` から）です。
+- 適合性テストの `scores` が、全員分の有限の利得があるか・`scoreRange` が有効か・利得が範囲に収まるかを確かめます。範囲は広めに取ると、大きな差が 0〜1 の中で潰れにくくなりますが、広すぎると小さな差が見えにくくなります（実際に起こりうる最大の利得を目安に）。
 
 ## 席の数の決め方
 
